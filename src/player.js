@@ -72,9 +72,9 @@ export function begin(synth, context, src, song) {
 	const wet = context.createGain()
 	wet.gain.value = 0
 	wet.connect(synth.verbIn)
-	synth.warm(song)
-	const now = context.currentTime
-	return { src, song, level, tone, pan, wet, session: synth.session(song, level, wet), ...join(song, src.since, now + 0.05) }
+	const at = join(song, src.since, context.currentTime + 0.05)
+	synth.warm(song, at.cue)
+	return { src, song, level, tone, pan, wet, session: synth.session(song, level, wet), ...at }
 }
 
 export function tune(p, { level, wet, cutoff }, pan, now) {

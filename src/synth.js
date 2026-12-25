@@ -142,15 +142,16 @@ function wave(S, name) {
 }
 
 /* -------------------------------------------- plucked strings (Karplus-Strong) */
+const STRINGS = 160 // how many to keep
 function ks(S, f, cfg) {
 	const sr = S.ctx.sampleRate
 	const N = Math.max(2, Math.floor(sr / f - cfg.b))
 	const key = cfg.id + ':' + N
-	let e = S.ks[key]
+	let e = S.ks.get(key)
 	if (!e) {
 		const len = Math.floor(sr * cfg.dur)
 		const buf = S.ctx.createBuffer(1, len, sr)
-		const y = new Float32Array(len)
+		const y = buf.getChannelData(0)
 		let lp = 0,
 			mean = 0
 		for (let i = 0; i < N; i++) {
@@ -167,15 +168,23 @@ function ks(S, f, cfg) {
 		for (let i = 0; i < N; i++) y[i] /= pk
 		const b = cfg.b,
 			dk = cfg.decay
-		for (let i = N; i < len; i++) y[i] = dk * ((1 - b) * y[i - N] + b * (i - N - 1 >= 0 ? y[i - N - 1] : 0))
+		let before = 0
+		for (let i = N; i < len; i++) {
+			const x = y[i - N]
+			y[i] = dk * ((1 - b) * x + b * before)
+			before = x
+		}
 		const fade = Math.floor(len * 0.25)
 		for (let i = 0; i < fade; i++) {
 			const k = i / fade
 			y[len - fade + i] *= (1 - k) * (1 - k)
 		}
-		buf.copyToChannel(y, 0)
-		e = S.ks[key] = { buf, f0: sr / (N + b) }
+		e = { buf, f0: sr / (N + b) }
 	}
+	// Last used goes to the back, so a full cache drops the string unheard longest.
+	S.ks.delete(key)
+	S.ks.set(key, e)
+	if (S.ks.size > STRINGS) S.ks.delete(S.ks.keys().next().value)
 	return e
 }
 function pluck(S, out, t, d, f, v, cfg, chain) {
@@ -208,6 +217,8 @@ const PLUCK = {
 	ebass: { id: 'ebass', b: 0.3, decay: 0.998, color: 0.35, dur: 2.2, hang: 0.03, dampTau: 0.05 },
 	saz: { id: 'saz', b: 0.16, decay: 0.991, color: 0.08, dur: 1.1, hang: 0.08, dampTau: 0.05 },
 }
+// The strings one note plucks, as ratios of its pitch, where it's more than one.
+const COURSES = { harpsichord: [1, 2], oud: [1, 1.0025], saz: [1, 1.0021, 2], qanun: [1, 1.0018, 0.9983] }
 PLUCK.wah = { ...PLUCK.guitar, hang: 0.05 }
 // a soft clip, for the 808
 function saturate(S) {
@@ -1387,19 +1398,49 @@ function tom(S, out, t, v, f) {
 }
 
 /* ----------------------------------------------------------------- engine */
+// White noise here is xorshift, written out in each loop: these run once, before
+// the browser has optimised anything, and there a flat loop is twice as fast.
+function makeNoise(ctx, seconds) {
+	const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate)
+	const y = buf.getChannelData(0)
+	let s = 0x2545f491
+	for (let i = 0; i < y.length; i++) {
+		s ^= s << 13
+		s ^= s >>> 17
+		s ^= s << 5
+		y[i] = s / 0x80000000
+	}
+	return buf
+}
+
+// The room the reverb plays in: noise that decays and darkens. The decay is
+// exact every 64 samples, with straight lines in between.
 function makeIR(ctx, seconds, decayPow) {
 	const sr = ctx.sampleRate,
 		len = Math.floor(sr * seconds)
 	const buf = ctx.createBuffer(2, len, sr)
 	const pre = Math.floor(sr * 0.012)
+	const n = len - pre
+	let s = 0x1b873593
 	for (let ch = 0; ch < 2; ch++) {
-		const y = new Float32Array(len)
-		let lp = 0
-		for (let i = pre; i < len; i++) {
-			const x = (i - pre) / (len - pre)
-			const a = 0.9 - 0.75 * x // darker as it decays
-			lp += a * (Math.random() * 2 - 1 - lp)
-			y[i] = lp * Math.pow(1 - x, decayPow)
+		const y = buf.getChannelData(ch)
+		let lp = 0,
+			level = 1,
+			slope = 0,
+			a = 0
+		for (let i = 0; i < n; i++) {
+			if (i % 64 === 0) {
+				const x = i / n
+				level = Math.pow(1 - x, decayPow)
+				slope = (Math.pow(Math.max(0, 1 - (i + 64) / n), decayPow) - level) / 64
+				a = 0.9 - 0.75 * x // darker as it decays
+			}
+			s ^= s << 13
+			s ^= s >>> 17
+			s ^= s << 5
+			lp += a * (s / 0x80000000 - lp)
+			y[pre + i] = lp * level
+			level += slope
 		}
 		// a few early reflections
 		for (const [ms, amp] of [
@@ -1412,7 +1453,6 @@ function makeIR(ctx, seconds, decayPow) {
 			const k = Math.floor((sr * (ms + ch * 2.3)) / 1000)
 			if (k < len) y[k] += amp * (Math.random() < 0.5 ? -1 : 1)
 		}
-		buf.copyToChannel(y, ch)
 	}
 	return buf
 }
@@ -1472,12 +1512,7 @@ function pump(voices, ev, t) {
 }
 
 function createSynth(ctx, dest, opts = {}) {
-	const S = { ctx, nyq: ctx.sampleRate / 2, waves: {}, ks: {} }
-	const nlen = ctx.sampleRate * 3
-	S.noise = ctx.createBuffer(1, nlen, ctx.sampleRate)
-	const nd = new Float32Array(nlen)
-	for (let i = 0; i < nlen; i++) nd[i] = Math.random() * 2 - 1
-	S.noise.copyToChannel(nd, 0)
+	const S = { ctx, nyq: ctx.sampleRate / 2, waves: {}, ks: new Map(), noise: makeNoise(ctx, 3) }
 
 	const master = G(S, 0.72)
 	const lowShelf = F(S, 'lowshelf', 180, 0.7, 2)
@@ -1503,61 +1538,68 @@ function createSynth(ctx, dest, opts = {}) {
 			.connect(out)
 			.connect(dest)
 	} else master.connect(lowShelf).connect(highShelf).connect(comp).connect(limiter).connect(out).connect(dest)
-	const analyser = ctx.createAnalyser()
-	analyser.fftSize = 1024
-	out.connect(analyser)
 
-	let verb = ctx.createConvolver()
-	verb.buffer = makeIR(ctx, 2.8, 3.4)
 	const verbIn = F(S, 'highpass', 220, 0.6)
 	const verbRet = G(S, 0.9)
-	verbIn.connect(verb).connect(verbRet).connect(master)
+	verbRet.connect(master)
+	let verb = null
+	let wetness = 0.9 // what verbRet is at when nothing ducks it
+	function openRoom(ir) {
+		const room = ctx.createConvolver()
+		room.buffer = ir
+		verb?.disconnect()
+		verbIn.disconnect()
+		verbIn.connect(room).connect(verbRet)
+		verb = room
+	}
+	// The reverb is the slow part of starting up. Live, the first notes play dry
+	// and it joins a moment later, in two tasks so neither holds up a frame for
+	// long; an offline render needs it from the first sample.
+	if (typeof ctx.startRendering === 'function') openRoom(makeIR(ctx, 2.8, 3.4))
+	else
+		setTimeout(() => {
+			const ir = makeIR(ctx, 2.8, 3.4)
+			setTimeout(() => openRoom(ir), 30)
+		}, 60)
 
 	return {
 		S,
 		master,
 		out,
-		analyser,
 		verbIn,
 		verbRet,
 		// Drops the reverb's tail at once, for a hard stop: duck the return,
 		// then swap in a fresh, empty room.
 		cut() {
-			const level = verbRet.gain.value
+			if (!verb) return
 			verbRet.gain.setTargetAtTime(0, ctx.currentTime, 0.005)
 			setTimeout(() => {
-				const fresh = ctx.createConvolver()
-				fresh.buffer = verb.buffer
-				verb.disconnect()
-				verbIn.disconnect()
-				verbIn.connect(fresh).connect(verbRet)
-				verb = fresh
+				openRoom(verb.buffer)
 				verbRet.gain.cancelScheduledValues(ctx.currentTime)
-				verbRet.gain.setValueAtTime(level, ctx.currentTime)
+				verbRet.gain.setValueAtTime(wetness, ctx.currentTime)
 			}, 40)
 		},
-		// a session bus lets "stop" silence everything already scheduled
-		// build plucked-string buffers ahead of time, a few at a time
-		warm(song, budgetMs = 12) {
+		// Builds plucked-string buffers ahead of time, a few at a time, in the
+		// order they'll be heard from `cue`.
+		warm(song, cue = { list: 'intro', i: 0 }, budgetMs = 12) {
 			const todo = []
-			song.voices.forEach((v, vi) => {
-				const cfg = PLUCK[v.inst]
-				if (!cfg) return
-				const seen = new Set()
-				for (const tl of [song.intro, song.loop])
-					for (const e of tl.events)
-						if (e.v === vi)
-							for (const m of e.m) {
-								if (seen.has(m)) continue
-								seen.add(m)
-								todo.push([mtof(m), cfg])
-								if (v.inst === 'harpsichord' || v.inst === 'saz') todo.push([mtof(m) * 2, cfg])
-							}
-			})
+			const seen = new Set()
+			const rest = song[cue.list].events.slice(cue.i)
+			for (const e of rest.concat(song.loop.events)) {
+				const { inst } = song.voices[e.v]
+				const cfg = PLUCK[inst]
+				if (!cfg) continue
+				for (const m of e.m) {
+					const key = inst + m
+					if (seen.has(key)) continue
+					seen.add(key)
+					for (const ratio of COURSES[inst] ?? [1]) todo.push([mtof(m) * ratio, cfg])
+				}
+			}
 			let i = 0
 			const step = () => {
-				const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now()
-				while (i < todo.length && (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0 < budgetMs) {
+				const t0 = performance.now()
+				while (i < todo.length && performance.now() - t0 < budgetMs) {
 					ks(S, todo[i][0], todo[i][1])
 					i++
 				}
@@ -1565,13 +1607,14 @@ function createSynth(ctx, dest, opts = {}) {
 			}
 			step()
 		},
+		// A session's bus lets "stop" silence everything already scheduled.
 		session(song, dry = master, wet = verbIn) {
-			if (Object.keys(S.ks).length > 160) S.ks = {}
 			const bus = G(S, 1)
 			bus.connect(dry)
 			const sendBus = G(S, 1)
 			sendBus.connect(wet)
-			verbRet.gain.setValueAtTime(0.25 + 1.6 * (song.reverb != null ? song.reverb : 0.3), ctx.currentTime)
+			wetness = 0.25 + 1.6 * (song.reverb != null ? song.reverb : 0.3)
+			verbRet.gain.setValueAtTime(wetness, ctx.currentTime)
 			const ch = song.voices.map((v) => {
 				const def = v.drum ? DRUM[v.inst] : INST[v.inst]
 				const input = G(S, v.vol * def.level)
