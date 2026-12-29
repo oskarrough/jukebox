@@ -21,6 +21,15 @@ A part keeps whatever is needed to reproduce it. For Swarm that's wires, fly pat
 
 "Voice" doesn't mean sound: in synth polyphony, a four-note chord normally uses four voices.
 
+### On the faceplate
+
+- **Faceplate**: the whole instrument on one page, with no song around it.
+- **Instrument controls**: what shapes the next note, such as swing, octave, breath or pick. Only what the surface and sound in use answer to.
+- **Surface**: where you play.
+- **Surface picker**: how you play, such as Steps or Strum.
+- **Sound picker**: what you hear.
+- **Transport**: play or stop, volume and which bar you're on.
+
 ## Today
 
 The Guide and the editor's hints use the words above. `.song` files and saved Jam parts keep their old ones, and nothing needs migrating:

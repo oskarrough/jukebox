@@ -3,23 +3,11 @@
 // controls in a row at the bottom, the key, download, Jam, guide and feedback behind ⋯.
 import { For, flush } from 'solid-js'
 import { KEY_ROOTS } from '../key.js'
-import { createVolume } from '../../jam/src/volume.js'
 import { jamUrl } from './jam.js'
 import { jb } from './state.js'
 import { Sections } from './Sections.jsx'
-import {
-	BricksIcon,
-	DialIcon,
-	DownloadIcon,
-	FeedbackIcon,
-	GuideIcon,
-	LoopIcon,
-	PianoIcon,
-	PlaceIcon,
-	PlayIcon,
-	SidebarIcon,
-	StopIcon,
-} from './Icons.jsx'
+import { Play, Volume } from './Transport.jsx'
+import { BricksIcon, DialIcon, DownloadIcon, FeedbackIcon, GuideIcon, LoopIcon, PianoIcon, PlaceIcon, SidebarIcon } from './Icons.jsx'
 
 const MoreIcon = () => (
 	<svg viewBox="0 0 20 20">
@@ -49,38 +37,6 @@ function show(id) {
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-
-export function Play() {
-	return (
-		<span class="k play">
-			<button id="play" class="go" type="button" aria-label={jb.live() ? 'Stop (Space, ⌘↩)' : 'Play (Space, ⌘↩)'} onClick={jb.toggle}>
-				{jb.live() ? <StopIcon /> : <PlayIcon />}
-			</button>
-		</span>
-	)
-}
-
-export function Volume(props) {
-	return (
-		<span class="k volume">
-			<div
-				role="slider"
-				tabindex="0"
-				aria-label="Volume"
-				aria-description="Volume: press and drag"
-				aria-valuemin="0"
-				aria-valuemax="100"
-				ref={(el) => createVolume(el, jb.setVolume, props.saveAs ?? 'jukebox:volume')}
-			>
-				<svg viewBox="0 0 20 20">
-					<path class="track" d="M4.34 15.66a8 8 0 1 1 11.32 0" />
-					<path class="arc" d="M4.34 15.66a8 8 0 1 1 11.32 0" pathLength="1" />
-					<path class="hand" d="M10 10V6" />
-				</svg>
-			</div>
-		</span>
-	)
-}
 
 export function TopBar() {
 	return (

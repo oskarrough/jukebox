@@ -43,30 +43,30 @@
 #surfaces .glyph .f {
 	fill: currentColor;
 }
-#surfaces .pick {
+#surfaces .picker {
 	inset: 0;
 	margin: auto;
 	max-height: 60dvh;
 }
 @supports (position-area: bottom) {
-	#surfaces .pick {
+	#surfaces .picker {
 		inset: auto;
 		margin: 0.4rem 0;
 		position-area: bottom span-right;
 		position-try-fallbacks: flip-block;
 	}
 }
-#pick-surface {
+#surface-picker {
 	max-height: 60dvh;
 	max-width: calc(100vw - 1.5rem);
 }
-#pick-surface .seg {
+#surface-picker .seg {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	width: 17rem;
 	max-width: 100%;
 }
-#pick-surface button {
+#surface-picker button {
 	grid-auto-flow: row;
 	gap: 0.25rem;
 	padding: 0.6rem 0;

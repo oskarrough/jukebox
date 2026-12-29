@@ -1,35 +1,39 @@
-/* The bare instrument: paper to the edges of the case, one row of keys under it, and over it
+/* The faceplate: paper to the edges of the case, one row of keys under it, and over it
    whatever the surface and its sound let you shape. */
 main.app.bare {
-	--face: 3rem;
-	display: flex;
-	flex-direction: column;
-	gap: 0.75rem;
+	display: block;
 	height: calc(100dvh - 2 * var(--gutter));
 	min-height: 0;
 	padding: 0.75rem;
 }
-.bare .surface {
+.faceplate {
+	--face: 3rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	height: 100%;
+}
+.faceplate .surface {
 	flex: 1;
 	display: flex;
 	padding: 0;
 	overflow: hidden;
 }
-.bare .surface > .deck {
+.faceplate .surface > .deck {
 	flex: 1;
 	min-height: 0;
 }
-.bare .surface .sheet {
+.faceplate .surface .sheet {
 	flex: 1;
 	height: auto;
 	min-height: 0;
 }
 /* Still there and still running, just not showing. */
-.bare .surface :is(.strip, .readout, .tools, aside) {
+.faceplate .surface :is(.strip, .readout, .tools, aside) {
 	display: none;
 }
 /* Smaller keys than the row below: you set these now and then. They wrap, never scroll. */
-.controls {
+.instrument-controls {
 	--face: 2.2rem;
 	display: flex;
 	flex-wrap: wrap;
@@ -83,15 +87,15 @@ main.app.bare {
 	outline: 2px solid var(--ink);
 	outline-offset: 2px;
 }
-.faceplate {
+.keys {
 	display: flex;
 	align-items: center;
 	gap: 0.6rem;
 }
-.faceplate button {
+.keys button {
 	font-size: 0.95rem;
 }
-.faceplate [popovertarget] {
+.keys [popovertarget] {
 	grid-auto-flow: column;
 	justify-content: center;
 	gap: 0.6rem;
@@ -99,19 +103,26 @@ main.app.bare {
 	padding: 0 1rem;
 	white-space: nowrap;
 }
-.faceplate .play button {
+.transport .play button {
 	width: 4.5rem;
 }
-.faceplate :is(.play, .volume) svg {
+.transport :is(.play, .volume) svg {
 	width: 1.6rem;
 	height: 1.6rem;
 }
-.bare .glyph {
+.faceplate .glyph {
 	width: 1.5rem;
 	height: 1.5rem;
 }
-.bare .glyph .f {
+.faceplate .glyph .f {
 	fill: currentColor;
+}
+/* It takes the room the pickers leave. */
+.transport {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	flex: 1;
 }
 /* One lamp a bar. */
 .bars {
@@ -131,50 +142,50 @@ main.app.bare {
 .bars .lit {
 	background: var(--orange);
 }
-.bare .pick {
+.faceplate .picker {
 	inset: auto auto calc(var(--gutter) + 5rem) calc(var(--gutter) + 0.75rem);
 	max-width: calc(100vw - 2 * var(--gutter) - 1.5rem);
 }
 /* Over the key that opened it. */
 @supports (position-area: top) {
-	.bare .pick {
+	.faceplate .picker {
 		inset: auto;
 		margin: 0 0 0.6rem;
 		position-area: top span-right;
 	}
 }
-.pick .seg {
+.picker .seg {
 	flex-wrap: wrap;
 }
-#pick-sound {
+#sound-picker {
 	--face: 2.2rem;
 	width: 36rem;
 	max-height: min(60dvh, 32rem);
 }
-#pick-sound:popover-open {
+#sound-picker:popover-open {
 	display: flex;
 	flex-direction: column;
 	gap: 0.7rem;
 }
-#pick-sound .rows {
+#sound-picker .rows {
 	flex: none;
 	align-self: start;
 }
-#pick-sound .sounds {
+#sound-picker .sounds {
 	overflow-y: auto;
 	overscroll-behavior: contain;
 }
-#pick-sound h3 {
+#sound-picker h3 {
 	margin: 0.9rem 0 0.35rem;
 	font: 600 0.75rem var(--sans);
 	color: var(--dim);
 }
-#pick-sound h3:first-child {
+#sound-picker h3:first-child {
 	margin-top: 0;
 }
 /* Phones: what you play with on one row, the transport under the thumb on the next. */
 @media (max-width: 720px) {
-	.controls {
+	.instrument-controls {
 		--face: 2.5rem;
 		column-gap: 0.9rem;
 	}
@@ -193,33 +204,36 @@ main.app.bare {
 		min-width: 0;
 		padding-inline: 0.4rem;
 	}
-	.faceplate {
+	.keys {
 		flex-wrap: wrap;
 	}
-	.faceplate .k:has([popovertarget]) {
+	.keys .k:has([popovertarget]) {
 		flex: 1 0 45%;
 		min-width: 0;
 	}
-	.faceplate [popovertarget] {
+	.keys [popovertarget] {
 		flex: 1;
 	}
-	.faceplate .bars {
+	.transport {
+		flex: 1 0 100%;
+	}
+	.transport .bars {
 		order: 1;
 		justify-content: center;
 	}
-	.faceplate .play {
+	.transport .play {
 		order: 2;
 	}
-	.bare .pick {
+	.faceplate .picker {
 		inset: auto 0.75rem 8.6rem;
 		margin: 0;
 		position-area: none;
 		width: auto;
 	}
-	#pick-surface .seg {
+	#surface-picker .seg {
 		width: 100%;
 	}
-	.faceplate [popovertarget='pick-sound'] {
+	.keys [popovertarget='sound-picker'] {
 		min-width: 0;
 		white-space: normal;
 		line-height: 1.05;
@@ -227,12 +241,12 @@ main.app.bare {
 		text-align: center;
 		overflow-wrap: anywhere;
 	}
-	#pick-sound .rows {
+	#sound-picker .rows {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		align-self: stretch;
 	}
-	#pick-sound .rows button {
+	#sound-picker .rows button {
 		padding-inline: 0.25rem;
 		overflow-wrap: anywhere;
 		line-height: 1.05;
