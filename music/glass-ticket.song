@@ -1,0 +1,163 @@
+title    Glass Ticket
+about    Midnight mail coach, 1820s. A small piano waltz runs until the wheels stop; the station clock leaves three notes hanging, and the same three turn out to belong to three different places.
+key      Fm
+tempo    124
+beats    3
+steps    6
+reverb   0.42
+tags     departures physical
+
+# One piano on three tracks: tune, soft chords, low string. Cello joins on the road; the rest wait at the station.
+voice rh    piano        vol=1.45  pan=0.12  bright=0.9  rel=0.42 rev=0.42
+voice lh    piano        vol=1.3 pan=-0.12 bright=0.75 rel=0.3  rev=0.36
+voice bass  piano        vol=1.05 pan=-0.16 bright=0.8  rel=0.5  rev=0.32
+voice cello cello        vol=1.1 pan=-0.22 bright=0.9  att=0.08 rel=0.35 glide=0.09 rev=0.42
+voice low   cello        vol=0.85  pan=0.26  bright=0.75 att=0.16 rel=0.5  glide=0.22 rev=0.46
+voice reed  bassclarinet vol=0.9  pan=-0.04 bright=0.85 att=0.09 rel=0.3  rev=0.36
+voice glass vibes        vol=0.6  pan=0.3   motor=0     rel=1.05 rev=0.5
+voice wood  marimba      vol=1.25 pan=-0.34 rev=0.34
+
+# Wheels first: one low F, two soft chords a bar.
+pattern Lamps tempo=124 beats=3 steps=6
+bass  | F2?----------------- | F2?----------------- | F2?----------------- |
+lh    | ...... Ab3+C4??--- .. Ab3+C4??--- .. | ...... Ab3+C4??--- .. Ab3+C4??--- .. | ...... Ab3+C4??--- .. Ab3+C4??--- .. |
+rh    | _ | _ | ...... Ab4??----- Bb4?----- |
+
+# The chord Ab C stays put while the bass slips under it a semitone at a time: F E Eb D Db.
+# The tempo leans with the tune; leaps land a hair behind the left hand.
+pattern Road1 tempo=124 beats=3 steps=6
+rh    | C5!?----------- Db5?-- C5?-- | . Ab5---------- G5!?----- |
+lh    | ...... Ab3+C4??--- .. Ab3+C4??--- .. | ...... Ab3+C4??--- .. Ab3+C4??--- .. |
+bass  | F2!?----------------- | E2!?----------------- |
+
+pattern Road2 tempo=132 beats=3 steps=6
+rh    | F5!?----------- Eb5?----- | C5!?----------- D5?-- F5?-- |
+lh    | ...... Ab3+C4??--- .. Ab3+C4??--- .. | ...... Ab3+C4??--- .. Ab3+C4??--- .. |
+bass  | Eb2!?----------------- | D2!?----------------- |
+
+pattern Road3 tempo=126 beats=3 steps=6
+rh    | F5-------- Ab5!?-- C6!----- | . Bb5---------- G5!?----- |
+lh    | ...... Ab3+C4??--- .. Ab3+C4??--- .. | ...... G3+Db4??--- .. G3+Db4??--- .. |
+bass  | Db2!?----------------- | Bb1!?----------------- |
+
+pattern Road4 tempo=106 beats=3 steps=6
+rh    | G5!?----- E5!?----- Db5?----- |
+lh    | ...... Bb3+E4??--- .. Bb3+E4??--- .. |
+bass  | C2!?----------------- |
+
+pattern Road5 tempo=90 beats=3 steps=6
+rh    | . C5?---------------- |
+lh    | ...... Ab3+C4?---- . A3+Eb4?----- |
+bass  | F2!?----------------- |
+
+# The same slip a fourth higher; the top note waits, and this phrase is a bar short.
+pattern Hill1 tempo=122 beats=3 steps=6
+rh    | Db5!?----------- Eb5?-- Db5?-- |
+lh    | ...... F3+Db4??--- .. F3+Db4??--- .. |
+bass  | Bb2!?----------------- |
+
+pattern Hill2 tempo=102 beats=3 steps=6
+rh    | . Db6!---------- C6!?----- |
+lh    | ...... F3+Db4??--- .. F3+Db4??--- .. |
+bass  | A2!?----------------- |
+
+pattern Hill3 tempo=130 beats=3 steps=6
+rh    | Bb5!?----------- Ab5?----- | G5!?----- Ab5?-- G5?-- E5!?----- |
+lh    | ...... F3+Db4??--- .. F3+Db4??--- .. | ...... Bb3+E4??--- .. Bb3+E4??--- .. |
+bass  | Ab2!?----------------- | C2!?----------------- |
+
+pattern Hill4 tempo=116 beats=3 steps=6
+rh    | F5!?----------- C5?----- | Bb4?----- Db5!?----- F5!?----- |
+lh    | ...... Ab3+F4??--- .. Ab3+F4??--- .. | ...... Bb3+Db4??--- .. Bb3+Db4??--- .. |
+bass  | Db2!?----------------- | Gb2!?----------------- |
+
+pattern Hill5 tempo=92 beats=3 steps=6
+rh    | . E5!?---------- Db5?----- |
+lh    | ...... G3+Bb3??--- .. G3+Bb3??--- .. |
+bass  | C2!?----------------- |
+
+# The cello takes the tune. In the piano run, the second note of each bar is the falling line: F E Eb D Db.
+pattern Gallop1 tempo=136 beats=3 steps=2
+cello | C4!?--- Db4? C4? | Ab4<>--- G4!?- | F4!?--- Eb4?- | C4!?--- D4? F4? | F4!?-- Ab4!? C5- | Bb4<>--- G4!?- | G4!?- E4!?- Db4?- | C4>----- |
+rh    | C5?? F5? Ab5?? C6?? Ab5?? F5?? | C5?? E5? Ab5?? C6?? Ab5?? E5?? | C5?? Eb5? Ab5?? C6?? Ab5?? Eb5?? | C5?? D5? Ab5?? C6?? Ab5?? D5?? | C5?? Db5? Ab5?? C6?? Ab5?? F5?? | Bb4?? Db5? G5?? Bb5?? G5?? Db5?? | Bb4?? E5? G5?? Bb5?? G5?? E5?? | C5?? F5? Ab5?? C6?? A5?? F5?? |
+lh    | .. Ab3+C4??- .. | .. Ab3+C4??- .. | .. Ab3+C4??- .. | .. Ab3+C4??- .. | .. Ab3+C4??- .. | .. G3+Db4??- .. | .. Bb3+E4??- .. | .. A3+Eb4??- .. |
+bass  | F2!?----- | E2!?----- | Eb2!?----- | D2!?----- | Db2!?----- | Bb1!?----- | C2!?----- | F2!?----- |
+
+pattern Gallop2 tempo=142 beats=3 steps=2
+cello | Db4!?--- Eb4? Db4? | Db5!<>--- C5- | Bb4--- Ab4!?- | G4!?- Ab4? G4? E4!?- | F4<--- C4!?- | Bb3!?- Db4- F4- | E4!>----- |
+rh    | Db5?? F5? Bb5?? Db6?? Bb5?? F5?? | Db5?? F5? A5?? Db6?? A5?? F5?? | Db5?? F5? Ab5?? Db6?? Ab5?? F5?? | E5?? G5? Bb5?? C6?? Bb5?? G5?? | F5?? Ab5? C6?? F6?? C6?? Ab5?? | F5?? Bb5? Db6?? F6?? Db6?? Bb5?? | E5?? Bb5? Db6?? E6?? Db6?? Bb5?? |
+lh    | .. F3+Db4??- .. | .. F3+Db4??- .. | .. F3+Db4??- .. | .. Bb3+E4??- .. | .. Ab3+F4??- .. | .. Bb3+Db4??- .. | .. G3+Bb3??- .. |
+bass  | Bb2!?----- | A2!?----- | Ab2!?----- | C2!?----- | Db2!?----- | Gb2!?----- | C2!?----- |
+
+# The wheels stop by losing a note a turn: five, four, three, two, one.
+pattern Brake1 tempo=250 beats=5 steps=1
+rh    | E5? G5? Bb5? Db6? Bb5? |
+bass  | C2!?---- |
+cello | Db4!?>---- |
+
+pattern Brake2 tempo=205 beats=4 steps=1
+rh    | E5? G5? Bb5? G5? |
+bass  | C2!?--- |
+cello | Bb3?>--- |
+
+pattern Brake3 tempo=160 beats=3 steps=1
+rh    | E5? G5? Bb5? |
+bass  | C2?-- |
+cello | G3?>-- |
+
+pattern Brake4 tempo=115 beats=2 steps=1
+rh    | E5? G5?? |
+bass  | C2?- |
+cello | E3?>- |
+
+pattern Brake5 tempo=58 beats=2 steps=1
+rh    | C5??- |
+bass  | C2?- |
+
+# The station clock, limping: C A Ab E. The A passes; C, Ab and E are caught and held.
+# Those three notes are now the ground. Only the bass changes the place: A, then C#, then F.
+# At each platform one held voice steps up a semitone, then down past where it began.
+# A minor. The moving voice is G# A G. The waltz tune returns slowly underneath.
+pattern Platform1 tempo=66 beats=4 steps=4
+glass | .... C4!--------- A4!?- | ---- Ab4!--------- E4!?- | ------------ .... | G#5?--------- E5?----- | ---- A5?--------- E5??- | -------- G5?------- |
+low   | ........ C4?<------- | = | _ | G#3?<--------------- | ~A3?--------------- | ~G3?>----------- .... |
+cello | _ | ........ Ab4??<------- | ---------- ...... | E3!?----------- F3?- E3?- | C4!?<>----------- B3?--- | A3!?>------- G3?--- G#3?--- |
+reed  | _ | _ | ........ A2?<------- | = | A2?>--------------- | = |
+rh    | _ | _ | ........ E4??- E4??- E4??- E4??- | E4?- G#4?- C5?- E4?- G#4?- C5?- E4?- G#4?- | C5?- E4?- A4?- C5?- E4?- A4?- C5?- E4?- | G4?- C5?- E4?- G4?- C5?- E4?- G#4?- C5?- |
+bass  | _ | _ | _ | A1!?--------------- | = | A2?--------------- |
+
+# C sharp minor. The moving voice is C C# B, in the cello. Marimba fills the gaps: the pulse has doubled.
+pattern Platform2 tempo=66 beats=4 steps=4
+glass | C6?--------- G#5?----- | ---- C#6?--------- E5??- | -------- B5?------- |
+cello | C4?<--------------- | ~C#4!?--------------- | ~B3?>--------------- |
+low   | C#2?<>--------------- | = | = |
+reed  | G#2!?----------- A2?- G#2?- | E3<>----------- D#3?--- | C#3!?>----------- .... |
+rh    | E4?- G#4?- C5?- E4?- G#4?- C5?- E4?- G#4?- | C#5?- E4?- G#4?- C#5?- E4?- G#4?- C#5?- E4?- | G#4?- B4?- E4?- G#4?- B4?- E4?- G#4?- B4?- |
+wood  | . C5? . G#4? . E4? . C5? . G#4? . E4? . C5? . G#4? | . C#5? . G#4? . E4? . C#5? . G#4? . E4? . C#5? . G#4? | . B4? . G#4? . E4? . B4? . G#4? . E4? . B4? . G#4? |
+bass  | C#2!?--------------- | = | G#2?--------------- |
+
+# F minor, seen again. The moving voice is E F Eb. The tune is back at its own pitch.
+pattern Platform3 tempo=66 beats=4 steps=4
+glass | E5?--------- C6?----- | ---- F5?--------- Ab5?- | -------- Eb5?------- |
+cello | C4----------- Db4!?- C4!?- | Ab4!<>----------- G4!?--- | F4!?>----------- .... |
+low   | E3?<--------------- | ~F3!?--------------- | ~Eb3?>--------------- |
+reed  | F2!?<>--------------- | = | Db2!?>--------------- |
+rh    | E4?? Ab4?? C5?? E4?? Ab4?? C5?? E4?? Ab4?? C5?? E4?? Ab4?? C5?? E4?? Ab4?? C5?? E4?? | Ab4?? C5?? F4?? Ab4?? C5?? F4?? Ab4?? C5?? F4?? Ab4?? C5?? F4?? Ab4?? C5?? F4?? Ab4?? | C5?? Eb4?? Ab4?? C5?? Eb4?? Ab4?? C5?? Eb4?? Ab4?? C5?? Eb4?? Ab4?? C5?? Eb4?? Ab4?? C5?? |
+wood  | . C5? . Ab4? . E4? . C5? . Ab4? . E4? . C5? . Ab4? | . C5? . Ab4? . F4? . C5? . Ab4? . F4? . C5? . Ab4? | . C5? . Ab4? . Eb4? . C5? . Ab4? . Eb4? . C5? . Ab4? |
+bass  | F1!?--------------- | = | Db2!?--------------- |
+
+# The note speed holds and the turns grow: three, four, five, six. Six is the waltz.
+pattern Depart tempo=132 beats=3 steps=2
+rh    | C5!? E5? Ab5? C5!? E5? G5? | Bb5? C5!? E5? G5? Bb5? G5? | C5!? E5? G5? Bb5? Db6? Bb5? |
+bass  | C2?-- C2?-- | - C2!?---- | C2!?----- |
+low   | C2?<----- | = | _ |
+reed  | G2?<----- | = | _ |
+cello | G3?<----- | - ~Bb3!?>---- | _ |
+wood  | C4?-- C4?-- | - C4?---- | _ |
+
+pattern Tilt tempo=112 beats=3 steps=2
+rh    | G5? E5? Db5? Bb4? G4?? E4?? |
+bass  | C2?----- |
+
+play Lamps
+loop Road1 Road2 Road3 Road4 Road5 Hill1 Hill2 Hill3 Hill4 Hill5 Gallop1 Gallop2 Brake1 Brake2 Brake3 Brake4 Brake5 Platform1 Platform2 Platform3 Depart Tilt
