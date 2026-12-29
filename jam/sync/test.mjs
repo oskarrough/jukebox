@@ -17,7 +17,8 @@ const server = process.env.BASE
 		})
 await new Promise((r) => setTimeout(r, 400))
 
-const browser = await chromium.launch()
+// muted: the demo page beeps on the beat, and no test may reach a speaker
+const browser = await chromium.launch({ args: ['--mute-audio'] })
 const open = async (name, seat, skew = 0) => {
 	const page = await (await browser.newContext()).newPage()
 	if (skew)

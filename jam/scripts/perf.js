@@ -1,13 +1,13 @@
 // pnpm perf [-- --zoom] [--desktop] [--quick]: main-thread JS per frame on a phone viewport, split by loop (view = dial, heart = splats).
 // Headless draws WebGL in software, so frame rate here says little; the JS cost per frame is what taps wait behind.
-import { serve, playwright } from './lib/browser.js'
+import { serve, playwright, launch } from './lib/browser.js'
 
 const zoom = process.argv.includes('--zoom'),
 	desktop = process.argv.includes('--desktop'),
 	[warm, sample] = process.argv.includes('--quick') ? [1500, 2000] : [6000, 4000]
 const srv = await serve()
 const pw = playwright()
-const browser = await pw.chromium.launch()
+const browser = await launch(pw)
 try {
 	const ctx = await browser.newContext(
 		desktop ? { viewport: { width: 1280, height: 860 } } : { ...pw.devices['iPhone 13'] },

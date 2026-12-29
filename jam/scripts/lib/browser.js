@@ -1,4 +1,4 @@
-// Shared by the dev, shots, perf and two-tabs scripts: a static server over jam/ and a headless Chromium.
+// Shared by the dev, shots, perf and two-tabs scripts: a static server over jam/ and a muted headless Chromium.
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -58,6 +58,10 @@ export function playwright() {
 	console.error('needs Playwright: npm i -g playwright && npx playwright install chromium')
 	process.exit(2)
 }
+
+// A headless Chromium of the script's own, silent from its first page: the smoke tests turn sound on to
+// run the engine, and none of it may reach a speaker.
+export const launch = (pw = playwright()) => pw.chromium.launch({ args: ['--mute-audio'] })
 
 // A page that records every uncaught error and console.error. Relay 404s are expected with ?ws=off.
 // ready: wait for window.jam (the jam page); pass false for pages without it, like the lab.

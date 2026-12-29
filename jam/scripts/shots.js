@@ -3,7 +3,7 @@
 // --at jumps the page clock forward, so a timed effect (a blink every 8-14 s) is on screen without waiting.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { ROOT, serve, playwright, open, play } from './lib/browser.js'
+import { ROOT, serve, launch, open, play } from './lib/browser.js'
 
 const args = process.argv.slice(2),
 	phone = args.includes('--phone'),
@@ -14,7 +14,7 @@ const dir = join(ROOT, 'shots'),
 	tag = phone ? '-phone' : ''
 mkdirSync(dir, { recursive: true })
 const srv = await serve()
-const browser = await playwright().chromium.launch()
+const browser = await launch()
 try {
 	const page = await open(browser, `${srv.url}/${jam ? 'j/' + jam : ''}?ws=off`, { phone, at })
 	await page.click('#sound')

@@ -1,9 +1,9 @@
 // pnpm two-tabs: two players in one browser (the local transport, no relay). Each takes a seat, one draws,
 // the other must receive it on the next bar. Exits non-zero if they don't see each other or the edit.
-import { serve, playwright, play } from './lib/browser.js'
+import { serve, launch, play } from './lib/browser.js'
 
 const srv = await serve()
-const browser = await playwright().chromium.launch()
+const browser = await launch()
 let ok = true
 try {
 	const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } })
