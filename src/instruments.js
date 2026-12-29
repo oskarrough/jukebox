@@ -133,3 +133,6 @@ export const GROUPS = [
 
 // [{ name, group, drum, sound }…], in the groups' order.
 export const INSTRUMENTS = GROUPS.flatMap(([group, list]) => list.map(([name, sound]) => ({ name, group, drum: group === 'Drums', sound })))
+
+// Sounds kept for existing scores, but disabled in UI pickers for now.
+export const DISABLED_SOUNDS = new Set(['brush'])

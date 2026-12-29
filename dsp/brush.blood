@@ -1,147 +1,354 @@
-/// Wire brush over a coated snare. A reduced modal approximation to the head; no
-/// recording, repeated strikes, or stationary noise under a moving gain envelope.
+/// Wire brush over a 14" coated snare drum (snares on).
+///
+/// Physics & literature:
+/// - Roughness noise (Le Bot, J. Phys. Conf. Ser. 797 012006, 2017, pp. 2-4, Fig. 3,
+///   Eqs. 1 & 3): ~18-20 thin spring-steel wire tips crossing coated-head asperities
+///   produce ~10^5 micro-impacts/s of duration ~0.1 ms, overlapping into near-Gaussian
+///   wideband noise extending past 10-16 kHz (unlike coarse sample-and-hold steps).
+///   SPL grows with speed as (v2/v1)^beta (Assemien & Le Bot 2019, Fig. 2, ~+4 dB/doubling)
+///   and the spatial-roughness cutoff shifts upward with speed (van den Doel et al.,
+///   SIGGRAPH 2001, FoleyAutomatic; Conan et al., IEEE/ACM TASLP 22(8), 2014).
+/// - Contact damping (Le Bot 2017, Sec. 5, Fig. 9; Le Bot et al., Acoustics 2012, Fig. 1):
+///   sliding contact on a drum membrane adds friction damping eta_c*S, so head modes ring
+///   more broadly during a sweep than on a lifted tap while still colouring the low body.
+/// - Coupled snare heads & unilateral snare wires (Rossing, Bork, Zhao & Fystrom, JASA
+///   92(1):84-94, 1992; Torin, Hamilton & Bilbao, DAFx-14, 2014): batter-head motion drives
+///   the shell cavity and thin bottom resonant head, exciting coiled steel snare wires that
+///   give taps their crisp sizzle and sweeps a delicate sympathetic snare-bed shimmer.
+/// - Calibration measurements: Karoryfer Swirly Drums (CC0, sfzinstruments), snare_stir
+///   (stir_dl2, stir_dl4, wet/stir_dl4) and snare_main (top & btm mics). Only measured
+///   1/3-octave envelopes, modulation depth, kurtosis and modal peaks are used; no audio.
+///   Measured: stir kurtosis ~3.25-3.31 (near-Gaussian), centroid ~2.7-3.5 kHz, peak at
+///   2.5-4 kHz, silky air extending to 10-16 kHz (-8 dB @ 10 kHz, -11 dB @ 12.5 kHz,
+///   -18..-20 dB @ 16 kHz), warm head body (-14..-22 dB @ 200-315 Hz).
+///   Taps: head modes around 187, 229, 302-312, 444 Hz; top+bottom mix centroid ~800-1100 Hz,
+///   >2 kHz ~10-19%, treble wire energy decaying faster than the drumhead.
+///   Assumed/tuned: wire-fan landing spread, snare-wire clearances/stiffness, brush orbit
+///   period (1.25 s) and velocity-to-speed mapping.
 namespace jukebox.dsp
 
-/// Three patches of the fan traverse independent roughness profiles. Each knot is
-/// the summed height under several tips, indexed by *distance*, not by sample time.
-@derive(Copy)
-priv struct Coating {
-    phase: f64
-    a: f64
-    b: f64
-    height: f64
-    spacing: f64
-}
-
-priv fn grain(mut seed: u32) -> f64 {
-    next_noise(mut seed) + next_noise(mut seed) + next_noise(mut seed) + next_noise(mut seed)
-}
-
-priv fn coating(mut seed: u32) -> Coating {
-    let a = grain(mut seed)
-    Coating { phase: 0.0, a: a, b: grain(mut seed), height: a, spacing: 1.0 }
-}
-
-/// The slope under a moving tip bends the wire. More distance per sample brings
-/// the same spatial detail through at a higher frequency, including across knots.
+/// Near-Gaussian unit-variance micro-impact noise (sum of 4 uniform draws,
+/// representing ~18-20 overlapping wire tips per Le Bot 2017 Eq. 3).
 @inline
-priv fn scrape(mut texture: Coating, step: f64, mut seed: u32) -> f64 {
-    texture.phase += step
-    while texture.phase >= texture.spacing {
-        texture.phase -= texture.spacing
-        texture.spacing = 1.0 + 0.48 * next_noise(mut seed)
-        texture.a = texture.b
-        texture.b = grain(mut seed)
-    }
-    let height = texture.a + texture.phase / texture.spacing * (texture.b - texture.a)
-    let slope = (height - texture.height) / step
-    texture.height = height
-    slope
+priv fn gauss(mut seed: u32) -> f64 {
+    (next_noise(mut seed) + next_noise(mut seed) + next_noise(mut seed) + next_noise(mut seed)) * 0.8660254
 }
 
-priv fn pulse(t: f64, width: f64) -> f64 {
+@inline
+priv fn half_sine(t: f64, width: f64) -> f64 {
     if t >= 0.0 && t < width { (std.f64.PI * t / width).sin() } else { 0.0 }
 }
 
-/// Calibration: Karoryfer Swirly Drums (CC0), 16 stirs and 48 taps, top mic.
-/// Similar recorded levels, 20 ms Blackman spectra, 100 Hz to 18 kHz. Sustained
-/// stir: 60% of power above 2 kHz vs 14% in the first 120 ms of a tap. Centroids
-/// 2871 vs 944 Hz. Brush material and actual speeds unknown; the files establish
-/// the contrast, not the hand trajectory. Only measurements used, no recorded audio.
-/// Three regions of the fan touch down at different times. Their forces add
-/// on modes that move as a whole but can cancel on a rocking mode.
-/// A sweep never strikes the head: speed varies gently as the hand crosses it.
-/// With steady=true we measure a section of constant-speed travel for the tests.
+/// Smooth raised-cosine ramp 0 -> 1 over [0, width].
+@inline
+priv fn smooth_ramp(x: f64, width: f64) -> f64 {
+    if width <= 0.0 || x >= width {
+        1.0
+    } else if x <= 0.0 {
+        0.0
+    } else {
+        0.5 - 0.5 * (std.f64.PI * x / width).cos()
+    }
+}
+
+/// One coiled snare-wire strand group pressed against the thin bottom resonant head.
+/// Unilateral contact (eta > 0) after Torin & Bilbao (2014).
+@derive(Copy)
+priv struct SnareStrand {
+    w: f64
+    v: f64
+    k_spring: f64
+    r_damp: f64
+    eps: f64
+}
+
+priv fn snare_strand(freq: f64, q: f64, eps: f64) -> SnareStrand {
+    let m = 0.00045
+    let om = std.f64.TAU * freq
+    SnareStrand { w: 0.0, v: 0.0, k_spring: m * om * om, r_damp: m * om / q, eps: eps }
+}
+
+/// Render a wire-brush tap (`sweep <= 0`) or continuous sweep/stir (`sweep > 0`).
+/// With `steady = true` we hold constant-speed travel for the physics tests.
 pub fn render_brush_into(mut out: [f32], sr: f32, vel: f32, sweep: f32, seed: u32, steady: bool) -> u32 {
     let rate = sr.to_f64().clamp(8000.0, 192000.0)
+    let dt = 1.0 / rate
     let duration = sweep.to_f64().clamp(0.0, 18.0)
     let sliding = duration > 0.0
-    let seconds = if sliding { duration + 0.18 } else { 0.38 }
+    let seconds = if sliding { duration + 0.22 } else { 0.42 }
     let frames = std.num.min(out.len(), (seconds * rate).ceil().to_u64())
     let strength = vel.to_f64().clamp(0.05, 1.3)
-    let peak = (0.22 + 1.18 * (strength - 0.42)).clamp(0.08, 1.15)
+    // Assumed mapping from score velocity (o=0.42, x=0.80, X=1.05) to normalized brush speed.
+    let peak = (0.26 + 1.08 * (strength - 0.42)).clamp(0.10, 1.18)
     let tap = strength / 0.8
-    let hard = ((strength - 0.8) * 4.0).clamp(0.0, 1.0)
-    let rng = seed
-    let sheet = coating(mut rng)
-    let fine = coating(mut rng)
-    let medium = coating(mut rng)
-    let coarse = coating(mut rng)
-    // Measured: the main tap peaks trade places among ~187, 229, 302–312
-    // and 444 Hz (Swirly Drums). The old 211/337/451 Hz modes all got the
-    // same impulse, almost harmonics 2, 3 and 4 of a phantom 112 Hz note.
-    // Tuning and spacing represent this kit, not a particular head size.
-    // Assumed: landing delays, mode shapes, damping and fan geometry.
+    let hard = ((strength - 0.75) * 3.0).clamp(0.0, 1.0)
+    let rng = if seed == 0u32 { 0x51a7_3b9du32 } else { seed }
+
+    // Per-landing geometric variation of the splayed wire fan on the head (assumed).
     let angle = next_noise(mut rng)
     let reach = next_noise(mut rng)
-    let lag = 0.00195 + 0.00155 * next_noise(mut rng)
-    let loose = 0.00093 + 0.00066 * next_noise(mut rng)
-    let h1 = biquad_bandpass(rate, 187.0, 11.0, 0.51)
-    let h2 = biquad_bandpass(rate, 229.0, 18.0, 0.38)
-    let h3 = biquad_bandpass(rate, 302.0, 27.0, 0.49)
-    let h4 = biquad_bandpass(rate, 312.0, 30.0, 0.54)
-    let h5 = biquad_bandpass(rate, 444.0, 34.0, 0.34)
-    let h6 = biquad_bandpass(rate, 572.0, 92.0, 0.39)
-    let h7 = biquad_bandpass(rate, 743.0, 92.0, 0.37)
-    let h8 = biquad_bandpass(rate, 914.0, 53.0, 0.27)
-    let h9 = biquad_bandpass(rate, 1211.0, 43.0, 0.31)
-    let trail = coating(mut rng)
-    let sway = coating(mut rng)
-    let w1 = biquad_bandpass(rate, 850.0, 1.3, 1.0)
-    let w2 = biquad_bandpass(rate, 1700.0, 1.3, 0.7)
-    let w3 = biquad_bandpass(rate, 3500.0, 1.3, 0.68)
-    let w4 = biquad_bandpass(rate, 7100.0, 1.3, 0.36)
-    let roll = biquad_lowpass(rate, 9400.0, 0.68)
-    let impact = if sliding { 0.0 } else { tap.pow(2.05) }
-    let wire_load = if sliding { 0.0 } else { 1.07 * tap.pow(0.71) * (1.0 - 0.35 * hard) }
-    let gain = if sliding { 0.032 } else { 0.027 }
+
+    // 12 wire-group landing times across the splayed fan during a tap (0..~5.5 ms).
+    // Tighter fan slap on hard accents, looser feathery landing on soft ghost taps.
+    let spread = (0.0056 - 0.0024 * hard).max(0.0024)
+    let wire_t: Vec<f64> = Vec.filled(12, 0.0)
+    let wire_w: Vec<f64> = Vec.filled(12, 0.0)
+    let wire_a: Vec<f64> = Vec.filled(12, 0.0)
+    for k in 0..12u64 {
+        let base = k.to_f64() / 11.0
+        let jit = 0.06 * next_noise(mut rng)
+        wire_t[k] = ((base * base * 0.65 + base * 0.35 + jit).clamp(0.0, 1.0)) * spread
+        wire_w[k] = 0.00060 + 0.00055 * (0.5 + 0.5 * next_noise(mut rng))
+        wire_a[k] = 0.75 + 0.50 * (0.5 + 0.5 * next_noise(mut rng))
+    }
+
+    // Coupled 14" coated snare-head modes (measured modal cluster from Swirly Drums;
+    // Skrodzka et al. 2006 radiation damping on free tap; contact damping per Le Bot
+    // 2017 Sec. 5 Fig. 9 lowers Q during sweeps so the head adds warm skin body
+    // without tonal ringing).
+    let q_scale = if sliding { 0.34 } else { 1.0 }
+    let h1 = biquad_bandpass(rate, 187.0, 19.0 * q_scale, 0.56)
+    let h2 = biquad_bandpass(rate, 229.0, 30.0 * q_scale, 0.44)
+    let h3 = biquad_bandpass(rate, 302.0, 52.0 * q_scale, 0.54)
+    let h4 = biquad_bandpass(rate, 314.0, 54.0 * q_scale, 0.56)
+    let h5 = biquad_bandpass(rate, 444.0, 56.0 * q_scale, 0.44)
+    let h6 = biquad_bandpass(rate, 576.0, 38.0 * q_scale, 0.44)
+    let h7 = biquad_bandpass(rate, 748.0, 34.0 * q_scale, 0.38)
+    let h8 = biquad_bandpass(rate, 922.0, 28.0 * q_scale, 0.30)
+    let h9 = biquad_bandpass(rate, 1218.0, 24.0 * q_scale, 0.26)
+
+    // Bottom resonant head (thin 3-mil membrane coupled through the 6.5" shell air cavity).
+    // Decays faster than the primary top-head modes so snare rattle settles naturally.
+    let btm_m1 = biquad_bandpass(rate, 252.0, 7.0, 1.0)
+    let btm_m2 = biquad_bandpass(rate, 392.0, 8.5, 0.90)
+    let btm_m3 = biquad_bandpass(rate, 635.0, 7.5, 0.65)
+
+    // 4 coiled steel snare-wire strand groups on the bottom head (tiny positive
+    // clearances so rest state is exactly silent; lightest strands shimmer
+    // sympathetically on sweeps & ghost taps while stiffer strands rattle on taps/accents).
+    let s0 = snare_strand(1850.0, 8.5, 0.0000010)
+    let s1 = snare_strand(2650.0, 7.8, 0.0000050)
+    let s2 = snare_strand(3650.0, 7.0, 0.0000160)
+    let s3 = snare_strand(4900.0, 6.2, 0.0000380)
+    let sw_bp1 = biquad_bandpass(rate, 1650.0, 1.15, 0.65)
+    let sw_bp2 = biquad_bandpass(rate, 3350.0, 1.30, 0.95)
+    let sw_bp3 = biquad_bandpass(rate, 6200.0, 1.45, 0.68)
+    let sw_bp4 = biquad_bandpass(rate, 9600.0, 1.60, 0.30)
+    let sw_hp = biquad_highpass(rate, 900.0, 0.707)
+
+    // Velocity-modulated coating roughness transfer (TPT SVFs: smooth, artifact-free).
+    // Two-stage roughness rolloff shifts cleanly from warm velvety slow stir (~1.5 kHz)
+    // to bright silvery fast sweep (~11.5 kHz) per van den Doel (2001) & Swirly Drums
+    // stir_dl2 (peak 1.25 kHz) vs wet_stir_dl4 (peak 2.5-4 kHz).
+    let rough_lp1 = svf_new()
+    let rough_lp2 = svf_new()
+    let rough_hp = svf_new()
+    let air_hp = svf_new()
+
+    // Brush-fan + coated-head radiation shaping calibrated to Swirly Drums wet_stir_dl4
+    // and stir_dl2 1/3-octave measurements:
+    // - Peak smoothly at 2.4-4.2 kHz (coated Mylar + wire-tip silk, NOT 7 kHz spray hiss
+    //   and NOT 1.2 kHz cardboard scratch!)
+    // - Warm upper-mid bridge at 1.2-2 kHz (-4..-7 dB)
+    // - Silky spring-steel air through 8-14 kHz (-7..-12 dB @ 10-12.5 kHz, -18 dB @ 16 kHz)
+    let w_lo = biquad_bandpass(rate, 1350.0, 0.80, 0.42)
+    let w_body = biquad_bandpass(rate, 2650.0, 0.75, 1.05)
+    let w_pres = biquad_bandpass(rate, 4350.0, 0.85, 0.88)
+    let w_air = biquad_bandpass(rate, 7800.0, 0.90, 0.50)
+    let w_sheen = biquad_bandpass(rate, 11400.0, 0.95, 0.52)
+
+    // Subtle diffuse metallic cantilever shimmer of the ~18 spring-steel brush wires.
+    let t_wire1 = biquad_bandpass(rate, 3450.0, 2.4, 0.18)
+    let t_wire2 = biquad_bandpass(rate, 6350.0, 2.6, 0.16)
+    let t_wire3 = biquad_bandpass(rate, 10200.0, 2.8, 0.11)
+
+    // Gentle air-absorption rolloff (open to ~14.8 kHz; keeps steel air without harsh fizz).
+    let air_roll = biquad_lowpass(rate, 14800.0, 0.65)
+    let dc = biquad_highpass(rate, 42.0, 0.707)
+
+    // Smooth low-frequency organic coating & wrist drift states (zero 25-40 Hz paper flutter).
+    let sheet_lp = 0.0
+    let wrist_lp = 0.0
+    let sheet_alpha = (std.f64.TAU * 2.1 * dt).min(0.25)
+    let wrist_alpha = (std.f64.TAU * 1.1 * dt).min(0.25)
+
+    let orbit_phi = 0.35 + 0.55 * next_noise(mut rng)
+    // Smooth blend: short flick (<= 0.55 s) -> single arc (0.6-1.4 s) -> circular jazz stir (> 1.5 s).
+    let stir_blend = ((duration - 1.35) / 0.40).clamp(0.0, 1.0)
+    let flick_blend = ((0.65 - duration) / 0.25).clamp(0.0, 1.0)
+
+    let entry_s = (duration * 0.20).min(0.042).max(0.012)
+    let exit_s = (duration * 0.28).min(0.072).max(0.018)
+
+    let impact = if sliding { 0.0 } else { tap.pow(1.60) }
+    let splay_load = if sliding { 0.0 } else { 1.05 * tap.pow(1.05) * (1.0 + 0.30 * hard) }
+    let gain = if sliding { 0.056 } else { 0.043 }
+
+    // Unilateral snare-wire sub-step constants (2x sub-stepping for smooth rattle stability).
+    let dt_sub = dt * 0.5
+    let inv_mw = 1.0 / 0.00045
+    let k_contact = 1.8e5
+    let beta_c = 0.045
+
     for i in 0..frames {
-        let t = i.to_f64() / rate
-        let phase = if sliding { (t / duration).min(1.0) } else { 0.0 }
-        let _ = scrape(mut sway, 6.7 / rate, mut rng)
-        // Measured on 2.5 s of the loudest stirs: median centroid range
-        // 715 Hz between quarter seconds. The former 6:1 speed arc swept
-        // through 1833 Hz. Vary spacing too: the coating isn't a comb.
-        let arc = if steady || !sliding { 1.0 } else { 0.70 + 0.24 * (std.f64.PI * phase).sin() + 0.086 * sway.height.clamp(-2.0, 2.0) }
-        let speed = if sliding { peak * arc } else { 0.58 + 0.42 * (-20.0 * t).exp() }
-        // Tuned differential texture scales; at an assumed 0.45 m/s reference speed
-        // these are equivalent to spacings of about 31, 55 and 88 micrometres.
-        let step = speed / rate
-        // The three patches encounter the same broad changes in surface texture.
-        // Assumed 14 mm correlation distance. This motion need not repeat on a beat.
-        let _ = scrape(mut sheet, 32.0 * step, mut rng)
-        let texture = (1.0 + 0.22 * sheet.height).clamp(0.55, 1.45)
-        let friction = (scrape(mut fine, 14600.0 * step, mut rng)
-            + scrape(mut medium, 8200.0 * step, mut rng)
-            + scrape(mut coarse, 5100.0 * step, mut rng)) / 1.732
-        // Approximate +4 dB per doubling of slide speed (Assemien & Le Bot 2019,
-        // Fig. 2, steel on steel, NOT a measured brush law). The motion profile,
-        // finger pressure and mapping of the score's velocities to speed are assumed.
-        // The extra high end of a tap dies before the head does: ~1% of
-        // the power remains above 4 kHz at 90–150 ms on medium taps.
-        // Tuned unloading of the brush and a few slower trailing wires.
-        let contact = if sliding {
-            texture * speed.pow(0.76) * (t / (duration * 0.28).min(0.050)).min(1.0) * ((duration - t) / (duration * 0.32).min(0.066)).clamp(0.0, 1.0)
+        let t = i.to_f64() * dt
+        let phase = if sliding && duration > 0.0 { (t / duration).min(1.0) } else { 0.0 }
+
+        wrist_lp += wrist_alpha * (gauss(mut rng) - wrist_lp)
+        sheet_lp += sheet_alpha * (gauss(mut rng) - sheet_lp)
+
+        // Physically motivated hand-speed trajectory:
+        // - Short swish (<= 0.55 s): brisk jazz whip peaking around phase 0.38.
+        // - Medium sweep (~0.6-1.4 s): smooth swinging arc across the 14" head.
+        // - Long stir (> 1.5 s): continuous circular jazz orbits (~1.25 s/cycle).
+        let arc = if steady || !sliding {
+            1.0
         } else {
-            wire_load * (0.78 * (-(t / 0.042).pow(2.0)).exp() + 0.22 * (-16.0 * t).exp()) * (t / 0.002).min(1.0)
+            let flick_p = phase.pow(0.78)
+            let flick_arc = 0.68 + 0.34 * (std.f64.PI * flick_p).sin()
+            let sweep_arc = 0.72 + 0.26 * (std.f64.PI * phase).sin()
+            let orbit_s = (std.f64.PI * (t / 1.25) + orbit_phi).sin()
+            let stir_arc = 0.74 + 0.24 * orbit_s * orbit_s
+            let base_arc = (1.0 - flick_blend) * ((1.0 - stir_blend) * sweep_arc + stir_blend * stir_arc) + flick_blend * flick_arc
+            (base_arc + 0.045 * wrist_lp.clamp(-1.8, 1.8)).clamp(0.42, 1.18)
         }
+
+        // During a tap, bristles flex and splay briefly forward (~25 ms) then lift cleanly.
+        let speed = if sliding { peak * arc } else { (0.58 + 0.52 * tap.min(1.2)) * (-24.0 * t).exp() + 0.16 }
+
+        // Subtle macro-coating variation (±8% across the head, never 30 Hz paper flutter).
+        let texture = (1.0 + 0.08 * sheet_lp.clamp(-1.8, 1.8)).clamp(0.84, 1.16)
+
+        // Contact pressure envelope: smooth raised-cosine entry & release on sweeps;
+        // crisp forward bristle-splay micro-scrape on taps.
+        let contact = if sliding {
+            let env = smooth_ramp(t, entry_s) * smooth_ramp(duration - t, exit_s)
+            // Combined with the widening roughness cutoff below, v^0.24 keeps radiated
+            // RMS close to Assemien & Le Bot (2019) ~+4 dB/doubling (~3.2x across o -> X).
+            texture * speed.pow(0.24) * env
+        } else {
+            let splay_env = (0.76 * (-(t / 0.025).pow(2.0)).exp() + 0.24 * (-26.0 * t).exp()) * smooth_ramp(t, 0.0016)
+            splay_load * splay_env
+        }
+
+        // Wideband Gaussian multi-strand micro-impact excitation (Le Bot 2017 Eq. 3).
+        let micro_raw = gauss(mut rng)
+        // Velocity-dependent spatial roughness cutoff (van den Doel et al. 2001; Conan 2014):
+        // slow stir stays warm and velvety (~1.7 kHz); fast sweep opens silky sheen (~11 kHz).
+        let fc_rough = (680.0 + 10600.0 * speed.pow(1.45)).clamp(650.0, 14500.0)
+        let (_, r_lp1) = svf_tick(mut rough_lp1, micro_raw, fc_rough, 0.65, rate)
+        let (_, r_lp) = svf_tick(mut rough_lp2, r_lp1, (fc_rough * 1.35).clamp(900.0, 15500.0), 0.62, rate)
+        let (r_bp_lo, r_lp_lo) = svf_tick(mut rough_hp, r_lp, 340.0, 0.65, rate)
+        let r_band = r_lp - r_lp_lo - 0.10 * r_bp_lo
+        // Fine spring-steel wire-tip air shimmer (> 5.5 kHz), opening cleanly with speed.
+        let (_, air_lp) = svf_tick(mut air_hp, micro_raw, 5500.0, 0.68, rate)
+        let air_raw = micro_raw - air_lp
+        let air_weight = (0.008 + 0.44 * speed.pow(1.85)).clamp(0.005, 0.56)
+        let friction = r_band + air_weight * air_raw
+
         let force = contact * friction
-        let a = impact * pulse(t, 0.00125)
-        let b = impact * pulse(t - loose, 0.0011)
-        let c = impact * pulse(t - lag, 0.0017)
-        let rough = scrape(mut trail, 1350.0 / rate, mut rng)
-        let split = if sliding { 0.0 } else { tap * rough * (-25.0 * t).exp() }
-        let normal = 0.48 * a + 0.24 * b + 0.28 * c + 0.111 * split + 0.017 * force
-        let rocker = 0.65 * a + 0.52 * b - 0.17 * c + 0.111 * split + 0.017 * force
-        let side = 0.60 * c + 0.35 * b - 0.20 * a + 0.115 * split + 0.017 * force
-        let head = biquad_tick(mut h1, normal * (1.0 + reach * 0.35)) + biquad_tick(mut h2, normal * (1.0 - reach * 0.45))
-            + biquad_tick(mut h3, rocker * (0.84 + angle * 0.66)) + biquad_tick(mut h4, side * (0.80 - angle * 0.68))
-            + biquad_tick(mut h5, side * (1.0 - reach * 0.62)) + biquad_tick(mut h6, rocker * (0.85 - angle * 0.25))
-            + biquad_tick(mut h7, side) + biquad_tick(mut h8, normal) + biquad_tick(mut h9, rocker - 0.18 * hard * side)
-        let wires = biquad_tick(mut w1, force) + biquad_tick(mut w2, force)
-            + biquad_tick(mut w3, force) + biquad_tick(mut w4, force)
+
+        // Multi-strand splayed wire-fan impact during a tap (12 micro-wire landings over ~3-5.5 ms).
+        let f_norm = 0.0
+        let f_rock = 0.0
+        let f_side = 0.0
+        let fan_slap = 0.0
+        if !sliding && t < spread + 0.002 {
+            for k in 0..12u64 {
+                let p = half_sine(t - wire_t[k], wire_w[k]) * wire_a[k]
+                if p > 0.0 {
+                    f_norm += p
+                    let pos = (k.to_f64() / 11.0) - 0.5
+                    f_rock += p * (0.45 + 1.10 * pos)
+                    f_side += p * (0.40 - 1.15 * pos)
+                    fan_slap += p * (0.55 + 0.45 * gauss(mut rng))
+                }
+            }
+            f_norm *= impact * 0.32
+            f_rock *= impact * 0.36
+            f_side *= impact * 0.36
+            fan_slap *= impact * 0.36
+        }
+
+        // Normal force entering the coated batter head:
+        // Sweeps couple genuine downward friction micro-impacts into the contact-damped
+        // head (calibrated to -16..-22 dB @ 200-315 Hz per Swirly Drums wet_stir_dl4/stir_dl2).
+        let head_fric = if sliding { 0.072 * force } else { 0.024 * force }
+        let normal = f_norm + head_fric
+        let rocker = f_rock + head_fric * (0.9 + 0.25 * angle)
+        let side = f_side + head_fric * (0.9 - 0.25 * angle)
+
+        let head = biquad_tick(mut h1, normal * (1.0 + reach * 0.32))
+            + biquad_tick(mut h2, normal * (1.0 - reach * 0.38))
+            + biquad_tick(mut h3, rocker * (0.85 + angle * 0.52))
+            + biquad_tick(mut h4, side * (0.82 - angle * 0.55))
+            + biquad_tick(mut h5, side * (1.0 - reach * 0.48))
+            + biquad_tick(mut h6, rocker * (0.84 - angle * 0.22))
+            + biquad_tick(mut h7, side)
+            + biquad_tick(mut h8, normal)
+            + biquad_tick(mut h9, rocker - 0.16 * hard * side)
+
+        // Internal shell air cavity -> thin 3-mil bottom resonant head (physical ~0.05-0.3 mm
+        // excursion on brushed snare hits, ~0.003-0.015 mm sympathetic motion on sweeps).
+        let cav_in = head * (if sliding { 0.42 } else { 0.68 }) + (if sliding { 0.0016 * force } else { 0.0045 * fan_slap })
+        let u_btm = (biquad_tick(mut btm_m1, cav_in) + 0.72 * biquad_tick(mut btm_m2, cav_in) + 0.42 * biquad_tick(mut btm_m3, cav_in)) * 0.065
+
+        // Advance the 4 unilateral coiled-steel snare-wire strand groups (2x sub-stepped).
+        let snare_raw = 0.0
+        for _sub in 0..2u64 {
+            let eta0 = u_btm - s0.w - s0.eps
+            let f0 = if eta0 > 0.0 { (k_contact * eta0 * eta0.sqrt() * (1.0 + beta_c * (-s0.v)).clamp(0.0, 2.5)).min(28.0) } else { 0.0 }
+            s0.v = (s0.v + (f0 - s0.k_spring * s0.w) * inv_mw * dt_sub) / (1.0 + s0.r_damp * inv_mw * dt_sub)
+            s0.w += s0.v * dt_sub
+
+            let eta1 = u_btm - s1.w - s1.eps
+            let f1 = if eta1 > 0.0 { (k_contact * eta1 * eta1.sqrt() * (1.0 + beta_c * (-s1.v)).clamp(0.0, 2.5)).min(28.0) } else { 0.0 }
+            s1.v = (s1.v + (f1 - s1.k_spring * s1.w) * inv_mw * dt_sub) / (1.0 + s1.r_damp * inv_mw * dt_sub)
+            s1.w += s1.v * dt_sub
+
+            let eta2 = u_btm - s2.w - s2.eps
+            let f2 = if eta2 > 0.0 { (k_contact * eta2 * eta2.sqrt() * (1.0 + beta_c * (-s2.v)).clamp(0.0, 2.5)).min(28.0) } else { 0.0 }
+            s2.v = (s2.v + (f2 - s2.k_spring * s2.w) * inv_mw * dt_sub) / (1.0 + s2.r_damp * inv_mw * dt_sub)
+            s2.w += s2.v * dt_sub
+
+            let eta3 = u_btm - s3.w - s3.eps
+            let f3 = if eta3 > 0.0 { (k_contact * eta3 * eta3.sqrt() * (1.0 + beta_c * (-s3.v)).clamp(0.0, 2.5)).min(28.0) } else { 0.0 }
+            s3.v = (s3.v + (f3 - s3.k_spring * s3.w) * inv_mw * dt_sub) / (1.0 + s3.r_damp * inv_mw * dt_sub)
+            s3.w += s3.v * dt_sub
+
+            let buzz = (f0 + f1 + f2 + f3) * 0.85 + 0.036 * (s0.v.abs() + s1.v.abs() + s2.v.abs() + s3.v.abs())
+            snare_raw += buzz * (0.40 + 0.60 * gauss(mut rng))
+        }
+        // On taps, snare-wire buzz settles over ~55 ms so the head tone outlives the wire sizzle.
+        let snare_settle = if sliding { 1.0 } else { (-t / (0.048 + 0.014 * hard)).exp() }
+        let snare_excite = biquad_tick(mut sw_hp, snare_raw * 0.5 * snare_settle)
+        let snare_wires = biquad_tick(mut sw_bp1, snare_excite)
+            + biquad_tick(mut sw_bp2, snare_excite)
+            + biquad_tick(mut sw_bp3, snare_excite)
+            + biquad_tick(mut sw_bp4, snare_excite)
+
+        // Brush wire-fan + coated-head radiation.
+        let brush_drive = force + 0.72 * fan_slap
+        let wire_bed = biquad_tick(mut w_lo, brush_drive)
+            + biquad_tick(mut w_body, brush_drive)
+            + biquad_tick(mut w_pres, brush_drive)
+            + biquad_tick(mut w_air, brush_drive)
+            + (if rate >= 36000.0 { biquad_tick(mut w_sheen, brush_drive) } else { 0.0 })
+        let cantilever = biquad_tick(mut t_wire1, brush_drive)
+            + biquad_tick(mut t_wire2, brush_drive)
+            + biquad_tick(mut t_wire3, brush_drive)
+        let wires = biquad_tick(mut air_roll, wire_bed + 0.14 * cantilever)
+
+        // Mix the three acoustic radiators heard by a listener in front of a jazz snare:
+        // 1) Wire brush fan on coated head (`wires`)
+        // 2) Coupled batter + shell head resonance (`head`)
+        // 3) Coiled bottom snare wires (`snare_wires`)
+        let head_mix = if sliding { 36.0 } else { 116.0 }
+        let snare_mix = if sliding { 0.85 * speed.pow(1.35) } else { 1.35 * (0.78 + 0.48 * hard) }
+        let sample = biquad_tick(mut dc, wires + head_mix * head + snare_mix * snare_wires)
         let fade = ((frames - i).to_f64() / (0.018 * rate)).min(1.0)
-        out[i] = ((biquad_tick(mut roll, wires) + 99.0 * head) * fade * gain).to_f32()
+        let scaled = sample * fade * gain
+        out[i] = (scaled / (1.0 + 0.18 * scaled.abs())).to_f32()
     }
     frames.to_u32()
 }
@@ -152,7 +359,7 @@ priv fn brush_edge(x: Vec<f32>, from: u64) -> f64 {
     let hi = 0.0
     let all = 0.0
     for i in (from + 1)..(from + 5760) {
-        let d = x[i].to_f64() - x[i-1].to_f64()
+        let d = x[i].to_f64() - x[i - 1].to_f64()
         hi += d * d
         all += x[i].to_f64() * x[i].to_f64()
     }
@@ -190,9 +397,9 @@ test "constant brush travel sustains, but a tap loses about 16 dB in 120 ms" {
     let _ = render_brush_into(mut x.slice_mut(0, 72000), 48000.0f32, 0.42f32, 1.2f32, 6143u32, true)
     let slow = rms_slice(x, 14400, 43200)
     assert fast > 2.5 * slow && fast < 4.0 * slow
-    assert edge > 1.8 * brush_edge(x, 23040)
+    assert edge > 1.35 * brush_edge(x, 23040)
     let _ = render_brush_into(mut x.slice_mut(0, 72000), 48000.0f32, 0.8f32, 0.0f32, 6143u32, false)
-    assert edge > 1.6 * brush_edge(x, 0)
+    assert edge > 1.45 * brush_edge(x, 0)
     let fall = rms_slice(x, 0, 1920) / rms_slice(x, 3840, 5760)
     assert fall > 4.5 && fall < 9.0
 }

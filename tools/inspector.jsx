@@ -5,7 +5,7 @@ import { segDist } from '../jam/src/instruments/lib/util.js'
 import { instruments } from '../jam/src/instruments/index.js'
 import { fliesOf, flyPos } from '../jam/src/instruments/swarm.js'
 import { isPhysical } from '../src/dsp.js'
-import { GROUPS, INSTRUMENTS } from '../src/instruments.js'
+import { DISABLED_SOUNDS, GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
 import { SoundKind, soundKind } from '../src/ui/sound-kind.jsx'
@@ -37,7 +37,7 @@ const info = (voice) =>
 		: INSTRUMENTS.find((i) => i.name === voice.inst)
 const soundName = (voice) => (voice.inst === 'vibes' ? 'vibraphone' : voice.inst)
 
-const physical = INSTRUMENTS.filter(({ name }) => isPhysical(name))
+const physical = INSTRUMENTS.filter(({ name }) => isPhysical(name) && !DISABLED_SOUNDS.has(name))
 
 const inJam = instruments.filter((it) => !playable.includes(it))
 const melodic = playable.filter((it) => !rowLayout(it.id))
@@ -59,6 +59,7 @@ const settingsOf = (sheets) => Object.fromEntries(Object.values(sheets).map(({ i
 // here, never schedule music (or redraw the inspector on every canvas frame).
 export function mountInspector(root, model) {
 	const { clock, degree, sounds } = model
+	const pickable = sounds.filter((voice) => !DISABLED_SOUNDS.has(voice.inst))
 	// Creating a song can unmount Home before the call that created it returns.
 	const home = jb.faceplate()
 	const [mine, setMine] = createSignal(model.mine.slice())
@@ -765,7 +766,7 @@ export function mountInspector(root, model) {
 	function Picker() {
 		const matches = () => {
 			const words = query().trim().toLowerCase().split(/\s+/)
-			return sounds.filter((voice) => {
+			return pickable.filter((voice) => {
 				const { group, sound } = info(voice)
 				if (modelled() && !isPhysical(voice.inst)) return false
 				if (family() && family() !== group) return false
@@ -786,7 +787,7 @@ export function mountInspector(root, model) {
 						onInput={(e) => setQuery(e.currentTarget.value)}
 					/>
 					<select aria-label="Sound family" data-inspect="Sound" value={family()} onChange={(e) => setFamily(e.currentTarget.value)}>
-						<option value="">All {sounds.length}</option>
+						<option value="">All {pickable.length}</option>
 						<For each={GROUPS}>{([family]) => <option>{family}</option>}</For>
 					</select>
 					<span class="k">
@@ -911,7 +912,7 @@ export function mountInspector(root, model) {
 		Instruments: () => (
 			<>
 				<h2>
-					{instruments.length} surfaces · {sounds.length} sounds
+					{instruments.length} surfaces · {pickable.length} sounds
 				</h2>
 				<Link to="Instrument">{instrument()}</Link>
 				<Link to="Sound" label="Sounds">
@@ -958,7 +959,7 @@ export function mountInspector(root, model) {
 					Each is worked out from how the real thing moves: a bowed string, a struck drumhead, breath in a horn. The other sounds are made
 					more simply, mostly from oscillators, noise and filters.
 				</p>
-				<For each={sounds.filter(({ inst }) => isPhysical(inst))}>
+				<For each={pickable.filter(({ inst }) => isPhysical(inst))}>
 					{(voice) => (
 						<Link to="Sound" item={voice} label={soundName(voice)}>
 							{info(voice).group}

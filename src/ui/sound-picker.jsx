@@ -1,7 +1,7 @@
 // What you hear: one sound, or one for each row on Drums and Gears.
 import { For, Show } from 'solid-js'
 import { rowLayout, rowLabel } from '../../tools/surfaces.js'
-import { GROUPS } from '../instruments.js'
+import { DISABLED_SOUNDS, GROUPS } from '../instruments.js'
 import { SoundKind, soundKind } from './sound-kind.jsx'
 
 export function SoundPicker(props) {
@@ -113,7 +113,7 @@ export function SoundPicker(props) {
 							<>
 								<h3>{group}</h3>
 								<div class="seg moulded">
-									<For each={list}>
+									<For each={list.filter(([inst]) => !DISABLED_SOUNDS.has(inst))}>
 										{([inst, does]) => (
 											<button
 												type="button"
