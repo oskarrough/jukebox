@@ -55,10 +55,11 @@ export function store(key, value) {
 let editor = null
 export const useEditor = (e) => (editor = e)
 
-// What the faceplate plays over: chords for the strings and a clock, and no voices, so there's
-// nothing to hear but you. It isn't in the song list, and drafts never include it.
-const FACEPLATE = 'bare-instrument'
-const FACEPLATE_SONG = `title Bare instrument
+// Home has a score of its own, apart from the song list and the drawing. Its name can't be a file slug.
+// Start with chords for the strings and a clock, but no voices, so there's nothing to hear but you.
+const HOME = 'Untitled'
+const HOME_SCORE = 'jukebox:home-score'
+const START = `title Untitled
 key Dm
 tempo 96
 reverb 0.38
@@ -75,7 +76,9 @@ export const jb = createRoot(() => {
 	const fileNames = createMemo(() => Object.keys(files()))
 	const drafts = load(DRAFTS, {})
 	const [name, setName] = createSignal(NAMES[0])
-	const [texts, setTexts] = createStore({ ...SONGS, ...drafts })
+	const faceplate = createMemo(() => name() === HOME)
+	const home = load(HOME_SCORE, START)
+	const [texts, setTexts] = createStore({ ...SONGS, ...drafts, [HOME]: typeof home === 'string' ? home : START })
 	// Songs made here, which live only on this page until saved. A draft that
 	// is a song in music/ already was saved just as the page reloaded.
 	const saved = new Set(Object.values(SONGS).map((t) => t.trim()))
@@ -83,7 +86,7 @@ export const jb = createRoot(() => {
 	const names = createMemo(() => fileNames().concat(made()))
 	const text = () => texts[name()] ?? ''
 	// Whether a song has changes that aren't in music/ yet.
-	const unsaved = (n) => texts[n] !== files()[n]
+	const unsaved = (n) => texts[n] !== (n === HOME ? START : files()[n])
 	// After the edit has settled, so it stores the new text.
 	const keepDrafts = () => setTimeout(storeDrafts)
 	function storeDrafts() {
@@ -94,7 +97,8 @@ export const jb = createRoot(() => {
 	}
 	const setText = (t) => {
 		setTexts((s) => void (s[name()] = t))
-		keepDrafts()
+		if (faceplate()) store(HOME_SCORE, t)
+		else keepDrafts()
 	}
 
 	// Where the caret is in the score (from caretAt), and the pattern the song
@@ -183,7 +187,8 @@ export const jb = createRoot(() => {
 		setFx((s) => void (s.source.kind = id))
 	}
 
-	const [songsOpen, setSongsOpen] = createSignal(true)
+	const [wide, setWide] = createSignal(true)
+	const [songsOpen, setSongsOpen] = createSignal(() => !faceplate() && wide())
 	// What's under the roll: the surface you play on, or the score you write.
 	const [view, setView] = createSignal('score')
 	// The one way in that's open beside the score, OP-1 style: the piano,
@@ -314,7 +319,7 @@ export const jb = createRoot(() => {
 	}
 	createEffect(text, cancelOpening, { defer: true })
 
-	const atStart = () => !playing && !faceplate() && !room && backing() && from === 0
+	const atStart = () => !playing && !room && backing() && from === 0
 
 	async function play(explicit = true) {
 		const s = song()
@@ -761,12 +766,26 @@ export const jb = createRoot(() => {
 		flush()
 	}
 
-	function pick(n) {
-		setName(n)
+	// CodeMirror can still be waiting for a pause in typing when you leave Home.
+	function keepHome() {
+		if (faceplate() && !arranged() && score() !== text()) setText(score())
+	}
+
+	function select(n) {
+		if (n !== name()) {
+			keepHome()
+			setOnly(null)
+			if (n === HOME) setTool(null)
+			setName(n)
+		}
 		chooseVoice(null)
 		setPicked(null)
 		cue(0)
 		setCaret(null)
+	}
+
+	function pick(n) {
+		select(n)
 		flush()
 	}
 
@@ -775,15 +794,15 @@ export const jb = createRoot(() => {
 	function create({ base, written } = {}) {
 		let n = 'new'
 		for (let i = 2; names().includes(n); i++) n = `new-${i}`
-		const title = newTitle(
-			songs().map((s) => s.song?.title ?? s.name),
-			base,
-		)
+		const taken = songs().map((s) => s.song?.title ?? s.name)
+		if (faceplate() || unsaved(HOME)) taken.push(compileText(texts[HOME]).title)
+		const title = newTitle(taken, base)
 		const first = written ? written(title) : starter('C', { title })
 		if (playing) stop()
 		setMade((m) => [...m, n])
 		setTexts((s) => void (s[n] = first))
 		keepDrafts()
+		setView('score')
 		if (!written) setTool('bricks')
 		pick(n)
 		requestAnimationFrame(() => editor?.focus(true))
@@ -815,10 +834,10 @@ export const jb = createRoot(() => {
 		if (next) setText(setSongKey(text(), next))
 	}
 
-	function download() {
+	function download(name, body) {
 		const a = document.createElement('a')
-		a.href = URL.createObjectURL(new Blob([text()], { type: 'text/plain' }))
-		a.download = `${name()}.song`
+		a.href = URL.createObjectURL(new Blob([body], { type: 'text/plain' }))
+		a.download = `${name}.song`
 		a.click()
 		setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 	}
@@ -827,21 +846,24 @@ export const jb = createRoot(() => {
 	// it on the built site. A song made here gets its file name from its title.
 	const canSave = import.meta.env.DEV
 	async function save() {
-		if (!canSave) return download()
 		const from = name()
-		const body = text()
+		const body = score()
+		const fresh = faceplate() || made().includes(from)
 		let to = from
-		if (made().includes(from)) {
-			to = slug(song()?.title ?? from)
-			for (let i = 2; fileNames().includes(to); i++) to = `${slug(song()?.title ?? from)}-${i}`
+		if (fresh) {
+			const base = slug(compileText(body).title)
+			to = base
+			for (let i = 2; to !== from && names().includes(to); i++) to = `${base}-${i}`
 		}
+		if (!canSave) return download(to, body)
 		const res = await fetch(`/__save?name=${to}`, { method: 'POST', body }).catch(() => null)
-		if (!res?.ok) return download()
+		if (!res?.ok) return download(to, body)
 		const kept = body.endsWith('\n') ? body : `${body}\n`
 		setFiles((f) => ({ ...f, [to]: kept }))
 		setTexts((s) => void (s[to] = kept))
-		if (made().includes(from)) {
-			setMade((m) => m.filter((n) => n !== from))
+		if (fresh && from !== HOME) setMade((m) => m.filter((n) => n !== from))
+		if (fresh && name() === from) {
+			keepHome()
 			setName(to)
 		}
 		flush()
@@ -849,7 +871,7 @@ export const jb = createRoot(() => {
 	}
 
 	// What the × on song `n` does, if anything (see discard.js).
-	const fateOf = (n) => fate({ made: made().includes(n), unsaved: unsaved(n), canDelete: canSave })
+	const fateOf = (n) => (n === HOME ? null : fate({ made: made().includes(n), unsaved: unsaved(n), canDelete: canSave }))
 	// The song just sent away, kept a few seconds to bring back.
 	const [gone, setGone] = createSignal(null)
 	let goneTimer
@@ -924,15 +946,13 @@ export const jb = createRoot(() => {
 	// Whether the session has read its address yet; until then it has none to give.
 	const [booted, setBooted] = createSignal(false)
 	const [recovery, setRecovery] = createSignal(null)
-	const [faceplate, setFaceplate] = createSignal(false)
 
-	// What the address bar should link to: what's playing (ui/address.js spells it). The
-	// faceplate has no song behind it, so nothing to link to.
 	// The inspector's page beside the surface, as the address spells it: 'notes', or null for the one it
 	// opens on. The address sets it, and the inspector does when you turn its page.
 	const [panel, setPanel] = createSignal(null)
 	// Whether the song format guide is open over the page: the address can open it, and says when it is.
 	const [guide, setGuide] = createSignal(false)
+	// Home keeps the address it opened on, even when you change its title or view.
 	const link = createMemo(() =>
 		booted() && !faceplate()
 			? {
@@ -951,15 +971,10 @@ export const jb = createRoot(() => {
 
 	// Shows what an address asks for (ui/address.js reads it): the song, the view, and where the game
 	// places it. The session carries on: whatever is playing keeps playing, on the new song if there
-	// is one. `alone` is the faceplate: no song behind it, and nothing kept in the browser.
+	// is one. Change the song and its address together so neither can link to the previous song.
 	function open(asked) {
-		const alone = asked.faceplate
-		setFaceplate(alone)
-		if (alone) {
-			// A pattern loop belongs to the score, not to the drawing or the next song.
-			setOnly(null)
-			setTexts((s) => void (s[FACEPLATE] = FACEPLATE_SONG))
-		}
+		const wanted = asked.faceplate ? HOME : names().includes(asked.song) ? asked.song : null
+		if (wanted && wanted !== name()) select(wanted)
 		setFx((s) => {
 			if (SOURCES.some((src) => src.id === asked.kind)) s.source.kind = asked.kind
 			if (asked.d !== null) s.distance.d = asked.d
@@ -969,14 +984,14 @@ export const jb = createRoot(() => {
 		setView(asked.view)
 		setPanel(asked.panel)
 		setGuide(asked.guide)
-		return alone ? FACEPLATE : untrack(names).includes(asked.song) ? asked.song : null
+		return wanted
 	}
 
 	// Another address in the same session, from Back or a link: no reload, and the music doesn't stop.
 	function go(asked) {
 		cancelOpening()
-		const wanted = open(asked)
-		if (wanted && wanted !== untrack(name)) queueMicrotask(() => pick(wanted))
+		// Read the outgoing editor after the router has settled, before replacing the song.
+		queueMicrotask(() => open(asked))
 	}
 
 	// Starts the session at the address the page opened on: plays what it asks for, and keeps
@@ -984,21 +999,17 @@ export const jb = createRoot(() => {
 	function boot(asked) {
 		const wanted = open(asked)
 		const narrow = window.matchMedia('(max-width: 720px)')
-		const fit = () => setSongsOpen(!narrow.matches)
+		const fit = () => setWide(!narrow.matches)
 		fit()
 		narrow.addEventListener('change', fit)
 		window.addEventListener('pagehide', cancelOpening)
+		window.addEventListener('pagehide', keepHome)
 		// A reload can reopen the player's drawings even on Score. Wait for Play in that case.
 		const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
-		setRecovery(reload && wanted ? surfaceDraft(wanted) : null)
-		// After the page has settled: picking a song flushes, which can't happen
-		// while it settles. It only plays if the browser lets sound start
-		// before a click; otherwise it waits on the play button. Reloads and the
-		// dev server never start on their own.
-		if (wanted)
+		setRecovery(reload && wanted && wanted !== HOME ? surfaceDraft(wanted) : null)
+		// Once the song has settled, a song link can play if the browser allows it.
+		if (wanted && !reload && !import.meta.env.DEV && asked.linked)
 			queueMicrotask(() => {
-				pick(wanted)
-				if (reload || import.meta.env.DEV || !asked.linked) return
 				context ??= new AudioContext()
 				if (context.state === 'running') play(false)
 			})
@@ -1008,6 +1019,7 @@ export const jb = createRoot(() => {
 		return () => {
 			clearInterval(timer)
 			window.removeEventListener('pagehide', cancelOpening)
+			window.removeEventListener('pagehide', keepHome)
 			cancelOpening()
 			room?.close()
 			narrow.removeEventListener('change', fit)
@@ -1087,7 +1099,7 @@ export const jb = createRoot(() => {
 		setBacking,
 		levelOf,
 		setLevel,
-		texts: () => Object.fromEntries(names().map((n) => [n, texts[n]])),
+		texts: () => Object.fromEntries((faceplate() ? [...names(), HOME] : names()).map((n) => [n, texts[n]])),
 		loop,
 		bricksOpen,
 		toggleBricks,
