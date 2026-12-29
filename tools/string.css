@@ -1,0 +1,84 @@
+.case {
+	--face: 3rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	height: calc(100dvh - 2 * var(--gutter));
+	padding: 0.75rem;
+	border-radius: 18px;
+	background: var(--body);
+	box-shadow: var(--hi), var(--drop);
+}
+.string {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	border-radius: 11px;
+	background: var(--panel);
+	box-shadow: var(--well);
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+.string.held {
+	cursor: grabbing;
+}
+.string:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+}
+.string canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.row {
+	display: flex;
+	align-items: center;
+	gap: 1.2rem;
+	flex-wrap: wrap;
+}
+.felt {
+	display: flex;
+	align-items: center;
+	gap: 0.8rem;
+	flex: 0 1 22rem;
+	font-weight: 600;
+}
+.felt input {
+	flex: 1;
+	min-width: 0;
+	height: var(--face);
+	margin: 0;
+	accent-color: var(--ink);
+	cursor: pointer;
+	touch-action: none;
+}
+#how {
+	flex: 1 1 18rem;
+	margin: 0;
+	text-align: right;
+	color: var(--dim);
+}
+kbd {
+	font: inherit;
+	font-weight: 600;
+	color: var(--ink);
+}
+@media (max-width: 720px) {
+	.felt {
+		flex: 1;
+	}
+	#how {
+		text-align: left;
+	}
+}
+@media (pointer: coarse) {
+	kbd,
+	#how {
+		font-size: 0.85rem;
+	}
+}
