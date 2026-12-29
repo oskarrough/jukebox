@@ -177,7 +177,21 @@ export default {
 			held = null
 		}
 
-		function voice(st, time, dur, k) {
+		// the note that plays at an absolute step, or nothing: fog may swallow it
+		function noteAt(abs) {
+			const k = ((abs % state.len) + state.len) % state.len
+			const st = state.s[k]
+			return st && !(st[3] < 9 && roll(abs, k) > (st[3] + 1) / 10) ? st : null
+		}
+		const late = (abs, dur) => (abs % 2 ? params.swing * dur : 0)
+		// seconds from the note at abs to the next one that plays within `steps`, which cuts it
+		function nextIn(abs, steps, dur) {
+			for (let j = 1; j <= steps; j++)
+				if (noteAt(abs + j)) return j * dur + late(abs + j, dur) - late(abs, dur)
+			return Infinity
+		}
+
+		function voice(st, time, dur, k, abs) {
 			const [p, , v] = st
 			const steps = lenOf(st)
 			const midi = engine.degree(p, params.octave + 1)
@@ -185,6 +199,12 @@ export default {
 			// a held note: full steps, a short release; a one-step note stays a snappy blip
 			const hold = steps === 1 ? dur * 0.55 : steps * dur - 0.03
 			const gain = 0.03 + (v / 9) * 0.16
+			const velocity = 0.35 + (v / 9) * 0.6
+			// a host with its own sound can't be cut later, so it's told now when the note ends
+			if (ctx.playNote) {
+				const duration = Math.min(hold, nextIn(abs, steps, dur))
+				return ctx.playNote({ midi, time, duration, velocity, step: k })
+			}
 			cut(time)
 			const kind = INKS[inkOf(st)]?.[0]
 			// keys and organ come from the jukebox; mono still holds, so they stop where the next note starts
@@ -195,7 +215,7 @@ export default {
 					midi,
 					time,
 					Math.max(0.08, d),
-					0.35 + (v / 9) * 0.6,
+					velocity,
 				)
 			}
 			if (kind === 'reed') {
@@ -725,17 +745,23 @@ export default {
 				)
 			},
 			pointer: withPointer(size, (e) => {
+				// a press the host lost: let go without the tap an 'up' would mean
+				if (e.type === 'cancel') {
+					press = null
+					ui.pull = -1
+					ui.swinging = false
+					return
+				}
 				shape = e.shape || (isStrip(e.w, e.h) ? 'ring' : 'sheet')
 				return shape === 'sheet' ? sheetPointer(e) : ringPointer(e)
 			}),
 			step(i, time, dur) {
 				const abs = absOf(clock, time)
-				const k = ((abs % state.len) + state.len) % state.len
-				const st = state.s[k]
+				const st = noteAt(abs)
 				if (!st) return
-				if (st[3] < 9 && roll(abs, k) > (st[3] + 1) / 10) return
-				const t = time + (abs % 2 ? params.swing * dur : 0)
-				voice(st, t, dur, k)
+				const k = ((abs % state.len) + state.len) % state.len
+				const t = time + late(abs, dur)
+				voice(st, t, dur, k, abs)
 				fx.hit(k, t)
 				fx.hit(`a${abs % 256}`, t)
 			},
