@@ -811,7 +811,11 @@ function parseChordBars(bars, barSteps, ctx) {
 	return at
 }
 
+// A hi-hat track is one pair. Its usual x, X, o strikes are closed on hat and open on ohat.
+export const HAT_MARKS = { O: 'open', c: 'closed', p: 'foot' }
+
 function parseDrumBars(bars, barSteps, voice, ctx) {
+	const pair = voice.inst === 'hat' || voice.inst === 'ohat'
 	const events = []
 	bars.forEach((barSrc, bi) => {
 		const start = bi * barSteps
@@ -819,19 +823,16 @@ function parseDrumBars(bars, barSteps, voice, ctx) {
 		const s = barSrc.replace(/\s+/g, '')
 		if (s === '%') {
 			if (bi === 0) err('No bar to repeat', { kind: 'repeat', word: '%' })
-			events
-				.filter((e) => e.step >= start - barSteps && e.step < start)
-				.forEach((e) => events.push({ step: e.step + barSteps, len: 1, vel: e.vel }))
+			events.filter((e) => e.step >= start - barSteps && e.step < start).forEach((e) => events.push({ ...e, step: e.step + barSteps }))
 			return
 		}
 		if (s === '_') return
 		let k = 0
 		for (const ch of s) {
 			if (k < barSteps) {
-				if (ch === 'x') events.push({ step: start + k, len: 1, vel: 0.8 })
-				else if (ch === 'X') events.push({ step: start + k, len: 1, vel: 1.05 })
-				else if (ch === 'o') events.push({ step: start + k, len: 1, vel: 0.42 })
-				else if (ch !== '.' && ch !== '-') err('Steps are x X o .', { kind: 'hit', word: ch })
+				if (HIT[ch]) events.push({ step: start + k, len: 1, vel: HIT[ch] })
+				else if (pair && HAT_MARKS[ch]) events.push({ step: start + k, len: 1, vel: HIT.x, hat: HAT_MARKS[ch] })
+				else if (ch !== '.' && ch !== '-') err(pair ? 'Hat steps are x X o O c p .' : 'Steps are x X o .', { kind: 'hit', word: ch })
 			}
 			k++
 		}
@@ -1041,6 +1042,7 @@ function compile(text, only) {
 						let d = timeOf(Math.min(total, e.step + e.len)) - t0
 						// b and st: the bar in the pattern, and the step in it
 						const ev = { t: t + t0, d, v: vi, vel: e.vel, s: sIdx, b: Math.floor(e.step / p.barSteps), st: e.step % p.barSteps }
+						if (e.hat) ev.hat = e.hat
 						if (voice.echo) ev.sd = stepDur
 						// a kick tells the voices that pump how long a beat is
 						if (pumped && voice.inst === 'kick') ev.bt = 60 / p.tempo

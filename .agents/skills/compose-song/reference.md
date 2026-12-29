@@ -77,6 +77,8 @@ Chord kinds: none (major), `m`, `5`, `6`, `m6`, `7`, `m7`, `maj7`, `mmaj7`, `9`,
 
 One character a step: `x` a hit, `X` an accent, `o` a soft hit, `.` a rest. Spaces don't count: `x... x... x... x...` is four on the floor. Some drums play the accent differently: congas and bongos slap on `X`, the cuíca sings high on `X` and low on `o`.
 
+Each `hat` or `ohat` track has its own pair of cymbals. `x`, `X` and `o` strike it closed on `hat`, open on `ohat`. On either, `O` (capital O) strikes open, `c` strikes closed and `p` closes the ringing pair with just the foot. Put the foot on the same track as the open strike: `x.oo X.o. x.o. O.p.`.
+
 ## Patterns and the loop
 
 - `pattern A` starts a pattern; its lines follow as `name | bar | bar |`. It lasts as long as its longest track. `pattern A tempo=90 beats=3` changes timing for that pattern alone; `tempo`, `beats`, `steps` and `swing` also work as lines inside it.
