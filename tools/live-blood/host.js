@@ -30,33 +30,54 @@ let compiled
 
 // One context can run many independent strings. Suspending pauses them;
 // reset before suspending to silence the string instead of pausing it.
-export async function createLiveGuitar(ctx, { seed = 1 } = {}) {
+export async function createLiveGuitar(ctx, { seed = 1, strings = 1 } = {}) {
 	compiled ??= WebAssembly.compile(Uint8Array.fromBase64(DSP_WASM_B64))
 	const [module] = await Promise.all([compiled, ctx.audioWorklet.addModule(new URL('./guitar.worklet.js', import.meta.url))])
 	const node = new AudioWorkletNode(ctx, 'live-guitar', {
 		numberOfInputs: 0,
 		outputChannelCount: [1],
-		processorOptions: { module, seed },
+		processorOptions: { module, seed, strings, damping: guitarControls.damping.id },
 	})
 
+	function frame(string, time = ctx.currentTime ?? 0) {
+		if (!Number.isInteger(string) || string < 0 || string >= strings) throw new RangeError('Invalid guitar string')
+		if (!Number.isFinite(time)) throw new TypeError('Expected an audio time in seconds')
+		return Math.round(time * ctx.sampleRate)
+	}
+
 	return Object.assign(node, {
-		set(values) {
-			node.port.postMessage({ type: 'set', controls: controls(values) })
+		set(values, { string = 0, time } = {}) {
+			node.port.postMessage({ type: 'set', string, frame: frame(string, time), controls: controls(values) })
 		},
-		pluck(hz, strength = 0.7, { pos = 0.175, hard = 1 } = {}) {
+		pluck(hz, strength = 0.7, { pos = 0.175, hard = 1, string = 0, time = ctx.currentTime ?? 0, duration, values } = {}) {
 			const velocity = clamp(strength, 0, 1) * 1.2
 			if (!velocity) return
 			// One message: pitch lands before the attack at the same sample.
 			node.port.postMessage({
 				type: 'pluck',
-				controls: controls(hz === undefined ? {} : { freq: hz }),
+				string,
+				frame: frame(string, time),
+				end: duration == null ? Infinity : frame(string, time + duration),
+				controls: controls(hz === undefined ? (values ?? {}) : { ...values, freq: hz }),
 				vel: Math.max(velocity, 0.05),
 				pos: clamp(pos, 0.03, 0.5),
 				hard: clamp(hard, 0.25, 3),
 			})
 		},
-		reset() {
-			node.port.postMessage({ type: 'reset' })
+		// OfflineAudioContext can render the entire song before pending messages
+		// arrive. Await this after scheduling and before startRendering().
+		flush() {
+			return new Promise((resolve) => {
+				const { port1, port2 } = new MessageChannel()
+				port1.onmessage = () => {
+					port1.close()
+					resolve()
+				}
+				node.port.postMessage({ type: 'flush', reply: port2 }, [port2])
+			})
+		},
+		reset(string) {
+			node.port.postMessage({ type: 'reset', string })
 		},
 		dispose() {
 			node.port.postMessage({ type: 'dispose' })

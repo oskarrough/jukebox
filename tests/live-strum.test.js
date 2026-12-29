@@ -1,0 +1,120 @@
+import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import { createLiveStrum } from '../tools/live-blood/strum.js'
+import { stringsFor } from '../tools/strum.js'
+
+const rate = 48000
+const chord = stringsFor('Em')
+const rms = (x) => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length)
+const hit = (string, frame, duration = 1) => ({ string, midi: chord[string], time: frame / rate, velocity: 0.53, duration })
+
+// Give the actual worklet a sample clock we can stop, advance by odd amounts and
+// resume. Only port delivery is synchronous; every sound comes from Blood.
+async function strum() {
+	const scope = {
+		sampleRate: rate,
+		currentFrame: 0,
+		AudioWorkletProcessor: class {
+			port = { close() {} }
+		},
+		registerProcessor: (name, Processor) => (scope[name] = Processor),
+	}
+	const ctx = {
+		sampleRate: rate,
+		get currentTime() {
+			return scope.currentFrame / rate
+		},
+		audioWorklet: { addModule: (url) => runInNewContext(readFileSync(url, 'utf8'), scope) },
+	}
+	let processor
+	const original = globalThis.AudioWorkletNode
+	globalThis.AudioWorkletNode = class {
+		constructor(_, name, options) {
+			processor = new scope[name](options)
+			this.port = { postMessage: (data) => processor.port.onmessage({ data }), close() {} }
+		}
+		connect() {}
+		disconnect() {}
+	}
+	const guitar = createLiveStrum(ctx, {})
+	try {
+		await guitar.warm()
+	} finally {
+		if (original) globalThis.AudioWorkletNode = original
+		else delete globalThis.AudioWorkletNode
+	}
+	return {
+		...guitar,
+		render(frames, block = 128) {
+			const out = new Float32Array(frames)
+			for (let i = 0; i < frames; i += block) {
+				const slice = out.subarray(i, i + block)
+				if (!processor.process([], [[slice]])) return null
+				scope.currentFrame += slice.length
+			}
+			return out
+		},
+	}
+}
+
+test('six plucks inside and across block edges equal the sum of six strings delayed by the exact frame counts', async () => {
+	const all = await strum()
+	const expected = new Float32Array(6000)
+	for (const [string, frame] of [127, 128, 129, 601, 913, 2055].entries()) {
+		const one = await strum()
+		one.pluck(hit(string, 0))
+		const sound = one.render(expected.length - frame, 2051)
+		expect(rms(sound)).toBeGreaterThan(0.001)
+		for (let i = 0; i < sound.length; i++) expected[frame + i] += sound[i]
+		one.dispose()
+		all.pluck(hit(string, frame))
+	}
+	expect(all.render(expected.length)).toEqual(expected)
+	all.dispose()
+})
+
+test('a re-pluck keeps the vibration but replaces the earlier chord release, even when scheduled out of order', async () => {
+	const play = async (duration, reverse) => {
+		const g = await strum()
+		const hits = [hit(2, 0, duration), { ...hit(2, 5000), velocity: 0.06 }]
+		for (const note of reverse ? hits.reverse() : hits) g.pluck(note)
+		const sound = g.render(24000)
+		g.dispose()
+		return sound
+	}
+	const sound = await play(0.15, true)
+	expect(sound).toEqual(await play(1, false))
+	const short = await strum()
+	short.pluck(hit(2, 0, 0.15))
+	const decayed = short.render(24000)
+	expect(rms(sound.slice(19000))).toBeGreaterThan(rms(decayed.slice(19000)) * 10)
+	short.dispose()
+})
+
+test('only the touched string changes; a mute removes its queued stroke and stop cancels every string', async () => {
+	const together = await strum()
+	const free = await strum()
+	for (const g of [together, free]) {
+		g.pluck(hit(0, 0))
+		g.pluck(hit(0, 29000))
+	}
+	together.pluck(hit(4, 0))
+	together.pluck(hit(4, 18000))
+	together.set(4, { touch: 0.4, touchPos: 0.5 }, 0.05)
+	together.set(4, { damping: 1 }, 0.15)
+	const low = free.render(15000)
+	const high = together.render(15000).map((v, i) => v - low[i])
+	expect(rms(high.slice(-2048))).toBeLessThan(rms(high.slice(0, 2048)) / 10)
+	together.stop(4)
+	expect(together.render(12000)).toEqual(free.render(12000))
+	together.stop()
+	together.pluck(hit(1, 0, 0.1)) // a late message, already over
+	expect(rms(together.render(6000))).toBe(0)
+	together.pluck(hit(0, 33127))
+	expect(rms(together.render(5000))).toBeGreaterThan(0.001)
+	together.dispose()
+	expect(together.render(128)).toBeNull()
+	expect(together.pluck(hit(2, 42000))).toBe(false)
+	free.dispose()
+})

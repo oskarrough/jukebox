@@ -1,40 +1,86 @@
-// Scratch capacity, not a render quantum. Larger blocks use the same memory in slices.
+// Scratch capacity, not a render quantum. Strings reuse it one slice at a time.
 const CAPACITY = 1024
 
 class LiveGuitar extends AudioWorkletProcessor {
-	constructor({ processorOptions: { module, seed } }) {
+	constructor({ processorOptions: { module, seed, strings, damping } }) {
 		super()
 		const e = new WebAssembly.Instance(module).exports
 		e.__wasm_call_ctors?.()
 		this.dsp = e
-		this.voice = e.dsp_live_guitar_new(sampleRate, seed)
+		this.damping = damping
+		this.voices = Array.from({ length: strings }, (_, index) => {
+			const handle = e.dsp_live_guitar_new(sampleRate, seed + index)
+			if (!handle) throw new Error('Could not allocate a live guitar string')
+			return { handle, next: null, end: Infinity, active: false }
+		})
 		this.ptr = e.blood_alloc(CAPACITY * 4, 16) >>> 0
-		if (!this.voice || !this.ptr) throw new Error('Could not allocate a live guitar')
+		if (!this.ptr) throw new Error('Could not allocate a live guitar buffer')
 		// The live ABI does not allocate or grow memory after setup.
 		this.samples = new Float32Array(e.memory.buffer, this.ptr, CAPACITY)
 		this.port.onmessage = ({ data }) => {
-			if (data.type === 'dispose') {
-				e.dsp_live_guitar_free(this.voice)
+			if (data.type === 'flush') {
+				data.reply.postMessage(null)
+				data.reply.close()
+			} else if (data.type === 'dispose') {
+				for (const voice of this.voices) e.dsp_live_guitar_free(voice.handle)
 				e.blood_free(this.ptr, CAPACITY * 4)
-				this.voice = null
+				this.voices = null
 				this.port.close()
 			} else if (data.type === 'reset') {
-				e.dsp_live_guitar_reset(this.voice)
+				for (let i = 0; i < strings; i++) {
+					if (data.string != null && data.string !== i) continue
+					const voice = this.voices[i]
+					voice.next = null
+					voice.end = Infinity
+					voice.active = false
+					e.dsp_live_guitar_reset(voice.handle)
+				}
 			} else {
-				const pairs = data.controls
-				for (let i = 0; i < pairs.length; i += 2) e.dsp_live_guitar_set(this.voice, pairs[i], pairs[i + 1])
-				if (data.type === 'pluck') e.dsp_live_guitar_pluck(this.voice, data.vel, data.pos, data.hard)
+				// A live swipe can precede a scheduled stroke. Link the messages themselves,
+				// keeping submission order on ties; process() only advances the head.
+				let prev = this.voices[data.string]
+				while (prev.next && prev.next.frame <= data.frame) prev = prev.next
+				data.next = prev.next
+				prev.next = data
 			}
 		}
 	}
 
 	process(_, outputs) {
-		if (!this.voice) return false
+		if (!this.voices) return false
 		const out = outputs[0][0]
-		for (let offset = 0; offset < out.length; offset += CAPACITY) {
-			const count = Math.min(out.length - offset, CAPACITY)
-			this.dsp.dsp_live_guitar_process(this.voice, this.ptr, count)
-			for (let i = 0; i < count; i++) out[offset + i] = this.samples[i]
+		const first = globalThis.currentFrame ?? 0
+		const e = this.dsp
+		for (let i = 0; i < this.voices.length; i++) {
+			const v = this.voices[i]
+			if (!v.active && !v.next) continue
+			let offset = 0
+			while (offset < out.length) {
+				const at = first + offset
+				while (v.next && v.next.frame <= at) {
+					const event = v.next
+					v.next = event.next
+					if (event.type === 'pluck' && event.end <= at) continue // already missed the whole note
+					const pairs = event.controls
+					for (let j = 0; j < pairs.length; j += 2) e.dsp_live_guitar_set(v.handle, pairs[j], pairs[j + 1])
+					if (event.type === 'pluck') {
+						e.dsp_live_guitar_pluck(v.handle, event.vel, event.pos, event.hard)
+						v.active = true
+						v.end = event.end // the previous stroke's release no longer applies
+					}
+				}
+				if (v.end <= at) {
+					e.dsp_live_guitar_set(v.handle, this.damping, 1)
+					v.end = Infinity
+				}
+				const until = Math.min(v.next?.frame ?? Infinity, v.end)
+				const count = Math.min(out.length - offset, CAPACITY, until - at)
+				if (v.active) {
+					v.active = !!e.dsp_live_guitar_process(v.handle, this.ptr, count)
+					for (let j = 0; j < count; j++) out[offset + j] += this.samples[j]
+				}
+				offset += count
+			}
 		}
 		return true
 	}
