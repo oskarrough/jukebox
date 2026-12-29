@@ -7,6 +7,7 @@ import { kit } from '../jam/src/instruments/lib/kit.js'
 import { val } from '../jam/src/instruments/lib/util.js'
 import { CHORDS, compile, parseChord } from '../src/score.js'
 import { stringsFor, strumStrings } from '../tools/strum.js'
+import { createSurfaces, strumsOf } from '../tools/surfaces.js'
 
 const DUR = 0.15625
 const START = 0.1
@@ -105,4 +106,17 @@ test('without hooks Strum still plucks for itself', () => {
 	surface.step(0, START, DUR)
 	// A2, the third string's root in the jam's default key
 	expect(plucks).toMatchObject([{ freq: 220, time: START }])
+})
+
+test('in Flip the drawing comes round under a longer passage and follows its chords', () => {
+	const song = 'title t\ntempo 96\nbeats 4\nsteps 4\nvoice v vibes\npattern a\nchords | C | F | G | C | Am | Dm | . | E7 |\n'
+	const strings = strumStrings(compile(song, 'a').loop.sections[0])
+	const played = []
+	const audio = new OfflineAudioContext(1, 1, 44100)
+	const clock = { steps: 64, stepDur: DUR, startTime: 0, playing: true, now: () => 0, pos: () => 0 }
+	const { strum: flip } = createSurfaces({ audio, clock, strings, playNote: (n) => played.push(n) })
+	flip.example()
+	for (let i = 0; i < 128; i++) flip.surface.step(i % 64, i * DUR, DUR)
+	expect(strumsOf(flip.surface.state.hits).length).toBe(8)
+	expect([...new Set(played.map((n) => n.chord))]).toEqual(['C', 'F', 'G', 'Am', 'Dm', 'E7'])
 })

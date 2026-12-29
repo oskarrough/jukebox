@@ -335,3 +335,8 @@ footer strong {
 		height: 2.5rem;
 	}
 }
+
+/* A button that is away takes its key bed with it. */
+.tools .k:has(> [hidden]:only-child) {
+	display: none;
+}

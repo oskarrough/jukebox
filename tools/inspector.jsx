@@ -8,7 +8,7 @@ import { GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
 import { chordAtStep } from './backings.js'
-import { drumLevels, drumRows, madeBy } from './surfaces.js'
+import { drumLevels, drumRows, madeBy, strumsOf } from './surfaces.js'
 import './inspector.css'
 
 const percent = (v) => `${Math.round(v * 100)}%`
@@ -46,13 +46,17 @@ export function mountInspector(root, model) {
 	const [melody, setMelody] = createSignal(model.initial)
 	const [rows, setRows] = createSignal(model.rows.slice())
 	const [row, setRow] = createSignal(0)
+	const [guitar, setGuitar] = createSignal(model.strumSound)
 	const drumming = () => on() === 'drums'
-	const active = () => (drumming() ? rows()[row()] : melody())
+	// Swarm and Steps share a sound; Strum has its own.
+	const pitched = (id = on()) => (id === 'strum' ? guitar() : melody())
+	const active = () => (drumming() ? rows()[row()] : pitched())
 	const soundLabel = () => (drumming() ? `${drumRows[row()].mark} ${active().inst}` : soundName(active()))
-	const instrument = () => (drumming() ? 'Drums · three rows' : `${surfaceName()} + ${soundName(melody())}`)
+	const instrument = () => (drumming() ? 'Drums · three rows' : `${surfaceName()} + ${soundName(pitched())}`)
 	const [notes, setNotes] = createSignal([])
 	const [gesture, setGesture] = createSignal(null)
-	const { swarm, steps, drums } = surfaces
+	const { swarm, steps, drums, strum } = surfaces
+	const [hand, setHand] = createSignal(strum.surface.state.hits.slice())
 	const surfaceName = () => surfaces[on()].name
 	const [wires, setWires] = createSignal(swarm.surface.state.wires.slice())
 	const [hits, setHits] = createSignal(drumLevels(drums.surface.state))
@@ -61,6 +65,7 @@ export function mountInspector(root, model) {
 	// Pages about surfaces you left stay open.
 	function publish() {
 		setHits(drumLevels(drums.surface.state))
+		setHand(strum.surface.state.hits.slice())
 		setWires(swarm.surface.state.wires.slice())
 		setCells(structuredClone(steps.surface.state.s))
 		setSettings({ swarm: { ...swarm.params }, steps: { ...steps.params } })
@@ -82,6 +87,14 @@ export function mountInspector(root, model) {
 			target: { clientWidth: w, clientHeight: h },
 		} = e
 		if (drumming()) return go('Hit', drumCell(x / w, y / h, clock.steps))
+		if (on() === 'strum') {
+			const near = strumsOf(hand())
+				.map((s) => ({ ...s, far: Math.abs(x - (s.slot / 64) * w) }))
+				.sort((a, b) => a.far - b.far)[0]
+			if (near?.far < 14) go('Strum', near)
+			else go('Playing surface', undefined, e.target.title)
+			return
+		}
 		if (on() === 'steps') {
 			if (y > h * 0.9) go('Playing surface', undefined, 'Drag the small ticks sideways to swing the offbeats.')
 			else go('Step', Math.min(cells().length - 1, Math.floor((x / w) * cells().length)))
@@ -95,9 +108,11 @@ export function mountInspector(root, model) {
 		if (hit) go('Wire', hit)
 		else go('Playing surface', undefined, e.target.title)
 	}
-	const count = (n) => `${n} ${n === 1 ? 'note' : 'notes'}`
+	const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+	const count = (n) => plural(n, 'note')
 	const counts = (id = on()) => {
 		if (id === 'drums') return `${hits().flat().filter(Boolean).length} hits · ${groove().bars} bars`
+		if (id === 'strum') return plural(strumsOf(hand()).length, 'strum')
 		if (id === 'steps') return `${count(drawn().length)} · ${foggy().length} in fog`
 		return `${wires().length} / 8 wires · ${flies().length} / ${swarm.specs.count.max} flies`
 	}
@@ -180,7 +195,11 @@ export function mountInspector(root, model) {
 		return (
 			<For each={props.filter ? notes().filter(props.filter) : notes()} fallback={<p>No recent notes.</p>}>
 				{(note) => (
-					<Link to="Note" item={note} label={`${note.label} · ${madeBy(note).short}`}>
+					<Link
+						to={note.surface === 'strum' ? 'Strum' : 'Note'}
+						item={note}
+						label={`${note.surface === 'strum' ? note.chord : note.label} · ${madeBy(note).short}`}
+					>
 						{seconds(note.event.t)}
 						{note.surface === 'drums' ? '' : ` · ${note.inst}`}
 					</Link>
@@ -202,6 +221,7 @@ export function mountInspector(root, model) {
 	function choose(voice) {
 		model.use(voice, row())
 		if (voice.drum) setRows(model.rows.slice())
+		else if (on() === 'strum') setGuitar(voice)
 		else setMelody(voice)
 	}
 	function RowSound(props) {
@@ -456,8 +476,10 @@ export function mountInspector(root, model) {
 			<>
 				<h2>{harmony()}</h2>
 				<p>
-					{groove().chords.length ? 'The backing follows these chords.' : 'This passage has no chords written down.'} Your part stays in{' '}
-					{song().key.letter + song().key.acc} {song().key.minor ? 'minor' : 'major'} pentatonic.
+					{groove().chords.length
+						? 'The backing follows these chords, and so do Strum’s strings.'
+						: 'This passage has no chords written down, so Strum stays quiet.'}{' '}
+					Swarm and Steps stay in {song().key.letter + song().key.acc} {song().key.minor ? 'minor' : 'major'} pentatonic.
 				</p>
 				<For each={groove().chords}>
 					{(chord) => (
@@ -562,6 +584,15 @@ export function mountInspector(root, model) {
 					<Show when={drumming()}>
 						<RowSounds />
 					</Show>
+					<Show when={on() === 'strum'}>
+						<For each={strumsOf(hand())} fallback={<p>No strums yet.</p>}>
+							{(s) => (
+								<Link to="Strum" item={s} label={`Step ${Math.floor((s.slot * clock.steps) / 64) + 1}`}>
+									{hand().filter(([slot, , , steel]) => slot === s.slot && !!steel === s.steel).length} strings
+								</Link>
+							)}
+						</For>
+					</Show>
 					<Show when={on() === 'swarm'}>
 						<p>Coordinates run from 0 to 1 across and down.</p>
 						<For each={wires()}>
@@ -653,6 +684,57 @@ export function mountInspector(root, model) {
 				<Recent filter={(note) => note.row === hit.row && note.step === hit.step} />
 			</>
 		),
+		// One drawn strum: the strings it crosses, and what they're tuned to each time it comes round.
+		Strum: (item) => {
+			const step = Math.floor((item.slot * clock.steps) / 64)
+			const crossed = () => hand().filter(([slot, , , steel]) => slot === item.slot && !!steel === item.steel)
+			const laps = () =>
+				Array.from({ length: (groove().bars * groove().beats * groove().steps) / clock.steps }, (_, k) => {
+					const at = k * clock.steps + step
+					return { at, tuned: tune().strings(at) }
+				})
+			return (
+				<>
+					<h2>Strum · Step {step + 1}</h2>
+					<p>
+						{crossed().length
+							? `Strings ${crossed()
+									.map(([, j]) => j + 1)
+									.join(', ')}, in the order swiped. 1 is lowest.`
+							: 'Erased.'}
+					</p>
+					<For each={laps()}>
+						{({ at, tuned }) => (
+							<div class="chord-step">
+								{position(Math.floor(at / groove().steps))} ·{' '}
+								{tuned
+									? `${tuned.chord} · ${crossed()
+											.map(([, j]) => pitch(tuned.midi[j]))
+											.join(' ')}`
+									: 'No chord, quiet'}
+							</div>
+						)}
+					</For>
+					<Show when={item.strings}>
+						<p>Last played as {item.chord}. Each string stops where the chord changes.</p>
+						<For each={item.strings}>
+							{(note) => (
+								<Link to="Note" item={note} label={`String ${note.string + 1} · ${note.label}`}>
+									{seconds(note.event.t)}
+								</Link>
+							)}
+						</For>
+					</Show>
+					<Link to="Playing surface" item="strum">
+						Strum
+					</Link>
+					<Link to="Harmony">{tune().strings(step)?.chord ?? 'No chord'}</Link>
+					<Link to="Sound" item={guitar()}>
+						{soundName(guitar())}
+					</Link>
+				</>
+			)
+		},
 		Fog: () => (
 			<>
 				<h2>Fog · {count(foggy().length)}</h2>
@@ -699,6 +781,13 @@ export function mountInspector(root, model) {
 						</p>
 						<RowSounds />
 					</Show>
+					<Show when={id() === 'strum'}>
+						<p>
+							Six strings, the lowest at the top. A strum plays the chord the backing has at that moment, and where it changes mid-bar, so
+							do the strings.
+						</p>
+						<Link to="Harmony">{chordName(beat())}</Link>
+					</Show>
 					<Show when={id() === 'steps'}>
 						<StepsRules />
 					</Show>
@@ -724,8 +813,8 @@ export function mountInspector(root, model) {
 						</span>
 					</Show>
 					<Show when={id() !== 'drums'}>
-						<Link to="Sound" item={drumming() ? melody() : undefined}>
-							{soundName(melody())}
+						<Link to="Sound" item={id() === on() ? undefined : pitched(id())}>
+							{soundName(pitched(id()))}
 						</Link>
 					</Show>
 					<Link to="Part">{counts(id())}</Link>
@@ -737,9 +826,9 @@ export function mountInspector(root, model) {
 		Instrument: () => (
 			<>
 				<h2>{instrument()}</h2>
-				<p>Swarm and Steps share a pitched sound. Each drum row has its own sound.</p>
+				<p>Swarm and Steps share a pitched sound. Strum and each drum row have their own.</p>
 				<Link to="Playing surface">{surfaceName()}</Link>
-				<Show when={drumming()} fallback={<Link to="Sound">{soundName(melody())}</Link>}>
+				<Show when={drumming()} fallback={<Link to="Sound">{soundName(pitched())}</Link>}>
 					<RowSounds />
 				</Show>
 				<Link to="Player">You</Link>
@@ -787,6 +876,9 @@ export function mountInspector(root, model) {
 										name="decay"
 										hint="Set how long future Swarm notes last, in seconds."
 									/>
+								</Show>
+								<Show when={on() === 'strum'}>
+									<p>Strum’s own sound. A string is cut where the chord changes; long-ringing sounds, like harp, carry over.</p>
 								</Show>
 								<Show when={drumming() ? 'drums' : 'pitched'} keyed>
 									{() => <Picker />}
@@ -856,6 +948,11 @@ export function mountInspector(root, model) {
 							Played at {n.level} of 9
 						</Link>
 					</Show>
+					<Show when={n.surface === 'strum'}>
+						<Link to="Strum" item={n} label={madeBy(n).full}>
+							{n.chord}
+						</Link>
+					</Show>
 					<Show when={n.surface === 'steps'}>
 						<Link to="Step" item={n.step} label={`Step ${n.step + 1}`}>
 							As it is now
@@ -919,7 +1016,7 @@ export function mountInspector(root, model) {
 					</span>
 					<select aria-label="Inspect object" value={current().page} onChange={(e) => go(e.currentTarget.value)}>
 						<For each={Object.keys(pages)}>
-							{(page) => <option hidden={['Note', 'Fly', 'Wire', 'Step', 'Hit'].includes(page)}>{page}</option>}
+							{(page) => <option hidden={['Note', 'Fly', 'Wire', 'Step', 'Hit', 'Strum'].includes(page)}>{page}</option>}
 						</For>
 					</select>
 					<span class="k">

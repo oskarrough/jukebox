@@ -8,7 +8,7 @@ These are our working words, not a universal standard.
 
 - **Player**: a human or robot who makes gestures.
 - **Gesture**: one action on a playing surface.
-- **Playing surface**: a keyboard, Swarm, Steps or Drums. It includes the rules, such as turning wire crossings into notes.
+- **Playing surface**: a keyboard, Swarm, Steps, Drums or Strum. It includes the rules, such as turning wire crossings into notes.
 - **Instrument**: surface + sound.
 - **Sound**: what you hear, such as the Blood vibraphone.
 - **Part**: a musical contribution. It's editable, whoever plays it.
@@ -17,7 +17,7 @@ These are our working words, not a universal standard.
 - **Clock**: shared musical time.
 - **Mix**: levels, pan, effects and placement.
 
-A part keeps whatever is needed to reproduce it. For Swarm that's wires, fly paths and seed; for Steps, each step's pitch, length, loudness and fog, plus the swing. For Drums in Flip it's the sound of each row and the position and loudness of each hit. Keeping the drawing isn't the same as recording the resulting notes.
+A part keeps whatever is needed to reproduce it. For Swarm that's wires, fly paths and seed; for Steps, each step's pitch, length, loudness and fog, plus the swing. For Strum, where each swipe landed, which strings it crossed and how hard. For Drums in Flip it's the sound of each row and the position and loudness of each hit. Keeping the drawing isn't the same as recording the resulting notes.
 
 "Voice" doesn't mean sound: in synth polyphony, a four-note chord normally uses four voices.
 
@@ -30,8 +30,9 @@ The Guide and the editor's hints use the words above. `.song` files and saved Ja
 | `voice bass upright part=root` | part `bass`, sound `upright`, chord role `root` |
 
 - **Shared sounds**: Jam plays the jukebox's sounds from the same code, `src/synth.js`, Blood's physical ones included. Change a sound and it changes in both. Some Jam instruments also have sounds of their own.
-- **Flip**: `bun run dev` opens it at <http://localhost:5173>, in development only. Play Swarm, Steps or Drums over a passage of a song, Midnight Octet to begin with. Only the chosen surface plays. Change surface or sound mid-take: all three drawings stay, and earlier notes and hits keep their sound. Flip to the score to read your last time through the passage, and back, without stopping playback. The score is read only: a take can't be edited or saved, and pressing Play starts a new one.
+- **Flip**: `bun run dev` opens it at <http://localhost:5173>, in development only. Play Swarm, Steps, Drums or Strum over a passage of a song, Midnight Octet to begin with. Only the chosen surface plays. Change surface or sound mid-take: all four drawings stay, and earlier notes and hits keep their sound. Flip to the score to read your last time through the passage, and back, without stopping playback. The score is read only: a take can't be edited or saved, and pressing Play starts a new one.
 - **Choosing a song**: stop, press the song's title, then pick a song and a passage. Tempo, key, swing, chords, mix and score follow; your drawings stay. The passage sounds as it does in Jukebox, through the same level, tone and reverb. Surfaces start empty, so you hear only the song until you draw or press Try an example. Flip repeats one passage; Jukebox plays the whole arrangement. Each passage keeps its mix, and its last take until you press Play on it again. A reload forgets them. A drawing is four bars, so it comes round twice in an eight-bar passage. Flip offers passages of four bars, eight or any multiple of four, with four beats a bar and four steps a beat, from songs with a `key`. The others are listed with what doesn't fit. Set a song's `key` in its score and those that fit can join.
+- **Strum**: swipe across six strings where you want a strum. They're tuned to the chord the backing has at that moment, changes mid-bar included, and a passage with no chord there leaves them quiet. It starts on acoustic guitar. Inspect a strum to see its notes each time it comes round.
 - **Drums**: tap to add or remove a hit. Higher in the row hits harder. Drag sideways to paint, Shift-drag to erase. Pick a row in Sound to change just that row. Swarm and Steps keep their shared pitched sound.
 - **Live inspection**: pick a note or hit in the readout or score to see what made it: a fly and a wire, a step, or a drum row and step. Or press Inspect, then tap a wire, fly, step, hit or control to look at it without changing it. Fog has a page too: it lists the notes on Steps that play only some of the time.
 

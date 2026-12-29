@@ -12,6 +12,14 @@ export function drumLevels({ hits, vel }) {
 	return drumRows.map((_, row) => hits.map((mask, step) => (mask & (1 << row) ? vel[step][row] : 0)))
 }
 
+// Strum's example: in each bar a whole strum down, then the top three strings on the way back up.
+const strums = Array.from({ length: 8 }, (_, k) =>
+	(k % 2 ? [5, 4, 3] : [0, 1, 2, 3, 4, 5]).map((j) => [k * 8, j, k % 2 ? 0.6 : 0.8]),
+).flat()
+
+// The strums drawn, one per place written; nylon and steel on the same place stay two.
+export const strumsOf = (hits) => [...new Map(hits.map(([slot, , , steel]) => [`${slot} ${!!steel}`, { slot, steel: !!steel }])).values()]
+
 // Each of Jam's surfaces in Flip: its settings, and an example to try. They start empty, so a song sounds
 // like itself until you draw. Steps sits an octave down, near Swarm's notes. Its example bar
 // (16 steps of [pitch, length, loudness, chance]) comes round four times a loop; the last note is in fog.
@@ -25,19 +33,22 @@ const SURFACES = {
 	},
 	// Jam's example rhythm without the 808 ink: each row has one shared sound.
 	drums: { empty: { hits: hits.map(() => 0), vel }, example: { hits, vel } },
+	strum: { empty: { hits: [] }, example: { hits: strums } },
 }
 
 // Step and draw only the surface in view. The others keep their drawings.
 // ctx is what Jam gives an instrument, less params; swing is the song's, so Steps leans with the backing.
-// Each note says which surface made it, so it still can after you switch.
-export function createSurfaces({ swing = 0, playNote, ...ctx }) {
+// Each note says which surface made it, so it still can after you switch. previewNote is for what's
+// under your hand on Strum; strings(step) tunes it to the backing.
+export function createSurfaces({ swing = 0, playNote, previewNote, ...ctx }) {
 	return Object.fromEntries(
 		Object.entries(SURFACES).map(([id, start]) => {
 			const { name, params: specs, create } = registry.get(id)
 			const params = Object.fromEntries(Object.entries(specs).map(([key, spec]) => [key, val(spec)]))
 			Object.assign(params, start.params)
 			if ('swing' in params) params.swing = Math.min(swing, specs.swing.max)
-			const surface = create({ ...ctx, params, playNote: (note) => playNote({ ...note, surface: id }) })
+			const tag = (send) => send && ((note) => send({ ...note, surface: id }))
+			const surface = create({ ...ctx, params, playNote: tag(playNote), previewNote: tag(previewNote) })
 			surface.setState(structuredClone(start.empty))
 			function example() {
 				// Swarm keeps the flies you have.
@@ -51,6 +62,7 @@ export function createSurfaces({ swing = 0, playNote, ...ctx }) {
 
 // What on its surface made a note: short enough for a chip, or in full.
 export function madeBy(n) {
+	if (n.surface === 'strum') return { short: `≋${n.step + 1}`, full: `Strum at step ${n.step + 1} · String ${n.string + 1}` }
 	if (n.surface === 'drums') {
 		const { mark, name } = drumRows[n.row]
 		return { short: `${mark}${n.step + 1}`, full: `${name} row · Step ${n.step + 1}` }

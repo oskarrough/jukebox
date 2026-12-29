@@ -101,7 +101,7 @@ test('every surface starts empty, so a song plays alone until you draw', () => {
 	expect(notes).toEqual([])
 	all.forEach(({ example }) => example())
 	round()
-	expect(new Set(notes.map((n) => n.surface)).size).toBe(3)
+	expect(new Set(notes.map((n) => n.surface)).size).toBe(4)
 })
 
 test('a lost press on Steps changes nothing', () => {

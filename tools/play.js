@@ -14,7 +14,8 @@ import { parse } from '../src/score.js'
 import { AHEAD, end, feed, synthFor } from '../src/player.js'
 import { SONGS } from '../src/songs.js'
 import { backings, loadBacking, playDry } from './backings.js'
-import { createSurfaces, drumLevels, drumRows, madeBy, stepsGesture } from './surfaces.js'
+import { strumStrings } from './strum.js'
+import { createSurfaces, drumLevels, drumRows, madeBy, stepsGesture, strumsOf } from './surfaces.js'
 import { liveScore } from './take.js'
 import { mountInspector } from './inspector.jsx'
 
@@ -29,6 +30,7 @@ const samples = new Float32Array(meter.fftSize)
 const sounds = parse(INSTRUMENTS.map(({ name }) => `voice your_${name} ${name}`).join('\n')).song.voices
 const rows = drumRows.map(({ inst }) => sounds.find((v) => v.inst === inst))
 let melody = sounds.find((v) => v.inst === 'vibes')
+let guitar = sounds.find((v) => v.inst === 'guitar') // Strum's sound
 // Whatever surface and sound you play is one part with one fader, independent of Backing.
 const yourPart = { name: 'Your part', level: melody.vol, muted: false }
 const muted = new Set()
@@ -53,6 +55,7 @@ function open(name, passage) {
 	const voices = [...song.voices, ...sounds]
 	const parts = song.voices.map((voice) => ({ name: voice.name, voice, level: voice.vol, muted: false }))
 	const it = { ...loaded, name, passage, voices, parts: [...parts, yourPart], recent: [], stoppedAt: 0 }
+	it.strings = strumStrings(loaded.groove)
 	it.take = liveScore(song, voices, rows, $('roll'), (...args) => inspector.go(...args))
 	opened.set(id, it)
 	return it
@@ -88,8 +91,15 @@ const surfaces = createSurfaces({
 		if (clock.playing) band.session.play({ v: on.voices.indexOf(rows[row]), vel }, clock.now() + 0.005)
 		else audition(rows[row], vel)
 	},
+	strings: (step) => on.strings(step),
+	// Heard under your hand, never part of the take.
+	previewNote({ midi, velocity, duration }) {
+		const session = clock.playing ? band.session : sketch(guitar)
+		const v = clock.playing ? on.voices.indexOf(guitar) : 0
+		playString(session, { v, m: [midi], vel: velocity, d: duration }, audio.currentTime + 0.005)
+	},
 })
-const { swarm, steps, drums } = surfaces
+const { swarm, steps, drums, strum } = surfaces
 let active = swarm
 
 // The clock and the surfaces' notes follow the song.
@@ -114,6 +124,7 @@ function choose(name, passage) {
 	inspector.backing(on)
 	inspector.notes(on.recent)
 	mix()
+	guide()
 }
 // Everything on the page that names the song.
 function show() {
@@ -133,13 +144,26 @@ function endPreview() {
 	if (preview) end(preview, audio, 0.005)
 	preview = null
 }
-function audition(voice, vel = 0.6) {
+// Every Strum string sounds through here, scheduled or under your hand. session.ch[event.v].input is
+// its place in the mix.
+function playString(session, event, at) {
+	session.play(event, at)
+}
+// A session for hearing one sound while the clock is stopped. It stays, so a strum's strings ring together.
+function sketch(voice) {
 	audio.resume()
 	synth ??= synthFor(audio, meter)
+	if (preview?.voice !== voice) {
+		endPreview()
+		const quiet = { events: [], sections: [], dur: 0 }
+		preview = playDry(synth, audio, { voices: [voice], reverb: on.song.reverb, intro: quiet, loop: quiet }, audio.currentTime)
+		preview.voice = voice
+	}
+	return preview.session
+}
+function audition(voice, vel = 0.6) {
 	endPreview()
-	const quiet = { events: [], sections: [], dur: 0 }
-	preview = playDry(synth, audio, { voices: [voice], reverb: on.song.reverb, intro: quiet, loop: quiet }, audio.currentTime)
-	preview.session.play({ v: 0, m: [on.recent[0]?.midi ?? ROOTS[key.root] + 12], d: swarm.params.decay, vel }, audio.currentTime + 0.01)
+	sketch(voice).play({ v: 0, m: [on.recent[0]?.midi ?? ROOTS[key.root] + 12], d: swarm.params.decay, vel }, audio.currentTime + 0.01)
 }
 
 const inspector = mountInspector($('inspector'), {
@@ -150,6 +174,7 @@ const inspector = mountInspector($('inspector'), {
 	soundButton: $('sounds'),
 	rows,
 	initial: melody,
+	strumSound: guitar,
 	clock,
 	surfaces,
 	select,
@@ -157,6 +182,7 @@ const inspector = mountInspector($('inspector'), {
 	yourPart,
 	use(voice, row) {
 		if (voice.drum) rows[row] = voice
+		else if (active === strum) guitar = voice
 		else melody = voice
 	},
 	audition,
@@ -255,31 +281,42 @@ function crossings(now) {
 	for (const n of pending) {
 		if (n.time > Math.max(clock.startTime, now + 0.035)) break
 		if (n.event || n.time < now - 0.02) continue
-		const voice = n.surface === 'drums' ? rows[n.row] : melody
+		const voice = n.surface === 'drums' ? rows[n.row] : n.surface === 'strum' ? guitar : melody
 		n.inst = voice.inst
 		n.label = voice.drum ? voice.inst : fromMidi(n.midi, prefersFlats(on.song.key))
 		n.event = { v: on.voices.indexOf(voice), t: n.time - clock.startTime, vel: n.velocity, d: n.duration }
 		if (!voice.drum) n.event.m = [n.midi]
-		band.session.play(n.event, n.time)
+		if (n.surface === 'strum') playString(band.session, n.event, n.time)
+		else band.session.play(n.event, n.time)
 	}
 	while (pending.length && pending[0].time <= now) {
 		const n = pending.shift()
 		if (n.event) showNote(n)
 	}
 }
+// A strum is one thing in the readout, named by its chord; its strings are looked up inside.
 function chip(note) {
 	const el = document.createElement('button')
-	el.textContent = note.label
+	const strummed = note.surface === 'strum'
+	el.textContent = strummed ? note.chord : note.label
 	const from = document.createElement('small')
 	from.textContent = madeBy(note).short
 	el.append(from)
-	el.title = `${madeBy(note).full} · ${note.inst}`
-	el.onclick = () => inspector.go('Note', note)
+	el.title = `${strummed ? `Strum at step ${note.step + 1}` : madeBy(note).full} · ${note.inst}`
+	el.onclick = () => (strummed ? inspector.go('Strum', note) : inspector.go('Note', note))
 	return el
 }
 function showNote(note) {
 	const { take, recent } = on
 	take.add(note)
+	if (note.surface === 'strum') {
+		const same = recent.find((n) => n.surface === 'strum' && n.slot === note.slot && n.steel === note.steel && note.time - n.time < 0.1)
+		if (same) {
+			same.strings.push(note)
+			return inspector.notes(recent)
+		}
+		note.strings = [note]
+	}
 	recent.unshift(note)
 	recent.length = Math.min(historySize, recent.length)
 	inspector.notes(recent)
@@ -305,6 +342,7 @@ function drawSurface(now) {
 		rows.forEach((v, r) => g.fillText(v.inst, w / clock.steps + 24, ((2 - r) * h) / 3 + 16))
 		return
 	}
+	if (active === strum) return drawTuning(w, h)
 	if (active !== swarm) return
 	g.fillStyle = INK_THEME.fg
 	g.font = 'bold 12px monospace'
@@ -313,6 +351,22 @@ function drawSurface(now) {
 		const text = `W${i + 1}${hit ? ' · ' + hit.label : ''}`
 		g.fillText(text, clamp(line[0] * w - 7, 4, w - g.measureText(text).width - 4), clamp(line[1] * h - 11, 14, h - 4))
 	})
+}
+// Over Strum: the chords of the four bars you're in, the pitches its strings have now, and the playhead.
+function drawTuning(w, h) {
+	const at = Math.floor(clock.elapsed() / clock.stepDur)
+	const from = at - (at % clock.steps)
+	g.font = 'bold 12px monospace'
+	g.fillStyle = INK_THEME.fg
+	let last
+	for (let s = 0; s < clock.steps; s++) {
+		const chord = on.strings(from + s)?.chord ?? 'no chord'
+		if (chord !== last) g.fillText(chord, (s / clock.steps) * w + 4, 13)
+		last = chord
+	}
+	on.strings(at)?.midi.forEach((midi, j) => g.fillText(fromMidi(midi, prefersFlats(on.song.key)), 4, ((j + 0.5) / 6) * h - 5))
+	g.fillStyle = SEAT_COLORS[5]
+	g.fillRect((clock.pos() / clock.steps) * w, 0, 1.5, h)
 }
 let lastTick = -1
 function paint() {
@@ -355,11 +409,17 @@ const GUIDE = {
 		help: 'Tap or drag to draw notes. Hold one for loudness, pull its knob for length.',
 		clear: ['Clear notes', 'Remove every note from Steps.'],
 	},
+	strum: {
+		title: 'Swipe down or up across the strings. Press Inspect first to look inside a strum.',
+		help: 'Swipe across the strings where you want the strum, faster for louder. Shift-drag to erase.',
+		clear: ['Clear strums', 'Remove every strum.'],
+	},
 }
 let erase = false
 // How many wires, notes or hits are on the surface in view.
 function drawn() {
 	const { state } = active.surface
+	if (active === strum) return strumsOf(state.hits).length
 	return active === swarm ? state.wires.length : (active === steps ? state.s : drumLevels(state).flat()).filter(Boolean).length
 }
 $('example').onclick = () => {
@@ -371,18 +431,25 @@ function guide() {
 	const { title, help, clear } = GUIDE[active.id]
 	const fog = active === steps && steps.surface.ink === 'fog'
 	const rub = active === steps && erase
+	const untuned = active === strum && !on.groove.chords.length
+	const rubbing = active === strum && erase
 	canvas.title = title
 	canvas.setAttribute('aria-label', `${active.name}. ${help}`)
-	$('help').textContent = fog
-		? rub
-			? 'Rub a note to thin its fog.'
-			: 'Rub a note to fog it. Thicker fog, fewer plays.'
-		: rub
-			? 'Tap or drag over notes to rub them out.'
-			: help
+	$('help').textContent = untuned
+		? 'This passage has no chords written down, so the strings stay quiet.'
+		: rubbing
+			? 'Drag over strings to rub them out.'
+			: fog
+				? rub
+					? 'Rub a note to thin its fog.'
+					: 'Rub a note to fog it. Thicker fog, fewer plays.'
+				: rub
+					? 'Tap or drag over notes to rub them out.'
+					: help
 	$('fog').setAttribute('aria-pressed', String(fog))
-	$('erase').setAttribute('aria-pressed', String(rub))
-	$('stepTools').hidden = active !== steps
+	$('erase').setAttribute('aria-pressed', String(rub || rubbing))
+	$('stepTools').hidden = active !== steps && active !== strum
+	$('fog').hidden = active !== steps
 	$('example').hidden = drawn() > 0
 	;[$('clear').textContent, $('clear').title] = clear
 	for (const button of $('surfaces').children) button.setAttribute('aria-pressed', String(button.dataset.surface === active.id))
@@ -407,6 +474,7 @@ for (const button of $('surfaces').children) button.onclick = () => select(butto
 
 // What the drawing was when the press began, to say what the gesture did.
 function drawing() {
+	if (active === strum) return strum.surface.state.hits.map(String)
 	if (active === drums) return drumLevels(drums.surface.state)
 	if (active === steps) return { s: structuredClone(steps.surface.state.s), swing: steps.params.swing }
 	return { wires: swarm.surface.state.wires.slice(), flies: swarm.surface.state.flies?.length ?? swarm.params.count }
@@ -414,7 +482,11 @@ function drawing() {
 function report(before) {
 	guide()
 	const after = drawing()
-	if (active === drums) {
+	if (active === strum) {
+		const changed = after.filter((h) => !before.includes(h)).length + before.filter((h) => !after.includes(h)).length
+		if (!changed) return
+		inspector.gesture(after.length < before.length ? 'Erased strings' : 'Strummed', `${strumsOf(strum.surface.state.hits).length} drawn`)
+	} else if (active === drums) {
 		after.forEach((levels, row) => {
 			const changed = levels.filter((level, i) => level !== before[row][i])
 			if (!changed.length) return
@@ -443,7 +515,7 @@ function point(e, type) {
 }
 canvas.onpointerdown = (e) => {
 	if (press || e.button !== 0) return
-	press = { id: e.pointerId, alt: e.shiftKey || (erase && active === steps), before: drawing() }
+	press = { id: e.pointerId, alt: e.shiftKey || (erase && (active === steps || active === strum)), before: drawing() }
 	canvas.setPointerCapture(e.pointerId)
 	point(e, 'down')
 }
@@ -474,7 +546,7 @@ $('clear').onclick = () => {
 	if (active === swarm) state.wires.length = 0
 	else active.surface.clear()
 	guide()
-	const what = active === swarm ? 'wires' : active === steps ? 'notes' : 'hits'
+	const what = { swarm: 'wires', steps: 'notes', drums: 'hits', strum: 'strums' }[active.id]
 	inspector.gesture(`Cleared ${what}`, `${count} removed`)
 }
 guide()
