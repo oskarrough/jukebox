@@ -37,10 +37,10 @@ describe('errors at the error', () => {
 })
 
 describe('errors speak composer', () => {
-	test('an unknown word in a pattern is a voice to add', () => {
+	test('an unknown word in a pattern is a part to add', () => {
 		const r = fixed(HEAD + 'pattern A\nlead | C4--- |\ntest')
-		expect(r.msg).toBe('No voice called test')
-		expect(r.tip).toBe('Add voice test')
+		expect(r.msg).toBe('No part called test')
+		expect(r.tip).toBe('Add part test')
 		expect(r.text).toBe('beats 1\nvoice lead flute\nvoice kick kick\nvoice test rhodes\npattern A\nlead | C4--- |\ntest')
 		expect(fixed(HEAD + 'pattern A\nbass | C2--- |').text).toContain('voice bass ebass\npattern A')
 		expect(fixed(HEAD + 'pattern A\nhihat | x.x. |').text).toContain('voice hihat hat\n')
@@ -59,11 +59,11 @@ describe('errors speak composer', () => {
 		const cases = [
 			['voice lead flute vol 0.5', 'Missing =', 'voice lead flute vol=0.5'],
 			['voice lead flute pan:1', 'Missing =', 'voice lead flute pan=1'],
-			['voice lead', 'No instrument', 'voice lead square'],
+			['voice lead', 'No sound', 'voice lead square'],
 			['voice le-ad flute', 'Names use letters, digits and _', 'voice le_ad flute'],
 			['voice lead flute center=E', 'Needs an octave, like C4', 'voice lead flute center=E4'],
 			['key H', 'No key called H', 'key B'],
-			['tempo 90\nvoice kick kick\nvoice kick hat', 'kick is already a voice', 'tempo 90\nvoice kick kick\nvoice kick2 hat'],
+			['tempo 90\nvoice kick kick\nvoice kick hat', 'kick is already a part', 'tempo 90\nvoice kick kick\nvoice kick2 hat'],
 		]
 		for (const [line, msg, to] of cases) {
 			const text = `${line}\nbeats 1\npattern A\nkick | x... |`

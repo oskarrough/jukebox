@@ -469,14 +469,14 @@ function parse(text) {
 				// Inside a pattern, a word on its own is most likely a voice.
 				if (!cur) err(ln, `No setting called ${words[0]}`, { kind: 'line', word: words[0] })
 				else if (song.voiceMap[words[0]]) err(ln, 'Missing |', { kind: 'bars', word: words[0] })
-				else err(ln, `No voice called ${words[0]}`, { kind: 'line', word: words[0], music: true })
+				else err(ln, `No part called ${words[0]}`, { kind: 'line', word: words[0], music: true })
 		}
 	})
 
 	function parseVoice(w, ln) {
 		const [name, inst] = w
 		if (!name || !inst) {
-			err(ln, name ? 'No instrument' : 'Needs a name and an instrument', { kind: 'voice-line', word: name ?? 'voice' })
+			err(ln, name ? 'No sound' : 'Needs a name and a sound', { kind: 'voice-line', word: name ?? 'voice' })
 			return
 		}
 		if (!/^[A-Za-z_]\w*$/.test(name)) {
@@ -486,7 +486,7 @@ function parse(text) {
 		const instL = inst.toLowerCase()
 		const isDrum = DRUMS.includes(instL)
 		if (!isDrum && !MELODIC.includes(instL)) {
-			err(ln, `No instrument called ${inst}`, { kind: 'inst', word: inst })
+			err(ln, `No sound called ${inst}`, { kind: 'inst', word: inst })
 			return
 		}
 		const v = {
@@ -580,7 +580,7 @@ function parse(text) {
 			}
 		}
 		if (name === 'chords') err(ln, 'chords is the chord row', { kind: 'twice', word: name })
-		else if (song.voiceMap[name]) err(ln, `${name} is already a voice`, { kind: 'twice', word: name })
+		else if (song.voiceMap[name]) err(ln, `${name} is already a part`, { kind: 'twice', word: name })
 		else {
 			song.voiceMap[name] = v
 			song.voices.push(v)
@@ -591,7 +591,7 @@ function parse(text) {
 	const kicked = song.voices.some((v) => v.inst === 'kick')
 	for (const v of song.voices)
 		if (v.pump && (v.inst === 'kick' || !kicked))
-			err(v.ln, v.inst === 'kick' ? 'A kick cannot pump itself' : 'pump needs a voice that plays kick', { kind: 'pump', word: 'pump' })
+			err(v.ln, v.inst === 'kick' ? 'A kick cannot pump itself' : 'pump needs a part that plays kick', { kind: 'pump', word: 'pump' })
 
 	return { song, errors }
 }
@@ -866,7 +866,7 @@ function compile(text, only) {
 			const voice = song.voiceMap[vName]
 			const lines = r.raw[vName]
 			if (!voice) {
-				err(lines[0].ln, `No voice called ${vName}`, { kind: 'novoice', word: vName })
+				err(lines[0].ln, `No part called ${vName}`, { kind: 'novoice', word: vName })
 				continue
 			}
 			const bars = [].concat(...lines.map((l) => l.bars))

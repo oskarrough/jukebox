@@ -189,7 +189,7 @@ const FIX = {
 	at0: (ctx) => word(ctx, ctx.e.word.replace(/@\d+$/, '@1')),
 	'voice-line': (ctx) => {
 		const { e, body, at } = ctx
-		if (e.msg !== 'No instrument') return null
+		if (e.msg !== 'No sound') return null
 		const inst = guess(e.word, '')
 		const end = at + e.word.length
 		return { start: end, end: body.trimEnd().length, to: ` ${inst}`, label: inst, tip: `Add ${inst}` }
@@ -293,7 +293,7 @@ function addVoice(ctx) {
 	const first = lines.findIndex(isPattern)
 	const ln = last >= 0 ? last + 2 : first >= 0 ? first + 1 : e.line
 	const to = `voice ${e.word} ${guess(e.word, body.slice(body.indexOf('|')))}`
-	return { ln, start: 0, end: 0, to: `${to}\n`, label: `+ ${to}`, tip: `Add voice ${e.word}` }
+	return { ln, start: 0, end: 0, to: `${to}\n`, label: `+ ${to}`, tip: `Add part ${e.word}` }
 }
 
 const ALIAS = {
