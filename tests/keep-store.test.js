@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
 import { surfaceDraft } from '../src/ui/surface-draft.js'
-import { createTrack } from '../tools/instrument.js'
+import { createTrack, sounds } from '../tools/instrument.js'
 import { keep } from '../tools/keep.js'
 import { toScore } from '../tools/keep-score.js'
 import { readKept, writeKept } from '../tools/keep-store.js'
@@ -48,6 +48,52 @@ test('a kept loop comes back exactly as heard, with the way back from its copy; 
 		writeKept({ loops: [], copy: null }, here)
 		expect(here.data.size).toBe(0)
 	}
+})
+
+test('changing a sound mid-loop survives replay, reload and Edit as new song', () => {
+	const bed = compile('tempo 120\nvoice kick kick\npattern a\nkick | x... .... .... .... | % |\nloop a')
+	const track = newTrack('Tune', 'steps')
+	const take = createTake()
+	const heard = []
+	const strike = ({ inst, spot, motor, bright }, { t, vel, breath }) => ({ inst, spot, motor, bright, t, vel, breath })
+	function play(id, ...values) {
+		const sound = sounds.find((v) => v.inst === id.split('.')[0])
+		track.instrument = track.instrument.change({ sound })
+		for (const value of values) {
+			track.setControl(id, value)
+			const note = track.note({ track, surface: 'steps', time: heard.length / 8, midi: 60, velocity: 0.8, duration: 0.125 })
+			heard.push(strike(track.voices[note.event.v], note.event))
+			take.add(note, sound)
+		}
+	}
+	// Plain, zero, a new value and back again: the last two centre hits share a voice, but not with the plain hit.
+	play('asnare.strike', 'normal', 'centre', 'rim', 'centre')
+	play('atom.strike', 'rim', 'centre')
+	play('upright.pluck', 'bridge', 'neck')
+	play('vibes.motor', 'normal', 'off', 'fast', 'off')
+	play('rhodes.pickup', 'warm', 'bark')
+	play('piano.tone', 'bright', 'mellow')
+	play('guitar.pick', 'nylon', 'steel')
+	play('cello.bow', 'rise', 'swell')
+	play('sax.breath', 'fall', 'normal')
+	play('trumpet.breath', 'rise', 'fall')
+	play('akick.pedal', 'light', 'hard')
+	take.show(1, true)
+	const kept = keep(yours.take, track, bed)
+	const strikes = ({ voices, loop }) => loop.events.map((e) => strike(voices[e.v], e))
+	expect(strikes(kept)).toEqual(heard)
+	expect(kept.voices.filter((v) => v.inst === 'asnare').map((v) => v.spot)).toEqual([null, 0, 1])
+	const here = tab()
+	writeKept({ loops: [{ id: 1, name: 'Tune', passage: '', take: kept }] }, here)
+	const [back] = readKept(here).loops
+	expect(strikes(back.take)).toEqual(heard)
+	expect(back.score.why).toBeNull()
+	// Only the two pedal strokes need rounding, to the nearest o and X.
+	expect(back.score.changes.map(({ inst, what }) => [inst, what])).toEqual([
+		['akick', 'loudness'],
+		['akick', 'loudness'],
+	])
+	expect(strikes(compile(back.score.text))).toEqual([...heard.slice(0, -2), { ...heard.at(-2), vel: 0.42 }, { ...heard.at(-1), vel: 1.05 }])
 })
 
 test('blocked, older or damaged storage keeps nothing rather than something wrong', () => {

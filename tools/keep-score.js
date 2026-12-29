@@ -1,5 +1,6 @@
 // A kept loop (tools/keep.js) as a .song of its own: its tracks, and one pattern to edit. The kept loop stays
 // the take. The score has fewer lengths and loudnesses, so what comes back lists every note it changes.
+import { isPhysical } from '../src/dsp.js'
 import { compile, OPTIONS, parse } from '../src/score.js'
 import { nameOf } from '../src/ui/draw.js'
 import { barText } from '../src/ui/record.js'
@@ -162,12 +163,18 @@ export function differences(changes) {
 		return all.length ? [all.length, Math.max(...all.map(by))] : null
 	}
 	const notes = (n) => `${n} ${n === 1 ? 'note' : 'notes'}`
+	// On a physical instrument velocity changes the strike or breath, not a gain in dB.
+	const physical = changes.some((c) => c.what === 'loudness' && isPhysical(c.inst))
 	const loudness = furthest('loudness', (c) => Math.abs(20 * Math.log10(c.written / c.heard)))
 	const length = furthest('length', (c) => Math.abs(c.written - c.heard))
-	const breath = changes.filter((c) => c.what === 'breath').length
+	const bow = changes.filter((c) => c.what === 'breath' && c.inst === 'cello').length
+	const breath = changes.filter((c) => c.what === 'breath').length - bow
 	return [
-		loudness && `Loudness: ${notes(loudness[0])}, by up to ${loudness[1].toFixed(1)} dB`,
+		physical
+			? `Dynamics: ${notes(loudness[0])}, rounded to the nearest score mark`
+			: loudness && `Loudness: ${notes(loudness[0])}, by up to ${loudness[1].toFixed(1)} dB`,
 		length && `Length: ${notes(length[0])}, by up to ${Math.ceil(length[1] * 1000)} ms`,
+		bow && `Bow: ${notes(bow)}, with different timing`,
 		breath && `Breath: ${notes(breath)}, slightly longer or shorter`,
 	].filter(Boolean)
 }

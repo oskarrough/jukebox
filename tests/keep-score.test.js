@@ -171,6 +171,17 @@ test('the differences are summed up by kind, with the furthest any note moves', 
 			{ what: 'length', heard: 0.1, written: 0.0875 },
 		]),
 	).toEqual(['Loudness: 2 notes, by up to 1.7 dB', 'Length: 1 note, by up to 13 ms'])
+	expect(
+		differences([
+			{ inst: 'akick', what: 'loudness', heard: 1.28, written: 1.05 },
+			{ inst: 'cello', what: 'breath' },
+			{ inst: 'sax', what: 'breath' },
+		]),
+	).toEqual([
+		'Dynamics: 1 note, rounded to the nearest score mark',
+		'Bow: 1 note, with different timing',
+		'Breath: 1 note, slightly longer or shorter',
+	])
 	expect(differences([])).toEqual([])
 })
 

@@ -88,11 +88,13 @@ export function keep(take, track, song) {
 	const voices = []
 	const byMix = new Map()
 	function voiceOf({ voice, surface, steel }) {
-		// As loud as the track's channel for it, and a guitar as bright as its pick.
+		// Replay and Score both read sound settings from the voice. Give each setting heard its own channel,
+		// including a plain hit (spot: null) alongside one in the centre (spot: 0).
 		const vol = track.level * track.instrument.change({ surface }).gain(voice)
-		const bright = voice.inst === 'guitar' ? INK[steel ? 'steel' : 'nylon'].bright : voice.bright
-		const mix = `${voice.inst} ${vol} ${bright}`
-		if (!byMix.has(mix)) byMix.set(mix, voices.push({ ...voice, vol, bright }) - 1)
+		const channel = { ...voice, vol }
+		if (surface === 'strum' && voice.inst === 'guitar') channel.bright = INK[steel ? 'steel' : 'nylon'].bright
+		const mix = JSON.stringify(channel)
+		if (!byMix.has(mix)) byMix.set(mix, voices.push(channel) - 1)
 		return byMix.get(mix)
 	}
 	const breaths = [...new Set(heard.map((n) => n.event.slur?.run))].filter((run) => run?.length > 1)
