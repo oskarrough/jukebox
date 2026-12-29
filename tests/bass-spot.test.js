@@ -25,12 +25,12 @@ function above(x, a, b, hz) {
 	return 10 * Math.log10(high / all)
 }
 
-test('spot places the finger on an upright as it places the stick on a snare; nothing else takes it', () => {
+test('spot places the finger on an upright as it places the stick on a snare or tom', () => {
 	const song = (voice) => parse(`tempo 120\nvoice b ${voice}\npattern A\nb | D2--- |\nloop A`)
 	expect(song('upright').song.voiceMap.b.spot).toBeNull()
 	expect(song('upright spot=0').song.voiceMap.b.spot).toBe(0)
 	expect(song('upright spot=2').errors[0].msg).toBe('spot takes 0 to 1, by the bridge to up over the fingerboard')
-	expect(song('cello spot=0.5').errors[0].msg).toContain('only asnare and upright')
+	expect(song('cello spot=0.5').errors[0].msg).toContain('only asnare, atom and upright')
 })
 
 test('by the bridge an upright is quieter and brighter at the same pull, up the neck rounder; no spot is the note it always was', () => {

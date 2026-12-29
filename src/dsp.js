@@ -384,9 +384,9 @@ function synthesize(S, name, f, d, v, p) {
 	return storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(name, sr, f, dur, v, p, fixedSeed))
 }
 
-// Where a placed hit lands, 0 the centre to 1 by the rim, or -1 for a hit with no `spot`: only the
-// snare takes one. Snapped to twentieths so a groove's hits share their renders.
-const spotOf = (name, spot) => (name === 'asnare' && spot != null ? quant(spot, 0.05) / 20 : -1)
+// Where a placed hit lands, 0 the centre to 1 by the rim, or -1 for a hit with no `spot`: on the
+// snare and tom. Snapped to twentieths so a groove's hits share their renders.
+const spotOf = (name, spot) => ((name === 'asnare' || name === 'atom') && spot != null ? quant(spot, 0.05) / 20 : -1)
 const drumKey = (name, sr, v, spot) => `drum:${name}:${Math.round(sr)}:${quant(v, 0.05)}${spot < 0 ? '' : `:${spot}`}`
 
 function synthesizeDrum(S, name, v, at = null) {

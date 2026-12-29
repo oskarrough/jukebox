@@ -48,7 +48,7 @@ export const HINTS = {
 	tail: 'How long echoes last',
 	pump: 'Dips with the kick',
 	motor: 'Vibes tremolo, pulses a second',
-	spot: 'Snare: centre to rim. Bass: bridge to neck',
+	spot: 'Snare and tom: centre to rim. Bass: bridge to neck',
 	part: 'Chord role: which notes an x plays',
 	// settings, in the head or on a pattern
 	tempo: 'Beats a minute',

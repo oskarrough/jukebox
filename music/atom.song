@@ -1,14 +1,18 @@
 title    Atom
-about    Give the first strike time to dip in pitch. A flurry of taps builds back up to that same long ring.
+about    The first accent lands in the centre. Listen for a higher note ringing alongside it when the stick moves to the rim.
 tempo    84
 beats    3
 reverb   0.37
 tags     demo physical
 game     demo
 
-voice head atom vol=0.83
+voice centre atom vol=0.83 spot=0
+voice half   atom vol=0.83 spot=0.6
+voice rim    atom vol=0.83 spot=1
 
 pattern A
-head | X... .... .... | x..o ..x. ..oo | x.oo x.xx X... | X... .... ..o. |
+centre | X... .... .... | x... .... .... | .... .... X... | .... .... .... |
+half   | .... .... .... | ...o ..x. .... | x... x.xx .... | .... .... ..o. |
+rim    | .... .... .... | .... .... ..oo | ..oo .... .... | X... .... .... |
 
 loop A

@@ -26,14 +26,15 @@ function line(x, a, b, f) {
 	return best
 }
 
-test('spot is an asnare option, off unless asked for, and explained', () => {
+test('spot is a snare and tom option, off unless asked for, and explained', () => {
 	expect(OPTIONS).toContain('spot')
 	expect(HINTS.spot).toBeTruthy()
 	const song = (voice) => parse(`tempo 120\nvoice s ${voice}\npattern A\ns | x... |\nloop A`)
 	expect(song('asnare').song.voiceMap.s.spot).toBeNull()
 	expect(song('asnare spot=0').song.voiceMap.s.spot).toBe(0)
 	expect(song('asnare spot=1.5').errors[0].msg).toBe('spot takes 0 to 1, the centre of the head to its rim')
-	expect(song('atom spot=0.5').errors[0].msg).toContain('only asnare')
+	expect(song('atom spot=0.5').song.voiceMap.s.spot).toBe(0.5)
+	expect(song('akick spot=0.5').errors[0].msg).toContain('only asnare')
 })
 
 test('placed hits are their own renders; a hit with no spot is the one it always was', () => {
@@ -62,12 +63,19 @@ test('placed hits are their own renders; a hit with no spot is the one it always
 	expect(dB(line(plain, 0, 0.4, 285) / line(plain, 0, 0.4, 205))).toBeLessThan(-30)
 	// the same stroke is quieter by the rim
 	expect(dB(rms(centre, 0, 0.4) / rms(rim, 0, 0.4))).toBeGreaterThan(2)
-	// a tom takes no spot
+	// A tom uses the same cache rule but keeps its long ring.
 	const tom = physicalDrum('atom')
 	const T = { ctx }
 	tom(T, null, 0, 0.8)
 	tom(T, null, 0, 0.8, { spot: 1 })
-	expect(T.dsp.size).toBe(1)
+	tom(T, null, 0, 0.8, { spot: 0 })
+	tom(T, null, 0, 0.8, { spot: 0.99 })
+	expect(T.dsp.size).toBe(3)
+	const [oldTom, rimTom, centreTom] = made.slice(3)
+	const ring = (hit) => dB(line(hit, 0, 0.6, 161) / line(hit, 0, 0.6, 105))
+	expect(ring(oldTom)).toBeLessThan(-30)
+	expect(ring(centreTom)).toBeLessThan(-30)
+	expect(ring(rimTom)).toBeGreaterThan(-5)
 })
 
 test('the snare fixture plays the same hit in four places, level with the unplaced one where it lands', async () => {

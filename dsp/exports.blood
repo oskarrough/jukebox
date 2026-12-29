@@ -118,7 +118,7 @@ pub fn dsp_sax_note(
     render_sax_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed, rise_from, rise_to, fall_from, fall_to)
 }
 
-/// 2D FDTD circular drumhead (`akick` = 0, `asnare` = 1, `atom` = 2). `spot` places a snare hit,
+/// 2D FDTD circular drumhead (`akick` = 0, `asnare` = 1, `atom` = 2). `spot` places a snare or tom hit,
 /// 0 the centre to 1 by the rim; negative leaves the hit where it always landed.
 @export("dsp_drum_hit")
 pub fn dsp_drum_hit(mut out: [f32], sr: f32, vel: f32, kind: u32, seed: u32, spot: f32) -> u32 {

@@ -21,9 +21,8 @@ priv fn in_head(r: u64, c: u64) -> bool {
     (dr * dr + dc * dc) < 42
 }
 
-/// Where the stick lands on a snare, `spot` 0 (centre) to 1 (by the rim), as a share of the radius.
-/// A hit that names its spot is also heard and damped as measured, below; a hit that doesn't
-/// (`spot < 0`) is every snare hit there was before, untouched.
+/// Where the stick lands on a snare or tom, `spot` 0 (centre) to 1 (by the rim), as a share of
+/// the radius. A negative spot keeps both the old strike and the old pickup.
 const SPOT_REACH: f64 = 0.86
 
 /// What the air takes from a head moving as a whole, in Pa per m3/s of the head's volume flow.
@@ -117,8 +116,9 @@ pub fn render_membrane_into(
             (0.005, 0.010, 2.0e4, 75.0, 0.018, 1.7, 2.0e7, 0.09, 3.5, 0.24, 0.50, 0.025)
         }
 
-    let heard = spot >= 0.0 && kind == 1u32
-    let strike_frac = if heard { spot.to_f64().clamp(0.0, 1.0) * SPOT_REACH } else { strike_frac }
+    let placed_snare = spot >= 0.0 && kind == 1u32
+    let placed_tom = spot >= 0.0 && kind == 2u32
+    let strike_frac = if placed_snare || placed_tom { spot.to_f64().clamp(0.0, 1.0) * SPOT_REACH } else { strike_frac }
     let want_frames = (dur_s * sr64).ceil().to_u64()
     let frames = if want_frames < max_frames { want_frames } else { max_frames }
 
@@ -204,7 +204,7 @@ pub fn render_membrane_into(
     // one over its distance to the microphone, scaled to average 1, so the whole head moving together
     // is heard as before and a head rocking about a diameter is heard too.
     let mic: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    if heard {
+    if placed_snare {
         let mic_r = 7.0 - (MIC_REACH * 6.5) * (strike_ang + 0.15 * j2).sin()
         let mic_c = 7.0 - (MIC_REACH * 6.5) * (strike_ang + 0.15 * j2).cos()
         let mic_z = MIC_HEIGHT / h
@@ -296,9 +296,16 @@ pub fn render_membrane_into(
     let tap_a = 5 * GRID_N + 9
     let tap_b = 9 * GRID_N + 6
     let tap_d = 6 * GRID_N + 5
+    // A placed tom needs a fixed off-axis pickup: the old taps straddle the nodal diameter
+    // and nearly cancel the two halves rocking in opposition. Tuned: listen halfway out on
+    // the stick side. Keep the four taps' combined weight (1 + 0.72 + 0.55 + 0.40).
+    // Gärder, Chalmers thesis, Figs. C.4-C.7: on a 14 in tom the (1,1) peak is 12-13 dB
+    // below (0,1) at half radius and 4-6 dB below at three quarters. The trend, not the
+    // microphone geometry, transfers to this 12 in head. No position-dependent damping (p.52).
+    let tap_tom = 8 * GRID_N + 10
 
     let k_sub = k * 0.25
-    let rad_load = if heard { RAD_LOAD } else { 0.0 }
+    let rad_load = if placed_snare { RAD_LOAD } else { 0.0 }
 
     for i in 0..frames {
         // 1. Volume displacements V1, V2, Berger gradient energies G1, G2, and Laplacians.
@@ -460,20 +467,24 @@ pub fn render_membrane_into(
 
         // 6. Physical acoustic radiation pickup (monopole breathing/port + dipole + off-center head velocities).
         let mut_mic: f64 = 0.0
-        if heard {
+        if placed_snare {
             for idx in 0..GRID_CELLS {
                 mut_mic += mic[idx] * (u1_next[idx] - u1_curr[idx])
             }
             mut_mic = mut_mic * h2 * sr64
         }
-        let y_mono = (if heard { mut_mic } else { v1_dot }) + v2_dot + qp_dot
+        let y_mono = (if placed_snare { mut_mic } else { v1_dot }) + v2_dot + qp_dot
         let y_dip = v1_dot - v2_dot
-        let u1_vel_tap = (
-            (u1_next[tap_c] - u1_curr[tap_c])
-            + 0.72 * (u1_next[tap_a] - u1_curr[tap_a])
-            + 0.55 * (u1_next[tap_b] - u1_curr[tap_b])
-            + 0.40 * (u1_next[tap_d] - u1_curr[tap_d])
-        ) * sr64
+        let u1_vel_tap = if placed_tom {
+            2.67 * (u1_next[tap_tom] - u1_curr[tap_tom]) * sr64
+        } else {
+            (
+                (u1_next[tap_c] - u1_curr[tap_c])
+                + 0.72 * (u1_next[tap_a] - u1_curr[tap_a])
+                + 0.55 * (u1_next[tap_b] - u1_curr[tap_b])
+                + 0.40 * (u1_next[tap_d] - u1_curr[tap_d])
+            ) * sr64
+        }
         let u2_vel_tap = (
             (u2_next[tap_c] - u2_curr[tap_c])
             + 0.60 * (u2_next[tap_a] - u2_curr[tap_a])
@@ -521,7 +532,7 @@ pub fn render_membrane_into(
         q_p_curr = q_p_next
         u_s_prev = u_s_curr
 
-        let y = biquad_tick(mut mut_hp, if heard { raw * HEARD_GAIN } else { raw })
+        let y = biquad_tick(mut mut_hp, if placed_snare { raw * HEARD_GAIN } else { raw })
         let rem = (frames - 1 - i).to_f64() * k
         let end_fade = (rem / 0.018).clamp(0.0, 1.0)
         out[i] = (y.tanh() * end_fade).to_f32()
@@ -606,4 +617,21 @@ test "a placed snare's (0,1) mode dies in about the measured 0.1 s; an unplaced 
     // level-matched: a placed hit where unplaced ones land is within 1.5 dB of one
     let ratio = rms_slice(placed, 0, 17640) / rms_slice(plain, 0, 17640)
     assert ratio > 0.84 && ratio < 1.19
+}
+
+/// Whole hit: the (1,1) peak at 161 Hz relative to the (0,1) at 105 Hz.
+priv fn tom_ring(spot: f32) -> f64 {
+    let buf: Vec<f32> = Vec.filled(32000, 0.0f32)
+    let _ = render_membrane_into(mut buf.slice_mut(0, 32000), 44100.0f32, 0.8f32, 2u32, 53u32, spot)
+    line_level(buf, 0, 26460, 161.0) / line_level(buf, 0, 26460, 105.0)
+}
+
+test "the tom's rocking mode comes through as the stick moves out" {
+    // Gärder C.4-C.7, approximately +/-3 dB from the plots. The ideal centre is a node,
+    // so the model can reject the mode more completely than the measured -27 to -29 dB.
+    let half = tom_ring(0.6f32) // 0.52 R
+    let outer = tom_ring(0.85f32) // 0.73 R
+    assert tom_ring(0.0f32) < 0.05
+    assert half > 0.16 && half < 0.35
+    assert outer > 0.39 && outer < 0.8
 }
