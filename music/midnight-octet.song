@@ -20,7 +20,7 @@ voice cello  cello   vol=0.68 pan=-0.26 bright=0.85 att=0.09 rel=0.30 rev=0.42
 voice sax    sax     vol=0.48 pan=0.08  bright=0.88 att=0.05 rel=0.16 glide=0.09 rev=0.36
 voice horn   trumpet vol=0.82 pan=-0.10 bright=0.78 att=0.05 rel=0.18 glide=0.10 rev=0.42
 
-# Late-night rhythm section: brushed/ghosted 2D drumhead kit, walking upright bass, sparse jazz comping.
+# Late-night rhythm section: soft, ghosted 2D drumhead kit, walking upright bass, sparse jazz comping.
 pattern groove
 chords | Dm9 | Gm9 | C13 | Fmaj9 A7b9 |
 akick  | x... .... ..o. .... | x... .... .... ..o. | x... .... ..o. .... | x... .... ..o. .... |

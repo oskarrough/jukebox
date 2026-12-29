@@ -35,7 +35,10 @@ loop A
 // marker survives deleting or saving the copy, so neither action brings it back.
 export function draftsFor(files, tracks = false) {
 	const drafts = load(DRAFTS, {})
-	const made = load(MADE, []).filter((n) => typeof drafts[n] === 'string' && !Object.hasOwn(files, n))
+	// Your edits to a song that has since left music/ stay, as a song of your own.
+	const made = [...new Set([...load(MADE, []), ...Object.keys(drafts)])].filter(
+		(n) => typeof drafts[n] === 'string' && !Object.hasOwn(files, n),
+	)
 	const exists = (n) => Object.hasOwn(files, n) || made.includes(n)
 	function migrate(count) {
 		const key = count ? `jukebox:imported-tracks:${count}` : 'jukebox:imported-home'

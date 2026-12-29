@@ -27,6 +27,7 @@ describe('scores', () => {
 		test(`music/${name}.song plays without errors and loops`, () => {
 			const song = score(name)
 			expect(song.errors).toEqual([])
+			expect(song.voices.map((v) => v.inst).filter((inst) => DISABLED_SOUNDS.has(inst))).toEqual([])
 			if (song.tags[0] === 'demo') {
 				// Untargeted songs go on NK GTA's radio. Demos are four bars of just the named sound.
 				expect(song.game).toBe('demo')

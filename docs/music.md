@@ -99,7 +99,7 @@ The controls beside the sound picker affect the next note. Each track remembers 
 - Motor on vibes turns the tremolo off, slows it to two pulses a second or speeds it up to eight.
 - Tone on piano changes the brightness. Pickup on Rhodes moves the tine closer to the pickup axis for more bite.
 - Strike on asnare and atom moves the stick from the centre of the head towards the rim. Pedal on akick changes the force of the hits you drew.
-- Stroke on brush selects a tap or a sweep. Hi-hat lets you strike the pair closed or open, or stop the ring with the foot alone.
+- Hi-hat lets you strike the pair closed or open, or stop the ring with the foot alone.
 
 ### Drawings and takes
 
