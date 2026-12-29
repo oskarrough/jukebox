@@ -2,7 +2,7 @@
 
 Oskar's jukebox: the place to compose music for his games. Songs are plain-text `.song` files in `music/`, played live by a small Web Audio synth (no samples). Surface and Score share one song, clock and piano roll. Switch between playing over the song and writing it without stopping.
 
-On Surface, press Try an example, then Play. Open Instruments to browse 15 surfaces, all playable here. Pair a surface with any of 88 sounds, in either order. Your take appears on the roll in both views. Pick one of your notes to trace it back to the drawing in Surface’s inspector. Your drawings and take aren’t saved with the song. To keep what you heard, open Notes and press Keep last loop: it lasts until you close the tab, and Edit as new song opens a copy in Score when the score can hold it.
+On Surface, press Try an example, then Play. Open Instruments to browse the surfaces and see how many sounds you can play. Pair any surface with any [sound in the catalog](src/instruments.js), in either order. Your take appears on the roll in both views. Pick one of your notes to trace it back to the drawing in Surface’s inspector. Your drawings and take aren’t saved with the song. To keep what you heard, open Notes and press Keep last loop: it lasts until you close the tab, and Edit as new song opens a copy in Score when the score can hold it.
 
 On Score, the song replays as you type. The bar you're writing lights up on the roll. Click to add a note, drag to move or stretch it, double-click to delete. Click a score note to put the caret on it. The loop button loops the pattern you're in.
 
@@ -36,7 +36,9 @@ To add a song, click "New", write it, click "Export" (downloads the current song
 
 The readout gives peak and RMS in dBFS, sample clipping, the intro's RMS against the rendered loop, each pattern's RMS in play order, and one loudness character per bar, respecting pattern tempo and meter. Higher characters mean louder bars; `_` means silence. With `--voices`, voice levels include their volume and reverb, measured solo through the synth's existing rough K-weighting path before shared compression. Their energy shares estimate which voices dominate; they aren't percentages of the compressed waveform or LUFS. The overall levels and strip measure the finished mix written to the WAV, without normalization. Lower `vol=` on a dominant voice or when it clips, and render again. A short render labels an incomplete loop comparison or pattern; a later pattern start skips the intro comparison. Synth noise varies slightly between runs; these measurements guide balance without claiming how the music feels.
 
-A song's head can have `tags`, any words you like (`tags nkgta wip`), and the song list filters by them. It can also say which game it's for, `game dodgethis` (no `game` means NK GTA), and where it belongs in that game: `street Sonnenallee`, `at doener cafe`, `at feld`, `at autoradio`. The jukebox only parses these; it's up to the game what they mean.
+The first tag in a song’s head (`tags nkgta wip`) names its folder in the song list. The head can also say which game the song is for, `game dodgethis` (no `game` means NK GTA), and where it belongs in that game: `street Sonnenallee`, `at doener cafe`, `at feld`, `at autoradio`.
+
+For a four-bar solo in the `demo` folder, use `tags demo` or `tags demo physical` for a physical model. Add `game demo` to keep it off the radio in NK GTA. The backing picker only lists a demo while it’s open.
 
 ## Code
 

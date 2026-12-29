@@ -30,7 +30,7 @@ A track keeps whatever is needed to reproduce it. For Swarm that's wires, fly pa
 - **Surface**: where you play.
 - **Track keys**: at Home, 1 and 2 to start; + adds another, up to four. The surface and sound pickers belong to the one you hold.
 - **Surface picker**: how you play, such as Steps or Strum.
-- **Sound picker**: what you hear. A filled diamond marks a physical model, a hollow circle a synth. The Demo list uses the same marks.
+- **Sound picker**: what you hear. A filled diamond marks a physical model, a hollow circle a synth. The `demo` folder uses the same marks for its four-bar solos.
 - **Transport**: play or stop, volume and which bar you're on.
 
 ## Today
@@ -53,7 +53,9 @@ Every surface plays in 4/4. In 3/4, play Steps, Drums, Bass or Swarm over Noctur
 
 ### Instruments
 
-Open Instruments to browse 15 surfaces. All of them play here. Pair any of them with any of 88 sounds, in either order. The inspector shows the result under Instrument and links it to Your track. In Sound, preview without choosing or filter by family or Physical.
+Open Instruments to see how many surfaces and sounds are available. Pair any surface with any [sound in the catalog](../src/instruments.js), in either order. The inspector shows the result under Instrument and links it to Your track. In Sound, preview without choosing or filter by family or Physical.
+
+In Songs, the `demo` folder has solos for every physical instrument and a selection of synth sounds. The hi-hat has two sound names (`hat` and `ohat`) but one solo: [Hat](../music/hat.song) opens and closes the same pair on one track.
 
 - Swarm: a fly crossing a wire plays a note. Higher wires give higher pitches.
 - Steps: draw one bar of twelve steps in 3/4 or sixteen in 4/4. Each meter keeps its own drawing, with the same sound and swing. Hold for loudness, pull the knob for length. Fog makes a step play less often.
@@ -91,15 +93,16 @@ Swarm and Steps start on vibraphone, Strum on guitar, Bass on synbass, Bell on g
 
 The controls beside the sound picker affect the next note. Each track remembers them for each sound. Name the instrument to carry them to another track. Normal gives you the original sound.
 
-- Bow on cello and Breath on sax, trumpet and flute shape a single stroke or breath. Try swell on a long note.
+- Bow on cello and Breath on sax, bass clarinet, trumpet and flute shape a single stroke or breath. Try swell on a long note.
 - Pluck on upright moves the finger from the bridge towards the neck. Strings on guitar switches between nylon and steel.
 - Motor on vibes turns the tremolo off, slows it to two pulses a second or speeds it up to eight.
 - Tone on piano changes the brightness. Pickup on Rhodes moves the tine closer to the pickup axis for more bite.
 - Strike on asnare and atom moves the stick from the centre of the head towards the rim. Pedal on akick changes the force of the hits you drew.
+- Stroke on brush selects a tap or a sweep. Hi-hat lets you strike the pair closed or open, or stop the ring with the foot alone.
 
 ### Drawings and takes
 
-A named song starts with one drawing track and fifteen empty surfaces. Draw, or open Tools and press Try an example. Switching surfaces changes which drawing that track plays and keeps the others for later.
+A named song starts with one drawing track and an empty drawing for each surface. Draw, or open Tools and press Try an example. Switching surfaces changes which drawing that track plays and keeps the others for later.
 
 To play two tracks together, draw a beat on Drums, press + above the drawing and draw on Steps. The new track starts silent. Pick either track to edit it while both play. Each has its own drawings, instrument, row sounds, mute and level.
 
