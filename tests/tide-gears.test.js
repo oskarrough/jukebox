@@ -96,3 +96,18 @@ test('ink does not change the notes, dry water is silent, and a hand previews', 
 	expect(previewed.length).toBe(2)
 	expect(previewed[1].midi).toBeGreaterThan(previewed[0].midi)
 })
+
+test('Tide uses the full width of the sheet, including distinct samples near each edge', () => {
+	const { surface, previewed } = setup(tide)
+	for (const [x, sample] of [
+		[0, 0],
+		[0.01, 2],
+		[0.99, 253],
+		[1, W - 1],
+	]) {
+		surface.clear()
+		for (const type of ['down', 'up']) surface.pointer({ type, x, y: 0.5 })
+		expect(previewed.at(-1)).toMatchObject({ sample, step: Math.floor(sample / 4) })
+		expect(surface.state.tide.search(/[^.]/)).toBe(sample)
+	}
+})

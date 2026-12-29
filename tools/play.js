@@ -724,7 +724,7 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 		if (!fits) return
 		if (active.playhead !== false && active.id !== 'drums' && active.id !== 'strum') {
 			// The lines span the sheet; the other drawings inset each end by 3%.
-			const inset = ['contour', 'bloom', 'sweep'].includes(active.id) ? 0 : 0.03 * w
+			const inset = ['contour', 'bloom', 'sweep', 'tide'].includes(active.id) ? 0 : 0.03 * w
 			g.save()
 			g.translate(inset, 0)
 			playhead.over(g, w - 2 * inset, h, clock, { color: SEAT_COLORS[4], ink: INK_THEME.fg })

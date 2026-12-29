@@ -35,7 +35,6 @@ import { INK } from '../palette.js'
 export const W = 256
 const CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const LEVELS = CH.length - 1
-const PAD = 0.03
 const SPAN = 26 // semitones from the lowest thread to the highest
 const LOW = -7 // lowest thread, from the key's A3
 
@@ -191,6 +190,7 @@ function wavePaths(ys, ks, X, Y, h) {
 		water.moveTo(X(j), h)
 		px = X(j)
 		py = Y(ys[j])
+		water.lineTo(px, py)
 		pk = -1
 		to(X(j + 0.5), Y(ys[j]), ks[j])
 		water.lineTo(X(j + 0.5), Y(ys[j]))
@@ -331,7 +331,7 @@ export default {
 				ink = V.index(v)
 			},
 			pointer: withPointer(size, (e) => {
-				const x = clamp((e.x - PAD) / (1 - 2 * PAD), 0, 0.9999),
+				const x = clamp(e.x, 0, 1 - Number.EPSILON),
 					y = 1 - clamp(e.y, 0, 1)
 				const erase = e.alt || e.button === 2
 				if (e.type === 'down') {
@@ -396,8 +396,7 @@ export default {
 				size[0] = w
 				size[1] = h
 				const strip = isStrip(w, h, shape)
-				const iw = w * (1 - 2 * PAD)
-				const X = (j) => w * PAD + (j / W) * iw,
+				const X = (j) => (j / W) * w,
 					Y = (y) => (1 - y) * h * 0.92 + h * 0.04
 				const color = ctx.color
 				const now = clock.now()
@@ -420,8 +419,8 @@ export default {
 						gx.strokeStyle = rgba(color, t.root ? 0.55 : 0.28)
 						gx.lineWidth = t.root ? 1.6 : 1
 						gx.beginPath()
-						gx.moveTo(X(j0) + 2, Y(t.y))
-						gx.lineTo(X(j1) - 2, Y(t.y))
+						gx.moveTo(j0 === 0 ? 0 : X(j0) + 2, Y(t.y))
+						gx.lineTo(j1 === W ? w : X(j1) - 2, Y(t.y))
 						gx.stroke()
 					}
 				}
