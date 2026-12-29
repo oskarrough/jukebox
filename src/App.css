@@ -1045,10 +1045,11 @@ kbd {
 	.app:not(.songs-open) {
 		padding: 0.5rem 0.75rem;
 		grid-template-columns: repeat(7, minmax(0, 1fr));
-		grid-template-rows: auto auto minmax(0, 1fr) var(--dock);
+		grid-template-rows: auto auto auto minmax(0, 1fr) var(--dock);
 		grid-template-areas:
 			'lcd lcd lcd lcd lcd lcd lcd'
 			'screen screen screen screen screen screen screen'
+			'view view view view view view view'
 			'main main main main main main main'
 			'toggle loop pad play bricks game more';
 	}
@@ -1132,6 +1133,13 @@ kbd {
 	}
 	.editor {
 		grid-area: main;
+	}
+	.view-switch {
+		grid-area: view;
+		display: flex;
+	}
+	.view-switch > button {
+		flex: 1;
 	}
 	.app:not(.songs-open) .songs {
 		display: none;

@@ -1,0 +1,208 @@
+/* The surface pane: what you play on at the left, what it's made of at the right. It takes the
+   score's place under the roll. */
+.surface {
+	grid-area: editor;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 19.5rem;
+	gap: 0.9rem;
+	padding: 0.2rem 0.3rem 0.3rem;
+	line-height: 1.5;
+}
+.surface[hidden],
+.view-surface .editor {
+	display: none;
+}
+/* The roll gives its room to the surface. */
+.view-surface #roll {
+	height: clamp(96px, 15vh, 160px);
+}
+.surface .deck,
+.surface aside {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+.surface :is(.strip, .readout, .tools, #notes, #notes button, label) {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+}
+.surface .strip {
+	flex-wrap: wrap;
+	margin-bottom: 0.55rem;
+}
+.surface #sounds {
+	margin-left: auto;
+}
+.surface .sheet {
+	flex: 1;
+	min-height: 11rem;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border-radius: var(--r);
+	background: color-mix(in lab, var(--key) 85%, var(--c-naples-yellow));
+	box-shadow: var(--well);
+}
+#surface {
+	display: block;
+	width: 100%;
+	flex: 1;
+	min-height: 0;
+	touch-action: none;
+	cursor: crosshair;
+}
+.surface .readout {
+	padding: 0.6rem 0.8rem;
+	background: var(--screen);
+	color: var(--cap);
+	font: 0.76rem var(--score);
+	min-height: 2.9rem;
+	box-shadow: var(--bezel);
+}
+#position {
+	color: var(--lit);
+	font-size: 0.95rem;
+	min-width: 2.6rem;
+}
+.surface #notes {
+	overflow: hidden;
+	white-space: nowrap;
+	gap: 1rem;
+	flex: 1;
+}
+.surface #notes button {
+	padding: 0;
+	border: 0;
+	background: none;
+	min-height: 1.65rem;
+	gap: 0.22rem;
+	color: var(--key);
+	font-size: 0.86rem;
+}
+.surface #notes button:hover {
+	text-decoration: underline;
+}
+.surface #notes button:first-child {
+	color: var(--lit);
+}
+.surface #notes small {
+	color: var(--cap);
+	font-size: 0.65rem;
+}
+.surface meter {
+	width: 3.3rem;
+	accent-color: var(--c-emerald-green);
+}
+/* Unlit, the meter is a dark slot in the display. */
+.surface meter::-webkit-meter-bar {
+	border: 0;
+	background: color-mix(in lab, var(--cap) 25%, var(--screen));
+}
+.surface .tools {
+	margin-top: 0.5rem;
+	color: var(--dim);
+	/* Room for two lines of help, so the drawing keeps its size when the words change. */
+	min-height: 3em;
+}
+.surface .tools > :first-child {
+	margin-right: auto;
+}
+.surface .tools .k {
+	flex: none;
+}
+/* A button that is away takes its key bed with it. */
+.surface .tools .k:has(> [hidden]:only-child) {
+	display: none;
+}
+#help {
+	text-wrap: pretty;
+}
+.surface aside h2 {
+	font-size: 1rem;
+	margin: 0;
+}
+.surface aside section {
+	padding: 0.95rem 0.3rem;
+}
+.surface aside p {
+	font-size: 0.87rem;
+	margin: 0.5rem 0 1rem;
+}
+.surface label {
+	min-height: 2.5rem;
+	font-weight: 550;
+}
+.surface label:has(input[type='range']) {
+	display: grid;
+	grid-template-columns: 5rem 1fr auto;
+}
+.surface label input[type='range'] {
+	min-width: 3rem;
+}
+.surface label output {
+	font: 0.8rem var(--score);
+	min-width: 3.4rem;
+	text-align: right;
+}
+.surface input[type='checkbox'] {
+	accent-color: var(--ink);
+	width: 1rem;
+	height: 1rem;
+	margin: 0;
+}
+/* Narrow: the surface first, at a size worth drawing on, and what it's made of under it. */
+@media (max-width: 940px) {
+	.surface {
+		grid-template-columns: minmax(0, 1fr);
+		grid-auto-rows: max-content;
+		gap: 0.65rem;
+		overflow-y: auto;
+	}
+	.surface .sheet {
+		flex: none;
+		height: clamp(15rem, 46vh, 24rem);
+	}
+	.surface aside section {
+		padding: 0.65rem 0.25rem;
+	}
+}
+@media (max-width: 720px) {
+	.surface {
+		grid-area: main;
+		padding: 0;
+	}
+	.surface :is(.strip, .tools) {
+		column-gap: 0.25rem;
+		row-gap: 0.4rem;
+	}
+	.surface #surfaces,
+	.surface #surfaces > button {
+		flex: 1;
+	}
+	.surface #surfaces {
+		flex-basis: 100%;
+	}
+	.surface #sounds {
+		margin-left: 0;
+		margin-right: auto;
+	}
+	.surface .tools {
+		flex-wrap: wrap;
+		font-size: 0.8rem;
+	}
+	.surface #help {
+		flex: 1 0 100%;
+		min-height: 3em;
+	}
+	.surface .readout {
+		padding: 0.5rem;
+	}
+}
+@media (pointer: coarse) {
+	.surface input[type='range'] {
+		height: 2.5rem;
+	}
+}

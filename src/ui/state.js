@@ -823,7 +823,7 @@ export const jb = createRoot(() => {
 		})
 		setInGame(asked.has('kind') || asked.has('d') || asked.has('car'))
 		// A link to a song opens its score, as it always has.
-		if (asked.get('view') === 'surface' || !asked.has('song')) setView('surface')
+		if (asked.get('view') === 'surface' || (!asked.has('song') && !asked.has('view'))) setView('surface')
 		const narrow = window.matchMedia('(max-width: 720px)')
 		const fit = () => setSongsOpen(!narrow.matches)
 		fit()

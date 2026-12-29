@@ -29,6 +29,12 @@ function whyNotWhole(song, sections) {
 	return null
 }
 
+// Why your drawings can't play over what loadBacking loaded for `passage`, or null if they can.
+export function whyNotLoaded({ song, sections }, passage) {
+	if (!sections.length) return song.errors.length && !song.empty ? 'has mistakes' : 'nothing written'
+	return passage === WHOLE ? whyNotWhole(song, sections) : whyNot(song, sections[0])
+}
+
 // Every song by title, with what you can play over: the whole song, then its patterns in the order
 // they're first played, each with why Flip can't play it. `start` is the first that fits.
 // `texts` is SONGS. A pattern only used as a base for others isn't a passage.

@@ -31,7 +31,6 @@ export function mountInspector(root, model) {
 	const parts = () => tune().parts
 	const pitch = (m) => fromMidi(m, prefersFlats(song().key))
 	const [songs, setSongs] = createSignal(model.songs)
-	const [playing, setPlaying] = createSignal(false)
 	const [now, update] = createSignal(0)
 	// The section sounding now. In a passage it never changes.
 	const groove = createMemo(() => placeAt(tune(), now()).section)
@@ -106,7 +105,7 @@ export function mountInspector(root, model) {
 				.map((s) => ({ ...s, far: Math.abs(x - (s.slot / 64) * w) }))
 				.sort((a, b) => a.far - b.far)[0]
 			if (near?.far < 14) go('Strum', near)
-			else go('Playing surface', undefined, e.target.title)
+			else go('Playing surface')
 			return
 		}
 		if (on() === 'steps') {
@@ -120,7 +119,7 @@ export function mountInspector(root, model) {
 		}
 		const hit = wires().find(([a, b, c, d]) => segDist(x, y, a * w, b * h, c * w, d * h) < 12)
 		if (hit) go('Wire', hit)
-		else go('Playing surface', undefined, e.target.title)
+		else go('Playing surface')
 	}
 	const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 	const count = (n) => plural(n, 'note')
@@ -147,7 +146,7 @@ export function mountInspector(root, model) {
 	function Range(props) {
 		const spec = () => surfaces[props.surface].specs[props.name]
 		return (
-			<label data-inspect={props.page ?? 'Playing surface'} title={props.hint}>
+			<label data-inspect={props.page ?? 'Playing surface'} aria-description={props.hint}>
 				{props.label}
 				<input
 					type="range"
@@ -186,7 +185,7 @@ export function mountInspector(root, model) {
 					max="100"
 					aria-label={`${props.part.name} level`}
 					data-inspect="Mix"
-					title="Set the part’s level, even while muted."
+					aria-description="Set the part’s level, even while muted."
 					value={Math.round(channel().level * 100)}
 					onInput={(e) => model.adjust(props.part, { level: e.currentTarget.valueAsNumber / 100 })}
 				/>
@@ -196,7 +195,7 @@ export function mountInspector(root, model) {
 						aria-label={`Mute ${props.part.name}`}
 						aria-pressed={String(channel().muted)}
 						data-inspect="Mix"
-						title="Mute just this part without changing its level."
+						aria-description="Mute just this part without changing its level."
 						onClick={() => model.adjust(props.part, { muted: !channel().muted })}
 					>
 						Mute
@@ -265,7 +264,7 @@ export function mountInspector(root, model) {
 				<button
 					data-inspect="Sound"
 					data-sound={props.voice.inst}
-					title="Hear one note without changing the part or starting the clock."
+					aria-description="Hear one note without changing the part or starting the clock."
 					aria-label={`Preview ${soundName(props.voice)}`}
 					onClick={() => model.audition(props.voice)}
 				>
@@ -296,14 +295,14 @@ export function mountInspector(root, model) {
 						placeholder="Name or tone…"
 						aria-label="Find sounds"
 						data-inspect="Sound"
-						title="Search by name, family or description, like warm or pluck."
+						aria-description="Search by name, family or description, like warm or pluck."
 						value={query()}
 						onInput={(e) => setQuery(e.currentTarget.value)}
 					/>
 					<select
 						aria-label="Sound family"
 						data-inspect="Sound"
-						title="Filter by family or choose Blood for physically modelled sounds."
+						aria-description="Filter by family or choose Blood for physically modelled sounds."
 						value={group()}
 						onChange={(e) => setGroup(e.currentTarget.value)}
 					>
@@ -321,7 +320,7 @@ export function mountInspector(root, model) {
 									data-inspect="Sound"
 									data-sound={voice.inst}
 									aria-pressed={String(voice === active())}
-									title={
+									aria-description={
 										voice.drum
 											? `Use for future hits on the ${drumRows[row()].name.toLowerCase()} row.`
 											: 'Use this sound for new notes. Earlier notes keep their sound.'
@@ -373,7 +372,7 @@ export function mountInspector(root, model) {
 			</>
 		)
 	}
-	// Song and passage. What Flip can't loop is listed too, with why.
+	// Song and pattern. What your drawings can't follow is listed too, with why.
 	function Backing() {
 		const passages = () => songs().find((s) => s.name === tune().name)?.passages ?? []
 		function chooseSong(name) {
@@ -384,9 +383,9 @@ export function mountInspector(root, model) {
 		}
 		return (
 			<>
-				<label class="choose" data-inspect="Song" title="Choose another song from Jukebox to play over.">
+				<label class="choose" data-inspect="Song" aria-description="Choose another song to play over.">
 					Song
-					<select disabled={playing()} onChange={(e) => chooseSong(e.currentTarget.value)}>
+					<select onChange={(e) => chooseSong(e.currentTarget.value)}>
 						<optgroup label="Ready to play over">
 							<For each={songs().filter((s) => !s.why)}>
 								{(s) => (
@@ -407,9 +406,9 @@ export function mountInspector(root, model) {
 						</optgroup>
 					</select>
 				</label>
-				<label class="choose" data-inspect="Pattern" title="Choose which part of the song repeats.">
-					Passage
-					<select disabled={playing()} onChange={(e) => model.choose(tune().name, e.currentTarget.value)}>
+				<label class="choose" data-inspect="Pattern" aria-description="Choose which part of the song repeats.">
+					Pattern
+					<select onChange={(e) => model.choose(tune().name, e.currentTarget.value)}>
 						<For each={passages()}>
 							{(p) => (
 								<option value={p.name} disabled={!!p.why} selected={p.name === tune().passage}>
@@ -419,11 +418,7 @@ export function mountInspector(root, model) {
 						</For>
 					</select>
 				</label>
-				<p>
-					{playing()
-						? 'Press Stop to change the song or passage.'
-						: 'Your drawings stay. Each passage keeps its mix, and its last take until you press Play on it again.'}
-				</p>
+				<p>Your drawings stay.</p>
 			</>
 		)
 	}
@@ -435,15 +430,6 @@ export function mountInspector(root, model) {
 			<>
 				<h2>{song().title}</h2>
 				<Backing />
-				<Show when={!whole()}>
-					<p>
-						Flip repeats just this passage. The{' '}
-						<a href={`/?song=${tune().name}`} data-inspect="Song" title="Open the full score in Jukebox.">
-							full score
-						</a>{' '}
-						plays the whole song.
-					</p>
-				</Show>
 				<Link to="Arrangement">{whole() ? `Whole song · ${groove().name} now` : `Loop ${groove().name}`}</Link>
 				<Link to="Pattern">
 					{groove().name} · {groove().bars} bars
@@ -455,7 +441,6 @@ export function mountInspector(root, model) {
 				<Link to="Parts">{backing().length} backing + yours</Link>
 				<Link to="Mix">Backing {mix().backing ? 'on' : 'off'}</Link>
 				<Link to="Player">You</Link>
-				<Link to="Score">Live take</Link>
 			</>
 		),
 		Arrangement: () => (
@@ -483,9 +468,10 @@ export function mountInspector(root, model) {
 					{whole() ? 'As written:' : 'In the full song:'}{' '}
 					{[refs(original().play), original().loop.length && `repeat ${refs(original().loop)}`].filter(Boolean).join(', then ')}.
 				</p>
-				<a href={`/?song=${tune().name}`} data-inspect="Song" title="Open the full score in Jukebox.">
-					Full score ↗
-				</a>
+				<button class="follow" onClick={model.score}>
+					<span>Score</span>
+					<span>Write it</span>
+				</button>
 			</>
 		),
 		Pattern: () => (
@@ -528,7 +514,7 @@ export function mountInspector(root, model) {
 				</h2>
 				<p>
 					{whole() ? `${groove().name}, bar` : 'Bar'} {Math.floor(beat() / groove().beats) + 1} of {groove().bars}, beat{' '}
-					{(beat() % groove().beats) + 1} of {groove().beats}. Your surface and Score share this clock.
+					{(beat() % groove().beats) + 1} of {groove().beats}. The surface and the score share it.
 				</p>
 				<p>
 					{seconds(groove().barDur / groove().beats)} per beat · {groove().steps} steps per beat · {percent(tune().swing)} swing in the
@@ -547,15 +533,6 @@ export function mountInspector(root, model) {
 				<p>Backing {mix().backing ? 'on' : 'off'}. Pick a part to inspect its sound.</p>
 				<For each={[yourPart, ...backing()]}>{(p) => <Fader part={p} link />}</For>
 				<Link to="Parts">All parts</Link>
-			</>
-		),
-		Score: () => (
-			<>
-				<h2>Your part · {whole() ? 'the whole song' : `last ${groove().bars} bars`}</h2>
-				<p>Pick a note on the roll or in the bars below. Play starts a fresh take with the same drawings.</p>
-				<Link to="Pattern">{groove().name}</Link>
-				<Link to="Part">{yourPart.name}</Link>
-				<Recent />
 			</>
 		),
 		Parts: () => (
@@ -780,7 +757,7 @@ export function mountInspector(root, model) {
 		Player: () => (
 			<>
 				<h2>You</h2>
-				<p>The clock plays your chosen surface even when you flip to Score.</p>
+				<p>Your surface keeps playing while you write in the score.</p>
 				<Link to="Gesture">{gesture()?.action ?? 'None yet'}</Link>
 				<Link to="Instrument">{instrument()}</Link>
 				<Link to="Part">{yourPart.name}</Link>
@@ -826,7 +803,7 @@ export function mountInspector(root, model) {
 						<p>A fly crossing a wire plays a note. Higher wires play higher notes.</p>
 						<Range surface="swarm" label="Pitch range" name="range" hint="Spread the wire heights across more or fewer scale steps." />
 						<Range surface="swarm" label="Seed" name="seed" hint="Choose a repeatable set of flight paths. Wires stay put." />
-						<label data-inspect="Playing surface" title="Show or hide the trails without changing what plays.">
+						<label data-inspect="Playing surface" aria-description="Show or hide the trails without changing what plays.">
 							<input
 								type="checkbox"
 								id="trails"
@@ -838,7 +815,11 @@ export function mountInspector(root, model) {
 					</Show>
 					<Show when={id() !== on()}>
 						<span class="k">
-							<button data-inspect="Instrument" title="Play this surface from the next step on." onClick={() => model.select(id())}>
+							<button
+								data-inspect="Instrument"
+								aria-description="Play this surface from the next step on."
+								onClick={() => model.select(id())}
+							>
 								Play on {surfaces[id()].name}
 							</button>
 						</span>
@@ -927,7 +908,7 @@ export function mountInspector(root, model) {
 							<span class="k">
 								<button
 									data-inspect="Instrument"
-									title="Switch the sound for future notes."
+									aria-description="Switch the sound for future notes."
 									onClick={() => choose(sounds.find((v) => v.inst === pinned.inst))}
 								>
 									{drumming() ? `Use on ${drumRows[row()].name.toLowerCase()} row` : 'Use this sound'}
@@ -1020,7 +1001,7 @@ export function mountInspector(root, model) {
 				e.stopPropagation()
 				if (e.type === 'click' && el.id === 'surface') return pickSurface(e)
 				if (e.type === 'click' || e.type === 'keydown')
-					go(el.dataset.inspect, el.dataset.surface ?? sounds.find((v) => v.inst === el.dataset.sound), el.title)
+					go(el.dataset.inspect, el.dataset.surface ?? sounds.find((v) => v.inst === el.dataset.sound), el.ariaDescription ?? el.ariaLabel)
 			}
 			const types = ['pointerdown', 'mousedown', 'click', 'keydown']
 			for (const type of types) document.addEventListener(type, pick, true)
@@ -1053,7 +1034,7 @@ export function mountInspector(root, model) {
 						<button
 							id="inspect"
 							aria-pressed={String(picking())}
-							title="Pick a control to see what it does"
+							aria-description="Pick a control to see what it does"
 							onClick={() => setPicking(!picking())}
 						>
 							{picking() ? 'Cancel' : 'Inspect'}
@@ -1077,7 +1058,7 @@ export function mountInspector(root, model) {
 		() => (
 			<button
 				data-inspect="Sound"
-				title="Choose a sound for future notes or preview one without changing the part."
+				aria-description="Choose a sound for future notes or preview one without changing the part."
 				onClick={() => go('Sound')}
 			>
 				Sound · {soundLabel()} ›
@@ -1098,7 +1079,6 @@ export function mountInspector(root, model) {
 		notes(recent) {
 			setNotes(recent.slice())
 		},
-		playing: setPlaying,
 		songs: setSongs,
 		// Pages about the old song's parts and notes go; what you drew is still here.
 		backing(on) {

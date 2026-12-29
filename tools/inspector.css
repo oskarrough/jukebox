@@ -91,7 +91,7 @@
 	border-radius: 0.4rem;
 	background: var(--c-naples-yellow);
 }
-main:has(#inspect[aria-pressed='true']) [data-inspect]:hover {
+.surface:has(#inspect[aria-pressed='true']) [data-inspect]:hover {
 	outline: 2px solid var(--orange);
 	outline-offset: -2px;
 	cursor: help;

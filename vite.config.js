@@ -30,12 +30,11 @@ const saveSongs = {
 		return [...(this.environment.moduleGraph.getModulesByFile(fileURLToPath(new URL('./src/songs.js', import.meta.url))) ?? [])]
 	},
 	configureServer(server) {
-		// Only the bare root opens the roadmap. Song links still go straight to the score.
 		server.middlewares.use(async (req, res, next) => {
 			if (!['GET', 'HEAD'].includes(req.method)) return next()
 			const { pathname, search, searchParams } = new URL(req.url, 'http://x')
 			if (/^\/jukebox\/?$/.test(pathname)) {
-				res.writeHead(302, { Location: `/${search || '?editor'}` })
+				res.writeHead(302, { Location: `/${search || '?view=score'}` })
 				return res.end()
 			}
 			// Jam's local transport connects tabs without a relay. New rooms use /j/<name>.
@@ -48,7 +47,6 @@ const saveSongs = {
 			let path = pathname
 			if (jam) path = '/jam/index.html'
 			else if (search) return next()
-			else if (pathname === '/') path = '/tools/play.html'
 			else if (/^\/tools\/?$/.test(pathname)) path = '/tools/index.html'
 			else if (!/^\/tools\/[\w-]+\.html$/.test(pathname)) return next()
 			let page

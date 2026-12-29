@@ -1,4 +1,4 @@
-// The top bar: songs toggle, play, loop one pattern, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
+// The top bar: songs toggle, play, Surface or Score, loop one pattern, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
 // the key, download, the game's sound and the guide. On a phone the display is on top and the
 // controls in a row at the bottom, the key, download, guide and feedback behind ⋯.
 import { For, flush } from 'solid-js'
@@ -32,6 +32,12 @@ const ChordIcon = () => (
 	</svg>
 )
 
+// What's under the roll. Neither owns the music: it plays on as you go between them.
+const VIEWS = [
+	['surface', 'Surface', 'Play along by drawing. The music keeps going.'],
+	['score', 'Score', 'Write the song. The music keeps going.'],
+]
+
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 export function TopBar() {
@@ -42,22 +48,31 @@ export function TopBar() {
 					type="button"
 					aria-controls="songs"
 					aria-pressed={String(jb.songsOpen())}
-					title={jb.songsOpen() ? 'Hide songs' : 'Show songs'}
+					aria-label={jb.songsOpen() ? 'Hide songs' : 'Show songs'}
 					onClick={() => jb.setSongsOpen((open) => !open)}
 				>
 					<SidebarIcon />
 				</button>
 			</span>
 			<span class="k play">
-				<button id="play" class="go" type="button" title={jb.live() ? 'Stop (Space, ⌘↩)' : 'Play (Space, ⌘↩)'} onClick={jb.toggle}>
+				<button id="play" class="go" type="button" aria-label={jb.live() ? 'Stop (Space, ⌘↩)' : 'Play (Space, ⌘↩)'} onClick={jb.toggle}>
 					{jb.live() ? <StopIcon /> : <PlayIcon />}
 				</button>
+			</span>
+			<span class="seg view-switch" role="group" aria-label="View">
+				<For each={VIEWS}>
+					{([id, name, does]) => (
+						<button type="button" aria-pressed={String(jb.view() === id)} aria-description={does} onClick={() => jb.setView(id)}>
+							{name}
+						</button>
+					)}
+				</For>
 			</span>
 			<span class="k loop-toggle">
 				<button
 					type="button"
 					aria-pressed={String(jb.looping())}
-					title={jb.looping() ? 'Play the whole song again' : 'Loop the pattern you’re writing'}
+					aria-label={jb.looping() ? 'Play the whole song again' : 'Loop the pattern you’re writing'}
 					onClick={jb.toggleLoop}
 				>
 					<LoopIcon />
@@ -69,7 +84,7 @@ export function TopBar() {
 					aria-pressed={String(jb.piano())}
 					aria-controls="piano"
 					aria-expanded={String(jb.piano())}
-					title={jb.piano() ? 'Hide the piano' : 'Play and write notes on the piano'}
+					aria-label={jb.piano() ? 'Hide the piano' : 'Play and write notes on the piano'}
 					onClick={jb.togglePiano}
 				>
 					<PianoIcon />
@@ -79,7 +94,7 @@ export function TopBar() {
 				<button
 					type="button"
 					aria-pressed={String(jb.padOpen())}
-					title={jb.padOpen() ? 'Hide the chord pad' : 'Tap chords into the pattern you’re in'}
+					aria-label={jb.padOpen() ? 'Hide the chord pad' : 'Tap chords into the pattern you’re in'}
 					onClick={jb.togglePad}
 				>
 					<ChordIcon />
@@ -89,7 +104,7 @@ export function TopBar() {
 				<button
 					type="button"
 					aria-pressed={String(jb.bricksOpen())}
-					title={jb.bricksOpen() ? 'Hide the loop bricks' : 'Drop loop bricks into the song'}
+					aria-label={jb.bricksOpen() ? 'Hide the loop bricks' : 'Drop loop bricks into the song'}
 					onClick={jb.toggleBricks}
 				>
 					<BricksIcon />
@@ -97,7 +112,7 @@ export function TopBar() {
 			</span>
 			<Display />
 			<span class="k more-toggle">
-				<button type="button" popovertarget="more" title="Open key, download, guide and feedback">
+				<button type="button" popovertarget="more" aria-label="Open key, download, guide and feedback">
 					<MoreIcon />
 				</button>
 			</span>
@@ -107,25 +122,25 @@ export function TopBar() {
 					<button
 						class={{ unsaved: jb.unsaved(jb.name()) }}
 						type="button"
-						title={jb.canSave ? 'Save to music/' : 'Download as a .song file'}
+						aria-label={jb.canSave ? 'Save to music/' : 'Download as a .song file'}
 						onClick={jb.save}
 					>
 						<DownloadIcon />
 					</button>
 				</span>
 				<span class="k guide-toggle">
-					<button type="button" popovertarget="guide" title="Open the song format guide">
+					<button type="button" popovertarget="guide" aria-label="Open the song format guide">
 						<GuideIcon />
 					</button>
 				</span>
 				<span class="k feedback-toggle">
-					<button type="button" popovertarget="feedback" title="Send feedback">
+					<button type="button" popovertarget="feedback" aria-label="Send feedback">
 						<FeedbackIcon />
 					</button>
 				</span>
 			</div>
 			<span class="k game-toggle">
-				<button class={{ on: jb.inGame() }} type="button" popovertarget="game" title="Hear it the way the game places it">
+				<button class={{ on: jb.inGame() }} type="button" popovertarget="game" aria-label="Hear it the way the game places it">
 					<SpeakerIcon />
 				</button>
 			</span>
@@ -155,7 +170,7 @@ function Title() {
 		<input
 			class="title"
 			aria-label="Title"
-			title="Rename the song"
+			aria-description="Rename the song"
 			spellcheck="false"
 			value={shown()}
 			onKeyDown={(e) => {
@@ -181,7 +196,7 @@ function KeyPicker() {
 	return (
 		<>
 			<span class="k key-root">
-				<button type="button" popovertarget="roots" title="Change key and transpose the song">
+				<button type="button" popovertarget="roots" aria-description="Change key and transpose the song">
 					{root()}
 				</button>
 			</span>
@@ -191,7 +206,7 @@ function KeyPicker() {
 						<button
 							type="button"
 							aria-pressed={String(r === root())}
-							title={`Transpose to ${r}`}
+							aria-description={`Transpose to ${r}`}
 							onClick={(e) => {
 								e.currentTarget.parentElement.hidePopover()
 								jb.changeKey(r, mode())
@@ -208,7 +223,7 @@ function KeyPicker() {
 						<button
 							type="button"
 							aria-pressed={String(m === mode())}
-							title={m === 'maj' ? 'Switch to major' : 'Switch to minor'}
+							aria-description={m === 'maj' ? 'Switch to major' : 'Switch to minor'}
 							onClick={() => jb.changeKey(root(), m)}
 						>
 							{m}
