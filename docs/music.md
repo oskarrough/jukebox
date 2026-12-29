@@ -43,7 +43,7 @@ The Guide and the editor's hints use the words above. `.song` files and saved Ja
 
 ### Surface and Score
 
-On the dev server `/` opens Home on Surface. You start with an Untitled song: four bars of chords for your drawing to follow, no voices playing over it. Press Songs, Roll or Inspector to show what you need. Switch to Score to edit the song while it plays. Home keeps your score and title in this browser. Saving writes the score, not the drawing.
+On the dev server `/` opens Home on Surface. You start with an Untitled song: four bars of chords for your drawing to follow, no voices playing over it. Press Songs, the staggered bars for the piano roll, or Inspector to show what you need. Switch to Score to edit the song while it plays. Home keeps your score and title in this browser. Saving writes the score, not the drawing.
 
 A song link opens on Score. `/jukebox` and the public homepage start on Surface with Midnight Octet. Both views share the clock and mix. Unsaved score edits are heard too. Muting a track in one view mutes it in the other; the inspector’s faders don’t write to the score.
 
@@ -86,6 +86,16 @@ Open Instruments to browse 15 surfaces. All of them play here. Pair any of them 
 Held sounds, like strings or choir, sustain on Drift, Bloom and Sweep; every other pitched sound plays separate notes, so a cello or sax there won’t hold until you lift it. Bloom needs a backing chord, and so does Sweep unless its sound is unpitched.
 
 Swarm and Steps start on vibraphone, Strum on guitar, Bass on synbass, Bell on glockenspiel, Orbits on marimba, Tide on Rhodes, Embers on celesta, Contour on flute, Drift and Bloom on strings, Sweep on saw and Scribble on piano. Drums and Gears share a kit: kick, snare and hat. Once you choose a sound it follows you between surfaces. On Drums and Gears it goes to the selected row or gear only. Selecting another row picks up that row’s sound. Except on Scribble, unpitched sounds keep the timing and loudness of each strike but ignore pitch and length: strum a kick and each string triggers one hit, in swipe order.
+
+### Shaping a sound
+
+The controls beside the sound picker affect the next note. Each track remembers them for each sound. Name the instrument to carry them to another track. Normal gives you the original sound.
+
+- Bow on cello and Breath on sax, trumpet and flute shape a single stroke or breath. Try swell on a long note.
+- Pluck on upright moves the finger from the bridge towards the neck. Strings on guitar switches between nylon and steel.
+- Motor on vibes turns the tremolo off, slows it to two pulses a second or speeds it up to eight.
+- Tone on piano changes the brightness. Pickup on Rhodes moves the tine closer to the pickup axis for more bite.
+- Strike on asnare and atom moves the stick from the centre of the head towards the rim. Pedal on akick changes the force of the hits you drew.
 
 ### Drawings and takes
 

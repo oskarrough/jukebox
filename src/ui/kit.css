@@ -18,9 +18,13 @@
 }
 /* moulded keys sit in a tray */
 :where(.k, .seg).moulded {
-	gap: 3px;
+	--tray-line: color-mix(in lab, var(--ink) 56%, var(--sand));
+	--corners: 5px;
+	gap: 2px;
 	padding: 3px;
-	border-radius: 11px;
+	border-radius: 9px;
+	outline: 1px solid var(--tray-line);
+	outline-offset: -1px;
 	background: var(--panel);
 	box-shadow: var(--well);
 }

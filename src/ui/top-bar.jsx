@@ -1,4 +1,4 @@
-// The top bar: songs toggle, play, volume, Surface or Score, loop one pattern, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
+// The top bar: songs toggle, play, volume, Surface or Score, loop one pattern, show the roll, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
 // the key, download, Jam, the game's sound and the guide. On a phone the display is on top and the
 // controls just under it, the key, download, Jam, guide and feedback behind ⋯.
 import { For, Show, flush } from 'solid-js'
@@ -7,7 +7,18 @@ import { jamUrl } from './jam.js'
 import { jb } from './state.js'
 import { Sections } from './sections.jsx'
 import { Play, Volume } from './transport.jsx'
-import { BricksIcon, DialIcon, DownloadIcon, FeedbackIcon, GuideIcon, LoopIcon, PianoIcon, PlaceIcon, SidebarIcon } from './icons.jsx'
+import {
+	BricksIcon,
+	DialIcon,
+	DownloadIcon,
+	FeedbackIcon,
+	GuideIcon,
+	LoopIcon,
+	PianoIcon,
+	PlaceIcon,
+	RollIcon,
+	SidebarIcon,
+} from './icons.jsx'
 
 const MoreIcon = () => (
 	<svg viewBox="0 0 20 20">
@@ -71,18 +82,6 @@ export function TopBar(props) {
 					)}
 				</For>
 			</span>
-			<Show when={jb.view() === 'surface'}>
-				<span class="k roll-toggle">
-					<button
-						type="button"
-						aria-pressed={String(props.roll)}
-						aria-description="Show or hide the piano roll"
-						onClick={() => props.toggleRoll()}
-					>
-						Roll
-					</button>
-				</span>
-			</Show>
 			<span class="k wobbly loop-toggle">
 				<button
 					type="button"
@@ -93,6 +92,20 @@ export function TopBar(props) {
 					<LoopIcon />
 				</button>
 			</span>
+			<Show when={jb.view() === 'surface'}>
+				<span class="k wobbly roll-toggle">
+					<button
+						type="button"
+						aria-pressed={String(props.roll)}
+						aria-label={props.roll ? 'Hide piano roll' : 'Show piano roll'}
+						aria-controls="roll"
+						aria-expanded={String(props.roll)}
+						onClick={() => props.toggleRoll()}
+					>
+						<RollIcon />
+					</button>
+				</span>
+			</Show>
 			<span class="k wobbly piano-toggle">
 				<button
 					type="button"

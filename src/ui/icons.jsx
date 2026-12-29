@@ -29,6 +29,11 @@ export const LoopIcon = () => (
 		<path d="M10 3.5l2 2-2 2" />
 	</svg>
 )
+export const RollIcon = () => (
+	<svg viewBox="0 0 20 20" aria-hidden="true">
+		<path d="M2 12.5h6v3H2zM7 8.5h5v3H7zM11 4.5h7v3h-7zM14 12.5h4v3h-4z" fill="currentColor" stroke="none" />
+	</svg>
+)
 export const PianoIcon = () => (
 	<svg viewBox="0 0 20 20">
 		<rect x="2.5" y="4" width="15" height="12" rx="1.5" />

@@ -1353,8 +1353,6 @@ export function mountInspector(root, model) {
 		),
 		Player: () => (
 			<>
-				<h2>You</h2>
-				<p>Your surface keeps playing while you write in the score.</p>
 				<Link to="Gesture">{gesture()?.action ?? 'None yet'}</Link>
 				<Link to="Instrument">{instrument()}</Link>
 				<Link to="Track">{yourTrack().name}</Link>
