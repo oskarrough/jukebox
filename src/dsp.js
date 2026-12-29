@@ -53,8 +53,8 @@ function getWasm() {
 
 const quant = (x, step) => Math.round(x / step)
 
-// A trumpet note's breath marks as one rise and one fall of mouth pressure (a cello's, of one bow
-// stroke), in seconds into the
+// A trumpet or sax note's breath marks as one rise and one fall of mouth pressure (a cello's, of
+// one bow stroke), in seconds into the
 // sounding note: [riseFrom, riseTo, fallFrom, fallTo], or null for a note with no < or >. The first
 // < is the rise and the first > after it the fall; <> peaks halfway through its span.
 function trumpetBreath(breath, d) {
@@ -241,6 +241,7 @@ const PHYSICAL = {
 				quant(p.bright || 1, 0.05),
 				quant(p.att || 0.042, 0.01),
 				quant(p.rel || 0.11, 0.02),
+				...(trumpetBreath(p.breath, d) || []).map((x) => quant(x, 0.02)),
 			].join(':')
 		},
 		tail(f, p) {
@@ -248,8 +249,22 @@ const PHYSICAL = {
 		},
 		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
 			return (
-				e.dsp_sax_note(ptr, maxFrames, sr, f, p.from || 0, p.glide || 0.07, dur, v, p.bright || 1, p.att || 0.042, p.rel || 0.11, seed) >>>
-				0
+				e.dsp_sax_note(
+					ptr,
+					maxFrames,
+					sr,
+					f,
+					p.from || 0,
+					p.glide || 0.07,
+					dur,
+					v,
+					p.bright || 1,
+					p.att || 0.042,
+					p.rel || 0.11,
+					seed,
+					// a negative rise start is a note with no < or >, tongued as it always was
+					...(trumpetBreath(p.breath, dur) || [-1, 0, 0, 0]),
+				) >>> 0
 			)
 		},
 	},

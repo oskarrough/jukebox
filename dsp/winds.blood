@@ -477,7 +477,47 @@ priv fn lattice_filter(a: f64, half: u64) -> Vec<f64> {
     taps
 }
 
-/// Render a physical single-reed conical-bore saxophone note into `out`.
+/// One breath through a sax note: the written `<` and `>`, as seconds into the note (an empty span
+/// is a rise or fall that isn't written). `shaped: false` is every note without marks.
+@derive(Copy)
+pub struct SaxBreath {
+    shaped: bool
+    rise_from: f64
+    rise_to: f64
+    fall_from: f64
+    fall_to: f64
+}
+
+/// Mouth pressure, as a share of the pressure that shuts the reed, at the soft end of a written
+/// breath, and where a breath that starts the note comes up from. The full end is the note's own
+/// pressure.
+/// Measured: an alto on an artificial mouth sounds from about 28 mbar and its mouthpiece
+///   fundamental follows the mouth pressure up to about 70 (Dalmont, Gilbert & Kergomard 2000,
+///   Fig. 15), 2.5 times; players blow an alto 1.25 to 2.6 times harder at ff than at pp (Fuks &
+///   Sundberg, TMH-QPSR 1996, appendix). Here a breath runs from 0.40 to the note's 0.5-0.83, up to
+///   2.1 times. A stepped cone that starts at 45 mbar keeps sounding down to 39 (Dalmont et al.
+///   2000, Fig. 13a), so a taper to 0.40 still sounds: this reed starts near 0.34.
+/// Tuned: 0.40 and 0.28 themselves.
+const SAX_SOFT: f64 = 0.40
+const SAX_BELOW: f64 = 0.28
+
+/// Seconds the breath takes to come up to the soft sounding pressure when it starts the note with
+/// no tongue. Measured on clarinet players: mouth pressure starts rising 0.2-0.3 s before the note
+/// (Li, Almeida, Smith & Wolfe, JASA 139, 2016, Fig. 4). The tone then arrives late on its own, as
+/// measured: an untongued start grows under 500 dB/s against 600-1250 tongued (same paper, Figs.
+/// 7 and 11), and under a rising pressure the sound waits until well past the threshold (Bergeot
+/// et al., Acta Acustica 100, 2014: 27-39 % past it on an artificial mouth). Not set here: this
+/// model's tone comes 0.13-0.34 s after the written start and grows 200-480 dB/s.
+const SAX_BREATH_UP: f64 = 0.25
+
+/// The most a shaped breath blows. Past 1 minus the tip's share (0.855 here) the reed's two-state
+/// motion turns over and the tone drops (Dalmont et al. 2000, pp.13-15; on the alto above about
+/// 75 mbar, Fig. 15), and a slow rise there can land this model in its second register. Unmarked
+/// notes keep their own limit.
+const SAX_FULL_MAX: f64 = 0.83
+
+/// Render a physical single-reed conical-bore saxophone note into `out`. A negative `rise_from`
+/// plays the note unshaped, as every score without `<` or `>` on it does.
 pub fn render_sax_into(
     mut out: [f32],
     sr: f32,
@@ -490,6 +530,34 @@ pub fn render_sax_into(
     att: f32,
     rel: f32,
     seed: u32,
+    rise_from: f32,
+    rise_to: f32,
+    fall_from: f32,
+    fall_to: f32,
+) -> u32 {
+    let breath = SaxBreath {
+        shaped: rise_from >= 0.0,
+        rise_from: rise_from.to_f64(),
+        rise_to: rise_to.to_f64(),
+        fall_from: fall_from.to_f64(),
+        fall_to: fall_to.to_f64(),
+    }
+    render_sax_breath(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed, breath)
+}
+
+priv fn render_sax_breath(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    from_freq: f32,
+    glide: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    att: f32,
+    rel: f32,
+    seed: u32,
+    breath: SaxBreath,
 ) -> u32 {
     let max_frames = out.len()
     if max_frames == 0 { return 0 }
@@ -566,7 +634,22 @@ pub fn render_sax_into(
         let delay = ((fs2 / f_now) * (1.0 - SAX_APEX) - lat_half.to_f64() - 1.0).clamp(6.0, (DELAY_LEN - 16).to_f64())
         let delay_apex = ((fs2 / f_now) * SAX_APEX - 1.0).clamp(3.0, (DELAY_LEN - 16).to_f64())
 
-        let gamma = if t < dur_t {
+        let gamma = if breath.shaped {
+            let full = gamma_peak.min(SAX_FULL_MAX)
+            let tt = t.min(dur_t)
+            let up = if breath.rise_to > breath.rise_from { ease((tt - breath.rise_from) / (breath.rise_to - breath.rise_from)) } else { 1.0 }
+            let down = if breath.fall_to > breath.fall_from { 1.0 - ease((tt - breath.fall_from) / (breath.fall_to - breath.fall_from)) } else { 1.0 }
+            // a rise from the very start is the breath alone, coming up from under the threshold
+            let floor = if breath.rise_to > breath.rise_from && breath.rise_from <= 0.02 { SAX_BELOW + (SAX_SOFT - SAX_BELOW) * (tt / SAX_BREATH_UP).clamp(0.0, 1.0) } else { SAX_SOFT }
+            let held = floor + (full - floor) * up * down
+            let spoken = if breath.rise_to > breath.rise_from && breath.rise_from <= 0.02 {
+                1.0
+            } else {
+                let u = (t / att_t).clamp(0.0, 1.0)
+                0.20 + 0.80 * u * u * (3.0 - 2.0 * u)
+            }
+            if t < dur_t { (held * spoken).clamp(0.0, 0.94) } else { held * (-(t - dur_t) / (rel_t * 0.36).max(0.015)).exp() }
+        } else if t < dur_t {
             let u = (t / att_t).clamp(0.0, 1.0)
             let attack = u * u * (3.0 - 2.0 * u)
             let phrase = 0.96 + 0.05 * (std.f64.PI * (t / dur_t).clamp(0.0, 1.0)).sin()
@@ -708,6 +791,10 @@ test "sax speaks cleanly across Bb2, F3, C4, and A4 with accurate pitch" {
             0.035f32,
             0.10f32,
             (k + 41).to_u32(),
+            -1.0f32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
         )
         assert n > 18000
         for i in 0..n.to_u64() {
@@ -794,7 +881,7 @@ test "sax sounds the written note, in its first register, from Ab2 to E5, soft a
     for k in 0..7u64 {
         for v in 0..2u64 {
             let buf: Vec<f32> = Vec.filled(60000, 0.0f32)
-            let _ = render_sax_into(mut buf.slice_mut(0, 60000), 44100.0f32, notes[k].to_f32(), 0.0f32, 0.07f32, 1.2f32, vels[v], 1.0f32, 0.042f32, 0.11f32, (k + 41).to_u32())
+            let _ = render_sax_into(mut buf.slice_mut(0, 60000), 44100.0f32, notes[k].to_f32(), 0.0f32, 0.07f32, 1.2f32, vels[v], 1.0f32, 0.042f32, 0.11f32, (k + 41).to_u32(), -1.0f32, 0.0f32, 0.0f32, 0.0f32)
             let (register, cents) = register_of(buf, sr, 30870, 11025, notes[k])
             assert register == 1
             assert cents.abs() < 12.0
@@ -917,4 +1004,51 @@ test "a shaped trumpet breath speaks from its soft end across Bb3 to G5, soft an
             assert (est - target).abs() / target < 0.03
         }
     }
+}
+
+/// Two seconds of D4 at 44.1 kHz: tongued (no marks) or brought in on the breath through a `<`.
+priv fn sax_d4(breath: bool) -> Vec<f32> {
+    let buf: Vec<f32> = Vec.filled(100000, 0.0f32)
+    let rise = if breath { 0.0f32 } else { -1.0f32 }
+    let _ = render_sax_into(mut buf.slice_mut(0, 100000), 44100.0f32, 293.66f32, 0.0f32, 0.07f32, 2.0f32, 0.8f32, 1.0f32, 0.042f32, 0.11f32, 7u32, rise, 2.0f32, 0.0f32, 0.0f32)
+    buf
+}
+
+/// Seconds until `xs` first repeats at the period of `freq` (the tone has arrived), in 5 ms steps.
+priv fn tone_onset(xs: Vec<f32>, freq: f64) -> f64 {
+    let period = 44100.0 / freq
+    for k in 0..200u64 {
+        let from = k * 220
+        if repeats(xs, from, 1323, period) > 0.8 && rms_slice(xs, from, from + 1323) > 0.006 {
+            return from.to_f64() / 44100.0
+        }
+    }
+    9.0
+}
+
+test "a sax note started on the breath arrives later and grows slower than a tongued one, to the same note" {
+    let sr = 44100.0
+    let tongued = sax_d4(false)
+    let breath = sax_d4(true)
+    let t_tongued = tone_onset(tongued, 293.66)
+    let t_breath = tone_onset(breath, 293.66)
+    // tongued: the tone is there within 60 ms; on the breath it waits 0.13-0.34 s for the pressure
+    assert t_tongued < 0.06
+    assert t_breath > t_tongued + 0.08 && t_breath < 0.45
+    // before it, air: something sounds, but it does not repeat at the note's period
+    assert rms_slice(breath, 2205, 4410) > 0.002
+    assert repeats(breath, 2205, 2205, sr / 293.66) < 0.5
+    // growth: the level 40 ms after the tone arrives against the level as it arrives
+    let i_t = (t_tongued * sr).to_u64()
+    let i_b = (t_breath * sr).to_u64()
+    let grow_t = rms_slice(tongued, i_t + 1764, i_t + 2646) / rms_slice(tongued, i_t, i_t + 882)
+    let grow_b = rms_slice(breath, i_b + 1764, i_b + 2646) / rms_slice(breath, i_b, i_b + 882)
+    assert grow_b < grow_t
+    // by the top of the breath it is the same note, in the same register, as loud as the tongued one
+    let (register, cents) = register_of(breath, sr, 79380, 8820, 293.66)
+    assert register == 1 && cents.abs() < 12.0
+    let top = rms_slice(breath, 79380, 86000) / rms_slice(tongued, 79380, 86000)
+    assert top > 0.89 && top < 1.12
+    // and it swelled on the way: softer just after it arrived than at the top
+    assert rms_slice(breath, i_b + 4410, i_b + 8820) < 0.9 * rms_slice(breath, 79380, 86000)
 }
