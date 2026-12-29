@@ -20,7 +20,7 @@ try {
 	})
 	const bytes = readFileSync(tmpWasm)
 	const b64 = bytes.toString('base64')
-	const src = `// Generated from dsp/ by scripts/build-dsp.js (${bytes.length} bytes).\nexport const DSP_WASM_B64 = '${b64}'\n`
+	const src = `// Generated from dsp/ by scripts/build-dsp.js (${bytes.length} bytes).\nexport const DSP_WASM_B64 =\n\t'${b64}'\n`
 	writeFileSync(outJs, src)
 	console.log(`wrote src/dsp-wasm.js (${bytes.length} bytes wasm)`)
 } finally {
