@@ -18,8 +18,14 @@ const browser = await launch(undefined, [
 	'--disable-background-timer-throttling',
 	'--disable-renderer-backgrounding',
 	'--disable-backgrounding-occluded-windows',
+	// the machine's graphics card, where it has one
+	'--enable-gpu',
+	'--ignore-gpu-blocklist',
+	'--use-angle=gl-egl',
 ])
 let ok = true
+let software = false
+let drawnBy = ''
 const check = (c, msg) => {
 	console.log(`${c ? 'ok  ' : 'FAIL'} ${msg}`)
 	ok &&= !!c
@@ -35,8 +41,19 @@ try {
 		await p.waitForFunction(() => window.jam)
 		await p.waitForTimeout(800)
 		await p.click('#sound')
-		// the heart is drawn in software here and would make the page late; it has no part in this
-		await p.evaluate(() => (window.jam.heart.opts.on = false))
+		// The page as a player has it, heart and all, when a graphics card draws it. Drawn in software the
+		// heart holds the page up for a fifth of a second a frame and the engine drops notes as late, so
+		// there, and only there, it is switched off.
+		const renderer = await p.evaluate(() => {
+			const gl = document.createElement('canvas').getContext('webgl2')
+			const info = gl?.getExtension('WEBGL_debug_renderer_info')
+			return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown'
+		})
+		software =
+			!/Radeon|GeForce|NVIDIA|Intel|Apple|D3D1|Metal/i.test(renderer) ||
+			/SwiftShader|llvmpipe/i.test(renderer)
+		if (software) await p.evaluate(() => (window.jam.heart.opts.on = false))
+		drawnBy = renderer
 		// every string the engine plucks, with when it sounds on the relay's clock
 		await p.evaluate(async () => {
 			const { kit } = await import('/src/instruments/lib/kit.js')
@@ -63,6 +80,9 @@ try {
 	const ben = await tab('ben', 'bass')
 	// clocks lock on the relay's, and it hears how far each of them is
 	await ana.waitForTimeout(3500)
+	console.log(
+		`     drawn by ${drawnBy}; the heart is ${software ? 'off (software drawing)' : 'on, as a player has it'}`,
+	)
 	const kinds = await Promise.all(
 		[ana, ben].map((p) => p.evaluate(() => window.jam.transport.kind)),
 	)
