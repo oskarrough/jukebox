@@ -53,10 +53,13 @@ Use the real sound. If your style needs one that isn't there, say so rather than
 | Boom bap                           | `same-hand`                                   |
 | Maqam: Turkish, Arabic             | `maybachufer`, `karl-marx-strasse`            |
 | Jazz-funk, samba                   | `overthrow`, `flagfall`, `dodgethis-theme`    |
+| Spy jazz, woodwind articulation    | `the-fourth-tumbler`                          |
 | Arcade pop                         | `close-shave`                                 |
 | Orchestral                         | `tempelhofer-feld`, `luftbruecke`             |
 | Folk, acoustic                     | `altamesa`, `buschkrugallee`                  |
 | Rock                               | `grenzallee`, `a100`                          |
+
+For a wind tune, decide which notes are slurred and which tongued (the `~` rule is in the reference): in `the-fourth-tumbler` the bridge's bar 2 is a slurred flute trill and its bar 4 the same figure tongued.
 
 Some older songs came before the advice below: `a100`, `buschkrugallee`, `grenzallee`, `karl-marx-strasse`, `richardstr` and `weichselplatz` have no intro; `hasenheide`, `hermannplatz`, `konvoi`, `ringbahn`, `sonnenallee`, `sonnenallee-bei-nacht` and `weserstrasse` loop in about 30 seconds. Learn their bars, not their shape.
 

@@ -4,6 +4,7 @@ See README.md for what the jukebox is and where the code lives.
 
 - Oskar values speed over certainty: verify once and stop.
 - `bun run check` lints and checks formatting; `bun run format` fixes it. `bun test` checks every song.
+- When several workers share this checkout, format and test only your own paths while iterating; one owner runs the full `bun test` and `bun run check` on the combined changes.
 - jj and git both work here (jj is colocated); bb worktrees are plain git. Commit messages say what changed for whoever plays or composes, not how.
 - The page is Solid 2, not React and not Solid 1: read `node_modules/solid-js/CHEATSHEET.md` before changing `src/App.jsx` or `src/ui/`. In dev, the browser console names any reactivity mistake; fix it, don't silence it.
 - Solid 2 signals read stale until flush, so a pointer handler that ends a drag keeps its drag state in a plain variable, not a signal.
