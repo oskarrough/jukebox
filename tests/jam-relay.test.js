@@ -1,15 +1,10 @@
 // Jam's relay lands a loop change (a chord, a key, a tempo) on a bar line. A tab has already scheduled the
 // next 200 ms of notes, so the bar it picks must still be further off than that when the change arrives,
 // for every tab: otherwise the bar's first notes sound in the old loop. No sound, and only a relay on this machine.
-import { afterAll, expect, test } from 'bun:test'
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { createServer } from 'node:net'
+import { expect, test } from 'bun:test'
 import { inOrder } from '../jam/sync/lag.js'
-import { SCHEDULED, createRoom, reach } from '../jam/sync/room.js'
+import { PROTOCOL, SCHEDULED, createRoom, reach } from '../jam/sync/room.js'
 import { createTransport } from '../jam/sync/sync.js'
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // A room with peers at the given round trips (ms; null hasn't said), on a clock the test turns.
 function roomWith(rtts, loop) {
@@ -23,7 +18,7 @@ function roomWith(rtts, loop) {
 	rtts.forEach((rtt, i) => {
 		const id = `p${i}`
 		peers.set(id, {})
-		room.message(id, { t: 'hello' }, peers.get(id))
+		room.message(id, { t: 'hello', protocol: PROTOCOL }, peers.get(id))
 		if (rtt !== null) room.message(id, { t: 'ping', c0: 0, rtt }, peers.get(id))
 	})
 	return {
@@ -88,62 +83,90 @@ test('a peer cannot hold the room back by claiming to be far, and nonsense is no
 	expect(SCHEDULED + reach(300)).toBe(690)
 })
 
-// A relay on this machine, 100 ms (±20%) each way, and two tabs' transports talking to it.
-// a port nothing else holds: on a taken one the relay dies unheard, and the tabs talk to whoever is there
-const probe = createServer().listen(0)
-await once(probe, 'listening')
-const PORT = probe.address().port
-probe.close()
-let relay
-const tabs = []
-afterAll(() => {
-	for (const t of tabs) t.close()
-	relay?.kill()
-})
-
-test('over a slow relay, the change reaches both tabs before either has scheduled its bar', async () => {
-	relay = spawn('node', [new URL('../jam/sync/server.js', import.meta.url).pathname], {
-		env: { ...process.env, PORT, LAG: 100 },
-		stdio: 'ignore',
-	})
-	globalThis.location ??= { href: `http://localhost:${PORT}/` }
-	await sleep(500)
-	const open = (name) => {
-		const t = createTransport({ url: `ws://localhost:${PORT}`, room: `relay-test-${process.pid}`, name })
-		tabs.push(t)
-		// what the tab knew when the change arrived: its bar line, and how far off that was
-		t.heard = []
-		const setLoop = t.clock.setLoop
-		t.clock.setLoop = (loop, from) => {
-			if (from > 0) t.heard.push({ at: from, ahead: from - t.clock.now(), chords: loop.chords })
-			return setLoop(loop, from)
-		}
-		return t
+// The public 'loop' event fires just before playback, not when the change arrives.
+function observe(clock) {
+	const changes = []
+	const { setLoop } = clock
+	clock.setLoop = (loop, at) => {
+		changes.push({ loop, at, received: clock.now() })
+		setLoop(loop, at)
 	}
-	const a = open('a')
-	const b = open('b')
-	// clocks lock on the relay's, and the relay has heard how far each is
-	await sleep(3600)
-	expect(a.debug()).toMatchObject({ connected: true, locked: true, peers: 2 })
-	expect(b.debug().locked).toBe(true)
-	const rtt = a.clock.stats().rtt
-	expect(rtt).toBeGreaterThan(150)
-	// a faster loop, so a bar is a second
-	a.setLoop({ bpm: 240 })
-	await sleep(1800)
-	expect(b.clock.loopAt().bpm).toBe(240)
-	for (const tab of [a, b]) tab.heard.length = 0
-	// The worst moment: the change gets to the relay about 195 ms before a bar line. That bar is too close
-	// for tabs 100 ms away, so it must be the one after.
-	const line = a.clock.nextBar(a.clock.now() + 400)
-	await sleep(line - 195 - rtt / 2 - a.clock.now())
-	a.setLoop({ chords: [0, 5, 3, 4] })
-	await sleep(700)
-	for (const tab of [a, b]) {
-		expect(tab.heard).toHaveLength(1)
-		const [{ at, ahead, chords }] = tab.heard
-		expect(chords).toEqual([0, 5, 3, 4])
-		expect(at).toBe(line + 1000)
-		expect(ahead).toBeGreaterThanOrEqual(SCHEDULED)
+	return { clock, changes }
+}
+
+test('a late chord change skips exactly one bar for both players, with time to schedule', async () => {
+	const deadline = performance.now() + 12_000 // leave room for the bar, delivery window and teardown
+	let port
+	const relay = Bun.spawn(['node', `${import.meta.dir}/jam-relay-server.js`], {
+		env: { ...process.env, PORT: '0', LAG: '100' },
+		stdout: 'ignore',
+		stderr: 'inherit',
+		serialization: 'json',
+		ipc(value) {
+			port = value
+		},
+	})
+	async function until(description, ready) {
+		while (!ready()) {
+			if (relay.exitCode !== null) throw new Error(`Relay exited while waiting for ${description}`)
+			if (performance.now() > deadline) throw new Error(`Timed out waiting for ${description}`)
+			await Bun.sleep(10)
+		}
+	}
+
+	const room = crypto.randomUUID()
+	const players = []
+	function join(name) {
+		const url = `ws://127.0.0.1:${port}/sync/relay`
+		// The browser transport resolves its URL against location.href on connect.
+		const needsLocation = !('location' in globalThis)
+		if (needsLocation) globalThis.location = { href: url }
+		try {
+			const player = createTransport({ name, room, url })
+			players.push(player)
+			return player
+		} finally {
+			if (needsLocation) delete globalThis.location
+		}
+	}
+
+	try {
+		await until('relay', () => port)
+		const sender = join('sender')
+		const receiver = join('receiver')
+		await until('clock lock and both peers', () => sender.peers.length === 2 && players.every((p) => p.clock.stats().locked))
+		expect(sender.debug()).toMatchObject({ connected: true, peers: 2, locked: true })
+		expect(receiver.debug().locked).toBe(true)
+
+		sender.setLoop({ bpm: 240 })
+		await until('240 BPM on both current loops', () => players.every((p) => p.clock.loopAt().bpm === 240))
+		for (const { clock } of players) {
+			expect(clock.loopAt()).toMatchObject({ bpm: 240, beatsPerBar: 4 })
+			expect(clock.barMs(clock.loopAt())).toBe(1000)
+		}
+
+		const deliveries = players.map(({ clock }) => observe(clock))
+		const { clock } = sender
+		const { rtt } = sender.debug()
+		expect(rtt).toBeGreaterThan(150)
+		const lead = 195 + rtt / 2
+		const bar = clock.nextBar(clock.now() + lead)
+		await Bun.sleep(Math.ceil(bar - lead - clock.now()))
+		sender.setLoop({ chords: [0, 5, 3, 4] })
+		await Bun.sleep(700) // keep recording even after both replies
+
+		for (const { clock, changes } of deliveries) {
+			expect(changes).toHaveLength(1)
+			const [{ loop, at, received }] = changes
+			expect(loop.chords).toEqual([0, 5, 3, 4])
+			expect(at).toBe(bar + 1000)
+			expect(at - received).toBeGreaterThanOrEqual(SCHEDULED)
+			expect(clock.loopAt(at - 1).chords).not.toEqual(loop.chords)
+			expect(clock.loopAt(at).chords).toEqual(loop.chords)
+		}
+	} finally {
+		for (const player of players) player.close()
+		relay.kill()
+		await relay.exited
 	}
 }, 15_000)
