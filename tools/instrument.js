@@ -2,7 +2,7 @@ import { ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { parse } from '../src/score.js'
-import { createSurfaces, drumRows } from './surfaces.js'
+import { createSurfaces, defaultSound, drumRows } from './surfaces.js'
 
 // Your part's channels stay put even when the score gains or loses a voice.
 export const sounds = parse(INSTRUMENTS.map(({ name }) => `voice your_${name} ${name}`).join('\n')).song.voices
@@ -16,7 +16,7 @@ export const rowPitch = (key, row) => root(key) + [0, 7, 12][row]
 export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map(({ inst }) => named(inst)), chosen = null) {
 	function sound(id = surface, r = row) {
 		if (id === 'drums') return rows[r]
-		return chosen ?? named(id === 'strum' ? 'guitar' : 'vibes')
+		return chosen ?? named(defaultSound(id))
 	}
 	return {
 		surface,

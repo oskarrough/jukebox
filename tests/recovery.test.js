@@ -98,6 +98,9 @@ test('a broken drawing cannot break the other part; unknown sounds and malformed
 	remember('a', [one, two], one, here)
 	for (const corrupt of [
 		(p) => delete p.drawings.strum,
+		(p) => (p.drawings.bass.state.len = 0),
+		(p) => (p.drawings.bell.state.marbles = 'NaN,1,1,0'),
+		(p) => p.drawings.orbits.state.planets.push({ r: 0.5, a: 1e30, m: 0.5 }),
 		(p) => p.drawings.swarm.state.wires.push(null),
 		(p) => (p.drawings.steps.state.s[0] = [1]),
 		(p) => (p.drawings.drums.state.vel = null),
@@ -137,4 +140,18 @@ test('unavailable storage, invalid JSON, a future version or failed write leave 
 	}
 	remember('a', [one], one, here)
 	expect(surfaceDraft('a', here)).toBeNull()
+})
+
+test('earlier four-sheet drafts start with the new drawings empty', () => {
+	const here = tab()
+	const part = newPart('Your part', 'steps')
+	part.active.example()
+	remember('a', [part], part, here)
+	const draft = surfaceDraft('a', here)
+	const { swarm, steps, drums, strum } = draft.parts[0].drawings
+	draft.parts[0].drawings = { swarm, steps, drums, strum }
+	const { editing } = recover(draft, newPart)
+	expect(editing.active.id).toBe('steps')
+	expect(editing.active.count()).toBe(4)
+	for (const sheet of Object.values(editing.surfaces)) if (sheet !== editing.active) expect(sheet.count()).toBe(0)
 })

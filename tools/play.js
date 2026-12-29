@@ -1,7 +1,6 @@
-// The surface you play on, under the roll: Jam's Swarm, Steps, Drums and Strum over the song that's open,
-// on its clock and through its synth. The page owns Play, the song and its mix; this plays along.
+// Jam's playing surfaces over the song that's open, on its clock and through its synth.
 import { flush } from 'solid-js'
-import { clamp } from '../jam/src/instruments/lib/util.js'
+import { clamp, playhead } from '../jam/src/instruments/lib/util.js'
 import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
@@ -213,8 +212,11 @@ export function mountSurface(root, jb, onReady) {
 		play(part, source.note(gesture, on.song.key), clock.now() + 0.005)
 	}
 	function audition(sound) {
-		const duration = editing.active.id === 'drums' ? clock.stepDur : editing.surfaces.swarm.params.decay
-		const midi = on.recent.find((n) => n.part === editing)?.event.m?.[0]
+		const { id, params } = editing.active
+		const duration = id === 'drums' ? clock.stepDur : (params.decay ?? 0.4)
+		const midi =
+			on.recent.find((n) => n.part === editing && n.surface === id)?.event.m?.[0] ??
+			(id === 'bass' ? kit(audio).degree(0, params.octave - 2) : undefined)
 		preview(editing, { midi, duration }, editing.instrument.change({ sound }))
 	}
 
@@ -224,6 +226,7 @@ export function mountSurface(root, jb, onReady) {
 		score: () => jb.setView('score'),
 		choose,
 		sounds,
+		surfaceButton: jb.bare() ? null : $('surfaces'),
 		soundButton: $('sounds'),
 		partButtons: $('hands'),
 		mine,
@@ -394,7 +397,16 @@ export function mountSurface(root, jb, onReady) {
 			g.setTransform(r, 0, 0, r, 0, 0)
 		}
 		g.clearRect(0, 0, w, h)
+		g.save()
 		active.surface.frame(g, w, h, clock, 'sheet')
+		g.restore()
+		if (active.playhead !== false && active.id !== 'drums' && active.id !== 'strum') {
+			// These sheets inset the first and last step by 3%.
+			g.save()
+			g.translate(0.03 * w, 0)
+			playhead.over(g, 0.94 * w, h, clock, { color: SEAT_COLORS[4], ink: INK_THEME.fg })
+			g.restore()
+		}
 		if (active.id === 'drums') {
 			g.fillStyle = SEAT_COLORS[5]
 			g.fillRect((clock.pos() / clock.steps) * w, 0, 1.5, h)
@@ -467,31 +479,6 @@ export function mountSurface(root, jb, onReady) {
 		}
 	}
 
-	const GUIDE = {
-		swarm: {
-			help: 'Drag to draw a wire, tap one to cut it. Tap empty space to release a fly, tap a fly to catch it.',
-			clear: ['Clear wires', 'Remove all wires. The flies keep their paths.'],
-		},
-		drums: {
-			help: 'Tap for a hit. Higher hits harder. Drag to paint, Shift-drag to erase.',
-			clear: ['Clear hits', 'Remove every hit from Drums.'],
-		},
-		steps: {
-			help: 'Tap or drag to draw notes. Hold one for loudness, pull its knob for length.',
-			clear: ['Clear notes', 'Remove every note from Steps.'],
-		},
-		strum: {
-			help: 'Swipe across the strings where you want the strum, faster for louder. Shift-drag to erase.',
-			clear: ['Clear strums', 'Remove every strum.'],
-		},
-	}
-	// How many wires, notes or hits are on the surface in view.
-	function drawn() {
-		const { active } = editing
-		const { state } = active.surface
-		if (active.id === 'strum') return strumsOf(state.hits).length
-		return active.id === 'swarm' ? state.wires.length : (active.id === 'steps' ? state.s : drumLevels(state).flat()).filter(Boolean).length
-	}
 	$('example').onclick = () => {
 		editing.active.example()
 		rememberHere()
@@ -500,11 +487,10 @@ export function mountSurface(root, jb, onReady) {
 	}
 	function guide() {
 		const { active, instrument, erase } = editing
-		const { clear } = GUIDE[active.id]
 		const help =
 			active.id === 'steps' && instrument.sound().drum
 				? 'Tap or drag to draw hits. Hold for loudness. Each step triggers one hit.'
-				: GUIDE[active.id].help
+				: active.help
 		const what = on.passage === WHOLE ? 'song' : 'pattern'
 		const fog = active.id === 'steps' && active.surface.ink === 'fog'
 		const rub = active.id === 'steps' && erase
@@ -530,9 +516,10 @@ export function mountSurface(root, jb, onReady) {
 		$('erase').setAttribute('aria-pressed', String(rub || rubbing))
 		$('stepTools').hidden = active.id !== 'steps' && active.id !== 'strum'
 		$('fog').hidden = active.id !== 'steps'
-		$('example').hidden = drawn() > 0
-		;[$('clear').textContent, $('clear').ariaDescription] = clear
-		for (const button of $('surfaces').children) button.setAttribute('aria-pressed', String(button.dataset.surface === active.id))
+		$('example').hidden = active.count() > 0
+		$('clear').textContent = `Clear ${active.what}`
+		$('clear').ariaDescription =
+			active.id === 'swarm' ? 'Remove all wires. The flies keep their paths.' : `Remove all ${active.what} from ${active.name}.`
 	}
 	$('fog').onclick = () => {
 		const { surface } = editing.surfaces.steps
@@ -555,7 +542,6 @@ export function mountSurface(root, jb, onReady) {
 		level(editing)
 		warm(editing)
 	}
-	for (const button of $('surfaces').children) button.onclick = () => select({ surface: button.dataset.surface })
 
 	// What the drawing was when the press began, to say what the gesture did.
 	function drawing() {
@@ -567,7 +553,8 @@ export function mountSurface(root, jb, onReady) {
 		if (id === 'strum') return state.hits.map(String)
 		if (id === 'drums') return drumLevels(state)
 		if (id === 'steps') return { s: structuredClone(state.s), swing: params.swing }
-		return { wires: state.wires.slice(), flies: state.flies?.length ?? params.count }
+		if (id === 'swarm') return { wires: state.wires.slice(), flies: state.flies?.length ?? params.count }
+		return { state: structuredClone(state), count: editing.active.count() }
 	}
 	function report(before) {
 		rememberHere()
@@ -588,6 +575,16 @@ export function mountSurface(root, jb, onReady) {
 			const did = stepsGesture(before.s, after.s)
 			if (did) inspector.gesture(did.action, did.detail)
 			else if (before.swing !== after.swing) inspector.gesture('Changed the swing', `${Math.round(after.swing * 100)}%`)
+		} else if (active.id !== 'swarm') {
+			if (JSON.stringify(before.state) === JSON.stringify(after.state)) return
+			const added = after.count > before.count,
+				erased = after.count < before.count
+			if (active.id === 'bass' && before.state.len !== after.state.len) {
+				inspector.gesture('Stretched the riff', `${after.state.len ?? clock.steps} steps`)
+			} else {
+				const action = erased ? 'Erased' : added ? 'Drew' : 'Changed'
+				inspector.gesture(`${action} ${active.what}`, `${active.name} · ${after.count} drawn`)
+			}
 		} else if (after.flies !== before.flies)
 			inspector.gesture(after.flies > before.flies ? 'Released a fly' : 'Caught a fly', `${after.flies} flies`)
 		else if (before.wires.length > after.wires.length)
@@ -603,6 +600,8 @@ export function mountSurface(root, jb, onReady) {
 			x: clamp((e.clientX - box.left) / box.width, 0, 1),
 			y: clamp((e.clientY - box.top) / box.height, 0, 1),
 			shape: 'sheet',
+			w: box.width,
+			h: box.height,
 			alt: press.alt,
 		})
 	}
@@ -641,14 +640,13 @@ export function mountSurface(root, jb, onReady) {
 	$('clear').onclick = () => {
 		const { active } = editing
 		const { state } = active.surface
-		const count = drawn()
+		const count = active.count()
 		if (active.id === 'strum') editing.strings.stop()
 		if (active.id === 'swarm') state.wires.length = 0
 		else active.surface.clear()
 		rememberHere()
 		guide()
-		const what = { swarm: 'wires', steps: 'notes', drums: 'hits', strum: 'strums' }[active.id]
-		inspector.gesture(`Cleared ${what}`, `${count} removed`)
+		inspector.gesture(`Cleared ${active.what}`, `${count} removed`)
 	}
 	guide()
 	for (const part of mine) warm(part)

@@ -1,4 +1,5 @@
 import { registry } from '../jam/src/instruments/index.js'
+import { marblesOf, parseMarbles } from '../jam/src/instruments/bell.js'
 import { val } from '../jam/src/instruments/lib/util.js'
 
 export const drumRows = [
@@ -20,30 +21,103 @@ const strums = Array.from({ length: 8 }, (_, k) =>
 // The strums drawn, one per place written; nylon and steel on the same place stay two.
 export const strumsOf = (hits) => [...new Map(hits.map(([slot, , , steel]) => [`${slot} ${!!steel}`, { slot, steel: !!steel }])).values()]
 
-// Each of Jam's surfaces in Flip: its settings, and an example to try. They start empty, so a song sounds
-// like itself until you draw. Steps sits an octave down, near Swarm's notes. Its example bar
-// (16 steps of [pitch, length, loudness, chance]) comes round four times a loop; the last note is in fog.
+// Host choices only. Jam owns each drawing, gesture, clock step, glyph and parameter spec.
+// A part uses one sound at a time (one per row on Drums), so leave Jam's per-mark inks out.
 const { hits, vel } = registry.get('drums').sample(64)
-const SURFACES = {
-	swarm: { params: { seed: 1, count: 6 }, empty: { wires: [] }, example: { wires: [[0.19, 0.67, 0.81, 0.39]] } },
+const { riff } = registry.get('bass').sample(64)
+const marbles = parseMarbles(registry.get('bell').sample(64).marbles)
+const sheets = {
+	swarm: {
+		params: { seed: 1, count: 6 },
+		empty: { wires: [] },
+		example: { wires: [[0.19, 0.67, 0.81, 0.39]] },
+		help: 'Drag to draw a wire, tap one to cut it. Tap empty space to release a fly, tap a fly to catch it.',
+		what: 'wires',
+		trigger: 'wire crossing',
+		count: ({ wires }) => wires.length,
+		source: (n) => ({ short: `W${n.wire + 1}`, full: `Wire ${n.wire + 1} · Fly ${n.fly + 1}` }),
+	},
 	steps: {
 		params: { octave: -1 },
 		empty: { v: 2, len: 16, s: Array(16).fill(0) },
 		example: { v: 2, len: 16, s: [[5, 3, 7, 9], 0, 0, 0, 0, 0, [7, 2, 5, 9], 0, 0, 0, [8, 2, 6, 9], 0, 0, [6, 1, 4, 4], 0, 0] },
+		help: 'Tap or drag to draw notes. Hold one for loudness, pull its knob for length.',
+		what: 'notes',
+		trigger: 'step you draw',
+		count: ({ s }) => s.filter(Boolean).length,
+		source: (n) => ({ short: `S${n.step + 1}`, full: `Step ${n.step + 1}` }),
 	},
-	// Jam's example rhythm without the 808 ink: each row has one shared sound.
-	drums: { empty: { hits: hits.map(() => 0), vel }, example: { hits, vel } },
-	strum: { empty: { hits: [] }, example: { hits: strums } },
+	drums: {
+		empty: { hits: hits.map(() => 0), vel },
+		example: { hits, vel },
+		help: 'Tap for a hit. Higher hits harder. Drag to paint, Shift-drag to erase.',
+		what: 'hits',
+		count: (state) => drumLevels(state).flat().filter(Boolean).length,
+		source(n) {
+			const { mark, name } = drumRows[n.row]
+			return { short: `${mark}${n.step + 1}`, full: `${name} row · Step ${n.step + 1}` }
+		},
+	},
+	strum: {
+		sound: 'guitar',
+		empty: { hits: [] },
+		example: { hits: strums },
+		help: 'Swipe across the strings where you want the strum, faster for louder. Shift-drag to erase.',
+		what: 'strums',
+		trigger: 'string you cross',
+		count: ({ hits }) => strumsOf(hits).length,
+		source: (n) => ({ short: `≋${n.step + 1}`, full: `Strum at step ${n.step + 1} · String ${n.string + 1}` }),
+	},
+	bass: {
+		sound: 'synbass',
+		empty: { riff: '.'.repeat(64), ink: '0'.repeat(64) },
+		example: { riff, ink: '0'.repeat(riff.length) },
+		help: 'Draw a riff. Pull the knot to stretch it or squeeze it. Tap a note to remove it.',
+		what: 'notes',
+		trigger: 'riff note',
+		count: ({ riff }) => riff.replaceAll('.', '').length,
+		controls: ['octave'],
+		source: (n) => ({ short: `B${n.cell + 1}`, full: `Bass cell ${n.cell + 1} · Step ${n.step + 1}` }),
+	},
+	bell: {
+		sound: 'glock',
+		empty: { marbles: '' },
+		example: { marbles: marblesOf(marbles.map((m) => ({ ...m, i: 0 }))) },
+		help: 'Tap to drop a marble. Drag up to make it bounce. Tap a marble to remove it.',
+		what: 'marbles',
+		trigger: 'marble strike',
+		count: ({ marbles }) => parseMarbles(marbles).length,
+		controls: ['octave'],
+		source: (n) => ({
+			short: `M${n.marble + 1}`,
+			full: `Marble ${n.marble + 1} · ${n.bounce ? `Bounce ${n.bounce}` : 'Landing'} · Step ${n.step + 1}`,
+		}),
+	},
+	orbits: {
+		sound: 'marimba',
+		empty: { planets: [] },
+		help: 'Place a planet. Drag outward to grow it. It plays at twelve o’clock. Tap it to remove it.',
+		what: 'planets',
+		trigger: 'pass through twelve o’clock',
+		count: ({ planets }) => planets.length,
+		controls: ['octave', 'range', 'decay', 'snap'],
+		source: (n) => ({ short: `P${n.planet + 1}`, full: `Planet ${n.planet + 1} · Step ${n.step + 1}` }),
+	},
 }
+
+// Both pickers show exactly the modules we can play, in the same order.
+export const playable = Object.keys(sheets).map((id) => registry.get(id))
+export const surfaceHelp = (id) => sheets[id].help
+export const defaultSound = (id) => sheets[id].sound ?? 'vibes'
 
 // Step and draw only the surface in view. The others keep their drawings.
 // ctx is what Jam gives an instrument, less params; swing is the song's, so Steps leans with the backing.
 // Each note says which surface made it, so it still can after you switch. previewNote is for what's
-// under your hand on Strum; strings(step) tunes it to the backing.
+// under your hand; strings(step) tunes Strum to the backing.
 export function createSurfaces({ swing = 0, playNote, previewNote, ...ctx }) {
 	return Object.fromEntries(
-		Object.entries(SURFACES).map(([id, start]) => {
-			const { name, params: specs, create } = registry.get(id)
+		playable.map(({ id, name, params: specs, create, sample, how, playhead }) => {
+			const start = sheets[id]
 			const params = Object.fromEntries(Object.entries(specs).map(([key, spec]) => [key, val(spec)]))
 			Object.assign(params, start.params)
 			if ('swing' in params) params.swing = Math.min(swing, specs.swing.max)
@@ -53,23 +127,17 @@ export function createSurfaces({ swing = 0, playNote, previewNote, ...ctx }) {
 			function example() {
 				// Swarm keeps the flies you have.
 				if (id === 'swarm') surface.state.wires.push(...structuredClone(start.example.wires))
-				else surface.setState(structuredClone(start.example))
+				else surface.setState(start.example ? structuredClone(start.example) : sample(ctx.clock.steps))
 			}
-			return [id, { id, name, specs, params, surface, example }]
+			const { help, what, trigger, controls } = start
+			const count = () => start.count(surface.state)
+			return [id, { id, name, specs, params, surface, example, how, help, what, trigger, controls, count, playhead }]
 		}),
 	)
 }
 
 // What on its surface made a note: short enough for a chip, or in full.
-export function madeBy(n) {
-	if (n.surface === 'strum') return { short: `≋${n.step + 1}`, full: `Strum at step ${n.step + 1} · String ${n.string + 1}` }
-	if (n.surface === 'drums') {
-		const { mark, name } = drumRows[n.row]
-		return { short: `${mark}${n.step + 1}`, full: `${name} row · Step ${n.step + 1}` }
-	}
-	if (n.surface === 'steps') return { short: `S${n.step + 1}`, full: `Step ${n.step + 1}` }
-	return { short: `W${n.wire + 1}`, full: `Wire ${n.wire + 1} · Fly ${n.fly + 1}` }
-}
+export const madeBy = (n) => sheets[n.surface].source(n)
 
 // What a gesture did, from Steps' notes before and after it; null if nothing.
 export function stepsGesture(before, after) {

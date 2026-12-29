@@ -1,16 +1,8 @@
-// The surface you play on, under the roll, where the score is when you write: Swarm, Steps, Drums or
-// Strum over the song that's open. tools/play.js runs it; it loads on recovery or when the surface first shows,
+// Jam's playing surfaces under the roll. Load on recovery or when a surface first shows,
 // so a link to a score never waits for it.
-import { For, createEffect } from 'solid-js'
+import { createEffect } from 'solid-js'
 import { jb } from './state.js'
 import './surface.css'
-
-export const SURFACES = [
-	['swarm', 'Swarm', 'Draw wires. Each fly that crosses one plays a note.'],
-	['steps', 'Steps', 'Draw notes on sixteen steps that repeat every bar.'],
-	['drums', 'Drums', 'Tap in three rows of hits over four bars.'],
-	['strum', 'Strum', 'Swipe six strings tuned to the song’s chords.'],
-]
 
 export function Surface(props) {
 	let root
@@ -27,15 +19,7 @@ export function Surface(props) {
 		<section class="surface" hidden={jb.view() !== 'surface'} ref={root}>
 			<div class="deck">
 				<div class="strip">
-					<span class="seg" id="surfaces" role="group" aria-label="Surface">
-						<For each={SURFACES}>
-							{([id, name, does], i) => (
-								<button type="button" aria-pressed={String(!i())} data-surface={id} data-inspect="Playing surface" aria-description={does}>
-									{name}
-								</button>
-							)}
-						</For>
-					</span>
+					<span id="surfaces" />
 					<span class="k">
 						<button type="button" id="instruments" data-inspect="Instruments" aria-description="See every instrument, here and in Jam.">
 							Instruments ›

@@ -8,10 +8,11 @@ import { isPhysical } from '../src/dsp.js'
 import { GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
+import { Glyph, SurfacePicker } from '../src/ui/SurfacePicker.jsx'
 import { jamUrl } from '../src/ui/jam.js'
 import { chordAtStep, placeAt, WHOLE } from './backings.js'
 import { rowPitch } from './instrument.js'
-import { drumLevels, drumRows, madeBy, strumsOf } from './surfaces.js'
+import { drumLevels, drumRows, madeBy, playable, strumsOf } from './surfaces.js'
 import './inspector.css'
 
 const percent = (v) => `${Math.round(v * 100)}%`
@@ -23,13 +24,9 @@ const soundName = (voice) => (voice.inst === 'vibes' ? 'vibraphone' : voice.inst
 
 const physical = INSTRUMENTS.filter(({ name }) => isPhysical(name))
 
-// Jam's surfaces you can play here, each by its gesture. The rest open in Jam, a site of its own.
-const HERE = {
-	drums: 'Tap in hits on three rows. Higher in a row hits harder.',
-	steps: 'Tap or drag on sixteen steps. Hold for loudness.',
-	strum: 'Swipe across six strings. Faster is louder.',
-	swarm: 'Drag wires across the paths of flies. Each crossing sounds.',
-}
+const inJam = instruments.filter((it) => !playable.includes(it))
+const melodic = playable.filter((it) => it.id !== 'drums')
+const settingsOf = (sheets) => Object.fromEntries(Object.values(sheets).map(({ id, params, count }) => [id, { ...params, drawn: count() }]))
 
 // The engine owns the clock, the parts and their sound. Only publish changes
 // here, never schedule music (or redraw the inspector on every canvas frame).
@@ -92,14 +89,15 @@ export function mountInspector(root, model) {
 	const [wires, setWires] = createSignal(swarm.surface.state.wires.slice())
 	const [hits, setHits] = createSignal(drumLevels(drums.surface.state))
 	const [cells, setCells] = createSignal(structuredClone(steps.surface.state.s))
-	const [settings, setSettings] = createSignal({ swarm: { ...swarm.params }, steps: { ...steps.params } })
+	const [settings, setSettings] = createSignal(settingsOf(model.editing.surfaces))
 	// Pages about surfaces you left stay open.
-	function publish({ swarm, steps, drums, strum } = surfaces()) {
+	function publish(sheets = surfaces()) {
+		const { swarm, steps, drums, strum } = sheets
 		setHits(drumLevels(drums.surface.state))
 		setHand(strum.surface.state.hits.slice())
 		setWires(swarm.surface.state.wires.slice())
 		setCells(structuredClone(steps.surface.state.s))
-		setSettings({ swarm: { ...swarm.params }, steps: { ...steps.params } })
+		setSettings(settingsOf(sheets))
 	}
 	const [mix, setMix] = createSignal(model.mixState())
 	const [picking, setPicking] = createSignal(false)
@@ -131,6 +129,7 @@ export function mountInspector(root, model) {
 			else go('Step', Math.min(cells().length - 1, Math.floor((x / w) * cells().length)))
 			return
 		}
+		if (on() !== 'swarm') return go('Playing surface')
 		for (const fly of flies()) {
 			const [a, b] = flyPos(fly, clock.pos() / clock.steps)
 			if (Math.hypot(x - a * w, y - b * h) < 18) return go('Fly', fly.k)
@@ -145,6 +144,7 @@ export function mountInspector(root, model) {
 		if (id === 'drums') return `${hits().flat().filter(Boolean).length} hits · 4 bars`
 		if (id === 'strum') return plural(strumsOf(hand()).length, 'strum')
 		if (id === 'steps') return `${count(drawn().length)} · ${foggy().length} in fog`
+		if (id !== 'swarm') return plural(settings()[id].drawn, surfaces()[id].what.slice(0, -1))
 		return `${wires().length} / 8 wires · ${flies().length} / ${swarm.specs.count.max} flies`
 	}
 	// What the sound list shows, kept while you look at one sound and come back.
@@ -270,22 +270,21 @@ export function mountInspector(root, model) {
 	function Places(props) {
 		return (
 			<>
-				<div class="places">
-					<span>Play on</span>
-					<span class="seg" role="group" aria-label="Play on a surface">
-						<For each={['swarm', 'steps', 'strum']}>
-							{(id) => (
-								<button
-									data-inspect="Instrument"
-									aria-pressed={String(on() === id && sound().inst === props.voice.inst)}
-									onClick={() => model.select({ surface: id, sound: props.voice })}
-								>
-									{surfaces()[id].name}
-								</button>
+				<label class="choose">
+					Play on
+					<select aria-label="Play on a surface" onChange={(e) => model.select({ surface: e.currentTarget.value, sound: props.voice })}>
+						<option value="" disabled selected={drumming() || sound().inst !== props.voice.inst}>
+							Choose a surface
+						</option>
+						<For each={melodic}>
+							{({ id, name }) => (
+								<option value={id} selected={on() === id && sound().inst === props.voice.inst}>
+									{name}
+								</option>
 							)}
 						</For>
-					</span>
-				</div>
+					</select>
+				</label>
 				<div class="places">
 					<span>Drums</span>
 					<Rows voice={props.voice} />
@@ -308,10 +307,6 @@ export function mountInspector(root, model) {
 				</For>
 			</span>
 		)
-	}
-	function Glyph(props) {
-		// oxlint-disable-next-line solid/no-innerhtml -- the glyphs are Jam's own source
-		return <svg class="glyph" viewBox="0 0 32 32" aria-hidden="true" innerHTML={props.of.glyph} />
 	}
 	function RowSound(props) {
 		const r = () => props.row
@@ -514,7 +509,7 @@ export function mountInspector(root, model) {
 					{physical.length} physical
 				</Link>
 				<h3>Play here</h3>
-				<For each={instruments.filter(({ id }) => HERE[id])}>
+				<For each={playable}>
 					{(it) => (
 						<button
 							class="instrument"
@@ -528,13 +523,13 @@ export function mountInspector(root, model) {
 								{it.name}
 								{on() === it.id ? ' ✓' : ''}
 							</strong>
-							<span>{HERE[it.id]}</span>
+							<span>{surfaces()[it.id].help}</span>
 						</button>
 					)}
 				</For>
 				<h3>In Jam, not here yet</h3>
 				<p>Each opens in a new tab. Your song and drawings stay in this one.</p>
-				<For each={instruments.filter(({ id }) => !HERE[id])}>
+				<For each={inJam}>
 					{(it) => (
 						<a class="instrument" href={jamUrl(it.id)} target="_blank" rel="noopener">
 							<Glyph of={it} />
@@ -631,7 +626,7 @@ export function mountInspector(root, model) {
 					{groove().chords.length
 						? 'These chords tune Strum’s pitched sounds.'
 						: `${groove().name} has no chords written down, so Strum stays quiet.`}{' '}
-					Pitched sounds on Swarm and Steps stay in {song().key.letter + song().key.acc} {song().key.minor ? 'minor' : 'major'} pentatonic.
+					Swarm, Steps, Bass, Bell and Orbits use {song().key.letter + song().key.acc} {song().key.minor ? 'minor' : 'major'} pentatonic.
 				</p>
 				<For each={groove().chords}>
 					{(chord) => (
@@ -977,6 +972,30 @@ export function mountInspector(root, model) {
 							Show flight paths
 						</label>
 					</Show>
+					<Show when={surfaces()[id()].controls}>
+						<p>{surfaces()[id()].how}</p>
+						<For each={surfaces()[id()].controls}>
+							{(name) => (
+								<Show when={name === 'snap' || !sound(id()).drum}>
+									<Show
+										when={name === 'snap'}
+										fallback={
+											<Range surface={id()} name={name} label={{ octave: 'Octave', range: 'Pitch range', decay: 'Note length' }[name]} />
+										}
+									>
+										<label data-inspect="Playing surface">
+											<input
+												type="checkbox"
+												checked={settings()[id()].snap}
+												onChange={(e) => change(id(), 'snap', e.currentTarget.checked)}
+											/>{' '}
+											Snap to steps
+										</label>
+									</Show>
+								</Show>
+							)}
+						</For>
+					</Show>
 					<Show when={id() !== on()}>
 						<span class="k">
 							<button
@@ -1046,10 +1065,7 @@ export function mountInspector(root, model) {
 									</p>
 								</Show>
 								<Show when={!drumming() && voice().drum}>
-									<p>
-										One hit per {on() === 'steps' ? 'step you draw' : on() === 'strum' ? 'string you cross' : 'wire crossing'}, without
-										pitch.
-									</p>
+									<p>One hit per {surfaces()[on()].trigger}, without pitch.</p>
 								</Show>
 								<Show when={on() === 'steps' && !voice().drum}>
 									<p>On Steps, pull a note’s knob to change its length.</p>
@@ -1143,6 +1159,9 @@ export function mountInspector(root, model) {
 						</Link>
 					</Show>
 					<Show when={n.surface}>
+						<Show when={surfaces()[n.surface].controls}>
+							<p>{madeBy(n).full}</p>
+						</Show>
 						<Link to="Playing surface" item={n.surface}>
 							{surfaces()[n.surface].name}
 						</Link>
@@ -1267,6 +1286,7 @@ export function mountInspector(root, model) {
 		),
 		model.partButtons,
 	)
+	if (model.surfaceButton) render(() => <SurfacePicker surface={on()} select={model.select} />, model.surfaceButton)
 	render(
 		() => (
 			<button

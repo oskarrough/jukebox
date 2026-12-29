@@ -1,16 +1,13 @@
 // The bare instrument: the surface, what you play on it with, and Play. Everything else the page has
 // is still there at /jukebox. It's the same Surface, clock and synth, with less showing.
 import { For, Repeat, Show, createSignal } from 'solid-js'
-import { registry } from '../../jam/src/instruments/index.js'
 import { drumRows } from '../../tools/surfaces.js'
 import { GROUPS } from '../instruments.js'
 import { jb } from './state.js'
-import { SURFACES, Surface } from './Surface.jsx'
+import { SurfacePicker } from './SurfacePicker.jsx'
+import { Surface } from './Surface.jsx'
 import { Play, Volume } from './TopBar.jsx'
 import './faceplate.css'
-
-// oxlint-disable-next-line solid/no-innerhtml -- the glyphs are Jam's own source
-const Glyph = (props) => <svg class="glyph" viewBox="0 0 32 32" aria-hidden="true" innerHTML={registry.get(props.of).glyph} />
 
 export function Faceplate() {
 	// The surface's own controls, once it has loaded, and the instrument they last left it with.
@@ -37,12 +34,7 @@ export function Faceplate() {
 				}}
 			/>
 			<div class="faceplate">
-				<span class="k">
-					<button type="button" popovertarget="pick-surface" aria-description="Change surface">
-						<Glyph of={surface()} />
-						{registry.get(surface()).name}
-					</button>
-				</span>
+				<SurfacePicker surface={surface()} select={choose} />
 				<span class="k">
 					<button type="button" popovertarget="pick-sound" aria-description="Change sound">
 						{drums()
@@ -57,26 +49,6 @@ export function Faceplate() {
 				</span>
 				<Volume saveAs="jukebox:bare-volume" />
 				<Play />
-			</div>
-			<div id="pick-surface" class="pop pick" popover>
-				<div class="seg">
-					<For each={SURFACES}>
-						{([id, name, does]) => (
-							<button
-								type="button"
-								aria-pressed={String(surface() === id)}
-								aria-description={does}
-								onClick={(e) => {
-									choose({ surface: id })
-									e.currentTarget.closest('[popover]').hidePopover()
-								}}
-							>
-								<Glyph of={id} />
-								{name}
-							</button>
-						)}
-					</For>
-				</div>
 			</div>
 			{/* It stays open as you try sounds; playing the surface puts it away. */}
 			<div

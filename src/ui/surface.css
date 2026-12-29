@@ -34,6 +34,44 @@
 	flex-wrap: wrap;
 	margin-bottom: 0.55rem;
 }
+#surfaces,
+#surfaces .k > button {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+}
+#surfaces .glyph .f {
+	fill: currentColor;
+}
+#surfaces .pick {
+	inset: 0;
+	margin: auto;
+	max-height: 60dvh;
+}
+@supports (position-area: bottom) {
+	#surfaces .pick {
+		inset: auto;
+		margin: 0.4rem 0;
+		position-area: bottom span-right;
+		position-try-fallbacks: flip-block;
+	}
+}
+#pick-surface {
+	max-height: 60dvh;
+	max-width: calc(100vw - 1.5rem);
+}
+#pick-surface .seg {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	width: 21rem;
+	max-width: 100%;
+}
+#pick-surface button {
+	grid-auto-flow: row;
+	gap: 0.25rem;
+	padding: 0.6rem 0;
+	height: 5rem;
+}
 .surface #sounds {
 	margin-left: auto;
 }
@@ -299,17 +337,6 @@
 		column-gap: 0.25rem;
 		row-gap: 0.4rem;
 	}
-	.surface #surfaces,
-	.surface #surfaces > button {
-		flex: 1;
-	}
-	.surface #surfaces {
-		flex-basis: 100%;
-	}
-	.surface #sounds {
-		margin-left: 0;
-		margin-right: auto;
-	}
 	/* The tools go above the drawing, which leaves it next to the inspector. */
 	.surface .tools {
 		flex-wrap: wrap;
@@ -321,7 +348,19 @@
 	.surface .strip {
 		margin-bottom: 0.4rem;
 	}
-	/* Instruments, Sound and Backing on one row; Fog, Erase, the example and Clear on another. */
+	/* Pair the surface with its catalogue and the sound with its backing. */
+	.surface .strip {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.surface .strip .k,
+	.surface .strip .k > button {
+		flex: 1;
+		justify-content: center;
+	}
+	.surface #sounds {
+		margin-left: 0;
+	}
 	.surface :is(.strip, .tools) .k > button {
 		padding: 0 0.5rem;
 	}

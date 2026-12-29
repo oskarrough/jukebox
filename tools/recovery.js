@@ -3,15 +3,8 @@ import { createInstrument, sounds } from './instrument.js'
 
 // Jam's state is the drawing itself. Swarm's `flies` are edited path templates and phases,
 // never the positions, trails or flashes computed for a frame.
-function drawn({ surfaces: { swarm, steps, drums, strum } }) {
-	const { wires, flies } = swarm.surface.state
-	return (
-		wires.length ||
-		flies != null ||
-		steps.surface.state.s.some(Boolean) ||
-		drums.surface.state.hits.some(Boolean) ||
-		strum.surface.state.hits.length
-	)
+function drawn({ surfaces }) {
+	return surfaces.swarm.surface.state.flies != null || Object.values(surfaces).some((sheet) => sheet.count())
 }
 
 function snapshot({ instrument, surfaces, level, muted }) {
@@ -38,8 +31,31 @@ const unit = (x) => Number.isFinite(x) && x >= 0 && x <= 1
 const tuple = (a, n) => Array.isArray(a) && a.length === n
 const sound = (name) => sounds.find((v) => v.inst === name)
 
-// setState accepts Jam's older formats too. Only feed it the shapes these four sheets actually write.
+// setState accepts Jam's older formats too. Only feed it the shapes our sheets actually write.
 const valid = {
+	bass: ({ riff, ink, len }) =>
+		typeof riff === 'string' &&
+		/^[.0-7]{1,64}$/.test(riff) &&
+		typeof ink === 'string' &&
+		ink.length === riff.length &&
+		/^0+$/.test(ink) &&
+		(len === undefined || int(len, 1, 64)),
+	bell: ({ marbles }) => {
+		if (typeof marbles !== 'string') return false
+		if (!marbles) return true
+		const drops = marbles.split(';')
+		return (
+			drops.length <= 32 &&
+			drops.every((drop) => {
+				const fields = drop.split(',')
+				return fields.length === 4 && fields[3] === '0' && fields.slice(0, 3).every((x) => x !== '' && unit(Number(x)))
+			})
+		)
+	},
+	orbits: ({ planets }) =>
+		Array.isArray(planets) &&
+		planets.length <= 10 &&
+		planets.every((p) => unit(p?.r) && p.r >= 0.15 && Number.isFinite(p.a) && p.a >= -8 && p.a <= 1 && unit(p.m)),
 	swarm: ({ wires, flies }) =>
 		Array.isArray(wires) &&
 		wires.length <= 8 &&
@@ -92,6 +108,8 @@ function restore(part, data) {
 	if (chosen === undefined) return false
 	for (const { id, surface, specs, params } of Object.values(part.surfaces)) {
 		const saved = drawings?.[id]
+		// Earlier drafts contain only the original four drawings. A missing active drawing is never valid.
+		if (saved === undefined && id !== data.surface && !['swarm', 'steps', 'drums', 'strum'].includes(id)) continue
 		if (!saved?.state || !valid[id](saved.state)) return false
 		for (const [key, spec] of Object.entries(specs)) {
 			const x = saved.params?.[key]

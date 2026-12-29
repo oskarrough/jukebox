@@ -4,7 +4,7 @@ import { INSTRUMENTS } from '../src/instruments.js'
 import { parseKey } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { createInstrument, createPart, sounds } from '../tools/instrument.js'
-import { createSurfaces, madeBy } from '../tools/surfaces.js'
+import { createSurfaces, playable, madeBy } from '../tools/surfaces.js'
 import { createTake, yours } from '../tools/take.js'
 
 const sound = (name) => sounds.find((v) => v.inst === name)
@@ -31,7 +31,7 @@ function examples() {
 test('every surface plays every sound, chosen in either order', () => {
 	const notes = examples()
 	const ids = new Set(notes.map((n) => n.surface))
-	expect(ids.size).toBe(4)
+	expect(ids).toEqual(new Set(playable.map((it) => it.id)))
 	expect(sounds.map((v) => v.inst)).toEqual(INSTRUMENTS.map((v) => v.name))
 	for (const surface of ids) {
 		const gesture = notes.find((n) => n.surface === surface && (n.row ?? 0) === 0)
@@ -148,4 +148,23 @@ test('a blank second part joins a running drawing on the same clock, without bor
 	expect(step(32).some((n) => n.part === beat)).toBe(true)
 	tune.instrument = tune.instrument.change({ surface: 'steps' })
 	expect(step(48).some((n) => n.part === tune && n.inst === 'vibes')).toBe(true)
+})
+
+test('new surfaces keep the gesture and sound that made each note, not the next selection', () => {
+	const notes = examples()
+	for (const [id, inst, source] of [
+		['bass', 'synbass', 'Bass cell'],
+		['bell', 'glock', 'Bounce 1'],
+		['orbits', 'marimba', 'Planet'],
+	]) {
+		const gesture = notes.find((n) => n.surface === id && (id !== 'bell' || n.bounce === 1))
+		const first = createInstrument(id)
+		const note = first.note(gesture, key, startTime)
+		expect(note.inst).toBe(inst)
+		expect(madeBy(note).full).toContain(source)
+		const changed = first.change({ sound: cello, surface: 'steps' })
+		expect(changed.sound()).toBe(cello)
+		expect(note.voice).toBe(sound(inst))
+		expect(note.event.m).toEqual([gesture.midi])
+	}
 })
