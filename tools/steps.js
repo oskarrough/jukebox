@@ -36,6 +36,12 @@ export function stepPages(create, ctx, count) {
 		},
 		pointer: (e) => page().pointer(e),
 		clear: () => page().clear(),
+		// Rings one step of the page that's showing, or none.
+		mark(step) {
+			four.mark(null)
+			waltz.mark(null)
+			if (step != null) page().mark(step)
+		},
 		step: (i, time, dur) => page().step(i, time, dur),
 		frame(g, w, h, clock, shape) {
 			const active = page()

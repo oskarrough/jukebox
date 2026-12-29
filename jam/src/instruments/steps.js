@@ -154,6 +154,7 @@ export default {
 		let press = null
 		let held = null // the note still sounding, so the next one can cut it
 		let ink = 0 // the brush in your hand; local, but every note keeps its own
+		let marked = null // a step a host points at on the sheet; local, never shared
 
 		// steps until the next note in the pattern, round the loop
 		function gap(k) {
@@ -671,6 +672,19 @@ export default {
 				g.lineWidth = 1.6
 				g.stroke()
 			}
+			// a host pointing at one step from elsewhere: its column tinted, its note ringed
+			const st = marked == null ? null : state.s[marked]
+			if (st) {
+				g.fillStyle = tint(col, 0.12)
+				g.fillRect(marked * cw, 0, cw, top)
+				g.strokeStyle = ink
+				g.lineWidth = 2
+				g.setLineDash([4, 3])
+				g.beginPath()
+				g.arc((marked + 0.5) * cw, noteY(st[0], top), Math.max(10, cw * 0.42), 0, TAU)
+				g.stroke()
+				g.setLineDash([])
+			}
 		}
 
 		// ring: a note is a dot, a held note an arc round the dial as long as it sounds
@@ -730,6 +744,10 @@ export default {
 		return {
 			get state() {
 				return state
+			},
+			// rings step k on the sheet, or none: for a host that shows where a played note came from
+			mark(k) {
+				marked = k
 			},
 			// the brush in your hand; fog is a tool, so a note never records it
 			get ink() {
