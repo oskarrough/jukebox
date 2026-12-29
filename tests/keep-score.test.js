@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
-import { createPart, sounds } from '../tools/instrument.js'
+import { createTrack, sounds } from '../tools/instrument.js'
 import { keep } from '../tools/keep.js'
 import { toScore } from '../tools/keep-score.js'
 import { createTake, yours } from '../tools/take.js'
@@ -24,17 +24,17 @@ function kept(surface, draw) {
 	const clock = { steps: 64, bpm: 97, stepDur, startTime: 2, playing: true, now: () => 0, pos: () => 0 }
 	const pending = []
 	const strings = () => ({ chord: 'Am', midi: [45, 52, 57, 60, 64, 69], left: 16 })
-	const part = createPart('Tune', surface, { audio, clock, strings, playNote: (n) => pending.push(n) })
-	draw(part, part.active.surface, part.active.params)
+	const track = createTrack('Tune', surface, { audio, clock, strings, playNote: (n) => pending.push(n) })
+	draw(track, track.active.surface, track.active.params)
 	const take = createTake()
-	for (let i = 0; i < 64; i++) part.active.surface.step(i, 2 + i * stepDur, stepDur)
-	for (const n of pending.sort((a, b) => a.time - b.time)) take.add(Object.assign(n, part.note(n, song.key, 2)), n.voice)
+	for (let i = 0; i < 64; i++) track.active.surface.step(i, 2 + i * stepDur, stepDur)
+	for (const n of pending.sort((a, b) => a.time - b.time)) take.add(Object.assign(n, track.note(n, song.key, 2)), n.voice)
 	take.show(1, true)
-	return keep(yours.take, part, song)
+	return keep(yours.take, track, song)
 }
 const steps =
 	(notes, swing = 0) =>
-	(part, surface, params) => {
+	(track, surface, params) => {
 		surface.setState({ v: 2, len: 64, s: Array.from({ length: 64 }, (_, k) => notes[k] ?? 0) })
 		params.swing = swing
 	}
@@ -94,7 +94,7 @@ test('long and short notes in one line: every length the score changes is listed
 })
 
 test('a plain kit pattern comes back exactly', () => {
-	const take = kept('drums', (part, surface) => {
+	const take = kept('drums', (track, surface) => {
 		const hits = Array.from({ length: 64 }, (_, k) => (k % 8 ? 0 : 1) | (k % 16 === 4 ? 2 : 0) | (k % 2 ? 0 : 4))
 		surface.setState({ hits, vel: hits.map(() => [6, 6, 6]) })
 	})
@@ -106,12 +106,12 @@ test('a plain kit pattern comes back exactly', () => {
 })
 
 test('a kit with a cello in it: notes that overlap get a track each', () => {
-	const take = kept('drums', (part, surface) => {
+	const take = kept('drums', (track, surface) => {
 		// The cello rings for two steps, and is struck again on the next.
 		const hits = Array.from({ length: 64 }, (_, k) => (k % 8 ? 0 : 1) | (k < 6 ? 4 : 0))
 		surface.setState({ hits, vel: hits.map((_, k) => [9, 6, 1 + (k % 9)]) })
-		part.instrument = part.instrument.change({ row: 2, sound: sound('cello') })
-		part.level = 0.37
+		track.instrument = track.instrument.change({ row: 2, sound: sound('cello') })
+		track.level = 0.37
 	})
 	const out = toScore(take)
 	check(take, out)
@@ -121,10 +121,10 @@ test('a kit with a cello in it: notes that overlap get a track each', () => {
 })
 
 test('a flute’s breath is written, and reported where its length differs', () => {
-	const take = kept('steps', (part, surface, params) => {
-		steps({ 0: [5, 4, 7, 9], 8: [7, 4, 7, 9] })(part, surface, params)
-		part.instrument = part.instrument.change({ sound: sound('flute') })
-		part.setControl('flute.breath', 'swell')
+	const take = kept('steps', (track, surface, params) => {
+		steps({ 0: [5, 4, 7, 9], 8: [7, 4, 7, 9] })(track, surface, params)
+		track.instrument = track.instrument.change({ sound: sound('flute') })
+		track.setControl('flute.breath', 'swell')
 	})
 	const out = toScore(take)
 	check(take, out)
@@ -153,10 +153,10 @@ test('what the score can’t place or sound is refused, never moved', () => {
 	quiet.voices[0].vol = 3
 	refused(quiet, 'vibes can’t have vol=3')
 	refused(
-		kept('strum', (part) => part.active.example()),
+		kept('strum', (track) => track.active.example()),
 		'a note is off the grid',
 	)
-	const one = kept('strum', (part, surface) => surface.setState({ hits: [[0, 0, 0.8]] }))
+	const one = kept('strum', (track, surface) => surface.setState({ hits: [[0, 0, 0.8]] }))
 	one.loop.events[0].t = 0
 	refused(one, 'Strum’s guitar strings aren’t a sound in the score')
 })

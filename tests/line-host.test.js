@@ -1,10 +1,10 @@
-// Contour on a real part, on the host's clock. Offline only.
+// Contour on a real track, on the host's clock. Offline only.
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { parseKey } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { end } from '../src/player.js'
-import { createPart, sounds } from '../tools/instrument.js'
+import { createTrack, sounds } from '../tools/instrument.js'
 import { cutContour, playContour } from '../tools/contour.js'
 import { madeBy } from '../tools/surfaces.js'
 import { createTake, yours } from '../tools/take.js'
@@ -19,7 +19,7 @@ function line(audio = new OfflineAudioContext(1, 1, rate), strike = () => {}) {
 		recent = [],
 		attacks = []
 	const clock = { steps: 64, stepDur: dur, startTime: start, playing: true, now: () => start, pos: () => 0 }
-	const part = createPart('Line', 'contour', {
+	const track = createTrack('Line', 'contour', {
 		audio,
 		clock,
 		playNote(n) {
@@ -29,23 +29,23 @@ function line(audio = new OfflineAudioContext(1, 1, rate), strike = () => {}) {
 			})
 		},
 		stopNote({ time }) {
-			cutContour(part, time, pending, recent)
+			cutContour(track, time, pending, recent)
 		},
 	})
-	const { surface } = part.active
+	const { surface } = track.active
 	function step(i) {
 		surface.step(i % 64, at(i), dur)
 	}
 	function select(sound) {
 		surface.pause()
-		part.instrument = part.instrument.change({ sound: { inst: sound } })
+		track.instrument = track.instrument.change({ sound: { inst: sound } })
 	}
-	return { part, surface, step, select, pending, recent, attacks }
+	return { track, surface, step, select, pending, recent, attacks }
 }
 
 test('one drawing, every sound: two breaths, a key per pitch run or three landings', () => {
-	const { part, surface, step, select, pending, attacks } = line()
-	part.active.example()
+	const { track, surface, step, select, pending, attacks } = line()
+	track.active.example()
 	const snapshot = surface.snapshot()
 	const play = () => {
 		pending.length = attacks.length = 0
@@ -65,7 +65,7 @@ test('one drawing, every sound: two breaths, a key per pitch run or three landin
 		expect(attacks.every((n) => n.voice === sound)).toBe(true)
 		expect(surface.snapshot()).toEqual(snapshot)
 		expect(
-			part
+			track
 				.controls()
 				.filter((c) => c.owner === 'surface')
 				.map((c) => c.name),
@@ -119,16 +119,16 @@ test('one actual flute attack across the seam, one take origin per pitch, even a
 	for (const i of [62, 65, 68]) expect(samples.slice(at(i) * rate, at(i + 0.5) * rate).some((x) => Math.abs(x) > 0.01)).toBe(true)
 })
 
-test('a cut keeps earlier pitches, removes the unheard tail and leaves the other part alone', () => {
-	const { part, surface, step, select, pending, recent } = line()
+test('a cut keeps earlier pitches, removes the unheard tail and leaves the other track alone', () => {
+	const { track, surface, step, select, pending, recent } = line()
 	surface.setState({ ys: Array.from({ length: 64 }, (_, i) => (i < 4 ? 0.8 : i < 10 ? 0.5 : 0.3)) })
 	step(0)
 	recent.unshift(pending.shift())
 	const other = line()
-	other.part.active.example()
+	other.track.active.example()
 	other.step(0)
 	pending.push(...other.pending)
-	expect(cutContour(part, at(2.5), pending, recent)).toBe(true)
+	expect(cutContour(track, at(2.5), pending, recent)).toBe(true)
 	expect(pending).toEqual(other.pending)
 	expect(recent[0].event.d).toBeCloseTo(2.5 * dur)
 	select('piano')

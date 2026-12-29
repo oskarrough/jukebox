@@ -26,9 +26,9 @@ function snapshot({ instrument, surfaces, level, muted, tones }) {
 }
 
 export function remember(song, mine, editing, tab) {
-	// Browsing sounds and adding a blank part aren't drawings. Clearing the last one forgets the setup.
-	const parts = mine.filter(drawn)
-	rememberSurface(song, parts.map(snapshot), Math.max(0, parts.indexOf(editing)), tab)
+	// Browsing sounds and adding a blank track aren't drawings. Clearing the last one forgets the setup.
+	const tracks = mine.filter(drawn)
+	rememberSurface(song, tracks.map(snapshot), Math.max(0, tracks.indexOf(editing)), tab)
 }
 
 const int = (x, min, max) => Number.isInteger(x) && x >= min && x <= max
@@ -99,11 +99,11 @@ const valid = {
 		hits.every((h) => (tuple(h, 3) || (tuple(h, 4) && h[3] === 1)) && int(h[0], 0, 63) && int(h[1], 0, 5) && unit(h[2])),
 }
 
-function restore(part, data) {
+function restore(track, data) {
 	const { surface, row, rows, level, muted, drawings } = data
 	if (
 		typeof surface !== 'string' ||
-		!Object.hasOwn(part.surfaces, surface) ||
+		!Object.hasOwn(track.surfaces, surface) ||
 		!int(row, 0, 2) ||
 		!tuple(rows, 3) ||
 		!rows.every(sound) ||
@@ -113,7 +113,7 @@ function restore(part, data) {
 		return false
 	const chosen = data.sound === null ? null : sound(data.sound)
 	if (chosen === undefined) return false
-	for (const { id, surface, specs, params } of Object.values(part.surfaces)) {
+	for (const { id, surface, specs, params } of Object.values(track.surfaces)) {
 		const saved = drawings?.[id]
 		// Earlier drafts contain only the original four drawings. A missing active drawing is never valid.
 		if (saved === undefined && id !== data.surface && !['swarm', 'steps', 'drums', 'strum'].includes(id)) continue
@@ -124,37 +124,37 @@ function restore(part, data) {
 		}
 		surface.setState(saved.state)
 	}
-	part.instrument = createInstrument(surface, row, rows.map(sound), chosen)
-	part.level = level
-	part.muted = muted
+	track.instrument = createInstrument(surface, row, rows.map(sound), chosen)
+	track.level = level
+	track.muted = muted
 	// Drafts from before these were kept have none.
-	part.restoreTones(data.tones)
+	track.restoreTones(data.tones)
 	return true
 }
 
 // `blank` is the surface to start on where a setup is kept even with nothing drawn: the bare instrument.
-export function recover(draft, newPart, blank) {
+export function recover(draft, newTrack, blank) {
 	const mine = []
 	let editing
-	for (const [i, data] of draft?.parts.entries() ?? []) {
+	for (const [i, data] of draft?.tracks.entries() ?? []) {
 		if (!data) continue
-		const part = newPart('Your part', 'swarm')
-		if (!restore(part, data) || !(blank || drawn(part))) continue
-		mine.push(part)
-		if (i === draft.editing) editing = part
+		const track = newTrack('Your track', 'swarm')
+		if (!restore(track, data) || !(blank || drawn(track))) continue
+		mine.push(track)
+		if (i === draft.editing) editing = track
 	}
-	if (!mine.length) mine.push(newPart('Your part', blank ?? 'swarm'))
+	if (!mine.length) mine.push(newTrack('Your track', blank ?? 'swarm'))
 	if (mine.length === 2) {
-		mine[0].name = 'Part 1'
-		mine[1].name = 'Part 2'
+		mine[0].name = 'Track 1'
+		mine[1].name = 'Track 2'
 	}
 	return { mine, editing: editing ?? mine[0] }
 }
 
 // The bare instrument's setup: the surface, the sound and its settings count, drawn on or not.
-export function recoverBare(newPart, tab) {
+export function recoverBare(newTrack, tab) {
 	const store = bareDraft(tab)
-	const { mine, editing } = recover(store.draft, newPart, 'strum')
+	const { mine, editing } = recover(store.draft, newTrack, 'strum')
 	store.opened(mine.map(snapshot), 0)
 	return { mine, editing, remember: (edited) => store.save(mine.map(snapshot), 0, edited) }
 }

@@ -7,7 +7,7 @@ import { fromMidi, prefersFlats } from '../src/key.js'
 import { end } from '../src/player.js'
 import { backings, drawingTime, loadBacking, placeAt, playDry, WHOLE, whyNotLoaded } from './backings.js'
 import { cutContour, playContour } from './contour.js'
-import { createPart, rowPitch, sounds } from './instrument.js'
+import { createTrack, rowPitch, sounds } from './instrument.js'
 import { recover, recoverBare, remember } from './recovery.js'
 import { strumStrings } from './strum.js'
 import { createStrumSound } from './strum-sound.js'
@@ -55,13 +55,13 @@ export function mountSurface(root, jb, onReady) {
 		if (!same) take.reset()
 		if (!played.has(id)) played.set(id, [])
 		const { song } = loaded
-		// A voice stays the same part while the score around it is edited or one pattern loops.
-		const parts = song.voices.map((voice) => {
-			const part = mixed.get(`${name}/${voice.name}`) ?? { name: voice.name }
-			mixed.set(`${name}/${voice.name}`, part)
-			return Object.assign(part, { voice })
+		// A voice stays the same track while the score around it is edited or one pattern loops.
+		const tracks = song.voices.map((voice) => {
+			const track = mixed.get(`${name}/${voice.name}`) ?? { name: voice.name }
+			mixed.set(`${name}/${voice.name}`, track)
+			return Object.assign(track, { voice })
 		})
-		on = { ...loaded, name, passage, text, why, parts, recent: played.get(id) }
+		on = { ...loaded, name, passage, text, why, tracks, recent: played.get(id) }
 		on.stoppedAt = Math.max(0, jb.elapsed())
 		return true
 	}
@@ -80,8 +80,8 @@ export function mountSurface(root, jb, onReady) {
 		pos: () => (clock.elapsed() / clock.stepDur) % clock.steps,
 	}
 	tune()
-	function newPart(name, surface) {
-		const part = createPart(name, surface, {
+	function newTrack(name, surface) {
+		const track = createTrack(name, surface, {
 			audio,
 			clock,
 			theme: INK_THEME,
@@ -94,30 +94,30 @@ export function mountSurface(root, jb, onReady) {
 				else pending.push(note)
 			},
 			stopNote({ time }) {
-				stopContour(part, time)
+				stopContour(track, time)
 			},
 			playFire(noise) {
 				if (on.why || !clock.fits('embers')) return
 				// Live throws land well after the finger lifts. Keep both halves cancellable until then.
-				if (clock.playing && noise.kind !== 'gust') pending.push({ surface: 'embers', part, time: noise.time, ember: noise.ember, noise })
-				else fire(part, noise)
+				if (clock.playing && noise.kind !== 'gust') pending.push({ surface: 'embers', track, time: noise.time, ember: noise.ember, noise })
+				else fire(track, noise)
 			},
 			strings: (step) => on.strings(step),
 			previewHit(row, velocity) {
-				preview(part, { surface: 'drums', row, velocity, duration: clock.stepDur })
+				preview(track, { surface: 'drums', row, velocity, duration: clock.stepDur })
 			},
-			previewNote: (note) => preview(part, note),
+			previewNote: (note) => preview(track, note),
 		})
-		part.strings = createStrumSound(audio)
-		return part
+		track.strings = createStrumSound(audio)
+		return track
 	}
 	// The bare instrument keeps a setup of its own, and leaves the drawing kept from the whole page alone.
-	const bare = jb.faceplate() ? recoverBare(newPart) : null
+	const bare = jb.faceplate() ? recoverBare(newTrack) : null
 	const draft = jb.recovery()
-	const setup = bare ?? recover(draft?.song === on.name ? draft : null, newPart)
+	const setup = bare ?? recover(draft?.song === on.name ? draft : null, newTrack)
 	const { mine } = setup
 	let { editing } = setup
-	// Key these snapshots by id. Reads follow the current part immediately; a selection, a
+	// Key these snapshots by id. Reads follow the current track immediately; a selection, a
 	// control edit or a drag on the sheet tells Solid to read again. Audition is opt-in.
 	const [revision, revise] = createSignal(0)
 	const controlsChanged = () => onReady && revise((n) => n + 1)
@@ -152,19 +152,19 @@ export function mountSurface(root, jb, onReady) {
 		else keepUp()
 	}
 	window.addEventListener('pagehide', leave)
-	function addPart() {
+	function addTrack() {
 		if (mine.length === 2) return
-		mine[0].name = 'Part 1'
-		const part = newPart('Part 2', rowLayout(editing.active.id) ? 'steps' : 'drums')
-		mine.push(part)
-		focus(part)
+		mine[0].name = 'Track 1'
+		const track = newTrack('Track 2', rowLayout(editing.active.id) ? 'steps' : 'drums')
+		mine.push(track)
+		focus(track)
 	}
 	// Only the canvas and inspector change hands. Neither the clock nor any sound moves.
-	function focus(part) {
-		if (part === editing) return
+	function focus(track) {
+		if (track === editing) return
 		letGo()
-		editing = part
-		inspector.focus(part)
+		editing = track
+		inspector.focus(track)
 		rememberHere()
 		show()
 		guide()
@@ -191,13 +191,13 @@ export function mountSurface(root, jb, onReady) {
 			next = 0
 			pending.length = 0
 		}
-		for (const part of mine) {
-			part.strings.stop()
-			if (resized || was.name !== on.name || was.passage !== on.passage || was.why !== on.why) pauseDrawing(part)
+		for (const track of mine) {
+			track.strings.stop()
+			if (resized || was.name !== on.name || was.passage !== on.passage || was.why !== on.why) pauseDrawing(track)
 			// Steps leans with the song, unless you've swung it yourself.
-			const { params, specs } = part.surfaces.steps
+			const { params, specs } = track.surfaces.steps
 			if (params.swing === Math.min(was.swing, specs.swing.max)) params.swing = Math.min(on.swing, specs.swing.max)
-			warm(part)
+			warm(track)
 		}
 		if (was.name !== on.name) {
 			inspector.songs(backings(jb.texts()))
@@ -215,7 +215,7 @@ export function mountSurface(root, jb, onReady) {
 	}
 	roll.pick = (note) => {
 		jb.setView('surface')
-		focus(note.part)
+		focus(note.track)
 		inspector.go(note.surface === 'strum' ? 'Strum' : 'Note', note.head ?? note)
 	}
 	// Song or pattern, from the inspector: the page opens it.
@@ -223,77 +223,77 @@ export function mountSurface(root, jb, onReady) {
 		if (name !== jb.name()) jb.pick(name)
 		jb.loop(passage === WHOLE ? null : passage)
 	}
-	const recentHere = () => on.recent.filter((n) => n.part === editing)
+	const recentHere = () => on.recent.filter((n) => n.track === editing)
 	function show() {
 		const recent = recentHere()
 		$('notes').replaceChildren(...recent.slice(0, historySize).map(chip))
 		inspector.notes(recent)
 	}
 
-	// Each part gets its own fader and channels on the same synth, even if both use the same sound.
-	function yours(part) {
+	// Each track gets its own fader and channels on the same synth, even if both use the same sound.
+	function yours(track) {
 		audio.resume()
 		const { reverb } = on.song
-		if (!part.hand || part.hand.reverb !== reverb) {
-			if (part.hand) stopHand(part)
-			part.hand = playDry(synth, audio, { voices: part.voices, reverb, intro: QUIET, loop: QUIET }, audio.currentTime)
-			part.hand.reverb = reverb
-			level(part, true)
+		if (!track.hand || track.hand.reverb !== reverb) {
+			if (track.hand) stopHand(track)
+			track.hand = playDry(synth, audio, { voices: track.voices, reverb, intro: QUIET, loop: QUIET }, audio.currentTime)
+			track.hand.reverb = reverb
+			level(track, true)
 		}
-		return part.hand.session
+		return track.hand.session
 	}
-	function level(part, initial = false) {
-		for (const { input, def, v } of part.hand?.session.ch ?? []) {
-			const gain = part.muted ? 0 : part.level * def.level * part.instrument.gain(v)
+	function level(track, initial = false) {
+		for (const { input, def, v } of track.hand?.session.ch ?? []) {
+			const gain = track.muted ? 0 : track.level * def.level * track.instrument.gain(v)
 			if (initial) input.gain.value = gain
 			else input.gain.setTargetAtTime(gain, audio.currentTime, 0.01)
 		}
 	}
-	// Crack, crackle and gust go through the selected voice's channel, never past the part's fader.
-	function fire(part, noise) {
-		if (part.muted || !part.level) return
-		const v = sounds.indexOf(part.instrument.sound())
-		part.fire(yours(part).ch[v].input, noise)
+	// Crack, crackle and gust go through the selected voice's channel, never past the track's fader.
+	function fire(track, noise) {
+		if (track.muted || !track.level) return
+		const v = sounds.indexOf(track.instrument.sound())
+		track.fire(yours(track).ch[v].input, noise)
 	}
-	function stopHand(part, at) {
-		part.cutFire()
-		if (part.hand) end(part.hand, audio, 0.005, at)
-		part.hand = null
+	function stopHand(track, at) {
+		track.cutFire()
+		if (track.hand) end(track.hand, audio, 0.005, at)
+		track.hand = null
 	}
-	function stopContour(part, time) {
-		if (cutContour(part, time, pending, on.recent)) onRoll()
-		stopHand(part, time)
+	function stopContour(track, time) {
+		if (cutContour(track, time, pending, on.recent)) onRoll()
+		stopHand(track, time)
 	}
-	function pauseDrawing(part) {
-		const { id, surface } = part.active
+	function pauseDrawing(track) {
+		const { id, surface } = track.active
 		if (!surface.pause) return
 		surface.pause()
-		if (id === 'contour') return stopContour(part, clock.now())
-		for (let i = pending.length - 1; i >= 0; i--) if (pending[i].part === part && pending[i].surface === id) pending.splice(i, 1)
+		if (id === 'contour') return stopContour(track, clock.now())
+		for (let i = pending.length - 1; i >= 0; i--) if (pending[i].track === track && pending[i].surface === id) pending.splice(i, 1)
 		// Already scheduled audio belongs to the old session, never to the next drawing.
-		stopHand(part)
+		stopHand(track)
 	}
 	// Previews and scheduled notes share the same channels. Only a guitar string needs the worker.
-	function play(part, note, at) {
-		const session = yours(part)
-		if (note.surface === 'strum' && note.inst === 'guitar') part.strings.pluck(session.ch[note.event.v].input, note, at)
+	function play(track, note, at) {
+		const session = yours(track)
+		if (note.surface === 'strum' && note.inst === 'guitar') track.strings.pluck(session.ch[note.event.v].input, note, at)
 		else session.play(note.event, at)
 	}
-	function warm(part) {
-		if (part.active.id !== 'strum' || part.instrument.sound().inst !== 'guitar' || on.why || !clock.fits('strum')) return
+	function warm(track) {
+		if (track.active.id !== 'strum' || track.instrument.sound().inst !== 'guitar' || on.why || !clock.fits('strum')) return
 		const pitches = on.sections.flatMap((s) => s.chords.flatMap((c) => on.strings(s.step + c.step).midi))
-		part.strings.warm([...new Set(pitches)], part.steel)
+		track.strings.warm([...new Set(pitches)], track.steel)
 	}
-	function preview(part, gesture) {
+	function preview(track, gesture) {
 		if (gesture.surface === 'contour' && (clock.playing || on.why)) return
-		if (part.muted || !part.level || !clock.fits(gesture.surface) || (on.why && gesture.surface === 'embers')) return
-		play(part, part.note(gesture, on.song.key), clock.now() + 0.005)
+		if (track.muted || !track.level || !clock.fits(gesture.surface) || (on.why && gesture.surface === 'embers')) return
+		play(track, track.note(gesture, on.song.key), clock.now() + 0.005)
 	}
 	function audition(sound) {
 		// On the faceplate choosing a sound also auditions it. A running line already does that.
 		if (jb.faceplate() && clock.playing && editing.active.id === 'contour' && editing.active.count()) return
 		if (editing.muted || !editing.level) return
-		const recent = on.recent.find((n) => n.part === editing && n.surface === editing.active.id)
+		const recent = on.recent.find((n) => n.track === editing && n.surface === editing.active.id)
 		play(editing, editing.audition(on.song.key, sound, recent), clock.now() + 0.005)
 	}
 
@@ -305,7 +305,7 @@ export function mountSurface(root, jb, onReady) {
 		sounds,
 		surfaceButton: jb.faceplate() ? null : $('surfaces'),
 		soundButton: $('sounds'),
-		partButtons: $('hands'),
+		trackButtons: $('hands'),
 		mine,
 		editing,
 		rememberHere() {
@@ -313,7 +313,7 @@ export function mountSurface(root, jb, onReady) {
 			if (!editing.surfaces.embers.params.crackle) editing.cutFire()
 			rememberHere()
 		},
-		addPart,
+		addTrack,
 		focus,
 		clock,
 		select,
@@ -321,20 +321,20 @@ export function mountSurface(root, jb, onReady) {
 		audition,
 		mixState: () => ({
 			backing: jb.backing(),
-			channels: [...on.parts, ...mine].map((part) =>
-				part.instrument
-					? { level: part.level, muted: part.muted }
-					: { level: jb.levelOf(part.name) ?? part.voice.vol, muted: jb.isMuted(part.name) },
+			channels: [...on.tracks, ...mine].map((track) =>
+				track.instrument
+					? { level: track.level, muted: track.muted }
+					: { level: jb.levelOf(track.name) ?? track.voice.vol, muted: jb.isMuted(track.name) },
 			),
 		}),
-		// The song's own parts are the page's to mix: a fader here is for now, never written into the score.
-		adjust(part, changes) {
-			if (part.instrument) {
-				Object.assign(part, changes)
+		// The song's own tracks are the page's to mix: a fader here is for now, never written into the score.
+		adjust(track, changes) {
+			if (track.instrument) {
+				Object.assign(track, changes)
 				rememberHere()
 			} else {
-				if ('level' in changes) jb.setLevel(part.name, changes.level)
-				if ('muted' in changes && changes.muted !== jb.isMuted(part.name)) jb.toggleVoice(part.name)
+				if ('level' in changes) jb.setLevel(track.name, changes.level)
+				if ('muted' in changes && changes.muted !== jb.isMuted(track.name)) jb.toggleVoice(track.name)
 				// The page's state reads stale until then.
 				flush()
 			}
@@ -360,10 +360,10 @@ export function mountSurface(root, jb, onReady) {
 		clock.playing = !!now
 		if (!now) {
 			crossings(clock.now())
-			for (const part of mine) {
-				part.strings.stop()
-				if (part.active.surface.pause) pauseDrawing(part)
-				else stopHand(part)
+			for (const track of mine) {
+				track.strings.stop()
+				if (track.active.surface.pause) pauseDrawing(track)
+				else stopHand(track)
 			}
 			pending.length = 0
 			$('level').value = 0
@@ -376,9 +376,9 @@ export function mountSurface(root, jb, onReady) {
 		clock.startTime = now.start
 		next = Math.max(0, Math.ceil((audio.currentTime - now.start) / clock.stepDur - 1e-6))
 		pending.length = 0
-		for (const part of mine) {
-			part.strings.stop()
-			if (was || part.active.id === 'contour') pauseDrawing(part)
+		for (const track of mine) {
+			track.strings.stop()
+			if (was || track.active.id === 'contour') pauseDrawing(track)
 		}
 		if (was) return
 		// Each Play is a new take.
@@ -386,7 +386,7 @@ export function mountSurface(root, jb, onReady) {
 		take.reset()
 		onRoll()
 		show()
-		if (!on.why) for (const part of mine) yours(part)
+		if (!on.why) for (const track of mine) yours(track)
 	}
 	// One monotonically increasing step, even at the seam. Never replay a hidden tab's backlog.
 	function schedule() {
@@ -395,15 +395,15 @@ export function mountSurface(root, jb, onReady) {
 		const now = audio.currentTime
 		next = Math.max(next, Math.floor((now - clock.startTime) / clock.stepDur))
 		while (clock.startTime + next * clock.stepDur < now + 0.06) {
-			for (const part of mine) {
-				const { active } = part
+			for (const track of mine) {
+				const { active } = track
 				if (!clock.fits(active.id)) continue
 				const sparks = active.id === 'embers' && active.count()
 				active.surface.step(next % clock.steps, clock.startTime + next * clock.stepDur, clock.stepDur)
 				// Embers is the only drawing that erases itself. Keep recovery and the readout in step.
 				if (sparks && (next % clock.steps === 0 || sparks !== active.count())) {
 					keepUp()
-					if (editing === part && sparks !== active.count()) {
+					if (editing === track && sparks !== active.count()) {
 						guide()
 						inspector.drawing()
 					}
@@ -423,7 +423,7 @@ export function mountSurface(root, jb, onReady) {
 		onRoll()
 	}
 	function mix() {
-		for (const part of mine) level(part)
+		for (const track of mine) level(track)
 		inspector.mix()
 	}
 	const timer = setInterval(schedule, 25)
@@ -436,16 +436,16 @@ export function mountSurface(root, jb, onReady) {
 			if (n.event || n.fired || n.time < now - 0.02) continue
 			if (
 				n.surface === 'embers' &&
-				(!clock.playing || n.part.muted || !n.part.level || (n.ember != null && !n.part.surfaces.embers.surface.hasEmber(n.ember)))
+				(!clock.playing || n.track.muted || !n.track.level || (n.ember != null && !n.track.surfaces.embers.surface.hasEmber(n.ember)))
 			)
 				continue
 			if (n.noise) {
-				fire(n.part, n.noise)
+				fire(n.track, n.noise)
 				n.fired = true
 				continue
 			}
-			Object.assign(n, n.part.note(n, on.song.key, clock.startTime))
-			play(n.part, n, n.time)
+			Object.assign(n, n.track.note(n, on.song.key, clock.startTime))
+			play(n.track, n, n.time)
 		}
 		while (pending.length && pending[0].time <= now) {
 			const n = pending.shift()
@@ -471,7 +471,7 @@ export function mountSurface(root, jb, onReady) {
 		if (note.surface === 'strum') {
 			const same = recent.find(
 				(n) =>
-					n.part === note.part &&
+					n.track === note.track &&
 					n.surface === 'strum' &&
 					n.voice === note.voice &&
 					n.slot === note.slot &&
@@ -481,14 +481,14 @@ export function mountSurface(root, jb, onReady) {
 			if (same) {
 				note.head = same
 				same.strings.push(note)
-				if (note.part === editing) inspector.notes(recentHere())
+				if (note.track === editing) inspector.notes(recentHere())
 				return
 			}
 			note.strings = [note]
 		}
 		recent.unshift(note)
 		recent.length = Math.min(400 * mine.length, recent.length)
-		if (note.part !== editing) return
+		if (note.track !== editing) return
 		inspector.notes(recentHere())
 		$('notes').prepend(chip(note))
 		if ($('notes').childElementCount > historySize) $('notes').lastElementChild.remove()
@@ -655,7 +655,7 @@ export function mountSurface(root, jb, onReady) {
 		if (editing.instrument.sound('strum') !== selected.sound('strum')) editing.strings.stop()
 		editing.instrument = selected
 		if (reinterpret && !on.why && clock.fits('contour')) {
-			// Re-read only this part's unsounded steps inside the scheduler's lookahead, not the clock.
+			// Re-read only this track's unsounded steps inside the scheduler's lookahead, not the clock.
 			const from = Math.max(0, Math.ceil((clock.now() - clock.startTime) / clock.stepDur))
 			for (let i = from; i < next; i++) editing.active.surface.step(i % clock.steps, clock.startTime + i * clock.stepDur, clock.stepDur)
 			pending.sort((a, b) => a.time - b.time)
@@ -780,7 +780,7 @@ export function mountSurface(root, jb, onReady) {
 		inspector.gesture(`Cleared ${active.what}`, `${count} removed`)
 	}
 	guide()
-	for (const part of mine) warm(part)
+	for (const track of mine) warm(track)
 	onReady?.({ select, audition, controls, setControl, instrument: () => editing.instrument })
 
 	paint()
@@ -789,9 +789,9 @@ export function mountSurface(root, jb, onReady) {
 		window.removeEventListener('pagehide', leave)
 		clearInterval(timer)
 		cancelAnimationFrame(frame)
-		for (const part of mine) {
-			part.strings.dispose()
-			stopHand(part)
+		for (const track of mine) {
+			track.strings.dispose()
+			stopHand(track)
 		}
 		take.reset()
 		roll.pick = null

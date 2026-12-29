@@ -5,10 +5,10 @@ const KEY = 'jukebox:surface'
 function valid(raw, song) {
 	if (!raw || raw.length > 32768) return null
 	try {
-		const d = JSON.parse(raw)
-		// The bare instrument's setup says tracks.
-		if (d?.tracks) d.parts = d.tracks
-		if (d?.v === 1 && d.song === song && Array.isArray(d.parts) && d.parts.length >= 1 && d.parts.length <= 2) return d
+		// The drafts of a song call the tracks parts, their older name.
+		const { parts, tracks = parts, ...rest } = JSON.parse(raw)
+		const d = { ...rest, tracks }
+		if (d.v === 1 && d.song === song && Array.isArray(d.tracks) && d.tracks.length >= 1 && d.tracks.length <= 2) return d
 	} catch {}
 	return null
 }
@@ -22,9 +22,9 @@ export function surfaceDraft(song, tab = globalThis) {
 	}
 }
 
-export function rememberSurface(song, parts, editing, tab = globalThis) {
+export function rememberSurface(song, tracks, editing, tab = globalThis) {
 	try {
-		if (parts.length) tab.sessionStorage.setItem(KEY, JSON.stringify({ v: 1, song, parts, editing }))
+		if (tracks.length) tab.sessionStorage.setItem(KEY, JSON.stringify({ v: 1, song, parts: tracks, editing }))
 		else if (surfaceDraft(song, tab)) tab.sessionStorage.removeItem(KEY)
 	} catch {
 		// A failed replacement mustn't bring an earlier, now erased drawing back.

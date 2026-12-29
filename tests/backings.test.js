@@ -6,7 +6,7 @@ import { DRY } from '../src/effects.js'
 import { AHEAD, cueAt, feed, synthFor } from '../src/player.js'
 import { compile } from '../src/score.js'
 import { backings, chordAtStep, drawingTime, loadBacking, nthSection, placeAt, playDry, WHOLE } from '../tools/backings.js'
-import { createPart } from '../tools/instrument.js'
+import { createTrack } from '../tools/instrument.js'
 import { stringsFor, strumStrings } from '../tools/strum.js'
 
 const dir = new URL('../music/', import.meta.url)
@@ -143,10 +143,10 @@ test('Swarm flies the same wire every twelve beats through the Nocturne intro, A
 	const flight = 12 * beat
 	expect(clock.steps * clock.stepDur).toBeCloseTo(flight, 8)
 	const heard = []
-	const part = createPart('Your part', 'swarm', { audio: new OfflineAudioContext(1, 1, 22050), clock, playNote: (n) => heard.push(n) })
-	part.active.example()
-	const [wire] = part.active.surface.state.wires
-	expect(Object.keys(part.surfaces).filter(clock.fits)).toEqual(['swarm'])
+	const track = createTrack('Your track', 'swarm', { audio: new OfflineAudioContext(1, 1, 22050), clock, playNote: (n) => heard.push(n) })
+	track.active.example()
+	const [wire] = track.active.surface.state.wires
+	expect(Object.keys(track.surfaces).filter(clock.fits)).toEqual(['swarm'])
 	let first
 	for (const [lap, name] of ['intro', 'A', 'B', 'A'].entries()) {
 		const start = lap * flight
@@ -156,12 +156,12 @@ test('Swarm flies the same wire every twelve beats through the Nocturne intro, A
 			expect(at / section.barDur).toBeCloseTo(bar, 5)
 		}
 		heard.length = 0
-		for (let i = 0; i < clock.steps; i++) part.active.surface.step(i, (lap * clock.steps + i) * clock.stepDur, clock.stepDur)
+		for (let i = 0; i < clock.steps; i++) track.active.surface.step(i, (lap * clock.steps + i) * clock.stepDur, clock.stepDur)
 		expect(heard.length).toBeGreaterThan(0)
 		const crossings = heard.map((n) => {
-			expect(n.part).toBe(part)
+			expect(n.track).toBe(track)
 			expect(n.line).toBe(wire)
-			const { event } = part.note(n, on.song.key, 0)
+			const { event } = track.note(n, on.song.key, 0)
 			expect(placeAt(on, event.t).n).toBe(lap)
 			return [n.fly, (event.t - start).toFixed(7)]
 		})
@@ -170,9 +170,9 @@ test('Swarm flies the same wire every twelve beats through the Nocturne intro, A
 	}
 	Object.assign(clock, drawingTime(whole('midnight-octet').sections[0]))
 	expect(clock.stepDur).toBe(60 / 96 / 4)
-	expect(Object.keys(part.surfaces).every(clock.fits)).toBe(true)
-	expect(part.surfaces.drums.surface.state.hits).toHaveLength(64)
-	expect(part.surfaces.steps.surface.state.s).toHaveLength(16)
+	expect(Object.keys(track.surfaces).every(clock.fits)).toBe(true)
+	expect(track.surfaces.drums.surface.state.hits).toHaveLength(64)
+	expect(track.surfaces.steps.surface.state.s).toHaveLength(16)
 })
 
 test('Strum follows the chords from section to section and back to the loop', () => {

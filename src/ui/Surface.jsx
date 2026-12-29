@@ -40,7 +40,7 @@ export function Surface(props) {
 							type="button"
 							data-inspect="Mix"
 							aria-pressed={String(jb.backing())}
-							aria-description="Turn the song’s own parts on or off."
+							aria-description="Turn the song’s own tracks on or off."
 							onClick={() => jb.setBacking((on) => !on)}
 						>
 							Backing
@@ -52,7 +52,7 @@ export function Surface(props) {
 					<div class="readout">
 						<output id="position" data-inspect="Clock & beat" aria-description="The bar and beat you’re on." aria-live="off" />
 						<div id="notes" />
-						<div id="hands" role="group" aria-label="Your parts" />
+						<div id="hands" role="group" aria-label="Your tracks" />
 						<meter id="level" data-inspect="Mix" aria-label="Level" aria-description="How loud everything is together." value="0" />
 					</div>
 				</div>
@@ -79,12 +79,17 @@ export function Surface(props) {
 						</button>
 					</span>
 					<span class="k">
-						<button type="button" id="example" data-inspect="Part" aria-description="Fill the empty surface with a drawing you can change.">
+						<button
+							type="button"
+							id="example"
+							data-inspect="Track"
+							aria-description="Fill the empty surface with a drawing you can change."
+						>
 							Try an example
 						</button>
 					</span>
 					<span class="k">
-						<button type="button" id="clear" data-inspect="Part" />
+						<button type="button" id="clear" data-inspect="Track" />
 					</span>
 				</div>
 			</div>

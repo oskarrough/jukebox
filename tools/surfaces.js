@@ -9,7 +9,7 @@ export const drumRows = [
 	{ mark: '◆', name: 'Top', inst: 'hat' },
 ]
 
-// Inside out on Gears is bottom to top on Drums: one kit per part.
+// Inside out on Gears is bottom to top on Drums: one kit per track.
 const gearSizes = ['outer', 'middle', 'inner']
 const gearRows = drumRows.map((row, i) => ({ ...row, name: ['Inner', 'Middle', 'Outer'][i] }))
 
@@ -27,7 +27,7 @@ const strums = Array.from({ length: 8 }, (_, k) =>
 export const strumsOf = (hits) => [...new Map(hits.map(([slot, , , steel]) => [`${slot} ${!!steel}`, { slot, steel: !!steel }])).values()]
 
 // Host choices only. Jam owns each drawing, gesture, clock step, glyph and parameter spec.
-// A part uses one sound at a time (one per row on Drums and Gears), so leave Jam's per-mark inks out.
+// A track uses one sound at a time (one per row on Drums and Gears), so leave Jam's per-mark inks out.
 const { hits, vel } = registry.get('drums').sample(64)
 const { riff } = registry.get('bass').sample(64)
 const marbles = parseMarbles(registry.get('bell').sample(64).marbles)

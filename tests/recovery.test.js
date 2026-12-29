@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { surfaceDraft } from '../src/ui/surfaceDraft.js'
-import { createPart, sounds } from '../tools/instrument.js'
+import { createTrack, sounds } from '../tools/instrument.js'
 import { recover, recoverBare, remember } from '../tools/recovery.js'
 
 const audio = new OfflineAudioContext(1, 1, 44100)
-const newPart = (name, surface) =>
-	createPart(name, surface, {
+const newTrack = (name, surface) =>
+	createTrack(name, surface, {
 		audio,
 		clock: { steps: 64 },
 		swing: 0.23,
@@ -26,11 +26,11 @@ function tab() {
 	}
 }
 
-test('reload restores both parts, including hidden drawings, sound defaults versus explicit picks and independent faders', () => {
+test('reload restores both tracks, including hidden drawings, sound defaults versus explicit picks and independent faders', () => {
 	const here = tab()
-	const one = newPart('Part 1', 'drums')
-	const two = newPart('Part 2', 'steps')
-	for (const part of [one, two]) for (const sheet of Object.values(part.surfaces)) sheet.example()
+	const one = newTrack('Track 1', 'drums')
+	const two = newTrack('Track 2', 'steps')
+	for (const track of [one, two]) for (const sheet of Object.values(track.surfaces)) sheet.example()
 	one.instrument = one.instrument.change({ row: 1, sound: sound('cello') }).change({ row: 2, sound: sound('vibes') })
 	one.surfaces.swarm.params.seed = 17
 	one.surfaces.swarm.surface.state.flies = [[1, 2.1, 3.8]]
@@ -40,13 +40,15 @@ test('reload restores both parts, including hidden drawings, sound defaults vers
 	two.surfaces.steps.params.octave = 1
 	two.surfaces.steps.surface.state.s[0] = [11, 7, 9, 3]
 	one.gesture = { action: 'not the drawing' }
-	one.hand = { session: { part: one } }
+	one.hand = { session: { track: one } }
 	remember('a', [one, two], two, here)
+	// Tabs already open have drafts under the older name.
+	expect(JSON.parse(here.sessionStorage.getItem('jukebox:surface')).parts).toHaveLength(2)
 	const draft = surfaceDraft('a', here)
 	expect(JSON.stringify(draft)).not.toContain('not the drawing')
 	// Twenty-two example drawings, including Tide’s 256 points each, fit in a quarter of the tab limit.
 	expect(JSON.stringify(draft).length).toBeLessThan(8192)
-	const { mine, editing } = recover(draft, newPart)
+	const { mine, editing } = recover(draft, newTrack)
 	expect(editing).toBe(mine[1])
 	expect(mine.map((p) => p.active.id)).toEqual(['drums', 'steps'])
 	expect(mine[0].instrument.row).toBe(2)
@@ -54,35 +56,35 @@ test('reload restores both parts, including hidden drawings, sound defaults vers
 	expect(mine[0].instrument.change({ surface: 'strum' }).sound()).toBe(sound('vibes'))
 	expect(mine[1].instrument.change({ surface: 'strum' }).sound()).toBe(sound('guitar'))
 	for (const [i, old] of [one, two].entries()) {
-		const part = mine[i]
-		expect(part.level).toBe(old.level)
-		expect(part.muted).toBe(old.muted)
+		const track = mine[i]
+		expect(track.level).toBe(old.level)
+		expect(track.muted).toBe(old.muted)
 		for (const [id, sheet] of Object.entries(old.surfaces)) {
-			expect(part.surfaces[id].params).toEqual(sheet.params)
-			expect(part.surfaces[id].surface.state).toEqual(sheet.surface.state)
+			expect(track.surfaces[id].params).toEqual(sheet.params)
+			expect(track.surfaces[id].surface.state).toEqual(sheet.surface.state)
 		}
 	}
 	editing.active.surface.clear()
 	expect(two.active.surface.state.s[0]).toEqual([11, 7, 9, 3])
 })
 
-test('only drawn parts follow the song in this tab, and a cleared surface never comes back', () => {
+test('only drawn tracks follow the song in this tab, and a cleared surface never comes back', () => {
 	const here = tab()
-	const one = newPart('Part 1', 'drums')
-	const two = newPart('Part 2', 'steps')
+	const one = newTrack('Track 1', 'drums')
+	const two = newTrack('Track 2', 'steps')
 	const save = (song) => remember(song, [one, two], two, here)
 	save('a')
 	expect(surfaceDraft('a', here)).toBeNull()
 	one.active.example()
 	one.surfaces.strum.example()
 	save('a')
-	expect(surfaceDraft('a', here).parts).toHaveLength(1)
+	expect(surfaceDraft('a', here).tracks).toHaveLength(1)
 	expect(surfaceDraft('a', tab())).toBeNull()
 	expect(surfaceDraft('b', here)).toBeNull()
 	one.active.surface.clear()
 	save('b')
 	expect(surfaceDraft('a', here)).toBeNull()
-	const { editing } = recover(surfaceDraft('b', here), newPart)
+	const { editing } = recover(surfaceDraft('b', here), newTrack)
 	expect(editing.active.surface.state.hits.some(Boolean)).toBe(false)
 	expect(editing.surfaces.strum.surface.state.hits.length).toBeGreaterThan(0)
 	one.surfaces.strum.surface.clear()
@@ -90,10 +92,10 @@ test('only drawn parts follow the song in this tab, and a cleared surface never 
 	expect(surfaceDraft('b', here)).toBeNull()
 })
 
-test('a broken drawing cannot break the other part; unknown sounds and malformed levels are not played', () => {
+test('a broken drawing cannot break the other track; unknown sounds and malformed levels are not played', () => {
 	const here = tab()
-	const one = newPart('Part 1', 'drums')
-	const two = newPart('Part 2', 'steps')
+	const one = newTrack('Track 1', 'drums')
+	const two = newTrack('Track 2', 'steps')
 	one.active.example()
 	two.active.example()
 	remember('a', [one, two], one, here)
@@ -116,9 +118,9 @@ test('a broken drawing cannot break the other part; unknown sounds and malformed
 		(p) => (p.level = 3),
 	]) {
 		const draft = surfaceDraft('a', here)
-		corrupt(draft.parts[0])
-		draft.parts[1].drawings.steps.params.swing = 'not a number'
-		const { mine, editing } = recover(draft, newPart)
+		corrupt(draft.tracks[0])
+		draft.tracks[1].drawings.steps.params.swing = 'not a number'
+		const { mine, editing } = recover(draft, newTrack)
 		expect(mine).toHaveLength(1)
 		expect(editing.active.id).toBe('steps')
 		expect(editing.active.params.swing).toBe(0.23)
@@ -126,7 +128,7 @@ test('a broken drawing cannot break the other part; unknown sounds and malformed
 })
 
 test('unavailable storage, invalid JSON, a future version or failed write leave the player usable', () => {
-	const one = newPart('Your part', 'drums')
+	const one = newTrack('Your track', 'drums')
 	one.active.example()
 	const blocked = {
 		get sessionStorage() {
@@ -150,13 +152,13 @@ test('unavailable storage, invalid JSON, a future version or failed write leave 
 
 test('earlier four-sheet drafts start with the new drawings empty', () => {
 	const here = tab()
-	const part = newPart('Your part', 'steps')
-	part.active.example()
-	remember('a', [part], part, here)
+	const track = newTrack('Your track', 'steps')
+	track.active.example()
+	remember('a', [track], track, here)
 	const draft = surfaceDraft('a', here)
-	const { swarm, steps, drums, strum } = draft.parts[0].drawings
-	draft.parts[0].drawings = { swarm, steps, drums, strum }
-	const { editing } = recover(draft, newPart)
+	const { swarm, steps, drums, strum } = draft.tracks[0].drawings
+	draft.tracks[0].drawings = { swarm, steps, drums, strum }
+	const { editing } = recover(draft, newTrack)
 	expect(editing.active.id).toBe('steps')
 	expect(editing.active.count()).toBe(4)
 	for (const sheet of Object.values(editing.surfaces)) if (sheet !== editing.active) expect(sheet.count()).toBe(0)
@@ -166,19 +168,19 @@ test('a hidden fire resumes with each spark’s own age and number', () => {
 	const here = tab()
 	const clock = { steps: 64, stepDur: 0.125, startTime: 0, playing: true }
 	const notes = []
-	const make = (name, id) => createPart(name, id, { audio, clock, playNote: (n) => notes.push(n) })
-	const part = make('Your part', 'embers')
-	const fire = part.active.surface
+	const make = (name, id) => createTrack(name, id, { audio, clock, playNote: (n) => notes.push(n) })
+	const track = make('Your track', 'embers')
+	const fire = track.active.surface
 	fire.setState({
 		sparks: [
 			{ s: 0, x: 0.6, y: 0.3, born: -2, id: 4 },
 			{ s: 0, x: 0.3, y: 0.2, born: -1, id: 7 },
 		],
 	})
-	part.setControl('embers.life', 3)
+	track.setControl('embers.life', 3)
 	for (const i of [9, 10]) fire.step(0, 8 * i)
-	part.instrument = part.instrument.change({ surface: 'bass' })
-	remember('a', [part], part, here)
+	track.instrument = track.instrument.change({ surface: 'bass' })
+	remember('a', [track], track, here)
 	const { editing } = recover(surfaceDraft('a', here), make)
 	const restored = editing.surfaces.embers.surface
 	expect(restored.snapshot().sparks.map((s) => s.born)).toEqual([-3, -2])
@@ -206,40 +208,40 @@ function browser() {
 
 test('the bare instrument opens as you left it, controls out of use and hidden drawings too, drawn on or not', () => {
 	const here = browser()
-	const first = recoverBare(newPart, here)
-	const part = first.editing
-	expect(part.active.id).toBe('strum')
+	const first = recoverBare(newTrack, here)
+	const track = first.editing
+	expect(track.active.id).toBe('strum')
 	first.remember(true)
 	first.remember(false)
 	expect(here.data.size).toBe(0)
-	part.setControl('guitar.pick', 'steel')
-	part.instrument = part.instrument.change({ surface: 'contour', sound: sound('flute') })
-	part.setControl('flute.breath', 'swell')
-	part.setControl('contour.octave', -1)
-	part.instrument = part.instrument.change({ surface: 'drums', row: 2 }).change({ sound: sound('cello') })
+	track.setControl('guitar.pick', 'steel')
+	track.instrument = track.instrument.change({ surface: 'contour', sound: sound('flute') })
+	track.setControl('flute.breath', 'swell')
+	track.setControl('contour.octave', -1)
+	track.instrument = track.instrument.change({ surface: 'drums', row: 2 }).change({ sound: sound('cello') })
 	first.remember(true)
-	const blank = recoverBare(newPart, here).editing
+	const blank = recoverBare(newTrack, here).editing
 	expect(blank.active.id).toBe('drums')
-	expect(blank.instrument.rows.map((v) => v.inst)).toEqual(part.instrument.rows.map((v) => v.inst))
+	expect(blank.instrument.rows.map((v) => v.inst)).toEqual(track.instrument.rows.map((v) => v.inst))
 	expect(blank.tones).toEqual({ trumpet: { breath: 'normal' }, flute: { breath: 'swell' }, guitar: { pick: 'steel' } })
 	expect(blank.surfaces.contour.params.octave).toBe(-1)
-	for (const sheet of Object.values(part.surfaces)) sheet.example()
+	for (const sheet of Object.values(track.surfaces)) sheet.example()
 	first.remember(true)
-	const drawn = recoverBare(newPart, here).editing
-	for (const [id, sheet] of Object.entries(part.surfaces)) expect(drawn.surfaces[id].count()).toBe(sheet.count())
-	for (const sheet of Object.values(part.surfaces)) sheet.surface.clear()
+	const drawn = recoverBare(newTrack, here).editing
+	for (const [id, sheet] of Object.entries(track.surfaces)) expect(drawn.surfaces[id].count()).toBe(sheet.count())
+	for (const sheet of Object.values(track.surfaces)) sheet.surface.clear()
 	first.remember(true)
-	const cleared = recoverBare(newPart, here).editing
+	const cleared = recoverBare(newTrack, here).editing
 	for (const sheet of Object.values(cleared.surfaces)) expect(sheet.count()).toBe(0)
 	expect(cleared.active.id).toBe('drums')
 })
 
 test('an idle tab never replaces a newer edit, and its own next edit wins', () => {
 	const here = browser()
-	const one = recoverBare(newPart, here)
+	const one = recoverBare(newTrack, here)
 	one.editing.surfaces.embers.example()
 	one.remember(true)
-	const two = recoverBare(newPart, here)
+	const two = recoverBare(newTrack, here)
 	two.editing.surfaces.drums.example()
 	two.remember(true)
 	const newer = here.data.get(here.key)
@@ -255,7 +257,7 @@ test('stale or blocked storage starts the bare instrument afresh, and only an ed
 	for (const bad of ['{', '{"v":2,"song":null,"tracks":[{}]}', '{"v":1,"song":null,"tracks":[{"surface":"gone"}]}']) {
 		const here = browser()
 		here.data.set(here.key, bad)
-		const { editing, remember } = recoverBare(newPart, here)
+		const { editing, remember } = recoverBare(newTrack, here)
 		expect(editing.active.id).toBe('strum')
 		remember(false)
 		expect(here.data.get(here.key)).toBe(bad)
@@ -265,11 +267,11 @@ test('stale or blocked storage starts the bare instrument afresh, and only an ed
 			throw new Error('denied')
 		},
 	}
-	const { editing, remember } = recoverBare(newPart, blocked)
+	const { editing, remember } = recoverBare(newTrack, blocked)
 	editing.active.example()
 	remember(true)
 	const full = browser()
-	const kept = recoverBare(newPart, full)
+	const kept = recoverBare(newTrack, full)
 	kept.editing.active.example()
 	kept.remember(true)
 	full.localStorage.setItem = () => {

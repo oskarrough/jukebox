@@ -7,7 +7,7 @@ import { parse } from '../src/score.js'
 import { INK } from './strum-guitar.js'
 import { controlFits, createSurfaces, defaultSound, drumRows, rowLayout, validSetting } from './surfaces.js'
 
-// Your part's channels stay put even when the score gains or loses a voice.
+// Your track's channels stay put even when the score gains or loses a voice.
 export const sounds = parse(INSTRUMENTS.map(({ name }) => `voice your_${name} ${name}`).join('\n')).song.voices
 const named = (inst) => sounds.find((v) => v.inst === inst)
 
@@ -15,7 +15,7 @@ const named = (inst) => sounds.find((v) => v.inst === inst)
 const root = (key) => ROOTS.C + (key?.pc ?? 0)
 export const rowPitch = (key, row) => root(key) + [0, 7, 12][row]
 
-// One selection per part. Until you choose a sound, each surface starts as it did on its own.
+// One selection per track. Until you choose a sound, each surface starts as it did on its own.
 export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map(({ inst }) => named(inst)), chosen = null) {
 	function sound(id = surface, r = row) {
 		if (rowLayout(id)) return rows[r]
@@ -65,13 +65,13 @@ export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map
 const breath = { normal: '', rise: '<', fall: '>', swell: '<>' }
 const toneOptions = (name) => Object.keys(name === 'breath' ? breath : INK)
 
-// A part keeps its own drawings. Tag each gesture at the source: the player can be editing
-// a different part by the time the note sounds.
-export function createPart(name, surface, { playNote, ...ctx }) {
+// A track keeps its own drawings. Tag each gesture at the source: the player can be editing
+// a different track by the time the note sounds.
+export function createTrack(name, surface, { playNote, ...ctx }) {
 	const instrument = createInstrument(surface)
 	const tone = { trumpet: { breath: 'normal' }, flute: { breath: 'normal' }, guitar: { pick: 'nylon' } }
 	// The worker already has these two picks. The synth (including picker auditions) reads the
-	// same brightness at each attack from this part's own guitar, never the shared palette.
+	// same brightness at each attack from this track's own guitar, never the shared palette.
 	const guitar = named('guitar')
 	const voices = sounds.with(sounds.indexOf(guitar), {
 		...guitar,
@@ -80,7 +80,7 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 		},
 	})
 	const fireInputs = new Map()
-	const part = {
+	const track = {
 		name,
 		instrument,
 		voices,
@@ -89,19 +89,19 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 		erase: false,
 		surfaces: createSurfaces({
 			...ctx,
-			interpretation: () => interpretationOf(part.instrument.sound('contour')),
+			interpretation: () => interpretationOf(track.instrument.sound('contour')),
 			playFire(noise) {
-				if (part.surfaces.embers.params.crackle) ctx.playFire?.(noise)
+				if (track.surfaces.embers.params.crackle) ctx.playFire?.(noise)
 			},
 			playNote(note) {
-				if (note.surface === 'swarm') note.line = part.surfaces.swarm.surface.state.wires[note.wire]
-				playNote({ ...note, part })
+				if (note.surface === 'swarm') note.line = track.surfaces.swarm.surface.state.wires[note.wire]
+				playNote({ ...note, track })
 			},
 		}),
 		// A throw can be in flight when Crackle reaches zero. Check again on landing,
 		// and give fire alone a path we can cut even after Web Audio has the strike.
 		fire(input, noise) {
-			if (!part.surfaces.embers.params.crackle) return
+			if (!track.surfaces.embers.params.crackle) return
 			if (!fireInputs.has(input)) {
 				const bus = ctx.audio.createGain()
 				bus.connect(input)
@@ -114,12 +114,12 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 			fireInputs.clear()
 		},
 		get active() {
-			return part.surfaces[part.instrument.surface]
+			return track.surfaces[track.instrument.surface]
 		},
 		// Only Jam parameters that affect the chosen sound or the drawing itself.
 		controls() {
-			const { id, params, specs, controls } = part.active
-			const sound = part.instrument.sound()
+			const { id, params, specs, controls } = track.active
+			const sound = track.instrument.sound()
 			const { inst } = sound
 			const names = id === 'steps' ? ['swing', 'octave'] : (controls ?? [])
 			const list = names
@@ -131,11 +131,11 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 			return list
 		},
 		setControl(id, value) {
-			const c = part.controls().find((item) => item.id === id)
+			const c = track.controls().find((item) => item.id === id)
 			if (!c || value === c.value || !validSetting(value, c)) return false
-			const params = c.owner === 'surface' ? part.active.params : tone[part.instrument.sound().inst]
+			const params = c.owner === 'surface' ? track.active.params : tone[track.instrument.sound().inst]
 			params[c.name] = value
-			if (id === 'embers.crackle' && !value) part.cutFire()
+			if (id === 'embers.crackle' && !value) track.cutFire()
 			return true
 		},
 		// The settings of every sound that has some, in use or not, for a reload to put back.
@@ -152,18 +152,18 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 		},
 		// Resolve the actual sound (including a different kit row or a temporary audition) before
 		// shaping it. A scheduled note keeps its gesture when the next one changes.
-		note(gesture, key, startTime, source = part.instrument) {
+		note(gesture, key, startTime, source = track.instrument) {
 			const note = source.note(gesture, key, startTime)
 			const shape = breath[tone[note.inst]?.breath]
 			if (shape)
 				for (const event of note.event.slur?.run ?? [note.event])
 					event.breath = [{ at: 0, d: event.d, shape, vel: 1, vib: null, flutter: false }]
-			if (note.inst === 'guitar' && part.steel) note.steel = true
-			if (gesture.surface) note.octave = part.surfaces[gesture.surface].params.octave
+			if (note.inst === 'guitar' && track.steel) note.steel = true
+			if (gesture.surface) note.octave = track.surfaces[gesture.surface].params.octave
 			return note
 		},
 		audition(key, sound, recent) {
-			const { id, params, surface } = part.active
+			const { id, params, surface } = track.active
 			const duration = rowLayout(id) ? ctx.clock.stepDur : (params.decay ?? 0.4)
 			let midi = recent?.event.m?.[0]
 			// Listen in the current register, not the one the last take was played in.
@@ -173,8 +173,8 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 				midi = kit(ctx.audio).degree(cell?.[0] ?? 5, params.octave + 1)
 			} else if (midi != null && recent.octave != null) midi += (params.octave - recent.octave) * 12
 			else if (midi == null && params.octave != null) midi = kit(ctx.audio).degree(0, params.octave + (id === 'bass' ? -2 : 1))
-			return part.note({ midi, duration }, key, 0, sound ? part.instrument.change({ sound }) : part.instrument)
+			return track.note({ midi, duration }, key, 0, sound ? track.instrument.change({ sound }) : track.instrument)
 		},
 	}
-	return part
+	return track
 }

@@ -3,7 +3,7 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { INSTRUMENTS } from '../src/instruments.js'
 import { parseKey } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
-import { createInstrument, createPart, sounds } from '../tools/instrument.js'
+import { createInstrument, createTrack, sounds } from '../tools/instrument.js'
 import { createSurfaces, playable, madeBy } from '../tools/surfaces.js'
 import { createTake, yours } from '../tools/take.js'
 
@@ -69,18 +69,18 @@ test('defaults yield even to an explicit pick of the current sound; choosing a r
 })
 
 test('three cellos sound together on distinct pitches; previews agree and follow the key', async () => {
-	let part = createInstrument().change({ surface: 'steps', sound: cello }).change({ surface: 'drums' })
-	for (const row of [1, 2]) part = part.change({ row, sound: cello })
+	let track = createInstrument().change({ surface: 'steps', sound: cello }).change({ surface: 'drums' })
+	for (const row of [1, 2]) track = track.change({ row, sound: cello })
 	const audio = new OfflineAudioContext(2, 22050, 44100)
 	const session = createSynth(audio, audio.destination, { strict: true }).session({ voices: sounds })
-	for (const { input, v } of session.ch) input.gain.value *= part.gain(v)
+	for (const { input, v } of session.ch) input.gain.value *= track.gain(v)
 	for (const row of [0, 1, 2]) {
-		const n = part.note(hit(row), key, startTime)
+		const n = track.note(hit(row), key, startTime)
 		expect(n.voice).toBe(cello)
 		expect(n.event.m).toEqual([[51, 58, 63][row]])
 		expect(n.event.d).toBe(2 * stepDur)
-		expect(part.note({ row, velocity: 1.1, duration: stepDur }, key).event).toEqual(n.event)
-		expect(part.note(hit(row), parseKey('Dm')).event.m[0]).toBe(n.event.m[0] - 1)
+		expect(track.note({ row, velocity: 1.1, duration: stepDur }, key).event).toEqual(n.event)
+		expect(track.note(hit(row), parseKey('Dm')).event.m[0]).toBe(n.event.m[0] - 1)
 		session.play(n.event, 0.01)
 	}
 	const peak = Math.max(...(await audio.startRendering()).getChannelData(0).map(Math.abs))
@@ -89,20 +89,20 @@ test('three cellos sound together on distinct pitches; previews agree and follow
 })
 
 test('a strummed kick keeps string order and its origin, not a sounding chord or pitch', () => {
-	const part = createInstrument().change({ sound: kick, surface: 'strum' })
+	const track = createInstrument().change({ sound: kick, surface: 'strum' })
 	const down = examples().filter((n) => n.surface === 'strum' && n.slot === 0)
-	const notes = down.map((n) => part.note({ ...n, chord: 'Am' }, key, startTime))
+	const notes = down.map((n) => track.note({ ...n, chord: 'Am' }, key, startTime))
 	expect(notes.map((n) => n.string)).toEqual([0, 1, 2, 3, 4, 5])
 	expect(notes.map((n) => n.event.t)).toEqual(down.map((n) => n.time - startTime))
 	expect(notes.every((n) => n.title === 'kick' && !n.event.m && n.chord === 'Am')).toBe(true)
-	expect(notes.reduce((sum, n) => sum + n.event.vel * part.gain(n.voice), 0)).toBeLessThan(1)
+	expect(notes.reduce((sum, n) => sum + n.event.vel * track.gain(n.voice), 0)).toBeLessThan(1)
 })
 
 test('the roll keeps the sound and source of each strike through changes to rows and score', () => {
-	const part = createInstrument().change({ surface: 'drums', sound: cello })
-	const pitched = part.note(hit(0), key, startTime)
-	const tapped = part.change({ sound: kick }).note(hit(0), key, startTime)
-	const swiped = part
+	const track = createInstrument().change({ surface: 'drums', sound: cello })
+	const pitched = track.note(hit(0), key, startTime)
+	const tapped = track.change({ sound: kick }).note(hit(0), key, startTime)
+	const swiped = track
 		.change({ surface: 'strum', sound: kick })
 		.note({ surface: 'strum', chord: 'Am', string: 2, midi: 57, time: startTime }, key, startTime)
 	const take = createTake()
@@ -120,24 +120,24 @@ test('the roll keeps the sound and source of each strike through changes to rows
 	}
 })
 
-test('a blank second part joins a running drawing on the same clock, without borrowing its notes or sound', () => {
+test('a blank second track joins a running drawing on the same clock, without borrowing its notes or sound', () => {
 	const pending = []
 	const clock = { steps: 64, bpm: 120, stepDur, startTime, playing: true, now: () => 0, pos: () => 0 }
 	const ctx = { clock, audio: new OfflineAudioContext(1, 1, 44100), playNote: (n) => pending.push(n) }
-	const beat = createPart('Beat', 'drums', ctx)
+	const beat = createTrack('Beat', 'drums', ctx)
 	beat.active.example()
 	beat.instrument = beat.instrument.change({ row: 1, sound: cello })
-	const tune = createPart('Tune', 'steps', ctx)
+	const tune = createTrack('Tune', 'steps', ctx)
 	const step = (at) => {
 		pending.length = 0
-		for (const part of [beat, tune]) part.active.surface.step(at, startTime + at * stepDur, stepDur)
-		return pending.map((n) => n.part.instrument.note(n, key, startTime))
+		for (const track of [beat, tune]) track.active.surface.step(at, startTime + at * stepDur, stepDur)
+		return pending.map((n) => n.track.instrument.note(n, key, startTime))
 	}
-	expect(new Set(step(0).map((n) => n.part.name))).toEqual(new Set(['Beat']))
+	expect(new Set(step(0).map((n) => n.track.name))).toEqual(new Set(['Beat']))
 	tune.active.example()
 	const notes = step(16)
-	expect(notes.some((n) => n.part === beat && n.surface === 'drums')).toBe(true)
-	expect(notes.find((n) => n.part === tune)).toMatchObject({ surface: 'steps', inst: 'vibes', event: { t: 16 * stepDur } })
+	expect(notes.some((n) => n.track === beat && n.surface === 'drums')).toBe(true)
+	expect(notes.find((n) => n.track === tune)).toMatchObject({ surface: 'steps', inst: 'vibes', event: { t: 16 * stepDur } })
 	expect(notes.every((n) => n.event.t === 16 * stepDur)).toBe(true)
 	tune.instrument = tune.instrument.change({ surface: 'drums' })
 	expect(tune.active.surface.state.hits.every((m) => !m)).toBe(true)
@@ -145,9 +145,9 @@ test('a blank second part joins a running drawing on the same clock, without bor
 	expect(beat.instrument.rows[1]).toBe(cello)
 	tune.active.example()
 	tune.active.surface.clear()
-	expect(step(32).some((n) => n.part === beat)).toBe(true)
+	expect(step(32).some((n) => n.track === beat)).toBe(true)
 	tune.instrument = tune.instrument.change({ surface: 'steps' })
-	expect(step(48).some((n) => n.part === tune && n.inst === 'vibes')).toBe(true)
+	expect(step(48).some((n) => n.track === tune && n.inst === 'vibes')).toBe(true)
 })
 
 test('new surfaces keep the gesture and sound that made each note, not the next selection', () => {

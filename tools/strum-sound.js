@@ -1,4 +1,4 @@
-// How Flip's Strum guitar reaches the mix: the worker-rendered guitar, plugged into your part's channel, so it
+// How Flip's Strum guitar reaches the mix: the worker-rendered guitar, plugged into your track's channel, so it
 // gets the jukebox guitar's level and reverb and follows the fader and Mute. A string that isn't rendered
 // yet is stood in for by Jam's pluck, cut short.
 import { kit, mtof } from '../jam/src/instruments/lib/kit.js'

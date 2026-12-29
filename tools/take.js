@@ -17,11 +17,11 @@ export const yours = {
 export function createTake(current = () => true) {
 	let notes = []
 	let lanes = []
-	// Two parts can play the same sound, even the same row, without sharing a lane.
-	const byPart = new Map()
+	// Two tracks can play the same sound, even the same row, without sharing a lane.
+	const byTrack = new Map()
 	function laneOf(n, voice) {
-		if (!byPart.has(n.part)) byPart.set(n.part, new Map())
-		const map = byPart.get(n.part)
+		if (!byTrack.has(n.track)) byTrack.set(n.track, new Map())
+		const map = byTrack.get(n.track)
 		const row = n.row != null && !n.event.m
 		const key = row ? n.row : voice
 		if (!map.has(key)) map.set(key, row ? { name: `your row ${n.row + 1}`, drum: true, row: n.row } : { ...voice })
@@ -46,7 +46,7 @@ export function createTake(current = () => true) {
 		},
 		reset() {
 			shown = null
-			byPart.clear()
+			byTrack.clear()
 			notes = []
 			lanes = []
 		},

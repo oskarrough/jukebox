@@ -1,4 +1,4 @@
-// Keeps the last loop one part played: the notes that sounded, whatever becomes of the drawing.
+// Keeps the last loop one track played: the notes that sounded, whatever becomes of the drawing.
 import { INK } from './strum-guitar.js'
 
 // Seconds: rounding on the clock, and the most a Jam room moves it under a running take.
@@ -7,9 +7,9 @@ const SLIP = 0.05
 
 // `take` is what the roll shows (`yours.take`), which play.js trims to the last turn of the loop. Answers a
 // song like compile's, silent through `song`'s intro, so on the same clock every note falls where it was
-// heard. It shares nothing with the take, the part or the song; null if the part hasn't sounded in the loop.
+// heard. It shares nothing with the take, the track or the song; null if the track hasn't sounded in the loop.
 // A guitar string Strum plucked also has its `string` and `steel`, for tools/strum-sound.js.
-export function keep(take, part, song) {
+export function keep(take, track, song) {
 	const { intro, loop } = song
 	if (!take?.events.length || !loop.dur) return null
 	const heard = []
@@ -22,15 +22,15 @@ export function keep(take, part, song) {
 		next = t
 		// The music has come round to this place again, or never reached the loop.
 		if (t <= last - loop.dur + HAIR || t < intro.dur - HAIR) continue
-		if (n.part === part) heard.unshift(n)
+		if (n.track === track) heard.unshift(n)
 	}
 	if (!heard.length) return null
 
 	const voices = []
 	const byMix = new Map()
 	function voiceOf({ voice, surface, steel }) {
-		// As loud as the part's channel for it, and a guitar as bright as its pick.
-		const vol = part.level * part.instrument.change({ surface }).gain(voice)
+		// As loud as the track's channel for it, and a guitar as bright as its pick.
+		const vol = track.level * track.instrument.change({ surface }).gain(voice)
 		const bright = voice.inst === 'guitar' ? INK[steel ? 'steel' : 'nylon'].bright : voice.bright
 		const mix = `${voice.inst} ${vol} ${bright}`
 		if (!byMix.has(mix)) byMix.set(mix, voices.push({ ...voice, vol, bright }) - 1)

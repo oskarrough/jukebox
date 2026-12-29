@@ -39,30 +39,30 @@ const labels = {
 }
 const settingsOf = (sheets) => Object.fromEntries(Object.values(sheets).map(({ id, params, count }) => [id, { ...params, drawn: count() }]))
 
-// The engine owns the clock, the parts and their sound. Only publish changes
+// The engine owns the clock, the tracks and their sound. Only publish changes
 // here, never schedule music (or redraw the inspector on every canvas frame).
 export function mountInspector(root, model) {
 	const { clock, degree, sounds } = model
 	const [mine, setMine] = createSignal(model.mine.slice())
-	const [yourPart, setYourPart] = createSignal(model.editing)
-	const surfaces = () => yourPart().surfaces
-	// The backing: a whole song or one passage, its parts and the take over it. It only changes from the Song page.
+	const [yourTrack, setYourTrack] = createSignal(model.editing)
+	const surfaces = () => yourTrack().surfaces
+	// The backing: a whole song or one passage, its tracks and the take over it. It only changes from the Song page.
 	const [tune, setTune] = createSignal(model.on)
 	const song = () => tune().song
 	const original = () => tune().original
 	const whole = () => tune().passage === WHOLE
 	const loop = () => song().loop
-	const parts = createMemo(() => [...tune().parts, ...mine()])
+	const tracks = createMemo(() => [...tune().tracks, ...mine()])
 	const pitch = (m) => fromMidi(m, prefersFlats(song().key))
 	const [songs, setSongs] = createSignal(model.songs)
 	const [now, update] = createSignal(0)
 	// The section sounding now. In a passage it never changes.
 	const groove = createMemo(() => placeAt(tune(), now()).section)
 	const pass = () => 1 + placeAt(tune(), now()).turn
-	// What's written in this section, and which parts play at all.
+	// What's written in this section, and which tracks play at all.
 	const here = () => tune().events.filter((e) => tune().sections[e.s] === groove())
-	const events = (part) => here().filter((e) => tune().parts[e.v] === part)
-	const backing = createMemo(() => tune().parts.filter((p, v) => tune().events.some((e) => e.v === v)))
+	const events = (track) => here().filter((e) => tune().tracks[e.v] === track)
+	const backing = createMemo(() => tune().tracks.filter((p, v) => tune().events.some((e) => e.v === v)))
 	const position = (beat) => `${Math.floor(beat / groove().beats) + 1}.${(beat % groove().beats) + 1}`
 	const beatAt = (time) => {
 		const { section, at } = placeAt(tune(), time)
@@ -86,11 +86,11 @@ export function mountInspector(root, model) {
 	const layout = () => rowLayout(on())
 	const sound = (id) => selection().sound(id)
 	const soundLabel = () => (layout() ? `${layout()[row()].mark} ${sound().inst}` : soundName(sound()))
-	const instrumentOf = (part) => (part === yourPart() ? selection() : part.instrument)
-	const instrument = (part = yourPart()) => {
-		const { rows, sound, surface } = instrumentOf(part)
+	const instrumentOf = (track) => (track === yourTrack() ? selection() : track.instrument)
+	const instrument = (track = yourTrack()) => {
+		const { rows, sound, surface } = instrumentOf(track)
 		const split = rowLayout(surface) && !rows.every((voice) => voice === sound())
-		return `${part.surfaces[surface].name} + ${split ? rows.toReversed().map(soundName).join(', ') : soundName(sound())}`
+		return `${track.surfaces[surface].name} + ${split ? rows.toReversed().map(soundName).join(', ') : soundName(sound())}`
 	}
 	const [notes, setNotes] = createSignal([])
 	const [gesture, setGesture] = createSignal(null)
@@ -164,8 +164,8 @@ export function mountInspector(root, model) {
 	const [modelled, setModelled] = createSignal(false)
 	let panel
 	function go(page, item, hint) {
-		if (page === 'Part') {
-			item ??= yourPart()
+		if (page === 'Track') {
+			item ??= yourTrack()
 			if (item.instrument) model.focus(item)
 		}
 		setPicking(false)
@@ -211,30 +211,30 @@ export function mountInspector(root, model) {
 		)
 	}
 	function Fader(props) {
-		const channel = () => mix().channels[parts().indexOf(props.part)]
+		const channel = () => mix().channels[tracks().indexOf(props.track)]
 		return (
 			<div class="fader">
 				<Show when={props.link} fallback="Level">
-					<Link to="Part" item={props.part} label={props.part.name} />
+					<Link to="Track" item={props.track} label={props.track.name} />
 				</Show>
 				<input
 					type="range"
 					min="0"
 					max="100"
-					aria-label={`${props.part.name} level`}
+					aria-label={`${props.track.name} level`}
 					data-inspect="Mix"
-					aria-description="Set the part’s level, even while muted."
+					aria-description="Set the track’s level, even while muted."
 					value={Math.round(channel().level * 100)}
-					onInput={(e) => model.adjust(props.part, { level: e.currentTarget.valueAsNumber / 100 })}
+					onInput={(e) => model.adjust(props.track, { level: e.currentTarget.valueAsNumber / 100 })}
 				/>
 				<output>{percent(channel().level)}</output>
 				<span class="k">
 					<button
-						aria-label={`Mute ${props.part.name}`}
+						aria-label={`Mute ${props.track.name}`}
 						aria-pressed={String(channel().muted)}
 						data-inspect="Mix"
-						aria-description="Mute just this part without changing its level."
-						onClick={() => model.adjust(props.part, { muted: !channel().muted })}
+						aria-description="Mute just this track without changing its level."
+						onClick={() => model.adjust(props.track, { muted: !channel().muted })}
 					>
 						Mute
 					</button>
@@ -266,11 +266,11 @@ export function mountInspector(root, model) {
 		}
 		return [...found.values()].sort((a, b) => a.order - b.order)
 	}
-	function PartList(props) {
+	function TrackList(props) {
 		return (
-			<For each={props.parts}>
+			<For each={props.tracks}>
 				{(p) => (
-					<Link to="Part" item={p} label={p.name}>
+					<Link to="Track" item={p} label={p.name}>
 						{p.instrument ? instrument(p) : `${soundName(p.voice)} · ${events(p).length || 'rests'}`}
 					</Link>
 				)}
@@ -353,7 +353,7 @@ export function mountInspector(root, model) {
 				<button
 					data-inspect="Sound"
 					data-sound={props.voice.inst}
-					aria-description="Hear one note without changing the part or starting the clock."
+					aria-description="Hear one note without changing the track or starting the clock."
 					aria-label={`Preview ${soundName(props.voice)}`}
 					onClick={() => model.audition(props.voice)}
 				>
@@ -583,7 +583,7 @@ export function mountInspector(root, model) {
 				<Link to="Clock & beat">
 					{groove().tempo} bpm · {position(beat())}
 				</Link>
-				<Link to="Parts">
+				<Link to="Tracks">
 					{backing().length} backing + {mine().length} yours
 				</Link>
 				<Link to="Mix">Backing {mix().backing ? 'on' : 'off'}</Link>
@@ -627,11 +627,11 @@ export function mountInspector(root, model) {
 					{groove().name} · {groove().bars} bars
 				</h2>
 				<p>
-					{here().length} events shared across {backing().filter((p) => events(p).length).length} parts. You play over them.
+					{here().length} events shared across {backing().filter((p) => events(p).length).length} tracks. You play over them.
 				</p>
 				<Link to="Arrangement">{song().title}</Link>
 				<Link to="Harmony">{chordName(now())}</Link>
-				<PartList parts={backing()} />
+				<TrackList tracks={backing()} />
 			</>
 		),
 		Harmony: () => (
@@ -678,37 +678,37 @@ export function mountInspector(root, model) {
 				<h2>
 					Peak {percent(peak())} · Reverb {percent(song().reverb)}
 				</h2>
-				<p>Backing {mix().backing ? 'on' : 'off'}. Pick a part to inspect its sound.</p>
-				<For each={[...mine(), ...backing()]}>{(p) => <Fader part={p} link />}</For>
-				<Link to="Parts">All parts</Link>
+				<p>Backing {mix().backing ? 'on' : 'off'}. Pick a track to inspect its sound.</p>
+				<For each={[...mine(), ...backing()]}>{(p) => <Fader track={p} link />}</For>
+				<Link to="Tracks">All tracks</Link>
 			</>
 		),
-		Parts: () => (
+		Tracks: () => (
 			<>
 				<h2>{song().title}</h2>
-				<p>{mine().length > 1 ? 'Pick a part to edit. Both keep playing.' : 'Add a part below the drawing to play two at once.'}</p>
-				<PartList parts={mine()} />
+				<p>{mine().length > 1 ? 'Pick a track to edit. Both keep playing.' : 'Add a track below the drawing to play two at once.'}</p>
+				<TrackList tracks={mine()} />
 				<h3>Backing · {groove().name}</h3>
-				<PartList parts={tune().parts} />
+				<TrackList tracks={tune().tracks} />
 			</>
 		),
-		Part: (part) => (
+		Track: (track) => (
 			<>
-				<h2>{part.name}</h2>
+				<h2>{track.name}</h2>
 				<Show
-					when={part.instrument}
+					when={track.instrument}
 					fallback={
 						<>
-							<Link to="Sound" item={part.voice}>
-								{soundName(part.voice)}
+							<Link to="Sound" item={track.voice}>
+								{soundName(track.voice)}
 							</Link>
 							<Link to="Pattern">
-								{groove().name} · {events(part).length} events
+								{groove().name} · {events(track).length} events
 							</Link>
 						</>
 					}
 				>
-					<p>The part keeps what you drew on each surface, not just its notes.</p>
+					<p>The track keeps what you drew on each surface, not just its notes.</p>
 					<Link to="Instrument">{instrument()}</Link>
 					<For each={Object.values(surfaces())}>
 						{({ id, name }) => (
@@ -718,14 +718,14 @@ export function mountInspector(root, model) {
 						)}
 					</For>
 				</Show>
-				<Show when={part.instrument || backing().includes(part)}>
-					<Fader part={part} />
+				<Show when={track.instrument || backing().includes(track)}>
+					<Fader track={track} />
 				</Show>
-				<Link to="Mix">{!part.instrument && !mix().backing ? 'Backing off' : 'All levels'}</Link>
+				<Link to="Mix">{!track.instrument && !mix().backing ? 'Backing off' : 'All levels'}</Link>
 				<Show
-					when={part.instrument}
+					when={track.instrument}
 					fallback={
-						<For each={events(part)} fallback={<p>This part rests throughout {groove().name}.</p>}>
+						<For each={events(track)} fallback={<p>This track rests throughout {groove().name}.</p>}>
 							{(event) => (
 								<Link to="Note" item={{ event }} label={backingLabel(event)}>
 									{seconds(event.t)}
@@ -766,7 +766,7 @@ export function mountInspector(root, model) {
 							)}
 						</For>
 					</Show>
-					<Link to="Notes">{yourPart().name} by bar</Link>
+					<Link to="Notes">{yourTrack().name} by bar</Link>
 				</Show>
 			</>
 		),
@@ -932,7 +932,7 @@ export function mountInspector(root, model) {
 				<p>Your surface keeps playing while you write in the score.</p>
 				<Link to="Gesture">{gesture()?.action ?? 'None yet'}</Link>
 				<Link to="Instrument">{instrument()}</Link>
-				<Link to="Part">{yourPart().name}</Link>
+				<Link to="Track">{yourTrack().name}</Link>
 			</>
 		),
 		Gesture: () => (
@@ -947,7 +947,7 @@ export function mountInspector(root, model) {
 				</Show>
 				<Link to="Player">You</Link>
 				<Link to="Playing surface">{surfaceName()}</Link>
-				<Link to="Part">{counts()}</Link>
+				<Link to="Track">{counts()}</Link>
 			</>
 		),
 		'Playing surface': (pinned) => {
@@ -1027,7 +1027,7 @@ export function mountInspector(root, model) {
 					>
 						<RowSounds surface={id()} />
 					</Show>
-					<Link to="Part">{counts(id())}</Link>
+					<Link to="Track">{counts(id())}</Link>
 					<Link to="Gesture">{gesture()?.action ?? 'None yet'}</Link>
 					<Link to="Song">{song().title}</Link>
 				</>
@@ -1048,14 +1048,14 @@ export function mountInspector(root, model) {
 					{instruments.length} surfaces · {sounds.length} sounds
 				</Link>
 				<Link to="Player">You</Link>
-				<Link to="Part" label={yourPart().name}>
+				<Link to="Track" label={yourTrack().name}>
 					{counts()}
 				</Link>
 			</>
 		),
 		Sound: (pinned) => {
 			const voice = () => pinned ?? sound()
-			const part = () => pinned && parts().find((p) => p.voice === pinned)
+			const track = () => pinned && tracks().find((p) => p.voice === pinned)
 			return (
 				<>
 					<div class="sound-title">
@@ -1105,7 +1105,7 @@ export function mountInspector(root, model) {
 							</>
 						}
 					>
-						<Show when={part()}>
+						<Show when={track()}>
 							<p>
 								Pan {voice().pan} · Reverb send {percent(voice().rev ?? (voice().drum ? DRUM : INST)[voice().inst].rev)}
 							</p>
@@ -1115,8 +1115,8 @@ export function mountInspector(root, model) {
 							{soundLabel()}
 						</Link>
 					</Show>
-					<Link to="Part" item={part() ?? yourPart()}>
-						{part()?.name ?? yourPart().name}
+					<Link to="Track" item={track() ?? yourTrack()}>
+						{track()?.name ?? yourTrack().name}
 					</Link>
 					<Link to="Mix">All levels</Link>
 				</>
@@ -1124,7 +1124,7 @@ export function mountInspector(root, model) {
 		},
 		Notes: () => (
 			<>
-				<h2>{yourPart().name}</h2>
+				<h2>{yourTrack().name}</h2>
 				<For
 					each={bars()}
 					keyed={(bar) => bar.label}
@@ -1137,20 +1137,20 @@ export function mountInspector(root, model) {
 						</>
 					)}
 				</For>
-				<Link to="Parts">Backing notes</Link>
+				<Link to="Tracks">Backing notes</Link>
 			</>
 		),
 		Note: (n) => {
 			const { event } = n
-			const part = () => n.part ?? parts()[event.v]
-			const voice = () => n.voice ?? part().voice
+			const track = () => n.track ?? tracks()[event.v]
+			const voice = () => n.voice ?? track().voice
 			return (
 				<>
 					<h2>
 						{n.label ?? backingLabel(event)} · {seconds(event.t)}
 					</h2>
 					<p>
-						{n.part ? 'From take start' : whole() ? 'From song start' : 'From pattern start'} ·{' '}
+						{n.track ? 'From take start' : whole() ? 'From song start' : 'From pattern start'} ·{' '}
 						{voice().drum ? 'Hit' : `${seconds(event.d)} long`} · velocity {percent(event.vel)}
 					</p>
 					<Show when={n.line}>
@@ -1184,8 +1184,8 @@ export function mountInspector(root, model) {
 							{surfaces()[n.surface].name}
 						</Link>
 					</Show>
-					<Link to="Part" item={part()}>
-						{part().name}
+					<Link to="Track" item={track()}>
+						{track().name}
 					</Link>
 					<Link to="Sound" item={voice()}>
 						{soundName(voice())}
@@ -1194,7 +1194,7 @@ export function mountInspector(root, model) {
 						{chordName(event.t)} at {spot(event.t)}
 					</Link>
 					<Link to="Clock & beat">Now {spot(now())}</Link>
-					<Link to="Notes">{yourPart().name} by bar</Link>
+					<Link to="Notes">{yourTrack().name} by bar</Link>
 				</>
 			)
 		},
@@ -1270,31 +1270,31 @@ export function mountInspector(root, model) {
 				when={mine().length > 1}
 				fallback={
 					<button
-						data-inspect="Parts"
-						aria-label="Add part"
-						aria-description="Keep this part playing and start a blank second part."
-						onClick={model.addPart}
+						data-inspect="Tracks"
+						aria-label="Add track"
+						aria-description="Keep this track playing and start a blank second track."
+						onClick={model.addTrack}
 					>
-						+ Add part
+						+ Add track
 					</button>
 				}
 			>
 				<For each={mine()}>
-					{(part, i) => {
-						const id = () => instrumentOf(part).surface
+					{(track, i) => {
+						const id = () => instrumentOf(track).surface
 						const sameSurface = () => mine().every((p) => instrumentOf(p).surface === id())
-						const muted = () => mix().channels[parts().indexOf(part)].muted
+						const muted = () => mix().channels[tracks().indexOf(track)].muted
 						return (
 							<button
-								data-inspect="Parts"
-								aria-label={`${part.name}: ${instrument(part)}${muted() ? ', muted' : ''}`}
-								aria-pressed={String(part === yourPart())}
+								data-inspect="Tracks"
+								aria-label={`${track.name}: ${instrument(track)}${muted() ? ', muted' : ''}`}
+								aria-pressed={String(track === yourTrack())}
 								class={{ muted: muted() }}
-								onClick={() => model.focus(part)}
+								onClick={() => model.focus(track)}
 							>
-								{i() + 1} {part.surfaces[id()].name}
+								{i() + 1} {track.surfaces[id()].name}
 								<Show when={sameSurface() || !rowLayout(id())}>
-									<span class="tone"> · {instrumentOf(part).sound().inst}</span>
+									<span class="tone"> · {instrumentOf(track).sound().inst}</span>
 								</Show>
 							</button>
 						)
@@ -1302,7 +1302,7 @@ export function mountInspector(root, model) {
 				</For>
 			</Show>
 		),
-		model.partButtons,
+		model.trackButtons,
 	)
 	if (model.surfaceButton) render(() => <SurfacePicker surface={on()} select={model.select} />, model.surfaceButton)
 	render(
@@ -1335,29 +1335,29 @@ export function mountInspector(root, model) {
 			setNotes(recent.slice())
 		},
 		songs: setSongs,
-		// Pages about the old song's parts and notes go; what you drew is still here.
+		// Pages about the old song's tracks and notes go; what you drew is still here.
 		backing(on) {
 			last.set(on.name, on.passage)
 			setTune(on)
 			update(on.stoppedAt)
-			setTrail((path) => path.filter(({ page, item }) => !(item && ['Part', 'Sound', 'Note'].includes(page))))
+			setTrail((path) => path.filter(({ page, item }) => !(item && ['Track', 'Sound', 'Note'].includes(page))))
 			publish()
 		},
-		focus(part) {
+		focus(track) {
 			setMine(model.mine.slice())
-			setYourPart(part)
-			setSelection(part.instrument)
+			setYourTrack(track)
+			setSelection(track.instrument)
 			setMix(model.mixState())
-			setGesture(part.gesture ?? null)
-			publish(part.surfaces)
-			// Don't carry a wire, step or note from one part into the other one's history.
+			setGesture(track.gesture ?? null)
+			publish(track.surfaces)
+			// Don't carry a wire, step or note from one track into the other one's history.
 			const page = current().page
-			setTrail([{ page: ['Mix', 'Parts', 'Instrument', 'Sound', 'Notes'].includes(page) ? page : 'Playing surface' }])
+			setTrail([{ page: ['Mix', 'Tracks', 'Instrument', 'Sound', 'Notes'].includes(page) ? page : 'Playing surface' }])
 			panel.scrollTop = 0
 		},
 		gesture(action, detail) {
-			yourPart().gesture = { action, detail, at: spot(clock.elapsed()) }
-			setGesture(yourPart().gesture)
+			yourTrack().gesture = { action, detail, at: spot(clock.elapsed()) }
+			setGesture(yourTrack().gesture)
 			publish()
 		},
 		drawing: publish,
