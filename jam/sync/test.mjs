@@ -162,10 +162,12 @@ if (!process.env.SKIP_REC) {
 	rp.on('pageerror', (e) => console.error('replay', e))
 	await rp.goto(`${BASE}${href}`)
 	await new Promise((r) => setTimeout(r, 1500))
+	// the recording's own line, not everything else the jam line holds (the feedback form is in there too)
 	const rs = await rp.evaluate(() => ({
 		kind: jam.transport.kind,
 		replay: document.body.classList.contains('replay'),
-		line: document.getElementById('jamline').textContent,
+		status: document.querySelector('#jamline > b')?.textContent,
+		seat: jam.me.seat,
 		seats: jam.engine.seats.map((L) =>
 			JSON.stringify({ instrument: L.module.id, state: L.instance.state }),
 		),
@@ -174,12 +176,49 @@ if (!process.env.SKIP_REC) {
 		JSON.stringify({ instrument: d.instrument, state: d.state }),
 	)
 	check(
-		rs.kind === 'replay' && rs.replay && /^Recording /.test(rs.line),
-		`/r/${id} opens read-only (“${rs.line}”)`,
+		rs.kind === 'replay' && rs.replay && rs.status === `Recording ${id}`,
+		`/r/${id} says it is a recording (“${rs.status}”)`,
 	)
 	check(
 		rs.seats.every((l, i) => l === want[i]),
 		'replay starts with the recorded seats',
+	)
+	// Read-only: drawing across the rings, which changes a seated player's part, changes nothing here.
+	const scribble = async (p) => {
+		const c = await p.evaluate(() => jam.view.center())
+		for (const f of [1.6, 2.0, 2.4, 2.8]) {
+			await p.mouse.move(c.x + c.r * f, c.y)
+			await p.mouse.down()
+			await p.mouse.move(c.x + c.r * f * 0.7, c.y + c.r * f * 0.7, { steps: 8 })
+			await p.mouse.up()
+		}
+		await p.waitForTimeout(300)
+		return p.evaluate(() => ({
+			seat: jam.me.seat,
+			seats: jam.engine.seats.map((L) =>
+				JSON.stringify({ instrument: L.module.id, state: L.instance.state }),
+			),
+		}))
+	}
+	// every state the recording holds for each seat: the replay moves through them on its own
+	const recorded = rec.frames.map((f) =>
+		Object.values(f).map((d) => JSON.stringify({ instrument: d.instrument, state: d.state })),
+	)
+	const ra = await scribble(rp)
+	check(
+		rs.seat < 0 && ra.seat < 0 && ra.seats.every((l, i) => recorded.some((f) => f[i] === l)),
+		`nobody sits in a replay, and drawing on it changes nothing (seat ${ra.seat})`,
+	)
+	const live = await j2.evaluate(() => ({
+		seat: jam.me.seat,
+		seats: jam.engine.seats.map((L) =>
+			JSON.stringify({ instrument: L.module.id, state: L.instance.state }),
+		),
+	}))
+	const la2 = await scribble(j2)
+	check(
+		live.seat >= 0 && la2.seats[live.seat] !== live.seats[live.seat],
+		'the same drawing in the live jam does change the part of whoever draws',
 	)
 	check((await fetch(`${BASE}/api/r/nope1234`)).status === 404, 'unknown recording is a 404')
 	if (process.env.SHOT)
