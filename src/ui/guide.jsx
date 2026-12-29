@@ -46,6 +46,10 @@ export function Guide() {
 				<code>|</code>.
 			</p>
 			<p>
+				Within a pattern, start the next bar with dashes to keep a note ringing:{' '}
+				<code>| .... .... .... .. A4- | -- .. D5----------- |</code> holds A4 for four steps. Holds don’t cross pattern boundaries.
+			</p>
+			<p>
 				Chords: <code>[Am7]</code>, <code>[C/E]</code>, <code>[D5]</code>, or stack notes yourself with <code>C4+E4+G4</code>.
 				<code>~D4</code> slides into D4 from the track's previous note. <code>D4!</code> is louder, <code>D4?</code> softer; marks stack.
 				<code>q</code> is a half-flat, a quarter tone down: <code>Eq4</code> is the E of maqamat Rast and Bayati, <code>Bq3</code> the B of
@@ -60,7 +64,8 @@ export function Guide() {
 					The Fourth Tumbler
 				</a>
 				. On a <code>trumpet</code>, <code>&lt;</code>, <code>&gt;</code> and <code>&lt;&gt;</code> are the breath alone: blown harder the
-				note opens from round to brassy, and relaxes back. On a <code>cello</code> they are one bow stroke: through a <code>&lt;</code> the
+				note opens from round to brassy, and relaxes back. Breath marks take no steps: <code>Eb5&lt;--- ---- &gt;----</code> swells for four
+				steps, holds steady for four and tapers for four. On a <code>cello</code> they are one bow stroke: through a <code>&lt;</code> the
 				bow drifts toward the bridge, faster and heavier, and the note grows without a new attack.
 			</p>
 			<p>
