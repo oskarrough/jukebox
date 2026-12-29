@@ -95,6 +95,7 @@ export const GROUPS = [
 			['akick', 'acoustic bass drum, 2D physical drumhead'],
 			['snare', 'snare, a noise crack over a tuned body'],
 			['asnare', 'acoustic snare, 2D head with rattling wires'],
+			['brush', 'snare brush: tap x, sweep x---'],
 			['atom', 'acoustic maple tom, 2D head with pitch drop'],
 			['rim', 'rimshot click'],
 			['clap', 'hand clap, three quick hits and a tail'],

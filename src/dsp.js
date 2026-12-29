@@ -338,6 +338,12 @@ const PHYSICAL = {
 }
 
 const PHYSICAL_DRUMS = {
+	brush: {
+		dur: 0.38,
+		render(e, ptr, maxFrames, sr, d, v, seed) {
+			return e.dsp_brush(ptr, maxFrames, sr, v, d, seed) >>> 0
+		},
+	},
 	akick: { kind: 0, dur: 0.58 },
 	asnare: { kind: 1, dur: 0.45 },
 	atom: { kind: 2, dur: 0.72 },
@@ -465,15 +471,17 @@ export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
 	const spec = PHYSICAL[name]
 	const drum = PHYSICAL_DRUMS[name]
 	const e = getWasm()
-	const maxFrames = Math.ceil(((drum ? drum.dur : d + spec.tail(f, p)) + 0.02) * sr)
+	const seconds = drum ? drum.dur + (drum.render ? Math.min(d, MAX_NOTE_SEC) : 0) : d + spec.tail(f, p)
+	const maxFrames = Math.ceil((seconds + 0.02) * sr)
 	const byteLen = maxFrames * 4
 	const ptr = e.blood_alloc(byteLen, 16) >>> 0
 	if (!ptr) throw new Error(`${name} wasm allocation failed`)
 	try {
 		const seed = fixedSeed >>> 0 || (seedCounter++ * 2654435761) >>> 0 || 1
-		const written = drum
-			? e.dsp_drum_hit(ptr, maxFrames, sr, v, drum.kind, seed, spotOf(name, p.spot)) >>> 0
-			: spec.render(e, ptr, maxFrames, sr, f, d, v, p, seed)
+		let written
+		if (!drum) written = spec.render(e, ptr, maxFrames, sr, f, d, v, p, seed)
+		else if (drum.render) written = drum.render(e, ptr, maxFrames, sr, d, v, seed)
+		else written = e.dsp_drum_hit(ptr, maxFrames, sr, v, drum.kind, seed, spotOf(name, p.spot)) >>> 0
 		const len = Math.max(1, Math.min(written, maxFrames))
 		return new Float32Array(e.memory.buffer, ptr, len).slice()
 	} finally {
@@ -516,12 +524,14 @@ function synthesize(S, name, f, d, v, p) {
 // Where a placed hit lands, 0 the centre to 1 by the rim, or -1 for a hit with no `spot`: on the
 // snare and tom. Snapped to twentieths so a groove's hits share their renders.
 const spotOf = (name, spot) => ((name === 'asnare' || name === 'atom') && spot != null ? quant(spot, 0.05) / 20 : -1)
-const drumKey = (name, sr, v, spot) => `drum:${name}:${Math.round(sr)}:${quant(v, 0.05)}${spot < 0 ? '' : `:${spot}`}`
+const sweepOf = (name, event) => (name === 'brush' && event?.sweep ? event.d : 0)
+const drumKey = (name, sr, v, spot, sweep) =>
+	sweep ? `brush:${sr}:${v}:${Math.round(sweep * sr)}` : `drum:${name}:${Math.round(sr)}:${quant(v, 0.05)}${spot < 0 ? '' : `:${spot}`}`
 
-function synthesizeDrum(S, name, v, at = null) {
+function synthesizeDrum(S, name, v, at = null, sweep = 0) {
 	const sr = S.ctx.sampleRate
-	const key = drumKey(name, sr, v, spotOf(name, at))
-	return storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(name, sr, 0, 0, v, { spot: at }))
+	const key = drumKey(name, sr, v, spotOf(name, at), sweep)
+	return storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(name, sr, 0, sweep, v, { spot: at }))
 }
 
 export function physicalVoice(name) {
@@ -537,8 +547,8 @@ export function physicalVoice(name) {
 }
 
 export function physicalDrum(name) {
-	return (S, out, t, v, p) => {
-		const buf = synthesizeDrum(S, name, v, p?.spot)
+	return (S, out, t, v, p, event) => {
+		const buf = synthesizeDrum(S, name, v, p?.spot, sweepOf(name, event))
 		const src = S.ctx.createBufferSource()
 		src.buffer = buf
 		src.connect(out)
@@ -554,8 +564,9 @@ function warmList(S, song, events, mtof) {
 	for (const ev of events) {
 		const voice = song.voices[ev.v]
 		if (PHYSICAL_DRUMS[voice.inst]) {
-			const key = drumKey(voice.inst, sr, ev.vel, spotOf(voice.inst, voice.spot))
-			if (!todo.has(key)) todo.set(key, [voice.inst, sr, 0, 0, ev.vel, { spot: voice.spot }])
+			const sweep = sweepOf(voice.inst, ev)
+			const key = drumKey(voice.inst, sr, ev.vel, spotOf(voice.inst, voice.spot), sweep)
+			if (!todo.has(key)) todo.set(key, [voice.inst, sr, 0, sweep, ev.vel, { spot: voice.spot }])
 			continue
 		}
 		const spec = PHYSICAL[voice.inst]

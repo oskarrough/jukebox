@@ -63,6 +63,7 @@ const DRUMS = [
 	'akick',
 	'snare',
 	'asnare',
+	'brush',
 	'atom',
 	'rim',
 	'hat',
@@ -840,7 +841,11 @@ function parseDrumBars(bars, barSteps, voice, ctx) {
 		for (const ch of s) {
 			if (k < barSteps) {
 				if (HIT[ch]) events.push({ step: start + k, len: 1, vel: HIT[ch] })
-				else if (pair && HAT_MARKS[ch]) events.push({ step: start + k, len: 1, vel: HIT.x, hat: HAT_MARKS[ch] })
+				else if (ch === '-' && voice.inst === 'brush') {
+					// Removing a stroke on the pad leaves its dashes silent.
+					const stroke = events.at(-1)
+					if (stroke && stroke.step + stroke.len === start + k) stroke.len++
+				} else if (pair && HAT_MARKS[ch]) events.push({ step: start + k, len: 1, vel: HIT.x, hat: HAT_MARKS[ch] })
 				else if (ch !== '.' && ch !== '-') err(pair ? 'Hat steps are x X o O c p .' : 'Steps are x X o .', { kind: 'hit', word: ch })
 			}
 			k++
@@ -1059,6 +1064,10 @@ function compile(text, only) {
 						// b and st: the bar in the pattern, and the step in it
 						const ev = { t: t + t0, d, v: vi, vel: e.vel, s: sIdx, b: Math.floor(e.step / p.barSteps), st: e.step % p.barSteps }
 						if (e.hat) ev.hat = e.hat
+						if (voice.inst === 'brush' && e.len > 1) {
+							ev.sweep = true
+							ev.d = d * voice.gate
+						}
 						if (voice.echo) ev.sd = stepDur
 						// a kick tells the voices that pump how long a beat is
 						if (pumped && voice.inst === 'kick') ev.bt = 60 / p.tempo

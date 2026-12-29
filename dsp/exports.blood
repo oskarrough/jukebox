@@ -134,6 +134,11 @@ pub fn dsp_drum_hit(mut out: [f32], sr: f32, vel: f32, kind: u32, seed: u32, spo
     render_membrane_into(mut out, sr, vel, kind, seed, spot)
 }
 
+@export("dsp_brush")
+pub fn dsp_brush(mut out: [f32], sr: f32, vel: f32, sweep: f32, seed: u32) -> u32 {
+    render_brush_into(mut out, sr, vel, sweep, seed, false)
+}
+
 /// Physical vibraphone (`vibes`).
 @export("dsp_vibes_note")
 pub fn dsp_vibes_note(
@@ -239,6 +244,7 @@ pub fn root(flag: u32) -> u32 {
         let _ = dsp_trumpet_note(mut mut_one, 44100.0f32, 293.66f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.02f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
         let _ = dsp_sax_note(mut mut_one, 44100.0f32, 220.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.03f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
         let _ = dsp_drum_hit(mut mut_one, 44100.0f32, 0.8f32, 0u32, 1u32, -1.0f32)
+        let _ = dsp_brush(mut mut_one, 44100.0f32, 0.8f32, 0.0f32, 1u32)
         let _ = dsp_vibes_note(mut mut_one, 44100.0f32, 440.0f32, 0.05f32, 0.8f32, 1.0f32, 0.2f32, 1u32, -1.0f32, 0.0f32)
         let hat = dsp_hat_new(44100.0f32, 1u32)
         dsp_hat_event(hat, 0.8f32, 1.0f32)

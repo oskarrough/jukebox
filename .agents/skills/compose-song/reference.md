@@ -77,6 +77,8 @@ Chord kinds: none (major), `m`, `5`, `6`, `m6`, `7`, `m7`, `maj7`, `mmaj7`, `9`,
 
 One character a step: `x` a hit, `X` an accent, `o` a soft hit, `.` a rest. Spaces don't count: `x... x... x... x...` is four on the floor. Some drums play the accent differently: congas and bongos slap on `X`, the cuíca sings high on `X` and low on `o`.
 
+On `brush`, `x` taps the snare. Hold it with `-` for a single sweep: `x---` takes four steps, speeding up and brightening through the middle, then slowing down. `o---` is gentler, `X---` faster. A sweep can cross a bar line within a pattern. `gate=` shortens sweeps but leaves taps alone. Use two tracks to tap with one hand while the other sweeps, as in `last-table`.
+
 Each `hat` or `ohat` track has its own pair of cymbals. `x`, `X` and `o` strike it closed on `hat`, open on `ohat`. On either, `O` (capital O) strikes open, `c` strikes closed and `p` closes the ringing pair with just the foot. Put the foot on the same track as the open strike: `x.oo X.o. x.o. O.p.`.
 
 ## Patterns and the loop

@@ -73,8 +73,11 @@ export function hintAt(line, col, names, drums, { insts = {}, muted = new Set() 
 		}
 		if (!drums.has(music[1]) || (kind !== 'note' && kind !== 'rest')) return null
 		const bar = barAt(line, line.slice(0, col).split('|').length - 2)
-		const hat = insts[music[1]] === 'hat' || insts[music[1]] === 'ohat'
-		return bar && { start: bar.start + bar.text.search(/\S|$/), tip: hat ? `${DRUM_STEPS}; O open, c closed, p foot` : DRUM_STEPS }
+		const inst = insts[music[1]]
+		let tip = DRUM_STEPS
+		if (inst === 'brush') tip += '; hold a tap for one sweep: x---'
+		if (inst === 'hat' || inst === 'ohat') tip += '; O open, c closed, p foot'
+		return bar && { start: bar.start + bar.text.search(/\S|$/), tip }
 	}
 	const head = /\S*$/.exec(line.slice(0, col))[0]
 	const name = /^\w+/.exec(head + /^\S*/.exec(line.slice(col))[0])?.[0].toLowerCase()

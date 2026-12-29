@@ -1,0 +1,149 @@
+/// Wire brush over a coated snare. A reduced modal approximation to the head; no
+/// recording, repeated strikes, or stationary noise under a moving gain envelope.
+namespace jukebox.dsp
+
+/// Three patches of the fan traverse independent roughness profiles. Each knot is
+/// the summed height under several tips, indexed by *distance*, not by sample time.
+@derive(Copy)
+priv struct Coating {
+    phase: f64
+    a: f64
+    b: f64
+    height: f64
+}
+
+priv fn grain(mut seed: u32) -> f64 {
+    next_noise(mut seed) + next_noise(mut seed) + next_noise(mut seed) + next_noise(mut seed)
+}
+
+priv fn coating(mut seed: u32) -> Coating {
+    let a = grain(mut seed)
+    Coating { phase: 0.0, a: a, b: grain(mut seed), height: a }
+}
+
+/// The slope under a moving tip bends the wire. More distance per sample brings
+/// the same spatial detail through at a higher frequency, including across knots.
+@inline
+priv fn scrape(mut texture: Coating, step: f64, mut seed: u32) -> f64 {
+    texture.phase += step
+    while texture.phase >= 1.0 {
+        texture.phase -= 1.0
+        texture.a = texture.b
+        texture.b = grain(mut seed)
+    }
+    let height = texture.a + texture.phase * (texture.b - texture.a)
+    let slope = (height - texture.height) / step
+    texture.height = height
+    slope
+}
+
+/// Calibration: Karoryfer Swirly Drums (CC0), 16 stirs and 48 taps, top mic.
+/// Similar recorded levels, 20 ms Blackman spectra, 100 Hz to 18 kHz. Sustained
+/// stir: 60% of power above 2 kHz vs 14% in the first 120 ms of a tap. Centroids
+/// 2871 vs 944 Hz. Brush material and actual speeds unknown; the files establish
+/// the contrast, not the hand trajectory. Only measurements used, no recorded audio.
+/// A tap transfers a short coherent normal force, followed by tips springing apart.
+/// A sweep never strikes the head: one hand accelerates and slows in a single arc.
+/// With steady=true we measure a section of constant-speed travel for the tests.
+pub fn render_brush_into(mut out: [f32], sr: f32, vel: f32, sweep: f32, seed: u32, steady: bool) -> u32 {
+    let rate = sr.to_f64().clamp(8000.0, 192000.0)
+    let duration = sweep.to_f64().clamp(0.0, 18.0)
+    let sliding = duration > 0.0
+    let seconds = if sliding { duration + 0.18 } else { 0.38 }
+    let frames = std.num.min(out.len(), (seconds * rate).ceil().to_u64())
+    let strength = vel.to_f64().clamp(0.05, 1.3)
+    let peak = (0.19 + 1.12 * (strength - 0.42)).clamp(0.08, 1.15)
+    let tap = strength / 0.8
+    let rng = seed
+    let sheet = coating(mut rng)
+    let fine = coating(mut rng)
+    let medium = coating(mut rng)
+    let coarse = coating(mut rng)
+    // Start at our snare's 211 Hz; approximate circular membrane ratios 1:1.59:2.14.
+    // Higher modes, projection, losses and the spread of wire resonances are tuned,
+    // not measurements of head tension, hand force or individual wire geometry.
+    let h1 = biquad_bandpass(rate, 211.0, 24.0, 0.7)
+    let h2 = biquad_bandpass(rate, 337.0, 42.0, 0.95)
+    let h3 = biquad_bandpass(rate, 451.0, 51.0, 0.7)
+    let h4 = biquad_bandpass(rate, 728.0, 43.0, 0.5)
+    let h5 = biquad_bandpass(rate, 1255.0, 34.0, 0.5)
+    let w1 = biquad_bandpass(rate, 850.0, 1.3, 1.0)
+    let w2 = biquad_bandpass(rate, 1700.0, 1.3, 0.7)
+    let w3 = biquad_bandpass(rate, 3500.0, 1.3, 0.68)
+    let w4 = biquad_bandpass(rate, 7100.0, 1.3, 0.45)
+    for i in 0..frames {
+        let t = i.to_f64() / rate
+        let phase = if sliding { (t / duration).min(1.0) } else { 0.0 }
+        let arc = if steady || !sliding { 1.0 } else { 0.16 + 0.84 * (std.f64.PI * phase).sin().pow(1.5) }
+        let speed = if sliding { peak * arc } else { 0.83 }
+        // Tuned differential texture scales; at an assumed 0.45 m/s reference speed
+        // these are equivalent to spacings of about 31, 55 and 88 micrometres.
+        let step = speed / rate
+        // The three patches encounter the same broad changes in surface texture.
+        // Assumed 14 mm correlation distance. This motion need not repeat on a beat.
+        let _ = scrape(mut sheet, 32.0 * step, mut rng)
+        let texture = (1.0 + 0.18 * sheet.height).clamp(0.55, 1.45)
+        let friction = (scrape(mut fine, 14600.0 * step, mut rng)
+            + scrape(mut medium, 8200.0 * step, mut rng)
+            + scrape(mut coarse, 5100.0 * step, mut rng)) / 1.732
+        // Approximate +4 dB per doubling of slide speed (Assemien & Le Bot 2019,
+        // Fig. 2, steel on steel, NOT a measured brush law). The motion profile,
+        // finger pressure and mapping of the score's velocities to speed are assumed.
+        let contact = if sliding {
+            texture * speed.pow(0.76) * (t / 0.016).min(1.0) * ((duration - t) / 0.027).clamp(0.0, 1.0)
+        } else {
+            tap * (-23.0 * t).exp() * (t / 0.004).min(1.0)
+        }
+        let force = contact * friction
+        let blow = if !sliding && t < 0.0015 { tap * tap * (std.f64.PI * t / 0.0015).sin() } else { 0.0 }
+        let normal = blow + 0.033 * force
+        let head = biquad_tick(mut h1, normal) + biquad_tick(mut h2, normal)
+            + biquad_tick(mut h3, normal) + biquad_tick(mut h4, normal) + biquad_tick(mut h5, normal)
+        let wires = biquad_tick(mut w1, force) + biquad_tick(mut w2, force)
+            + biquad_tick(mut w3, force) + biquad_tick(mut w4, force)
+        let fade = ((frames - i).to_f64() / (0.018 * rate)).min(1.0)
+        out[i] = ((wires + 68.0 * head) * fade * 0.037).to_f32()
+    }
+    frames.to_u32()
+}
+
+/// First-difference energy relative to total: the wire's changing colour must
+/// survive loudness matching. This proxy is not a measurement of spectral centroid.
+priv fn brush_edge(x: Vec<f32>, from: u64) -> f64 {
+    let hi = 0.0
+    let all = 0.0
+    for i in (from + 1)..(from + 5760) {
+        let d = x[i].to_f64() - x[i-1].to_f64()
+        hi += d * d
+        all += x[i].to_f64() * x[i].to_f64()
+    }
+    (hi / all).sqrt()
+}
+
+test "one accelerating sweep brightens and recedes without a second onset" {
+    let x: Vec<f32> = Vec.filled(72000, 0.0f32)
+    let _ = render_brush_into(mut x.slice_mut(0, 72000), 48000.0f32, 1.05f32, 1.2f32, 6143u32, false)
+    let body = rms_slice(x, 23040, 28800)
+    assert body > 2.0 * rms_slice(x, 0, 5760)
+    assert body > 2.0 * rms_slice(x, 51840, 57600)
+    assert brush_edge(x, 23040) > 1.7 * brush_edge(x, 0)
+    assert brush_edge(x, 23040) > 1.7 * brush_edge(x, 51840)
+    for i in 1..59u64 {
+        assert rms_slice(x, i * 960, i * 960 + 960) > 0.08 * body
+    }
+}
+
+test "constant brush travel sustains, but a tap loses about 16 dB in 120 ms" {
+    let x: Vec<f32> = Vec.filled(72000, 0.0f32)
+    let _ = render_brush_into(mut x.slice_mut(0, 72000), 48000.0f32, 1.05f32, 1.2f32, 6143u32, true)
+    let fast = rms_slice(x, 14400, 43200)
+    let edge = brush_edge(x, 23040)
+    let _ = render_brush_into(mut x.slice_mut(0, 72000), 48000.0f32, 0.42f32, 1.2f32, 6143u32, true)
+    let slow = rms_slice(x, 14400, 43200)
+    assert fast > 2.5 * slow && fast < 4.0 * slow
+    assert edge > 1.8 * brush_edge(x, 23040)
+    let _ = render_brush_into(mut x.slice_mut(0, 72000), 48000.0f32, 0.8f32, 0.0f32, 6143u32, false)
+    assert edge > 1.6 * brush_edge(x, 0)
+    let fall = rms_slice(x, 0, 1920) / rms_slice(x, 3840, 5760)
+    assert fall > 4.5 && fall < 9.0
+}

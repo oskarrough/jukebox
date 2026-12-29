@@ -1352,6 +1352,11 @@ const DRUM = {
 		level: 3.16,
 		hit: physicalDrum('akick'),
 	},
+	brush: {
+		rev: 0.16,
+		level: 2.45,
+		hit: physicalDrum('brush'),
+	},
 	asnare: {
 		rev: 0.26,
 		level: 2.12,
@@ -1383,15 +1388,15 @@ const DRUM = {
 	hat: {
 		rev: 0.1,
 		level: 2.875,
-		hit(S, out, t, v, _p, hat = 'closed') {
-			strikeHat(S.ctx, out, t, v, hat)
+		hit(S, out, t, v, _p, event) {
+			strikeHat(S.ctx, out, t, v, event?.hat)
 		},
 	},
 	ohat: {
 		rev: 0.15,
 		level: 2.875,
-		hit(S, out, t, v, _p, hat = 'open') {
-			strikeHat(S.ctx, out, t, v, hat)
+		hit(S, out, t, v, _p, event) {
+			strikeHat(S.ctx, out, t, v, event?.hat ?? 'open')
 		},
 	},
 	ride: {
@@ -2011,7 +2016,7 @@ function createSynth(ctx, dest, opts = {}) {
 						const s = ev.slur
 						if (s && c.slur?.run === s.run && Math.abs(c.slur.t + ev.t - t) < 0.05) return
 						if (c.v.drum) {
-							c.def.hit(S, to, t, ev.vel, c.v, ev.hat)
+							c.def.hit(S, to, t, ev.vel, c.v, ev)
 							return
 						}
 						let d = ev.d

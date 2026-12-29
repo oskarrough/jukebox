@@ -1,0 +1,30 @@
+title    Last Table
+about    The chairs are on the tables. One long sweep, three taps and a pickup; the double bass catches it.
+tags     wip jazz physical
+key      F
+tempo    96
+beats    4
+steps    4
+swing    0.14
+reverb   0.28
+
+voice left   brush   vol=0.76  pan=-0.08 rev=0.1
+voice right  brush   vol=1.24  pan=0.09  rev=0.1
+voice heel   akick   vol=0.32  rev=0.03
+voice bass   upright vol=0.81  spot=0.55 rev=0.08
+voice keys   rhodes  vol=0.56  pan=-0.21 rev=0.18
+voice glint  vibes   vol=0.34  pan=0.23 motor=2.2 rev=0.34
+
+pattern Wipe
+left  | X--- ---- ---- ---- | _ |
+right | _ | o... x... X... ..o. |
+
+pattern A
+left  | X--- ---- x--- ---- | x--- ---- X--- ---- | X--- ---- x--- ---- | x--- ---- X--- --.. |
+right | ...o x... ..o. X... | ..o. x..o .o.. X..o | ...o x... ..o. X... | ..o. x..o .... X.o. |
+heel  | x... .... ..o. .... | x... .... o... .... | x... .... ..o. .... | x... .... x... .... |
+bass  | F2--- .. C3- . A2-- .. C3- | Bb2--- . F2-- C3-- ... B2- | A2--- .. E3- . C3-- .. C#3- | D3--- .. G2- C3-- . E2-- . |
+keys  | .. A3+C4+D4+G4--- .... .. G3+C4+E4-- . | ... Ab3+C4+D4+G4-- ... .. Ab3+D4+F4- ... | .. G3+C4+E4--- .... .. F#3+C4+E4-- . | ... B3+D4+F4+A4-- ... . Bb3+D4+E4+A4--- .. |
+glint | .... .... .... . A4-- | C5----- .. D5- C5- .. A4- | .... .. G4-- . E4--- .. | .... .... .. F4- E4- .. |
+
+loop Wipe A

@@ -1,0 +1,15 @@
+title    Brush
+about    The left hand sweeps once across the snare. The right taps, then both play together.
+tempo    96
+swing    0.14
+tags     demo physical
+game     demo
+
+voice left   brush vol=0.76 pan=-0.08 rev=0.1
+voice right  brush vol=1.24 pan=0.09  rev=0.1
+
+pattern A
+left  | X--- ---- ---- ---- | _ | X--- ---- x--- ---- | o--- ---- X--- --.. |
+right | _ | o... x... X... ..o. | ...o x... ..o. X... | ..o. x..o .... X.o. |
+
+loop A
