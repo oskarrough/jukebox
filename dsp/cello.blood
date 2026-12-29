@@ -325,6 +325,62 @@ priv fn guettler_accel(u: f64) -> f64 {
     0.9189189 + 0.0810811 * (2.0 * s - s * s)
 }
 
+/// One bow stroke that swells and tapers: the written `<` and `>` of a held note, as seconds into
+/// the note (an empty span is a rise or fall that isn't written). `shaped: false` is every note
+/// without marks, bowed as it always was.
+@derive(Copy)
+pub struct CelloBow {
+    shaped: bool
+    rise_from: f64
+    rise_to: f64
+    fall_from: f64
+    fall_to: f64
+}
+
+/// The soft end of a written stroke, as multiples of the note's own bowing. The full end is the
+/// note as it is bowed without marks. Players make a crescendo on one stroke by letting the bow
+/// drift toward the bridge while force and speed rise (all players measured: Schoonderwaldt, KTH
+/// thesis 2009, p.37 and Figs. 2.13, 2.18; Askenfelt, STL-QPSR 29(1) 1988). Violin data: no p-to-f
+/// measurements of a cello were found.
+/// - Distance from the bridge: violinists halve it from p to f (40 -> 20 mm, Askenfelt; beta
+///   0.11 -> 0.065, thesis Fig. 2.13). Chosen 1.45x, which puts this cello's soft end at beta 0.16,
+///   the farthest measured in cello playing (112 mm, Chudy et al. 2013; read from an extract).
+/// - Speed: steady across dynamics in long notes but tripling in a one-stroke crescendo
+///   (Askenfelt). Chosen 0.45x, inside the 6-32 cm/s measured on cello around a 16.6 mean (Chudy).
+/// - Loudness follows from those two and is not set: string amplitude goes as v / beta (Schelleng
+///   1973; measured slope R2 0.90, thesis Fig. 2.16), here 0.45 / 1.45, about 10 dB.
+/// - Force: 0.2 <-> 1.5 N on one stroke (thesis Fig. 2.18), a seventh. BOW_SOFT_PRESS is that
+///   seventh divided by what force already loses by following v / beta. On a real string force
+///   leaves the level alone and sets the brightness (spectral centroid goes with force, hardly with
+///   speed or position: Schoonderwaldt, Acta Acustica 95, 2009).
+/// Not reproduced: that brightening. This string's tone answers force weakly: over the stroke the
+///   share of sound above 1.5 kHz moves by -4 to +3 dB depending on the note, with no steady arc.
+/// Tuned: the ease curve of the stroke, and BOW_SPEAK below.
+const BOW_SOFT_SPEED: f64 = 0.45
+const BOW_SOFT_BETA: f64 = 1.45
+const BOW_SOFT_PRESS: f64 = 0.46
+
+/// Seconds for which a stroke that starts soft keeps the note's ordinary pressing, so the string
+/// catches before the bow lightens: this model's string does not start cleanly under a light bow,
+/// though it keeps sounding under one. Tuned.
+const BOW_SPEAK: f64 = 0.09
+
+@inline
+priv fn bow_ease(x: f64) -> f64 {
+    let u = x.clamp(0.0, 1.0)
+    u * u * (3.0 - 2.0 * u)
+}
+
+/// How far into the swell the stroke is at `t`: 0 the soft end, 1 the full end.
+@inline
+priv fn bow_effort(bow: CelloBow, t: f64) -> f64 {
+    let up = if bow.rise_to > bow.rise_from { bow_ease((t - bow.rise_from) / (bow.rise_to - bow.rise_from)) } else { 1.0 }
+    let down = if bow.fall_to > bow.fall_from { 1.0 - bow_ease((t - bow.fall_from) / (bow.fall_to - bow.fall_from)) } else { 1.0 }
+    up * down
+}
+
+/// Render a bowed cello note into `out`, returning frames written. A negative `rise_from` plays
+/// the note unshaped, as every score without `<` or `>` on it does.
 pub fn render_cello_into(
     mut out: [f32],
     sr: f32,
@@ -337,6 +393,34 @@ pub fn render_cello_into(
     att: f32,
     rel: f32,
     seed: u32,
+    rise_from: f32,
+    rise_to: f32,
+    fall_from: f32,
+    fall_to: f32,
+) -> u32 {
+    let bow = CelloBow {
+        shaped: rise_from >= 0.0,
+        rise_from: rise_from.to_f64(),
+        rise_to: rise_to.to_f64(),
+        fall_from: fall_from.to_f64(),
+        fall_to: fall_to.to_f64(),
+    }
+    render_cello_bow(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed, bow)
+}
+
+priv fn render_cello_bow(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    from_freq: f32,
+    glide: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    att: f32,
+    rel: f32,
+    seed: u32,
+    bow: CelloBow,
 ) -> u32 {
     let max_frames = out.len()
     if max_frames == 0 { return 0 }
@@ -412,6 +496,18 @@ pub fn render_cello_into(
         let vib = 1.0 + vib_env * vib_depth * (std.f64.TAU * vib_rate * (t - vib_delay)).sin()
         let f_now = f_base * vib
 
+        // A written stroke: the bow slows and drifts toward the fingerboard at the soft end. The force
+        // follows from the two below, as it does for every note, so it stays inside the playable window.
+        let (v_peak, beta_stroke, press): (f64, f64, f64) = if bow.shaped {
+            let e = bow_effort(bow, t.min(dur_t))
+            (
+                v_bow_peak * (BOW_SOFT_SPEED + (1.0 - BOW_SOFT_SPEED) * e),
+                beta_base * (BOW_SOFT_BETA + (1.0 - BOW_SOFT_BETA) * e),
+                k_ss * (BOW_SOFT_PRESS + (1.0 - BOW_SOFT_PRESS) * e.max((-t / BOW_SPEAK).exp())),
+            )
+        } else {
+            (v_bow_peak, beta_base, k_ss)
+        }
         let (v_bow, f_bow, grit, damp_boost): (f64, f64, f64, f64) = if t < dur_t {
             // Guettler (2002) constant-acceleration gesture from v=0 under pre-set bow force.
             let u_acc = (t / t_acc).clamp(0.0, 1.0)
@@ -420,8 +516,8 @@ pub fn render_cello_into(
             let u_f = u_f_raw * u_f_raw * (3.0 - 2.0 * u_f_raw)
             let stroke_pos = (t / dur_t).clamp(0.0, 1.0)
             let arch = 0.94 + 0.12 * (std.f64.PI * stroke_pos).sin()
-            let vb = v_bow_peak * env_v * arch
-            let f_ss = k_ss * (v_bow_peak * arch / (beta_base * 0.78))
+            let vb = v_peak * env_v * arch
+            let f_ss = press * (v_peak * arch / (beta_stroke * 0.78))
             // Pre-set force ramps into the Guettler wedge before full bow speed -> crisp 1-3 period lock!
             let att_weight = 0.86 + 0.30 * (v_in - 0.5).clamp(0.0, 0.8) * (-t / (2.5 * period_s)).exp()
             let fb = f_ss * att_weight * u_f
@@ -430,14 +526,14 @@ pub fn render_cello_into(
         } else {
             let tr = t - dur_t
             let lift = (-tr / (rel_t * 0.24).max(0.012)).exp()
-            let vb = v_bow_peak * 0.42 * lift
-            let fb = k_ss * (vb / (beta_base * 0.78)) * lift * lift
+            let vb = v_peak * 0.42 * lift
+            let fb = press * (vb / (beta_stroke * 0.78)) * lift * lift
             let tau_rel = (rel_t * 0.45).max(0.03)
             let rel_decay = (-0.5 / (f_now * tau_rel)).exp().clamp(0.80, 0.999)
             (vb, fb, 0.004, rel_decay)
         }
 
-        let beta = (beta_base * (1.0 - 0.04 * (v_bow / v_bow_peak.max(0.01)))).clamp(0.068, 0.19)
+        let beta = (beta_stroke * (1.0 - 0.04 * (v_bow / v_peak.max(0.01)))).clamp(0.068, if bow.shaped { 0.27 } else { 0.19 })
         let y = cello_step(
             mut mut_cello,
             f_now,
@@ -484,6 +580,10 @@ test "cello C3 speaks cleanly with accurate pitch and finite samples" {
         0.05f32,
         0.18f32,
         42u32,
+        -1.0f32,
+        0.0f32,
+        0.0f32,
+        0.0f32,
     )
     assert n > 30000
     let peak = 0.0
@@ -520,6 +620,10 @@ test "cello intonation stays in tune across C2, G2, A3, and A4" {
             0.04f32,
             0.12f32,
             (k + 11).to_u32(),
+            -1.0f32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
         )
         assert n > 15000
         let expected_lag = (sr / target).round().to_u64()
@@ -527,5 +631,39 @@ test "cello intonation stays in tune across C2, G2, A3, and A4" {
         let max_lag = (expected_lag * 12) / 10
         let est = estimate_freq(buf, sr, 8500, 2800, min_lag, max_lag)
         assert (est - target).abs() / target < 0.005
+    }
+}
+
+/// Four seconds of one bow stroke on `freq`, swelling and tapering (or plain), for the bow tests.
+priv fn bowed(freq: f32, shaped: bool) -> Vec<f32> {
+    let buf: Vec<f32> = Vec.filled(190000, 0.0f32)
+    let rise = if shaped { 0.0f32 } else { -1.0f32 }
+    let _ = render_cello_into(mut buf.slice_mut(0, 190000), 44100.0f32, freq, 0.0f32, 0.07f32, 4.0f32, 0.8f32, 1.0f32, 0.06f32, 0.2f32, 7u32, rise, 2.0f32, 2.0f32, 4.0f32)
+    buf
+}
+
+test "one cello bow stroke swells and tapers by what speed over bridge distance gives, and tops out as the plain note" {
+    let sr = 44100.0
+    let notes: [f32; 3] = [65.41f32, 130.81f32, 220.0f32]
+    for k in 0..3u64 {
+        let swell = bowed(notes[k], true)
+        let plain = bowed(notes[k], false)
+        for i in 0..190000u64 {
+            assert swell[i].is_finite()
+        }
+        // 0.3-0.55 s, 1.8-2.2 s and 3.5-3.75 s: the soft start, the full middle, the soft end.
+        let soft_in = rms_slice(swell, 13230, 24255)
+        let full = rms_slice(swell, 79380, 97020)
+        let soft_out = rms_slice(swell, 154350, 165375)
+        // v / beta falls to 0.45 / 1.45 = -10.2 dB at the very ends; a little inside them, 6 to 10 dB.
+        assert full > soft_in * 2.0 && full < soft_in * 3.3
+        assert full > soft_out * 2.0 && full < soft_out * 3.3
+        // The top of the stroke is the unmarked note, within 1 dB, and the string stays on pitch.
+        let top = rms_slice(plain, 79380, 97020)
+        assert full > top * 0.89 && full < top * 1.12
+        let f = notes[k].to_f64()
+        let lag = (sr / f).round().to_u64()
+        let soft_f = estimate_freq(swell, sr, 154350, lag * 8, (lag * 9) / 10, (lag * 11) / 10)
+        assert (soft_f - f).abs() / f < 0.012
     }
 }

@@ -48,7 +48,9 @@ export function Guide() {
 				and fade, <code>:novib</code> for straight tone, <code>:vib</code> for wider vibrato, and <code>:flutter</code> for a rolled
 				flutter-tongue. For example, <code>G5&lt;-------:novib --------:vib</code> swells straight into warm vibrato, as in{' '}
 				<a href="?song=the-fourth-tumbler">The Fourth Tumbler</a>. On a <code>trumpet</code>, <code>&lt;</code>, <code>&gt;</code> and{' '}
-				<code>&lt;&gt;</code> are the breath alone: blown harder the note opens from round to brassy, and relaxes back.
+				<code>&lt;&gt;</code> are the breath alone: blown harder the note opens from round to brassy, and relaxes back. On a{' '}
+				<code>cello</code> they are one bow stroke: through a <code>&lt;</code> the bow drifts toward the bridge, faster and heavier, and
+				the note grows without a new attack.
 			</p>
 			<p>
 				Alone in a bar, <code>%</code> repeats the previous bar, <code>_</code> leaves it silent and <code>=</code> holds the last note

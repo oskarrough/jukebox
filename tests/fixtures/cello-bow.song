@@ -1,0 +1,20 @@
+title    Cello bow
+about    One cello phrase twice, to hear a bow stroke swell and taper: first every note bowed evenly, then the same notes with < and > on them.
+key      Gm
+tempo    60
+beats    4
+steps    4
+reverb   0.15
+
+voice even  cello vol=0.85 rev=0.3 att=0.07 rel=0.3
+voice shaped cello vol=0.85 rev=0.3 att=0.07 rel=0.3
+
+# 0:00 evenly bowed: G2, D3 to Eb3, Bb2, G2.
+pattern A
+even | G2--------------- | D3------- Eb3------- | Bb2--------------- | G2--------------- |
+# 0:16 the same, shaped: G2 swells and fades on one stroke (0:16), D3 grows into Eb3, which relaxes (0:20),
+# Bb2 grows from nothing much to full (0:24), and the last G2 dies away (0:28).
+pattern B
+shaped | G2<>--------------- | D3<------- Eb3>------- | Bb2<--------------- | G2>--------------- |
+
+loop A B

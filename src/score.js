@@ -1038,8 +1038,8 @@ function compile(text, only) {
 							ev.d = Math.max(0.02, d * voice.gate)
 							if (e.glide && prev != null) ev.g = prev
 							prev = ev.m[ev.m.length - 1]
-							// breath marks shape a flute's note, and < and > a trumpet's
-							if (e.spans && (voice.inst === 'flute' || voice.inst === 'trumpet')) {
+							// breath marks shape a flute's note, and < and > a trumpet's breath or a cello's bow stroke
+							if (e.spans && (voice.inst === 'flute' || voice.inst === 'trumpet' || voice.inst === 'cello')) {
 								const segs = []
 								for (const sp of e.spans) {
 									if (e.step + sp.off >= total) break
