@@ -26,26 +26,26 @@ One setting a line, before the first pattern.
 
 The file's words are older than the musical ones. In `voice bass upright part=root` the track is `bass`, its sound is `upright` and its chord role is `root`: `part=` never names the track. Say track, sound and chord role to people; write `voice` and `part=` in files.
 
-| Option   | Range, default   | What it does                                                                             |
-| -------- | ---------------- | ---------------------------------------------------------------------------------------- |
-| `vol`    | 0 to 2, 0.8      | volume                                                                                   |
-| `pan`    | -1 to 1, 0       | left to right                                                                            |
-| `rev`    | 0 to 1           | send to the shared room; each sound has its own default (808 0.04, pipe 0.55)            |
-| `oct`    | -4 to 4          | shifts octaves                                                                           |
-| `trans`  | -48 to 48        | shifts semitones                                                                         |
-| `gate`   | 0.05 to 1, 1     | how much of each note sounds; 0.5 is staccato                                            |
-| `glide`  | 0.005 to 2, 0.07 | seconds a `~` slide takes                                                                |
-| `bright` | 0.1 to 4, 1      | dark to bright                                                                           |
-| `att`    | 0.001 to 4       | attack in seconds; each sound has its own default                                        |
-| `rel`    | 0.005 to 6       | release in seconds; each sound has its own default                                       |
-| `center` | a note, D4       | where chords are voiced; D2 on the low instruments (808, basses, tuba …)                 |
-| `drive`  | 0 to 4, 0        | dirt, only on `808`, `logdrum` and `drive`                                               |
-| `echo`   | 0 to 16, 0       | repeats the sound every so many steps, in time with the song                             |
-| `tail`   | 0 to 0.9, 0.5    | how much of each echo comes back; repeats get darker and bounce left and right           |
-| `pump`   | 0 to 1, 0        | ducks the track on every hit of a `kick` track and swells back over a beat; 1 is silent  |
-| `motor`  | 0 to 12          | `vibes` only: one motor for the whole instrument, in pulses a second; 0 is the motor off |
+| Option   | Range, default   | What it does                                                                                                           |
+| -------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `vol`    | 0 to 2, 0.8      | volume                                                                                                                 |
+| `pan`    | -1 to 1, 0       | left to right                                                                                                          |
+| `rev`    | 0 to 1           | send to the shared room; each sound has its own default (808 0.04, pipe 0.55)                                          |
+| `oct`    | -4 to 4          | shifts octaves                                                                                                         |
+| `trans`  | -48 to 48        | shifts semitones                                                                                                       |
+| `gate`   | 0.05 to 1, 1     | how much of each note sounds; 0.5 is staccato                                                                          |
+| `glide`  | 0.005 to 2, 0.07 | seconds a `~` slide takes                                                                                              |
+| `bright` | 0.1 to 4, 1      | dark to bright                                                                                                         |
+| `att`    | 0.001 to 4       | attack in seconds; each sound has its own default                                                                      |
+| `rel`    | 0.005 to 6       | release in seconds; each sound has its own default                                                                     |
+| `center` | a note, D4       | where chords are voiced; D2 on the low instruments (808, basses, tuba …)                                               |
+| `drive`  | 0 to 4, 0        | dirt, only on `808`, `logdrum` and `drive`                                                                             |
+| `echo`   | 0 to 16, 0       | repeats the sound every so many steps, in time with the song                                                           |
+| `tail`   | 0 to 0.9, 0.5    | how much of each echo comes back; repeats get darker and bounce left and right                                         |
+| `pump`   | 0 to 1, 0        | ducks the track on every hit of a `kick` track and swells back over a beat; 1 is silent                                |
+| `motor`  | 0 to 12          | `vibes` only: one motor for the whole instrument, in pulses a second; 0 is the motor off                               |
 | `spot`   | 0 to 1           | where the stick lands on `asnare` (0 centre, 1 rim) or the finger plucks on `upright` (0 by the bridge, 1 up the neck) |
-| `part`   | a word, `chord`  | chord role, what x steps play: `chord`, `root`, `rootless`, `top` or `up`                |
+| `part`   | a word, `chord`  | chord role, what x steps play: `chord`, `root`, `rootless`, `top` or `up`                                              |
 
 Drum sounds (the Drums group) take drum lanes; every other sound takes notes.
 
