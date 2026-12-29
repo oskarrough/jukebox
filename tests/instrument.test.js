@@ -3,7 +3,7 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { INSTRUMENTS } from '../src/instruments.js'
 import { parseKey } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
-import { createInstrument, sounds } from '../tools/instrument.js'
+import { createInstrument, createPart, sounds } from '../tools/instrument.js'
 import { createSurfaces, madeBy } from '../tools/surfaces.js'
 import { createTake, yours } from '../tools/take.js'
 
@@ -118,4 +118,34 @@ test('the roll keeps the sound and source of each strike through changes to rows
 		expect(events[2].m).toBeUndefined()
 		expect(sounds[events[2].source.event.v]).toBe(kick)
 	}
+})
+
+test('a blank second part joins a running drawing on the same clock, without borrowing its notes or sound', () => {
+	const pending = []
+	const clock = { steps: 64, bpm: 120, stepDur, startTime, playing: true, now: () => 0, pos: () => 0 }
+	const ctx = { clock, audio: new OfflineAudioContext(1, 1, 44100), playNote: (n) => pending.push(n) }
+	const beat = createPart('Beat', 'drums', ctx)
+	beat.active.example()
+	beat.instrument = beat.instrument.change({ row: 1, sound: cello })
+	const tune = createPart('Tune', 'steps', ctx)
+	const step = (at) => {
+		pending.length = 0
+		for (const part of [beat, tune]) part.active.surface.step(at, startTime + at * stepDur, stepDur)
+		return pending.map((n) => n.part.instrument.note(n, key, startTime))
+	}
+	expect(new Set(step(0).map((n) => n.part.name))).toEqual(new Set(['Beat']))
+	tune.active.example()
+	const notes = step(16)
+	expect(notes.some((n) => n.part === beat && n.surface === 'drums')).toBe(true)
+	expect(notes.find((n) => n.part === tune)).toMatchObject({ surface: 'steps', inst: 'vibes', event: { t: 16 * stepDur } })
+	expect(notes.every((n) => n.event.t === 16 * stepDur)).toBe(true)
+	tune.instrument = tune.instrument.change({ surface: 'drums' })
+	expect(tune.active.surface.state.hits.every((m) => !m)).toBe(true)
+	expect(tune.instrument.rows[1].inst).toBe('snare')
+	expect(beat.instrument.rows[1]).toBe(cello)
+	tune.active.example()
+	tune.active.surface.clear()
+	expect(step(32).some((n) => n.part === beat)).toBe(true)
+	tune.instrument = tune.instrument.change({ surface: 'steps' })
+	expect(step(48).some((n) => n.part === tune && n.inst === 'vibes')).toBe(true)
 })

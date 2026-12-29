@@ -65,3 +65,21 @@ test('a note stays until the music comes round to it again; the intro’s and a 
 	take.show(song.voices.length, true)
 	expect(yours.take).toBeNull()
 })
+
+test('two parts on the same row or sound keep separate lanes and point back to the right drawing', () => {
+	const take = createTake()
+	const parts = [{ name: 'Beat' }, { name: 'Tune' }]
+	const kick = { name: 'kick', drum: true }
+	for (const part of parts) {
+		take.add(note(1, { part, surface: 'drums', row: 0, event: { t: 1, vel: 0.8 } }), kick)
+		take.add(note(2, { part }), vibes)
+	}
+	take.show(song.voices.length, true)
+	const { voices, events } = yours.take
+	expect(voices).toHaveLength(4)
+	expect(new Set(events.map((e) => e.v)).size).toBe(4)
+	for (const [i, event] of events.entries()) expect(event.source.part).toBe(parts[Math.floor(i / 2)])
+	take.reset()
+	take.show(song.voices.length, false)
+	expect(yours.take).toBeNull()
+})

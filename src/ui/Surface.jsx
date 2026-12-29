@@ -59,6 +59,7 @@ export function Surface() {
 					<div class="readout">
 						<output id="position" data-inspect="Clock & beat" aria-description="The bar and beat you’re on." aria-live="off" />
 						<div id="notes" />
+						<div id="hands" role="group" aria-label="Your parts" />
 						<meter id="level" data-inspect="Mix" aria-label="Level" aria-description="How loud everything is together." value="0" />
 					</div>
 				</div>

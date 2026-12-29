@@ -10,10 +10,16 @@ export const yours = { take: null, pick: null }
 export function createTake() {
 	let notes = []
 	let lanes = []
-	const rows = []
-	// Pitches go on the staff, even from Drums. Hits share a lane by row there, by sound elsewhere.
-	const laneOf = (n, voice) =>
-		n.surface === 'drums' && !n.event.m ? (rows[n.row] ??= { name: `your row ${n.row + 1}`, drum: true, row: n.row }) : voice
+	// Two parts can play the same sound, even the same row, without sharing a lane.
+	const byPart = new Map()
+	function laneOf(n, voice) {
+		if (!byPart.has(n.part)) byPart.set(n.part, new Map())
+		const map = byPart.get(n.part)
+		const row = n.surface === 'drums' && !n.event.m
+		const key = row ? n.row : voice
+		if (!map.has(key)) map.set(key, row ? { name: `your row ${n.row + 1}`, drum: true, row: n.row } : { ...voice })
+		return map.get(key)
+	}
 	return {
 		// `n` is a surface's note once it has sounded, with its `event`; `voice` is the sound it played.
 		add(n, voice) {
@@ -32,6 +38,7 @@ export function createTake() {
 			return went
 		},
 		reset() {
+			byPart.clear()
 			notes = []
 			lanes = []
 		},

@@ -2,7 +2,7 @@ import { ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { parse } from '../src/score.js'
-import { drumRows } from './surfaces.js'
+import { createSurfaces, drumRows } from './surfaces.js'
 
 // Your part's channels stay put even when the score gains or loses a voice.
 export const sounds = parse(INSTRUMENTS.map(({ name }) => `voice your_${name} ${name}`).join('\n')).song.voices
@@ -55,4 +55,28 @@ export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map
 			return { ...gesture, voice, inst: voice.inst, label, title, event }
 		},
 	}
+}
+
+// A part keeps its own drawings. Tag each gesture at the source: the player can be editing
+// a different part by the time the note sounds.
+export function createPart(name, surface, { playNote, ...ctx }) {
+	const instrument = createInstrument(surface)
+	const part = {
+		name,
+		instrument,
+		level: instrument.sound().vol,
+		muted: false,
+		erase: false,
+		surfaces: createSurfaces({
+			...ctx,
+			playNote(note) {
+				if (note.surface === 'swarm') note.line = part.surfaces.swarm.surface.state.wires[note.wire]
+				playNote({ ...note, part })
+			},
+		}),
+		get active() {
+			return part.surfaces[part.instrument.surface]
+		},
+	}
+	return part
 }
