@@ -256,6 +256,25 @@ function cachePut(S, key, buf) {
 	if (S.dsp.size > MAX_CACHE) S.dsp.delete(S.dsp.keys().next().value)
 }
 
+// One note as bare samples, with no AudioContext: a worker can call this off the main thread.
+// Blocks while it renders (tens of ms for a long guitar note).
+export function renderPhysical(name, sr, f, d, v, p = {}) {
+	const spec = PHYSICAL[name]
+	const e = getWasm()
+	const maxFrames = Math.ceil((d + spec.tail(f, p) + 0.02) * sr)
+	const byteLen = maxFrames * 4
+	const ptr = e.blood_alloc(byteLen, 16) >>> 0
+	if (!ptr) throw new Error(`${name} wasm allocation failed`)
+	try {
+		const seed = (seedCounter++ * 2654435761) >>> 0 || 1
+		const written = spec.render(e, ptr, maxFrames, sr, f, d, v, p, seed)
+		const len = Math.max(1, Math.min(written, maxFrames))
+		return new Float32Array(e.memory.buffer, ptr, len).slice()
+	} finally {
+		e.blood_free(ptr, byteLen)
+	}
+}
+
 function synthesize(S, name, f, d, v, p) {
 	const spec = PHYSICAL[name]
 	const sr = S.ctx.sampleRate
@@ -264,22 +283,9 @@ function synthesize(S, name, f, d, v, p) {
 
 	let buf = S.dsp?.get(key)
 	if (!buf) {
-		const e = getWasm()
-		const tail = spec.tail(f, p)
-		const maxFrames = Math.ceil((dur + tail + 0.02) * sr)
-		const byteLen = maxFrames * 4
-		const ptr = e.blood_alloc(byteLen, 16) >>> 0
-		if (!ptr) throw new Error(`${name} wasm allocation failed`)
-		try {
-			const seed = (seedCounter++ * 2654435761) >>> 0 || 1
-			const written = spec.render(e, ptr, maxFrames, sr, f, dur, v, p, seed)
-			const len = Math.max(1, Math.min(written, maxFrames))
-			buf = S.ctx.createBuffer(1, len, sr)
-			const view = new Float32Array(e.memory.buffer, ptr, len)
-			buf.getChannelData(0).set(view)
-		} finally {
-			e.blood_free(ptr, byteLen)
-		}
+		const samples = renderPhysical(name, sr, f, dur, v, p)
+		buf = S.ctx.createBuffer(1, samples.length, sr)
+		buf.getChannelData(0).set(samples)
 	}
 	cachePut(S, key, buf)
 	return buf
