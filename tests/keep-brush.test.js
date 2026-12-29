@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
+import { feed, join } from '../src/player.js'
 import { compile } from '../src/score.js'
+import { createSynth } from '../src/synth.js'
 import { setHit } from '../src/ui/draw.js'
 import { createTrack } from '../tools/instrument.js'
 import { keep } from '../tools/keep.js'
@@ -94,4 +96,36 @@ test('adjacent single-step sweeps keep their length, even on the last step of a 
 	final.loop.events[1].t += 0.025
 	final.loop.events[2].t += 0.025
 	expect(toScore(final)).toMatchObject({ text: null, why: 'a brush sweep needs a hold after the last step' })
+})
+
+test('keeping halfway through a hand’s rotation replays the landings heard, even after a reload', () => {
+	const { track } = brush('drums')
+	const take = createTake()
+	const audio = new OfflineAudioContext(1, 1, 44100)
+	const synth = createSynth(audio, audio.destination, { strict: true })
+	const live = synth.session(track)
+	const other = synth.session(brush('drums').track)
+	const make = audio.createBufferSource.bind(audio)
+	const sources = []
+	audio.createBufferSource = () => {
+		const source = make()
+		sources.push(source)
+		return source
+	}
+	const taps = [0, 1, 2, 8].map((time, i) => {
+		const n = track.note({ track, time, velocity: 0.8 })
+		other.play({ ...n.event, vel: 0.817 }, time)
+		live.play(n.event, time)
+		expect(n.event.brushSlot).toBe(i)
+		const [neighbour, hit] = sources.splice(0)
+		expect(hit.buffer).not.toBe(neighbour.buffer)
+		take.add(n, n.voice)
+		return hit.buffer
+	})
+	expect(new Set(taps).size).toBe(4)
+	// The fourth tap replaces the first at the top of the loop. Join on the second, then play two turns.
+	take.show(1, true)
+	const held = JSON.parse(JSON.stringify(keep(yours.take, track, bed)))
+	feed({ song: held, session: synth.session(held), ...join(held, 0.9, 0) }, 17.5, 0)
+	expect(sources.map((source) => taps.indexOf(source.buffer))).toEqual([1, 2, 3, 1, 2, 3, 1, 2])
 })

@@ -213,6 +213,9 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 						note.event.sweep = true
 						note.event.d = gesture.duration ?? note.event.d
 						note.title = note.label = 'brush sweep'
+					} else if (gesture.track) {
+						// The synth fills in which tap it played so Keep can replay that exact one.
+						note.event.brushSlot = null
 					}
 				} else if (spec.name === 'articulation') {
 					// Gears can open one tooth. A foot stroke never strikes with the stick.
