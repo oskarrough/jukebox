@@ -1644,7 +1644,7 @@ export function mountInspector(root, model) {
 			() => panelOf(current().page),
 			(panel) => {
 				told = panel
-				jb.setPanel(panel)
+				if (!home) jb.setPanel(panel)
 			},
 		)
 		createEffect(
@@ -1652,6 +1652,7 @@ export function mountInspector(root, model) {
 			(panel) => {
 				if (panel === told) return
 				told = panel
+				if (panel) model.onInspect?.()
 				setTrail([opened(pageNamed(panel))])
 			},
 			{ defer: true },
