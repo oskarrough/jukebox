@@ -1,5 +1,6 @@
 /// Shared DSP primitives for Blood physical-modeling instruments:
-/// biquad resonators, 1st-order dispersion allpass, ring-buffer fractional delay,
+/// biquad resonators, 1st-order dispersion allpass, cubic Lagrange fractional delay,
+/// procedural wooden-body early-reflection diffuser, sympathetic resonant strings,
 /// xorshift noise, and physics test helpers.
 namespace jukebox.dsp
 
@@ -120,6 +121,7 @@ pub fn next_noise(mut rng: u32) -> f64 {
     (rng.to_f64() / 2_147_483_648.0) - 1.0
 }
 
+/// Linear fractional delay read from a `DELAY_LEN` power-of-2 ring buffer.
 @inline
 pub fn read_frac(buf: Vec<f64>, w_idx: u64, delay: f64) -> f64 {
     let d = delay.clamp(1.0, (DELAY_LEN - 3).to_f64())
@@ -132,14 +134,116 @@ pub fn read_frac(buf: Vec<f64>, w_idx: u64, delay: f64) -> f64 {
     y0 + frac * (y1 - y0)
 }
 
-/// 3-slice finite-width contact tap centered at `delay`.
+/// 4-point cubic Lagrange fractional delay read.
+/// Preserves high harmonics cleanly across all pitches (cello treble, piano wire, future reeds/brass)
+/// with exact unity gain at DC and minimal phase distortion.
+@inline
+pub fn read_cubic(buf: Vec<f64>, w_idx: u64, delay: f64) -> f64 {
+    let d = delay.clamp(2.0, (DELAY_LEN - 4).to_f64())
+    let d_int = d.floor().to_u64()
+    let mu = d - d_int.to_f64()
+    let im1 = (w_idx + DELAY_LEN - d_int + 1) & DELAY_MASK
+    let i0 = (w_idx + DELAY_LEN - d_int) & DELAY_MASK
+    let i1 = (w_idx + DELAY_LEN - d_int - 1) & DELAY_MASK
+    let i2 = (w_idx + DELAY_LEN - d_int - 2) & DELAY_MASK
+    let ym1 = buf[im1]
+    let y0 = buf[i0]
+    let y1 = buf[i1]
+    let y2 = buf[i2]
+    // Lagrange basis over nodes {-1, 0, 1, 2} evaluated at `mu` in [0, 1).
+    let m1 = mu - 1.0
+    let m2 = mu - 2.0
+    let p1 = mu + 1.0
+    let c_m1 = -mu * m1 * m2 * (1.0 / 6.0)
+    let c_0 = p1 * m1 * m2 * 0.5
+    let c_1 = -p1 * mu * m2 * 0.5
+    let c_2 = p1 * mu * m1 * (1.0 / 6.0)
+    c_m1 * ym1 + c_0 * y0 + c_1 * y1 + c_2 * y2
+}
+
+/// 3-slice finite-width contact tap centered at `delay` using cubic Lagrange interpolation.
 @inline
 pub fn read_ribbon(buf: Vec<f64>, w_idx: u64, delay: f64, spread: f64) -> f64 {
-    let c = read_frac(buf, w_idx, delay)
+    let c = read_cubic(buf, w_idx, delay)
     if spread < 0.15 { return c }
-    let lo = read_frac(buf, w_idx, (delay - spread).max(1.0))
-    let hi = read_frac(buf, w_idx, delay + spread)
+    let lo = read_cubic(buf, w_idx, (delay - spread).max(2.0))
+    let hi = read_cubic(buf, w_idx, delay + spread)
     0.25 * lo + 0.50 * c + 0.25 * hi
+}
+
+/// Short allpass delay stage used to build procedural wooden-body early reflections
+/// (zero recorded IRs).
+pub struct ShortAllpass {
+    buf: Vec<f64>
+    len: u64
+    idx: u64
+    g: f64
+}
+
+pub fn short_allpass_new(len: u64, g: f64) -> ShortAllpass {
+    let n = if len < 2 { 2 } else { len }
+    ShortAllpass { buf: Vec.filled(n, 0.0), len: n, idx: 0, g: g.clamp(-0.75, 0.75) }
+}
+
+@inline
+pub fn short_allpass_tick(mut ap: ShortAllpass, x: f64) -> f64 {
+    let d = ap.buf[ap.idx]
+    let v = x - ap.g * d
+    ap.buf[ap.idx] = v
+    ap.idx = if ap.idx + 1 >= ap.len { 0 } else { ap.idx + 1 }
+    d + ap.g * v
+}
+
+/// Procedural wooden acoustic-box early reflection diffuser (3 mutually prime allpass stages
+/// spanning ~1.2 to ~5.5 ms, simulating spruce/maple plate & cavity reflections without samples).
+pub struct WoodDiffuser {
+    a0: ShortAllpass
+    a1: ShortAllpass
+    a2: ShortAllpass
+    lp_prev: f64
+    lp_a: f64
+}
+
+pub fn wood_diffuser_new(sr: f64, ms0: f64, ms1: f64, ms2: f64, g: f64, damp: f64) -> WoodDiffuser {
+    let n0 = (sr * ms0 * 0.001).round().max(7.0).to_u64()
+    let n1 = (sr * ms1 * 0.001).round().max(11.0).to_u64()
+    let n2 = (sr * ms2 * 0.001).round().max(17.0).to_u64()
+    WoodDiffuser {
+        a0: short_allpass_new(n0, g),
+        a1: short_allpass_new(n1, g * 0.92),
+        a2: short_allpass_new(n2, g * 0.85),
+        lp_prev: 0.0,
+        lp_a: damp.clamp(0.05, 0.65),
+    }
+}
+
+@inline
+pub fn wood_diffuser_tick(mut d: WoodDiffuser, x: f64) -> f64 {
+    let s0 = short_allpass_tick(mut d.a0, x)
+    let s1 = short_allpass_tick(mut d.a1, s0)
+    let s2 = short_allpass_tick(mut d.a2, s1)
+    let y = (1.0 - d.lp_a) * s2 + d.lp_a * d.lp_prev
+    d.lp_prev = y
+    y
+}
+
+/// Sympathetic unplayed-string resonator (modeled as a pair of high-Q harmonic modes at f0 & 2*f0,
+/// excited gently through the bridge so octaves and fifths bloom naturally as in a real instrument).
+pub struct SympatheticString {
+    h1: Biquad
+    h2: Biquad
+}
+
+pub fn sympathetic_new(sr: f64, freq: f64, q: f64) -> SympatheticString {
+    SympatheticString {
+        h1: biquad_bandpass(sr, freq, q, 1.0),
+        h2: biquad_bandpass(sr, freq * 2.0, q * 0.85, 0.45),
+    }
+}
+
+@inline
+pub fn sympathetic_tick(mut s: SympatheticString, bridge_in: f64) -> f64 {
+    biquad_tick(mut s.h1, bridge_in) + biquad_tick(mut s.h2, bridge_in)
 }
 
 // ── Shared Physics Test Helpers ───────────────────────────────────────────────

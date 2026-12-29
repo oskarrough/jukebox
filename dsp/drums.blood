@@ -1,0 +1,205 @@
+/// First-principles 2D finite-difference (FDTD) circular drumhead percussion:
+/// - `akick`: acoustic bass drum (2D circular membrane, felt beater, nonlinear tension pitch-drop, wooden shell cavity)
+/// - `asnare`: acoustic snare drum (off-center 2D membrane + nonlinear rattling steel snare-wire bed)
+/// - `atom`: acoustic maple tom (off-center 2D membrane, pronounced tension pitch-drop, warm shell modes)
+///
+/// Solves the 2D damped wave equation on a 13x13 circular clamped grid directly in Blood.
+namespace jukebox.dsp
+
+const GRID_N: u64 = 13
+const GRID_CELLS: u64 = 169
+
+@inline
+priv fn in_head(r: u64, c: u64) -> bool {
+    let dr = r.to_i64() - 6
+    let dc = c.to_i64() - 6
+    (dr * dr + dc * dc) < 30
+}
+
+/// Core 2D FDTD circular drumhead solver with nonlinear tension pitch-drop, wooden shell
+/// cavity resonator, and optional nonlinear bouncing snare-wire bed.
+/// `kind`: 0 = akick, 1 = asnare, 2 = atom.
+pub fn render_membrane_into(
+    mut out: [f32],
+    sr: f32,
+    vel: f32,
+    kind: u32,
+    seed: u32,
+) -> u32 {
+    let max_frames = out.len()
+    if max_frames == 0 { return 0 }
+
+    let sr64 = sr.to_f64().clamp(8000.0, 192000.0)
+    let dt = 1.0 / sr64
+    let v_in = vel.to_f64().clamp(0.05, 1.5)
+    let mut_rng = if seed == 0 { 0xdead_5a1du32 } else { seed }
+
+    // Drum parameters tuned to 13x13 circular membrane (R ≈ 5.4 cells, f01 ≈ 3125 * lambda Hz at 44.1k).
+    let scale_sr = 44100.0 / sr64
+    let (dur_s, lam_base, nl_stretch, damp, strike_r, strike_c, strike_w, impact_ms, shell_f):
+        (f64, f64, f64, f64, f64, f64, f64, f64, f64) =
+        if kind == 0u32 {
+            // akick: deep ~56 Hz acoustic bass drum, felt beater near center, warm wooden shell.
+            (0.55, 0.0185 * scale_sr, 1.35, 0.00024 * scale_sr, 6.2, 6.4, 2.2, 3.2, 74.0)
+        } else if kind == 1u32 {
+            // asnare: crisp ~195 Hz snare head, off-center stick strike + snare wires.
+            (0.42, 0.0620 * scale_sr, 0.42, 0.00052 * scale_sr, 5.2, 8.1, 1.15, 0.9, 210.0)
+        } else {
+            // atom: warm ~112 Hz maple tom, off-center stick strike, classic tension pitch-drop.
+            (0.68, 0.0365 * scale_sr, 0.68, 0.00018 * scale_sr, 5.0, 7.8, 1.45, 1.5, 132.0)
+        }
+
+    let want_frames = (dur_s * sr64).ceil().to_u64()
+    let frames = if want_frames < max_frames { want_frames } else { max_frames }
+
+    // Three ping-pong 2D membrane displacement grids.
+    let u_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    let u_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    let u_next: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+
+    // Precompute spatial Gaussian beater/stick footprint on the circular head.
+    let footprint: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    let inv_2w2 = 1.0 / (2.0 * strike_w * strike_w)
+    for r in 0..GRID_N {
+        for c in 0..GRID_N {
+            if in_head(r, c) {
+                let dr = r.to_f64() - strike_r
+                let dc = c.to_f64() - strike_c
+                footprint[r * GRID_N + c] = (-(dr * dr + dc * dc) * inv_2w2).exp()
+            }
+        }
+    }
+
+    // Wooden shell cavity & snare-wire resonator filters.
+    let mut_shell1 = biquad_bandpass(sr64, shell_f, 3.2, 1.15)
+    let mut_shell2 = biquad_bandpass(sr64, shell_f * 2.15, 3.6, 0.55)
+    let mut_beater_lp = biquad_lowpass(sr64, if kind == 0u32 { 2400.0 } else { 5200.0 }, 0.8)
+    let mut_wire_bp1 = biquad_bandpass(sr64, 2150.0, 1.1, 1.0)
+    let mut_wire_bp2 = biquad_bandpass(sr64, 5400.0, 1.3, 0.85)
+    let mut_wire_hp = biquad_highpass(sr64, 1050.0, 0.707)
+    let mut_hp = biquad_highpass(sr64, 28.0, 0.707)
+
+    let impact_s = impact_ms * 0.001
+    let impact_amp = (if kind == 0u32 { 0.42 } else if kind == 1u32 { 0.52 } else { 0.46 }) * v_in * (0.75 + 0.35 * v_in)
+
+    // Snare-wire bed energy state (rattles against bottom head with natural decay).
+    let wire_env = 0.0
+    let wire_decay = (-dt / (0.055 + 0.030 * v_in)).exp()
+
+    let inv_damp = 1.0 / (1.0 + damp)
+    let prev_damp = 1.0 - damp
+
+    for i in 0..frames {
+        let t = i.to_f64() * dt
+
+        // Compute total membrane stretch energy to drive nonlinear tension pitch-drop.
+        let energy = 0.0
+        for r in 1..(GRID_N - 1) {
+            let row = r * GRID_N
+            for c in 1..(GRID_N - 1) {
+                let idx = row + c
+                let v = u_curr[idx]
+                energy += v * v
+            }
+        }
+        // Nonlinear tension: hard strikes stretch the head -> higher initial wave speed -> pitch drops as it settles!
+        let stretch = (1.0 + nl_stretch * (energy * 0.14).sqrt().min(2.2)).min(2.6)
+        let lam = (lam_base * stretch).clamp(0.005, 0.46)
+        let l2 = lam * lam
+
+        // Smooth beater/stick impact impulse during contact window.
+        let mut_drive = 0.0
+        if t < impact_s {
+            let u = t / impact_s
+            mut_drive = impact_amp * 0.5 * (1.0 - (std.f64.TAU * u).cos())
+        }
+
+        // Advance 2D FDTD circular drumhead one tick.
+        let mut_center_sum = 0.0
+        let mut_rim_sum = 0.0
+        for r in 1..(GRID_N - 1) {
+            let row = r * GRID_N
+            for c in 1..(GRID_N - 1) {
+                if in_head(r, c) {
+                    let idx = row + c
+                    let uc = u_curr[idx]
+                    let lap = u_curr[idx - 1] + u_curr[idx + 1] + u_curr[idx - GRID_N] + u_curr[idx + GRID_N] - 4.0 * uc
+                    let force = mut_drive * footprint[idx]
+                    let un = ((2.0 * uc - prev_damp * u_prev[idx] + l2 * lap + force) * inv_damp).clamp(-4.0, 4.0)
+                    u_next[idx] = un
+                }
+            }
+        }
+
+        // Rotate grid states and tap both center (body) and off-center (overtone/rim) pickups.
+        for k in 0..GRID_CELLS {
+            u_prev[k] = u_curr[k]
+            u_curr[k] = u_next[k]
+        }
+        mut_center_sum = u_curr[6 * GRID_N + 6] + 0.5 * (u_curr[6 * GRID_N + 7] + u_curr[7 * GRID_N + 6])
+        mut_rim_sum = u_curr[4 * GRID_N + 8] - u_curr[8 * GRID_N + 4]
+
+        let head_sig = 0.65 * mut_center_sum + 0.35 * mut_rim_sum
+        let shell = biquad_tick(mut mut_shell1, head_sig) + biquad_tick(mut mut_shell2, head_sig)
+
+        // Beater/stick acoustic click transient.
+        let mut_click = 0.0
+        if t < 0.012 {
+            let clk_tau = if kind == 0u32 { 0.0028 } else { 0.0018 }
+            mut_click = biquad_tick(mut mut_beater_lp, next_noise(mut mut_rng) * (-t / clk_tau).exp() * 0.28 * v_in)
+        }
+
+        // Physical nonlinear snare-wire chatter (only for `asnare`, kind == 1).
+        let mut_snare = 0.0
+        if kind == 1u32 {
+            let head_amp = head_sig.abs()
+            let exc = (head_amp * 2.4 + (if t < 0.006 { 0.55 * v_in } else { 0.0 })).min(2.0)
+            if exc > wire_env { wire_env = exc } else { wire_env *= wire_decay }
+            let n1 = next_noise(mut mut_rng)
+            let n2 = next_noise(mut mut_rng)
+            // Nonlinear wire-bouncing modulation against the oscillating bottom drumhead.
+            let chatter = (n1 * 0.65 + n2 * (0.35 + 0.5 * head_amp.min(1.0))) * wire_env * (0.55 + 0.45 * v_in)
+            let w1 = biquad_tick(mut mut_wire_bp1, chatter)
+            let w2 = biquad_tick(mut mut_wire_bp2, chatter)
+            mut_snare = biquad_tick(mut mut_wire_hp, 0.72 * w1 + 0.58 * w2)
+        }
+
+        let raw = if kind == 0u32 {
+            (0.55 * head_sig + 0.62 * shell + mut_click) * 1.15
+        } else if kind == 1u32 {
+            (0.42 * head_sig + 0.38 * shell + 0.85 * mut_snare + 0.7 * mut_click) * 1.05
+        } else {
+            (0.58 * head_sig + 0.52 * shell + 0.65 * mut_click) * 1.10
+        }
+
+        let y = biquad_tick(mut mut_hp, raw)
+        let rem = (frames - 1 - i).to_f64() * dt
+        let end_fade = (rem / 0.018).clamp(0.0, 1.0)
+        out[i] = (y.tanh() * end_fade).to_f32()
+    }
+
+    frames.to_u32()
+}
+
+// ── 2D Membrane Drum Physics Tests ────────────────────────────────────────────
+
+test "2D FDTD acoustic kick, snare, and tom strike cleanly with finite samples and decay" {
+    for kind in 0..3u32 {
+        let buf: Vec<f32> = Vec.filled(32000, 0.0f32)
+        let n = render_membrane_into(mut buf.slice_mut(0, 32000), 44100.0f32, 0.90f32, kind, kind + 51u32)
+        assert n > 16000
+        let peak = 0.0
+        for i in 0..n.to_u64() {
+            let v = buf[i]
+            assert v.is_finite()
+            let av = v.abs().to_f64()
+            if av > peak { peak = av }
+        }
+        assert peak > 0.12
+        assert peak <= 1.0
+        let early_rms = rms_slice(buf, 0, 4000)
+        let end_rms = rms_slice(buf, n.to_u64() - 1000, n.to_u64())
+        assert early_rms > 0.03
+        assert end_rms < early_rms * 0.15
+    }
+}

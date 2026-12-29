@@ -1,7 +1,7 @@
 /// WebAssembly C ABI exports for all Blood physical instruments in the jukebox.
 namespace jukebox.dsp
 
-/// Render a physical bowed cello note into `out` (`mut [f32]` crosses WASM as ptr, len).
+/// Bowed physical cello (`cello`).
 @export("dsp_cello_note")
 pub fn dsp_cello_note(
     mut out: [f32],
@@ -19,7 +19,7 @@ pub fn dsp_cello_note(
     render_cello_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed)
 }
 
-/// Render a physical concert grand piano note into `out` (`mut [f32]` crosses WASM as ptr, len).
+/// Concert grand piano (`piano`).
 @export("dsp_piano_note")
 pub fn dsp_piano_note(
     mut out: [f32],
@@ -34,34 +34,110 @@ pub fn dsp_piano_note(
     render_piano_into(mut out, sr, freq, dur, vel, bright, rel, seed)
 }
 
+/// Acoustic double bass (`upright`).
+@export("dsp_upright_note")
+pub fn dsp_upright_note(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    from_freq: f32,
+    glide: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    rel: f32,
+    seed: u32,
+) -> u32 {
+    render_upright_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, seed)
+}
+
+/// Acoustic guitar (`guitar`).
+@export("dsp_guitar_note")
+pub fn dsp_guitar_note(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    from_freq: f32,
+    glide: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    rel: f32,
+    seed: u32,
+) -> u32 {
+    render_guitar_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, seed)
+}
+
+/// Physical lip-reed trumpet (`trumpet`).
+@export("dsp_trumpet_note")
+pub fn dsp_trumpet_note(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    from_freq: f32,
+    glide: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    att: f32,
+    rel: f32,
+    seed: u32,
+) -> u32 {
+    render_trumpet_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed)
+}
+
+/// Physical single-reed saxophone (`sax`).
+@export("dsp_sax_note")
+pub fn dsp_sax_note(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    from_freq: f32,
+    glide: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    att: f32,
+    rel: f32,
+    seed: u32,
+) -> u32 {
+    render_sax_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed)
+}
+
+/// 2D FDTD circular drumhead (`akick` = 0, `asnare` = 1, `atom` = 2).
+@export("dsp_drum_hit")
+pub fn dsp_drum_hit(mut out: [f32], sr: f32, vel: f32, kind: u32, seed: u32) -> u32 {
+    render_membrane_into(mut out, sr, vel, kind, seed)
+}
+
+/// Physical vibraphone (`vibes`).
+@export("dsp_vibes_note")
+pub fn dsp_vibes_note(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    rel: f32,
+    seed: u32,
+) -> u32 {
+    render_vibes_into(mut out, sr, freq, dur, vel, bright, rel, seed)
+}
+
 /// Keep-alive anchor for `--emit cdylib` so every instrument export stays rooted in the WASM binary.
 @export("dsp_root")
 pub fn root(flag: u32) -> u32 {
     if flag == 0x4a42_4453u32 {
         let mut_one: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 0.0f32]
-        let _ = dsp_cello_note(
-            mut mut_one,
-            44100.0f32,
-            130.81f32,
-            0.0f32,
-            0.07f32,
-            0.05f32,
-            0.8f32,
-            1.0f32,
-            0.05f32,
-            0.1f32,
-            1u32,
-        )
-        let _ = dsp_piano_note(
-            mut mut_one,
-            44100.0f32,
-            261.63f32,
-            0.05f32,
-            0.8f32,
-            1.0f32,
-            0.1f32,
-            1u32,
-        )
+        let _ = dsp_cello_note(mut mut_one, 44100.0f32, 130.81f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.05f32, 0.1f32, 1u32)
+        let _ = dsp_piano_note(mut mut_one, 44100.0f32, 261.63f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32)
+        let _ = dsp_upright_note(mut mut_one, 44100.0f32, 73.42f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32)
+        let _ = dsp_guitar_note(mut mut_one, 44100.0f32, 146.83f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32)
+        let _ = dsp_trumpet_note(mut mut_one, 44100.0f32, 293.66f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.02f32, 0.1f32, 1u32)
+        let _ = dsp_sax_note(mut mut_one, 44100.0f32, 220.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.03f32, 0.1f32, 1u32)
+        let _ = dsp_drum_hit(mut mut_one, 44100.0f32, 0.8f32, 0u32, 1u32)
+        let _ = dsp_vibes_note(mut mut_one, 44100.0f32, 440.0f32, 0.05f32, 0.8f32, 1.0f32, 0.2f32, 1u32)
     }
     0x4a42_4453u32
 }

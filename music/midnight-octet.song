@@ -1,0 +1,46 @@
+title    Midnight Octet
+about    All eight Blood-compiled physical instruments in one late-night jazz band: 2D drumhead kit, upright bass, concert grand piano, acoustic guitar, vibraphone, bowed cello, smoky sax, and warm lip-reed trumpet.
+key      Dm
+tags     wip jazz physical
+tempo    96
+beats    4
+steps    4
+swing    0.26
+reverb   0.38
+
+voice akick  akick   vol=0.92 pan=0     rev=0.10
+voice asnare asnare  vol=0.72 pan=-0.06 rev=0.28
+voice atom   atom    vol=0.72 pan=0.18  rev=0.25
+voice ride   ride    vol=0.45 pan=0.22  rev=0.25
+voice bass   upright vol=0.96 pan=-0.04 bright=0.92 rel=0.20 rev=0.14
+voice keys   piano   vol=0.80 pan=-0.22 bright=0.85 rel=0.42 rev=0.38
+voice gtr    guitar  vol=0.72 pan=0.26  bright=0.90 rel=0.28 rev=0.30
+voice vibes  vibes   vol=0.52 pan=0.30  bright=0.90 rel=0.55 rev=0.42
+voice cello  cello   vol=0.68 pan=-0.26 bright=0.85 att=0.09 rel=0.30 rev=0.42
+voice sax    sax     vol=0.76 pan=0.08  bright=0.88 att=0.05 rel=0.16 glide=0.09 rev=0.36
+voice horn   trumpet vol=0.82 pan=-0.10 bright=0.78 att=0.05 rel=0.18 glide=0.10 rev=0.42
+
+# Late-night rhythm section: brushed/ghosted 2D drumhead kit, walking upright bass, sparse jazz comping.
+pattern groove
+chords | Dm9 | Gm9 | C13 | Fmaj9 A7b9 |
+akick  | x... .... ..o. .... | x... .... .... ..o. | x... .... ..o. .... | x... .... ..o. .... |
+asnare | .... o... ..o. x..o | .... o..o .... x... | .... o... ..o. x..o | .... o... ..o. x... |
+atom   | .... .... .... .... | .... .... .... ..o. | .... .... .... .... | .... .... ..o. ..x. |
+ride   | x... x..o x... x..o | % | % | % |
+bass   | D2--- F2--- A2--- C3--- | G2--- Bb2--- D3--- F2--- | C2--- E2--- G2--- Bb2--- | F2--- A2--- E2--- A2--- |
+keys   | .. x--- .... ...... | .. x--- .... x----- | .... x--- .... .... | x--- .... x--- .... |
+gtr    | .... .... ..x- .... | .... ..x- .... .... | .... .... ..x- .... | .... ..x- .... .... |
+vibes  | A4----- ........ .. | G4----- ........ .. | E4----- ........ .. | F4------- E4----- .. |
+
+# Smoky tenor sax and bowed cello trade call-and-response phrases with room to breathe.
+pattern sax_head from groove
+cello  | D3------- ........ | G3------- ~Bb3----- .. | E3------- ........ | A3------- G3?----- .. |
+sax    | .... .. A3? C4- ~D4---- .. | .. E4- D4- ~Bb3--- G3?--- .. | .... .. G3? Bb3- ~C4---- .. | .. D4- C4- A3?--------- |
+
+# Miles/Chet-inspired warm trumpet solo: space, lip slurs, soft pickups, and dynamic bloom.
+pattern brass_head from groove
+cello  | D3?----------- .... | G3?----------- .... | E3?----------- .... | A3?----- G3?----- .... |
+horn   | .... .. A3? ~D4------ .. | .... F4- ~E4- D4?----- .. | .. C4? ~E4---- G4!--- ~F4- .. | E4--- ~D4- A3?--------- |
+
+play groove
+loop sax_head brass_head

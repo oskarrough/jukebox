@@ -12,6 +12,9 @@ See README.md for what the jukebox is and where the code lives.
 - `src/songs.js` uses Vite's `import.meta.glob`, so scripts and tests run by bun can't import it; keep shared pieces in their own file.
 - Writing a song: see `.agents/skills/compose-song/SKILL.md`.
 - A new instrument: its sound in `src/synth.js`, its name in `src/score.js` (`MELODIC` or `DRUMS`), and its group and one line on how it sounds in `src/instruments.js`, which the Guide, the instrument picker and the song reference read. Keep the line under 50 characters: it ends the picker's tooltip.
+- Physical instruments live in `dsp/` in [Blood](https://github.com/anomalyco/blood) (install from that repo and read its `SKILL.md` first; needs `clang` 16+ and `wasm-ld`). Verify with `cd dsp && blood test && blood check && blood lint`, then run `bun run build:dsp` to embed the WASM in `src/dsp-wasm.js`.
+- Every `@export("dsp_*")` must be called inside `dsp_root` in `dsp/exports.blood` (else `--emit cdylib` drops it); wire it into `src/dsp.js` (`PHYSICAL` or `PHYSICAL_DRUMS`) plus `synth.js`, `score.js`, and `instruments.js`.
+- Keep WASM loading lazy in `src/dsp.js` (so non-physical songs pay zero startup cost), refresh `Float32Array(e.memory.buffer, ...)` after every WASM call, and verify register pitch in `blood test` + mix balance via `bun run render <song> --voices`.
 - `agent-browser`'s default session is shared with other workers' pages; pass `--session <name>` (or set `AGENT_BROWSER_SESSION`).
 - Colours are the Caran d'Ache `--c-*` tokens in `src/App.css`; use those, no hex literals. `src/roll.js` repeats them as `lab()` strings because it can't read CSS.
 - Each painted piece of the score is a span whose class is its kind from `paint.js` (`note`, `word`, `chord`, `bar` …), so give anything else on a line a class none of those use.

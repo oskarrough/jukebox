@@ -2,7 +2,7 @@
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
 
-import { physicalVoice, warmDsp } from './dsp.js'
+import { physicalDrum, physicalVoice, warmDsp } from './dsp.js'
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12)
@@ -209,19 +209,17 @@ function pluck(S, out, t, d, f, v, cfg, chain) {
 
 const PLUCK = {
 	harp: { id: 'harp', b: 0.45, decay: 0.9985, color: 0.55, dur: 2.8, hang: 1.4, dampTau: 0.25 },
-	guitar: { id: 'gtr', b: 0.38, decay: 0.997, color: 0.4, dur: 1.9, hang: 0.2, dampTau: 0.06 },
 	banjo: { id: 'banjo', b: 0.18, decay: 0.988, color: 0.05, dur: 1.1, hang: 0.1, dampTau: 0.05 },
 	harpsichord: { id: 'hpsi', b: 0.14, decay: 0.994, color: 0, dur: 1.6, hang: 0.12, dampTau: 0.05 },
 	pizz: { id: 'pizz', b: 0.5, decay: 0.982, color: 0.6, dur: 0.8, hang: 0.15, dampTau: 0.05 },
-	upright: { id: 'upr', b: 0.5, decay: 0.996, color: 0.7, dur: 1.7, hang: 0.04, dampTau: 0.07 },
 	oud: { id: 'oud', b: 0.42, decay: 0.993, color: 0.5, dur: 1.4, hang: 0.12, dampTau: 0.07 },
 	qanun: { id: 'qanun', b: 0.22, decay: 0.9965, color: 0.2, dur: 2.2, hang: 0.5, dampTau: 0.15 },
 	ebass: { id: 'ebass', b: 0.3, decay: 0.998, color: 0.35, dur: 2.2, hang: 0.03, dampTau: 0.05 },
 	saz: { id: 'saz', b: 0.16, decay: 0.991, color: 0.08, dur: 1.1, hang: 0.08, dampTau: 0.05 },
+	wah: { id: 'gtr', b: 0.38, decay: 0.997, color: 0.4, dur: 1.9, hang: 0.05, dampTau: 0.06 },
 }
 // The strings one note plucks, as ratios of its pitch, where it's more than one.
 const COURSES = { harpsichord: [1, 2], oud: [1, 1.0025], saz: [1, 1.0021, 2], qanun: [1, 1.0018, 0.9983] }
-PLUCK.wah = { ...PLUCK.guitar, hang: 0.05 }
 // a soft clip, for the 808
 function saturate(S) {
 	if (!S.curve) {
@@ -302,22 +300,8 @@ const INST = {
 	},
 	vibes: {
 		rev: 0.35,
-		level: 0.4,
-		play(S, out, t, d, f, v, p) {
-			const trem = G(S, 0.82)
-			trem.connect(out)
-			const tau = clamp(1.1 * Math.pow(440 / f, 0.3), 0.4, 1.8)
-			const end = t + Math.min(tau * 7, d + 2.2)
-			const lfo = S.ctx.createOscillator()
-			lfo.frequency.value = 5.2
-			const lg = G(S, 0.18)
-			lfo.connect(lg).connect(trem.gain)
-			lfo.start(t)
-			lfo.stop(end)
-			partial(S, trem, t, f, { a: 0.002, tau, peak: v * 0.7, damp: t + d + 1.2, dampTau: 0.2 })
-			partial(S, trem, t, f * 4, { a: 0.001, tau: 0.18, peak: v * 0.14 * p.bright })
-			noise(S, trem, t, { f: f * 3, q: 1, tau: 0.004, peak: v * 0.03 })
-		},
+		level: 0.62,
+		play: physicalVoice('vibes'),
 	},
 	celesta: {
 		rev: 0.35,
@@ -483,21 +467,13 @@ const INST = {
 	},
 	trumpet: {
 		rev: 0.25,
-		level: 1.17,
-		play(S, out, t, d, f, v, p) {
-			const g = G(S)
-			const lp = F(S, 'lowpass', f, 1.6)
-			const pk2 = F(S, 'peaking', 1400, 1, 5)
-			lp.connect(pk2).connect(g).connect(out)
-			const end = adsr(g.gain, t, d, { a: p.att || 0.02, dc: 0.15, s: 0.8, r: p.rel || 0.09, peak: v * 0.4 })
-			const pk = Math.min(12000, (f * 7 + 900) * p.bright * (0.5 + 0.5 * v))
-			lp.frequency.setValueAtTime(f * 1.5, t)
-			lp.frequency.linearRampToValueAtTime(pk, t + 0.04)
-			lp.frequency.setTargetAtTime(f * 2 + (pk - f) * 0.45, t + 0.04, 0.15)
-			const o = O(S, 'sawtooth', f, t, end, p)
-			o.connect(lp)
-			vibrato(S, t, end, [o], { rate: 5.6, depth: 11, delay: 0.25, rise: 0.25 })
-		},
+		level: 1.15,
+		play: physicalVoice('trumpet'),
+	},
+	sax: {
+		rev: 0.28,
+		level: 0.85,
+		play: physicalVoice('sax'),
 	},
 	horn: {
 		rev: 0.4,
@@ -649,10 +625,8 @@ const INST = {
 	},
 	guitar: {
 		rev: 0.25,
-		level: 1.53,
-		play(S, out, t, d, f, v, p) {
-			pluck(S, out, t, d, f, v * 0.55, PLUCK.guitar, [F(S, 'lowpass', 4200 * p.bright, 0.5), F(S, 'peaking', 220, 1, 3)])
-		},
+		level: 4.2,
+		play: physicalVoice('guitar'),
 	},
 	// Electric guitar through a cranked amp: two saws a few cents apart and a
 	// square an octave down, clipped hard, then a speaker cabinet that scoops
@@ -716,12 +690,8 @@ const INST = {
 	},
 	upright: {
 		rev: 0.15,
-		level: 0.72,
-		play(S, out, t, d, f, v, p) {
-			pluck(S, out, t, d, f, v * 0.5, PLUCK.upright, [F(S, 'lowpass', 1400 * p.bright, 0.6)])
-			partial(S, out, t, f, { a: 0.004, tau: 0.5, peak: v * 0.45, damp: t + d + 0.04, dampTau: 0.07 })
-			noise(S, out, t, { type: 'lowpass', f: 900, q: 0.5, tau: 0.01, peak: v * 0.12 })
-		},
+		level: 0.85,
+		play: physicalVoice('upright'),
 	},
 	// Electric bass played with a pick: a bright string, a round sine under it
 	// for the weight, and the click of the plectrum.
@@ -1087,6 +1057,21 @@ const DRUM = {
 			o.connect(g)
 			noise(S, out, t, { type: 'lowpass', f: 3000, q: 0.5, tau: 0.003, peak: v * 0.28 })
 		},
+	},
+	akick: {
+		rev: 0.1,
+		level: 0.85,
+		hit: physicalDrum('akick'),
+	},
+	asnare: {
+		rev: 0.26,
+		level: 1.05,
+		hit: physicalDrum('asnare'),
+	},
+	atom: {
+		rev: 0.24,
+		level: 1.05,
+		hit: physicalDrum('atom'),
 	},
 	snare: {
 		rev: 0.25,

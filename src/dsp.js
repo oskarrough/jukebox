@@ -1,9 +1,10 @@
 // Unified host bridge for Blood-compiled physical instruments (src/dsp-wasm.js).
 // Adding a new physical instrument: add its WASM export in dsp/exports.blood,
-// register its entry in PHYSICAL below, and wire it into src/synth.js, score.js, instruments.js.
+// register it in PHYSICAL (melodic) or PHYSICAL_DRUMS below, and wire it into
+// src/synth.js, src/score.js, and src/instruments.js.
 import { DSP_WASM_B64 } from './dsp-wasm.js'
 
-const MAX_CACHE = 160
+const MAX_CACHE = 240
 const MAX_NOTE_SEC = 18
 
 function decodeBase64(b64) {
@@ -69,7 +70,7 @@ const PHYSICAL = {
 			].join(':')
 		},
 		tail(f, p) {
-			return Math.min(2.5, Math.max(0.28, (p.rel || 0.22) * 2.2))
+			return Math.min(2.6, Math.max(0.32, (p.rel || 0.22) * 2.4))
 		},
 		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
 			return (
@@ -103,7 +104,7 @@ const PHYSICAL = {
 			].join(':')
 		},
 		tail(f, p) {
-			if (f > 1320) return Math.min(3.2, Math.max(0.5, 4.2 * (130.81 / f) ** 0.55 * 1.4))
+			if (f > 1320) return Math.min(3.2, Math.max(0.5, 4.6 * (130.81 / f) ** 0.55 * 1.4))
 			const rel = p.rel || 0.26
 			return Math.min(3.2, Math.max(0.24, rel * 2.8))
 		},
@@ -111,6 +112,146 @@ const PHYSICAL = {
 			return e.dsp_piano_note(ptr, maxFrames, sr, f, dur, v, p.bright || 1, p.rel || 0, seed) >>> 0
 		},
 	},
+	upright: {
+		key(sr, f, d, v, p) {
+			const from = p.from || 0
+			return [
+				'upright',
+				Math.round(sr),
+				quant(f, 0.25),
+				from ? quant(from, 0.5) : 0,
+				from ? quant(p.glide || 0.07, 0.01) : 0,
+				quant(d, 0.03),
+				quant(v, 0.05),
+				quant(p.bright || 1, 0.05),
+				quant(p.rel || 0.14, 0.02),
+			].join(':')
+		},
+		tail(f, p) {
+			return Math.min(1.8, Math.max(0.18, (p.rel || 0.14) * 2.4))
+		},
+		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
+			return e.dsp_upright_note(ptr, maxFrames, sr, f, p.from || 0, p.glide || 0.07, dur, v, p.bright || 1, p.rel || 0.14, seed) >>> 0
+		},
+	},
+	guitar: {
+		key(sr, f, d, v, p) {
+			const from = p.from || 0
+			return [
+				'guitar',
+				Math.round(sr),
+				quant(f, 0.25),
+				from ? quant(from, 0.5) : 0,
+				from ? quant(p.glide || 0.07, 0.01) : 0,
+				quant(d, 0.03),
+				quant(v, 0.05),
+				quant(p.bright || 1, 0.05),
+				quant(p.rel || 0.24, 0.02),
+			].join(':')
+		},
+		tail(f, p) {
+			return Math.min(2.4, Math.max(0.24, (p.rel || 0.24) * 2.5))
+		},
+		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
+			return e.dsp_guitar_note(ptr, maxFrames, sr, f, p.from || 0, p.glide || 0.07, dur, v, p.bright || 1, p.rel || 0.24, seed) >>> 0
+		},
+	},
+	trumpet: {
+		key(sr, f, d, v, p) {
+			const from = p.from || 0
+			return [
+				'trumpet',
+				Math.round(sr),
+				quant(f, 0.25),
+				from ? quant(from, 0.5) : 0,
+				from ? quant(p.glide || 0.07, 0.01) : 0,
+				quant(d, 0.02),
+				quant(v, 0.05),
+				quant(p.bright || 1, 0.05),
+				quant(p.att || 0.028, 0.01),
+				quant(p.rel || 0.1, 0.02),
+			].join(':')
+		},
+		tail(f, p) {
+			return Math.min(1.5, Math.max(0.14, (p.rel || 0.1) * 2.2))
+		},
+		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
+			return (
+				e.dsp_trumpet_note(
+					ptr,
+					maxFrames,
+					sr,
+					f,
+					p.from || 0,
+					p.glide || 0.07,
+					dur,
+					v,
+					p.bright || 1,
+					p.att || 0.028,
+					p.rel || 0.1,
+					seed,
+				) >>> 0
+			)
+		},
+	},
+	sax: {
+		key(sr, f, d, v, p) {
+			const from = p.from || 0
+			return [
+				'sax',
+				Math.round(sr),
+				quant(f, 0.25),
+				from ? quant(from, 0.5) : 0,
+				from ? quant(p.glide || 0.07, 0.01) : 0,
+				quant(d, 0.02),
+				quant(v, 0.05),
+				quant(p.bright || 1, 0.05),
+				quant(p.att || 0.042, 0.01),
+				quant(p.rel || 0.11, 0.02),
+			].join(':')
+		},
+		tail(f, p) {
+			return Math.min(1.5, Math.max(0.15, (p.rel || 0.11) * 2.2))
+		},
+		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
+			return (
+				e.dsp_sax_note(ptr, maxFrames, sr, f, p.from || 0, p.glide || 0.07, dur, v, p.bright || 1, p.att || 0.042, p.rel || 0.11, seed) >>>
+				0
+			)
+		},
+	},
+	vibes: {
+		key(sr, f, d, v, p) {
+			return [
+				'vibes',
+				Math.round(sr),
+				quant(f, 0.25),
+				quant(d, 0.03),
+				quant(v, 0.05),
+				quant(p.bright || 1, 0.05),
+				quant(p.rel || 0.45, 0.03),
+			].join(':')
+		},
+		tail(f, p) {
+			return Math.min(3.0, Math.max(0.4, (p.rel || 0.45) * 2.8))
+		},
+		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
+			return e.dsp_vibes_note(ptr, maxFrames, sr, f, dur, v, p.bright || 1, p.rel || 0.45, seed) >>> 0
+		},
+	},
+}
+
+const PHYSICAL_DRUMS = {
+	akick: { kind: 0, dur: 0.58 },
+	asnare: { kind: 1, dur: 0.45 },
+	atom: { kind: 2, dur: 0.72 },
+}
+
+function cachePut(S, key, buf) {
+	if (!S.dsp) S.dsp = new Map()
+	S.dsp.delete(key)
+	S.dsp.set(key, buf)
+	if (S.dsp.size > MAX_CACHE) S.dsp.delete(S.dsp.keys().next().value)
 }
 
 function synthesize(S, name, f, d, v, p) {
@@ -119,8 +260,7 @@ function synthesize(S, name, f, d, v, p) {
 	const dur = Math.max(0.02, Math.min(MAX_NOTE_SEC - 3.2, d))
 	const key = spec.key(sr, f, dur, v, p)
 
-	if (!S.dsp) S.dsp = new Map()
-	let buf = S.dsp.get(key)
+	let buf = S.dsp?.get(key)
 	if (!buf) {
 		const e = getWasm()
 		const tail = spec.tail(f, p)
@@ -139,9 +279,34 @@ function synthesize(S, name, f, d, v, p) {
 			e.blood_free(ptr, byteLen)
 		}
 	}
-	S.dsp.delete(key)
-	S.dsp.set(key, buf)
-	if (S.dsp.size > MAX_CACHE) S.dsp.delete(S.dsp.keys().next().value)
+	cachePut(S, key, buf)
+	return buf
+}
+
+function synthesizeDrum(S, name, v) {
+	const spec = PHYSICAL_DRUMS[name]
+	const sr = S.ctx.sampleRate
+	const key = `drum:${name}:${Math.round(sr)}:${quant(v, 0.05)}`
+
+	let buf = S.dsp?.get(key)
+	if (!buf) {
+		const e = getWasm()
+		const maxFrames = Math.ceil((spec.dur + 0.02) * sr)
+		const byteLen = maxFrames * 4
+		const ptr = e.blood_alloc(byteLen, 16) >>> 0
+		if (!ptr) throw new Error(`${name} wasm allocation failed`)
+		try {
+			const seed = (seedCounter++ * 2654435761) >>> 0 || 1
+			const written = e.dsp_drum_hit(ptr, maxFrames, sr, v, spec.kind, seed) >>> 0
+			const len = Math.max(1, Math.min(written, maxFrames))
+			buf = S.ctx.createBuffer(1, len, sr)
+			const view = new Float32Array(e.memory.buffer, ptr, len)
+			buf.getChannelData(0).set(view)
+		} finally {
+			e.blood_free(ptr, byteLen)
+		}
+	}
+	cachePut(S, key, buf)
 	return buf
 }
 
@@ -156,12 +321,30 @@ export function physicalVoice(name) {
 	}
 }
 
+export function physicalDrum(name) {
+	return (S, out, t, v) => {
+		const buf = synthesizeDrum(S, name, v)
+		const src = S.ctx.createBufferSource()
+		src.buffer = buf
+		src.connect(out)
+		src.start(t)
+		src.stop(t + buf.duration)
+	}
+}
+
 export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 	const todo = []
 	const seen = new Set()
 	const rest = song[cue.list].events.slice(cue.i)
 	for (const ev of rest.concat(song.loop.events)) {
 		const voice = song.voices[ev.v]
+		if (PHYSICAL_DRUMS[voice.inst]) {
+			const key = `drum:${voice.inst}:${Math.round(S.ctx.sampleRate)}:${quant(ev.vel, 0.05)}`
+			if (seen.has(key)) continue
+			seen.add(key)
+			todo.push(['drum', voice.inst, ev.vel])
+			continue
+		}
 		const spec = PHYSICAL[voice.inst]
 		if (!spec) continue
 		const n = ev.m.length
@@ -173,7 +356,7 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 			const key = spec.key(S.ctx.sampleRate, f, ev.d, vs, p)
 			if (seen.has(key)) return
 			seen.add(key)
-			todo.push([voice.inst, f, ev.d, vs, p])
+			todo.push(['note', voice.inst, f, ev.d, vs, p])
 		})
 	}
 	if (!todo.length) return
@@ -181,8 +364,9 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 	const step = () => {
 		const t0 = performance.now()
 		while (i < todo.length && performance.now() - t0 < budgetMs) {
-			const [name, f, d, v, p] = todo[i++]
-			synthesize(S, name, f, d, v, p)
+			const item = todo[i++]
+			if (item[0] === 'drum') synthesizeDrum(S, item[1], item[2])
+			else synthesize(S, item[1], item[2], item[3], item[4], item[5])
 		}
 		if (i < todo.length) setTimeout(step, 15)
 	}

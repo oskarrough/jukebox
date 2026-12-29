@@ -21,6 +21,7 @@ const MELODIC = [
 	'voices',
 	'brass',
 	'trumpet',
+	'sax',
 	'horn',
 	'tuba',
 	'flute',
@@ -59,7 +60,10 @@ const MELODIC = [
 ]
 const DRUMS = [
 	'kick',
+	'akick',
 	'snare',
+	'asnare',
+	'atom',
 	'rim',
 	'hat',
 	'ohat',

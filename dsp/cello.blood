@@ -1,13 +1,20 @@
 /// First-principles physical cello synthesizer.
 ///
-/// Models a 2x-oversampled bowed string waveguide with a 3-slice finite-width bow ribbon,
-/// exact closed-form McIntyre-Schumacher-Woodhouse stick-slip friction with thermal rosin
-/// softening, a lightly coupled F#3 wood-body (wolf) mode, and a Stradivarius Forma B
-/// modal body resonator bank.
+/// Models:
+/// - 2x-oversampled split transverse waveguide (cubic Lagrange delay, 3-slice finite bow ribbon)
+/// - Parallel fast damped torsional waveguide (Mansour/Woodhouse/Scavone string twist compliance)
+/// - Exact closed-form MSW stick-slip solver with two-timescale thermal rosin (flash + bulk)
+///   and velocity-coupled horsehair unevenness
+/// - Lightly coupled F#3 wolf-note body mode + 4 open-string sympathetic resonators (C2 G2 D3 A3)
+/// - Stradivarius Forma B 9-mode wooden body + procedural spruce/maple early-reflection diffuser
 namespace jukebox.dsp
 
+const TORS_LEN: u64 = 512
+const TORS_MASK: u64 = 511
+
 /// Stradivarius Forma B cello body resonator: 9 parallel acoustic modes (A0 air cavity,
-/// B1-/B1+ main wood modes, mid-plate formants, and bridge hill) plus air/wood shelving.
+/// B1-/B1+ main wood modes, mid-plate formants, bridge hill), procedural wood cavity diffuser,
+/// and 4 open-string sympathetic resonators (C2, G2, D3, A3).
 pub struct CelloBody {
     m0: Biquad
     m1: Biquad
@@ -18,6 +25,12 @@ pub struct CelloBody {
     m6: Biquad
     m7: Biquad
     m8: Biquad
+    sym_c2: SympatheticString
+    sym_g2: SympatheticString
+    sym_d3: SympatheticString
+    sym_a3: SympatheticString
+    wood: WoodDiffuser
+    hair_bp: Biquad
     hp: Biquad
     lp: Biquad
 }
@@ -25,22 +38,30 @@ pub struct CelloBody {
 priv fn cello_body_new(sr: f64, bright: f64) -> CelloBody {
     let b = bright.clamp(0.2, 3.0)
     CelloBody {
-        m0: biquad_bandpass(sr, 65.0, 4.2, 1.35),
+        m0: biquad_bandpass(sr, 65.0, 4.2, 1.38),
         m1: biquad_bandpass(sr, 178.0, 6.2, 1.25),
         m2: biquad_bandpass(sr, 226.0, 5.5, 1.15),
-        m3: biquad_bandpass(sr, 335.0, 4.4, 0.95),
-        m4: biquad_bandpass(sr, 515.0, 4.2, 0.85),
+        m3: biquad_bandpass(sr, 335.0, 4.4, 0.96),
+        m4: biquad_bandpass(sr, 515.0, 4.2, 0.86),
         m5: biquad_bandpass(sr, 770.0, 3.8, 0.72),
         m6: biquad_bandpass(sr, 1140.0, 3.5, 0.58 * b.sqrt()),
-        m7: biquad_bandpass(sr, 1780.0, 2.8, 0.52 * b),
-        m8: biquad_bandpass(sr, 2650.0, 3.0, 0.30 * b),
-        hp: biquad_highpass(sr, 42.0, 0.707),
-        lp: biquad_lowpass(sr, (4300.0 * b).clamp(1200.0, 12000.0), 0.72),
+        m7: biquad_bandpass(sr, 1780.0, 2.8, 0.50 * b),
+        m8: biquad_bandpass(sr, 2650.0, 3.0, 0.28 * b),
+        // Four open cello strings ringing sympathetically through the bridge.
+        sym_c2: sympathetic_new(sr, 65.41, 58.0),
+        sym_g2: sympathetic_new(sr, 98.00, 64.0),
+        sym_d3: sympathetic_new(sr, 146.83, 68.0),
+        sym_a3: sympathetic_new(sr, 220.00, 72.0),
+        // Procedural cello-box early reflections (~1.8, 3.1, 4.9 ms).
+        wood: wood_diffuser_new(sr, 1.83, 3.11, 4.87, 0.42, 0.26),
+        hair_bp: biquad_bandpass(sr, (2600.0 * b.sqrt()).clamp(1400.0, 5200.0), 1.4, 1.0),
+        hp: biquad_highpass(sr, 40.0, 0.707),
+        lp: biquad_lowpass(sr, (4600.0 * b).clamp(1200.0, 12500.0), 0.70),
     }
 }
 
 @inline
-priv fn cello_body_tick(mut body: CelloBody, x: f64) -> f64 {
+priv fn cello_body_tick(mut body: CelloBody, x: f64, hair_hiss: f64) -> f64 {
     let modes =
         biquad_tick(mut body.m0, x)
         + biquad_tick(mut body.m1, x)
@@ -51,7 +72,18 @@ priv fn cello_body_tick(mut body: CelloBody, x: f64) -> f64 {
         + biquad_tick(mut body.m6, x)
         + biquad_tick(mut body.m7, x)
         + biquad_tick(mut body.m8, x)
-    let raw = 0.28 * x + 0.72 * modes
+
+    // Unplayed open cello strings excited weakly through the bridge.
+    let sym =
+        sympathetic_tick(mut body.sym_c2, x)
+        + sympathetic_tick(mut body.sym_g2, x)
+        + sympathetic_tick(mut body.sym_d3, x)
+        + sympathetic_tick(mut body.sym_a3, x)
+
+    let hiss = biquad_tick(mut body.hair_bp, hair_hiss)
+    let box_in = 0.24 * x + 0.68 * modes + 0.055 * sym + hiss
+    let diff = wood_diffuser_tick(mut body.wood, box_in)
+    let raw = 0.68 * box_in + 0.32 * diff
     biquad_tick(mut body.lp, biquad_tick(mut body.hp, raw))
 }
 
@@ -59,13 +91,21 @@ priv fn cello_body_tick(mut body: CelloBody, x: f64) -> f64 {
 pub struct Cello {
     sr: f64
     fs2: f64
+    // Transverse traveling-wave delay lines (bridge side and nut/finger side) at 2x rate.
     bridge_buf: Vec<f64>
     nut_buf: Vec<f64>
     w_idx: u64
+    // Fast damped torsional compliance waveguide (string twist at ~5.5x transverse speed).
+    tors_buf: Vec<f64>
+    tors_idx: u64
+    // Reflection 1-pole FIR states (damping at bridge & finger flesh).
     bridge_lp_prev: f64
     nut_lp_prev: f64
+    // Coupled F#3 wolf-note body resonator (at 2x rate).
     wolf: Biquad
-    rosin_theta: f64
+    // Two-timescale thermal rosin model (fast contact flash + slower bulk warmth).
+    theta_flash: f64
+    theta_bulk: f64
     slipping: bool
     aa_prev: f64
     dc_x: f64
@@ -75,52 +115,60 @@ pub struct Cello {
 }
 
 /// Exact closed-form McIntyre-Schumacher-Woodhouse stick-slip solver with Stribeck
-/// thermal rosin friction and capture hysteresis.
+/// two-timescale thermal rosin friction and capture hysteresis.
+/// `y_eff = 1.0 + y_tors` accounts for transverse + torsional surface admittance at the bow.
 @inline
 priv fn solve_bow(
     v_bow: f64,
     v_h: f64,
     f_bow: f64,
     theta: f64,
+    y_eff: f64,
     was_slipping: bool,
 ) -> (f64, f64, bool) {
     if f_bow <= 1.0e-7 {
         return (0.0, 0.0, false)
     }
-    let mu_s = 0.86 - 0.18 * theta
-    let mu_d = 0.27 - 0.05 * theta
-    let v_c = 0.14 + 0.08 * theta
+    let mu_s = 0.88 - 0.20 * theta
+    let mu_d = 0.26 - 0.05 * theta
+    let v_c = 0.13 + 0.09 * theta
 
     let f_s = f_bow * mu_s
     let f_d = f_bow * mu_d
 
+    // With surface admittance y_eff, sticking requires y_eff * F_stick = v_bow - v_h.
     let dv0 = v_bow - v_h
-    let a = dv0.abs()
+    let inv_y = 1.0 / y_eff
+    let a_v = dv0.abs()
     let sign = if dv0 >= 0.0 { 1.0 } else { -1.0 }
 
-    if !was_slipping && a <= f_s {
-        return (dv0, 0.0, false)
+    if !was_slipping && a_v * inv_y <= f_s {
+        return (dv0 * inv_y, 0.0, false)
     }
 
-    let b = a - f_d - v_c
-    let c = (a - f_s) * v_c
+    // Solve y_eff * F = a_v - u where F = f_d + (f_s - f_d) / (1 + u / v_c):
+    //   u^2 - (a_v - y_eff*f_d - v_c) * u - (a_v - y_eff*f_s) * v_c = 0
+    let y_fd = y_eff * f_d
+    let y_fs = y_eff * f_s
+    let b = a_v - y_fd - v_c
+    let c = (a_v - y_fs) * v_c
     let disc = b * b + 4.0 * c
 
-    if a > f_s {
+    if a_v > y_fs {
         let u = 0.5 * (b + disc.max(0.0).sqrt())
-        let force = sign * (a - u)
+        let force = sign * (a_v - u) * inv_y
         return (force, u, true)
     }
 
     if was_slipping && b > 0.0 && disc >= 0.0 {
         let u = 0.5 * (b + disc.sqrt())
         if u > 1.0e-5 {
-            let force = sign * (a - u)
+            let force = sign * (a_v - u) * inv_y
             return (force, u, true)
         }
     }
 
-    (dv0, 0.0, false)
+    (dv0 * inv_y, 0.0, false)
 }
 
 pub fn cello_new(sr: f64, bright: f64, seed: u32) -> Cello {
@@ -132,10 +180,13 @@ pub fn cello_new(sr: f64, bright: f64, seed: u32) -> Cello {
         bridge_buf: Vec.filled(DELAY_LEN, 0.0),
         nut_buf: Vec.filled(DELAY_LEN, 0.0),
         w_idx: 0,
+        tors_buf: Vec.filled(TORS_LEN, 0.0),
+        tors_idx: 0,
         bridge_lp_prev: 0.0,
         nut_lp_prev: 0.0,
         wolf: biquad_bandpass(fs2, 185.0, 20.0, 1.0),
-        rosin_theta: 0.0,
+        theta_flash: 0.0,
+        theta_bulk: 0.0,
         slipping: false,
         aa_prev: 0.0,
         dc_x: 0.0,
@@ -155,18 +206,24 @@ priv fn cello_step(
     damping_boost: f64,
 ) -> f64 {
     let hf_factor = ((freq - 130.0) / 700.0).clamp(0.0, 1.0)
-    let a_bridge = 0.22 + 0.14 * hf_factor
-    let a_nut = 0.14 + 0.10 * hf_factor
-    let g_bridge = (0.9968 - 0.0025 * hf_factor) * damping_boost
+    let a_bridge = 0.21 + 0.13 * hf_factor
+    let a_nut = 0.13 + 0.09 * hf_factor
+    let g_bridge = (0.9968 - 0.0024 * hf_factor) * damping_boost
     let g_nut = (0.9986 - 0.0014 * hf_factor) * damping_boost
 
     let period = (c.fs2 / freq.clamp(36.0, 1600.0)) - (2.0 + a_bridge + a_nut)
-    let total_d = period.clamp(8.0, (DELAY_LEN - 16).to_f64())
-    let d_bridge = (total_d * beta).clamp(2.5, total_d - 3.0)
-    let d_nut = (total_d - d_bridge).clamp(2.5, total_d - 2.5)
-    let ribbon_spread = (total_d * 0.003).min(2.5).min(d_bridge * 0.25)
+    let total_d = period.clamp(10.0, (DELAY_LEN - 16).to_f64())
+    let d_bridge = (total_d * beta).clamp(3.0, total_d - 3.5)
+    let d_nut = (total_d - d_bridge).clamp(3.0, total_d - 3.0)
+    let ribbon_spread = (total_d * 0.003).min(2.4).min(d_bridge * 0.22)
+
+    // Torsional wave travels ~5.5x faster than transverse; damped strongly by string winding.
+    let tors_delay = (total_d * 0.18).round().clamp(4.0, (TORS_LEN - 4).to_f64()).to_u64()
+    let y_tors = 0.20
+    let y_eff = 1.0 + y_tors
 
     let mut_sum = 0.0
+    let mut_hiss = 0.0
     for _sub in 0..2 {
         let w = c.w_idx
         let v_from_bridge = read_ribbon(c.bridge_buf, w, d_bridge, ribbon_spread)
@@ -178,38 +235,55 @@ priv fn cello_step(
         c.nut_lp_prev = v_from_nut
 
         let wolf_v = biquad_tick(mut c.wolf, b_filt)
-        let v_in_left = -b_filt + 0.018 * wolf_v
+        let v_in_left = -b_filt + 0.020 * wolf_v
         let v_in_right = -n_filt
 
+        // Read returning damped torsional velocity wave at bow contact.
+        let t_read = (c.tors_idx + TORS_LEN - tors_delay) & TORS_MASK
+        let v_tors_in = -0.82 * c.tors_buf[t_read]
+
+        // Seeded bow-hair unevenness scaled by bow motion.
         let n_grit = next_noise(mut c.rng)
         let f_eff = (f_bow * (1.0 + grit * n_grit)).max(0.0)
-        let v_h = v_in_left + v_in_right + 1.0e-5 * n_grit * f_bow
+        let v_h = v_in_left + v_in_right + v_tors_in + 1.0e-5 * n_grit * f_bow
 
-        let (force, slip_u, now_slip) = solve_bow(v_bow, v_h, f_eff, c.rosin_theta, c.slipping)
+        // Two-timescale thermal rosin blend (flash contact heat + slower bulk warmth).
+        let theta = (0.55 * c.theta_flash + 0.45 * c.theta_bulk).clamp(0.0, 1.0)
+        let (force, slip_u, now_slip) = solve_bow(v_bow, v_h, f_eff, theta, y_eff, c.slipping)
         c.slipping = now_slip
 
         let heat = force.abs() * slip_u
-        let cool = 1.0 / (0.0022 * c.fs2)
-        c.rosin_theta = (c.rosin_theta + 0.045 * heat - cool * c.rosin_theta).clamp(0.0, 1.0)
+        let cool_flash = 1.0 / (0.00045 * c.fs2)
+        let cool_bulk = 1.0 / (0.0065 * c.fs2)
+        c.theta_flash = (c.theta_flash + 0.090 * heat - cool_flash * c.theta_flash).clamp(0.0, 1.0)
+        c.theta_bulk = (c.theta_bulk + 0.014 * heat - cool_bulk * c.theta_bulk).clamp(0.0, 1.0)
 
+        // Scatter force into transverse and torsional waveguides.
         let v_to_bridge = (v_in_right + force).clamp(-8.0, 8.0)
         let v_to_nut = (v_in_left + force).clamp(-8.0, 8.0)
+        let v_to_tors = (v_tors_in + y_tors * force).clamp(-4.0, 4.0)
 
         let next_w = (w + 1) & DELAY_MASK
         c.bridge_buf[next_w] = v_to_bridge
         c.nut_buf[next_w] = v_to_nut
         c.w_idx = next_w
 
-        let bridge_sig = b_filt - 0.018 * wolf_v
+        let next_t = (c.tors_idx + 1) & TORS_MASK
+        c.tors_buf[next_t] = v_to_tors
+        c.tors_idx = next_t
+
+        let bridge_sig = b_filt - 0.020 * wolf_v
         mut_sum = 0.5 * (bridge_sig + c.aa_prev)
         c.aa_prev = bridge_sig
+        // Subtle audible horsehair air/rosin hiss proportional to bow velocity & slip.
+        mut_hiss = n_grit * v_bow.abs() * (0.018 + 0.024 * grit)
     }
 
     let dc_out = mut_sum - c.dc_x + 0.996 * c.dc_y
     c.dc_x = mut_sum
     c.dc_y = dc_out
 
-    let out = cello_body_tick(mut c.body, dc_out)
+    let out = cello_body_tick(mut c.body, dc_out, mut_hiss)
     (out * 0.95).tanh()
 }
 
@@ -239,26 +313,34 @@ pub fn render_cello_into(
     let att_t = if att > 0.0 { att.to_f64().clamp(0.008, 2.0) } else { 0.065 }
     let rel_t = if rel > 0.0 { rel.to_f64().clamp(0.03, 2.5) } else { 0.22 }
 
-    let tail_t = (rel_t * 2.2).max(0.28).min(2.5)
+    let tail_t = (rel_t * 2.4).max(0.32).min(2.6)
     let want_frames = ((dur_t + tail_t) * sr64).ceil().to_u64()
     let frames = if want_frames < max_frames { want_frames } else { max_frames }
 
-    let beta_base = (0.135 / br.sqrt()).clamp(0.075, 0.19)
-    let low_boost = (160.0 / f_target).clamp(0.85, 1.35)
-    let v_bow_peak = (0.16 + 0.24 * v_in) * low_boost
-    let k_press = (0.48 + 0.14 * v_in).clamp(0.42, 0.72)
+    // Per-note subtle human performer variation (bow contact, vibrato rate).
+    let j1 = ((seed & 255u32).to_f64() / 255.0) - 0.5
+    let j2 = (((seed >> 8u32) & 255u32).to_f64() / 255.0) - 0.5
 
-    let rate_jitter = ((seed & 255u32).to_f64() / 255.0 - 0.5) * 0.5
-    let vib_rate = 5.2 + rate_jitter
-    let vib_delay = (att_t + 0.12).min(0.26)
+    // Dynamic bow contact position: soft `?` drifts slightly toward fingerboard (sul tasto),
+    // accented `!` leans slightly toward bridge (richer harmonics & rosin bite).
+    let dyn_beta_shift = (0.85 - v_in).clamp(-0.4, 0.5) * 0.028
+    let beta_base = ((0.132 / br.sqrt()) + dyn_beta_shift + 0.008 * j2).clamp(0.075, 0.195)
+
+    let low_boost = (160.0 / f_target).clamp(0.85, 1.35)
+    let v_bow_peak = (0.15 + 0.26 * v_in) * low_boost
+    let k_press = (0.44 + 0.17 * v_in).clamp(0.38, 0.72)
+
+    let vib_rate = 5.15 + 0.45 * j1
+    let vib_delay = (att_t + 0.11).min(0.25)
     let vib_rise = 0.28
-    let vib_depth = 0.0075
+    // Warmer vibrato on singing mezzo/forte notes, stiller on whisper-soft notes.
+    let vib_depth = 0.0055 + 0.0030 * v_in.clamp(0.2, 1.2)
 
     let mut_cello = cello_new(sr64, br, seed)
     let dt = 1.0 / sr64
     let ratio = f_target / f_start
     let log_ratio = ratio.ln()
-    let out_scale = 0.62 * (0.55 + 0.55 * v_in)
+    let out_scale = 0.64 * (0.52 + 0.58 * v_in)
 
     for i in 0..frames {
         let t = i.to_f64() * dt
@@ -276,30 +358,33 @@ pub fn render_cello_into(
         let f_now = f_base * vib
 
         let (v_bow, f_bow, grit, damp_boost): (f64, f64, f64, f64) = if t < dur_t {
+            // Smooth S-curve bow acceleration + natural arched stroke phrasing (swell in middle).
             let u_v = (t / att_t).clamp(0.0, 1.0)
             let env_v = u_v * u_v * (3.0 - 2.0 * u_v)
-            let u_f = (t / (att_t * 0.45).max(0.004)).clamp(0.0, 1.0)
-            let phrase = 1.0 + 0.04 * (std.f64.TAU * 1.1 * t).sin()
-            let vb = v_bow_peak * (0.12 + 0.88 * env_v) * phrase
-            let bite = (-t / 0.032).exp()
-            let fb = (k_press * (1.0 + 0.22 * bite)) * (vb / (beta_base * 0.80)) * u_f
-            let g = 0.025 + 0.065 * bite
+            let u_f = (t / (att_t * 0.42).max(0.004)).clamp(0.0, 1.0)
+            let stroke_pos = (t / dur_t).clamp(0.0, 1.0)
+            let arch = 0.94 + 0.12 * (std.f64.PI * stroke_pos).sin()
+            let vb = v_bow_peak * (0.12 + 0.88 * env_v) * arch
+            // Crisp attack rosin bite (scales with velocity: strong on `!`, soft on `?`).
+            let bite = (-t / 0.028).exp() * v_in.clamp(0.3, 1.4)
+            let fb = (k_press * (1.0 + 0.24 * bite)) * (vb / (beta_base * 0.80)) * u_f
+            let g = 0.022 + 0.075 * bite
             (vb, fb, g, 1.0)
         } else {
             let tr = t - dur_t
-            let lift = (-tr / (rel_t * 0.25).max(0.012)).exp()
-            let vb = v_bow_peak * 0.45 * lift
+            let lift = (-tr / (rel_t * 0.24).max(0.012)).exp()
+            let vb = v_bow_peak * 0.42 * lift
             let fb = k_press * (vb / (beta_base * 0.80)) * lift * lift
             let tau_rel = (rel_t * 0.45).max(0.03)
             let rel_decay = (-0.5 / (f_now * tau_rel)).exp().clamp(0.80, 0.999)
-            (vb, fb, 0.015, rel_decay)
+            (vb, fb, 0.012, rel_decay)
         }
 
         let beta = (beta_base * (1.0 - 0.05 * (v_bow / v_bow_peak.max(0.01)))).clamp(0.07, 0.20)
         let y = cello_step(mut mut_cello, f_now, beta, v_bow, f_bow, grit, damp_boost)
 
         let rem = (frames - 1 - i).to_f64() * dt
-        let end_fade = (rem / 0.012).clamp(0.0, 1.0)
+        let end_fade = (rem / 0.014).clamp(0.0, 1.0)
         let start_fade = (t / 0.002).clamp(0.0, 1.0)
 
         out[i] = (y * out_scale * start_fade * end_fade).to_f32()
