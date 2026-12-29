@@ -49,7 +49,7 @@ Every surface plays in 4/4. In 3/4, play Steps, Drums or Swarm over Nocturne in 
 
 ### Instruments
 
-Open Instruments to browse 15 surfaces. Eleven play here; the other four open in Jam. Pair any of the eleven with any of 88 sounds, in either order. The inspector shows the result under Instrument and links it to Your track. In Sound, preview without choosing or filter by family or Physical.
+Open Instruments to browse 15 surfaces. All of them play here. Pair any of them with any of 88 sounds, in either order. The inspector shows the result under Instrument and links it to Your track. In Sound, preview without choosing or filter by family or Physical.
 
 - Swarm: a fly crossing a wire plays a note. Higher wires give higher pitches.
 - Steps: draw one bar of twelve steps in 3/4 or sixteen in 4/4. Each meter keeps its own drawing, with the same sound and swing. Hold for loudness, pull the knob for length. Fog makes a step play less often.
@@ -65,22 +65,37 @@ Open Instruments to browse 15 surfaces. Eleven play here; the other four open in
   - Flute: one breath, until a gap in the line.
   - Piano and other pitched sounds: a strike on each new pitch.
   - Kick and other unpitched sounds: a hit where a stroke starts and wherever the line bottoms out and turns up.
+- Drift: drop up to five stones. Drag sideways for pitch, up for a brighter sound. Tap a stone to lift it.
+  - Held sounds: each stone is one note that swells and fades, and bends as you drag it.
+  - Struck sounds: one note per stone every four bars, at the crest of its ripple, harder the higher it lies.
+  - Unpitched sounds: across is when the hit falls in the four bars, up is how hard.
+- Bloom: draw how far the backing chord opens. Rising through the lines adds a seventh, a ninth and a high fifth. Gaps are silent.
+  - Held sounds: the chord sustains, gets louder and brighter as you rise, and bends into the next one.
+  - Struck sounds: the chord is struck where a line starts and where the chord changes; after that, only the notes a rise adds.
+  - Unpitched sounds: one hit at each of those moments.
+- Sweep: hold and move to play a filter. Up opens it, right adds resonance. While the song plays, your moves are recorded and come round again.
+  - Held sounds: the backing chord sustains under the filter. Pump dips it on every beat.
+  - Struck sounds: the chord is struck again on every beat, through the same filter.
+  - Unpitched sounds: one hit on every beat, through the same filter.
+- Scribble: draw through a single note or hit of your sound. Left to right is where in it you are, from attack to tail; higher plays it faster and higher. It comes back in short grains, in the order you drew them, once every four bars. A quick stroke makes shorter grains, a slow one longer. Every sound is cut up the same way, so even a hat changes pitch.
 
-Swarm and Steps start on vibraphone, Strum on guitar, Bass on synbass, Bell on glockenspiel, Orbits on marimba, Tide on Rhodes, Embers on celesta and Contour on flute. Drums and Gears share a kit: kick, snare and hat. Once you choose a sound it follows you between surfaces. On Drums and Gears it goes to the selected row or gear only. Selecting another row picks up that row’s sound. Unpitched sounds keep the timing and loudness of each strike but ignore pitch and length: strum a kick and each string triggers one hit, in swipe order.
+Ten sounds are held: strings, choir, voices, pad, organ, pipe and the plain sine, square, saw and triangle. On Drift, Bloom and Sweep they sustain; every other pitched sound plays separate notes, so a cello or sax there won’t hold until you lift it. Bloom needs a backing chord, and so does Sweep unless its sound is unpitched.
+
+Swarm and Steps start on vibraphone, Strum on guitar, Bass on synbass, Bell on glockenspiel, Orbits on marimba, Tide on Rhodes, Embers on celesta, Contour on flute, Drift and Bloom on strings, Sweep on saw and Scribble on piano. Drums and Gears share a kit: kick, snare and hat. Once you choose a sound it follows you between surfaces. On Drums and Gears it goes to the selected row or gear only. Selecting another row picks up that row’s sound. Except on Scribble, unpitched sounds keep the timing and loudness of each strike but ignore pitch and length: strum a kick and each string triggers one hit, in swipe order.
 
 ### Drawings and takes
 
-Start with one track and eleven empty surfaces. Draw, or press Try an example. Switching surfaces changes which drawing that track plays and keeps the others for later.
+Start with one track and fifteen empty surfaces. Draw, or press Try an example. Switching surfaces changes which drawing that track plays and keeps the others for later.
 
 To play two tracks together, draw a beat on Drums, press Add track below the drawing and draw on Steps. The new track starts silent. Pick either track below the drawing to edit it while both play. Each has its own drawings, instrument, row sounds, mute and level.
 
-The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and Gears and by sound elsewhere. Click a note or hit to return to its track and see its source in Surface’s inspector, or open Notes to read your track by bar. Inspect a control or drawing to look inside without changing it.
+The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and Gears and by sound elsewhere. Held notes on Drift, Bloom and Sweep sound but aren’t in the take. Click a note or hit to return to its track and see its source in Surface’s inspector, or open Notes to read your track by bar. Inspect a control or drawing to look inside without changing it.
 
 Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be shared by link.
 
 To hold on to what you heard, open Notes in the full page’s inspector and press Keep last loop. It keeps one loop per track for each song or pattern, whatever you draw next, until you discard it or close the tab.
 
-- It holds only what you heard from that track in the loop: no intro, no muted notes, and gaps if you press before the loop has come round. Embers’ crackle isn’t in it, and a line Contour plays on flute can be kept only whole: not part way through a breath, and not across the start of the loop.
+- It holds only what you heard from that track in the loop: no intro, no muted notes, and gaps if you press before the loop has come round. Embers’ crackle isn’t in it, and a line Contour plays on flute can be kept only whole: not part way through a breath, and not across the start of the loop. Scribble’s grains and Sweep’s moving filter can’t be kept, nor can notes held on Drift and Bloom, which aren’t in the take.
 - Hear kept loop plays it in place of that track’s drawing while the song plays, or alone when it’s stopped.
 - Edit as new song opens it in Score as a song of its own, without the backing; the song you’re in doesn’t change, unsaved edits included. Your drawings are muted while the copy is open, so they don’t double it. Back to, in Notes, returns you to the song with your drawings and Backing as they were. A score rounds lengths and loudness, so the inspector lists what differs. When a score can’t hold the loop, as with Strum’s guitar or notes off the grid, it says why instead.
 
@@ -99,7 +114,6 @@ The faceplate keeps one setup of its own in this browser, even after you close i
 Musical moments a player can't have yet, most wanted first. Placeholders so nothing is forgotten; none appears as a control before it works.
 
 - [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today a kept loop lasts as long as the tab, and its copy is a separate song.
-- [ ] Play the four surfaces that still only open in Jam.
 - [ ] Give the other rhythm drawings the song’s meter.
 - [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.
 - [ ] Share one song and one dial with other players, humans and robots, by sending gestures rather than sound. Today the sites keep separate clocks. The one exception is an experiment on the dev server: a score in a `test-…` Jam room follows that room's bar lines and sets its chords, between tabs of one browser, and nothing else travels.
