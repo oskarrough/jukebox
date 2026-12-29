@@ -12,13 +12,13 @@ The program explains itself, after Emacs and Bret Victor: ask any part of the ru
 - **Instrument**: surface + sound.
 - **Interpretation**: how an instrument reads a gesture. The surface holds the drawing; the sound decides how it's read. Part of the instrument, never a third picker.
 - **Sound**: what you hear, such as the Blood vibraphone.
-- **Part**: a musical contribution. It's editable, whoever plays it.
-- **Pattern**: a named passage that can span parts, as in `.song`.
+- **Track**: a musical contribution. It's editable, whoever plays it.
+- **Pattern**: a named passage that can span tracks, as in `.song`.
 - **Arrangement**: order and repeats.
 - **Clock**: shared musical time.
 - **Mix**: levels, pan, effects and placement.
 
-A part keeps whatever is needed to reproduce it. For Swarm that's wires, fly paths and seed; for Steps, each step's pitch, length, loudness and fog, plus the swing. For Strum, where each swipe landed, which strings it crossed and how hard. For Drums it's the sound of each row and the position and loudness of each hit. Keeping the drawing isn't the same as recording the resulting notes.
+A track keeps whatever is needed to reproduce it. For Swarm that's wires, fly paths and seed; for Steps, each step's pitch, length, loudness and fog, plus the swing. For Strum, where each swipe landed, which strings it crossed and how hard. For Drums it's the sound of each row and the position and loudness of each hit. Keeping the drawing isn't the same as recording the resulting notes.
 
 "Voice" doesn't mean sound: in synth polyphony, a four-note chord normally uses four voices.
 
@@ -35,13 +35,13 @@ A part keeps whatever is needed to reproduce it. For Swarm that's wires, fly pat
 
 The Guide and the editor's hints use the words above. `.song` files and saved Jam parts keep their old ones, and nothing needs migrating:
 
-| In a `.song` file              | Means                                           |
-| ------------------------------ | ----------------------------------------------- |
-| `voice bass upright part=root` | part `bass`, sound `upright`, chord role `root` |
+| In a `.song` file              | Means                                            |
+| ------------------------------ | ------------------------------------------------ |
+| `voice bass upright part=root` | track `bass`, sound `upright`, chord role `root` |
 
 ### Surface and Score
 
-The jukebox opens on Surface with Midnight Octet. Switch to Score under the same roll to edit the song while it plays. Both views share the clock and mix. Unsaved score edits are heard too. Muting a part in one view mutes it in the other; the inspector’s faders don’t write to the score.
+The jukebox opens on Surface with Midnight Octet. Switch to Score under the same roll to edit the song while it plays. Both views share the clock and mix. Unsaved score edits are heard too. Muting a track in one view mutes it in the other; the inspector’s faders don’t write to the score.
 
 Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, one meter, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay when you change songs.
 
@@ -49,7 +49,7 @@ Every surface plays in 4/4. In 3/4, try Swarm over Nocturne in G Minor. A flight
 
 ### Instruments
 
-Open Instruments to browse 15 surfaces. Ten play here; the other five open in Jam. Pair any of the ten with any of 88 sounds, in either order. The inspector shows the result under Instrument and links it to Your part. In Sound, preview without choosing or filter by family or Physical.
+Open Instruments to browse 15 surfaces. Ten play here; the other five open in Jam. Pair any of the ten with any of 88 sounds, in either order. The inspector shows the result under Instrument and links it to Your track. In Sound, preview without choosing or filter by family or Physical.
 
 - Swarm: a fly crossing a wire plays a note. Higher wires give higher pitches.
 - Steps: draw on sixteen steps that repeat every bar. Hold for loudness, pull the knob for length. Fog makes a step play less often.
@@ -66,15 +66,15 @@ Swarm and Steps start on vibraphone, Strum on guitar, Bass on synbass, Bell on g
 
 ### Drawings and takes
 
-Start with one part and ten empty surfaces. Draw, or press Try an example. Switching surfaces changes which drawing that part plays and keeps the others for later.
+Start with one track and ten empty surfaces. Draw, or press Try an example. Switching surfaces changes which drawing that track plays and keeps the others for later.
 
-To play two parts together, draw a beat on Drums, press Add part below the drawing and draw on Steps. The new part starts silent. Pick either part below the drawing to edit it while both play. Each has its own drawings, instrument, row sounds, mute and level.
+To play two tracks together, draw a beat on Drums, press Add track below the drawing and draw on Steps. The new track starts silent. Pick either track below the drawing to edit it while both play. Each has its own drawings, instrument, row sounds, mute and level.
 
-The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and Gears and by sound elsewhere. Click a note or hit to return to its part and see its source in Surface’s inspector, or open Notes to read your part by bar. Inspect a control or drawing to look inside without changing it.
+The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and Gears and by sound elsewhere. Click a note or hit to return to its track and see its source in Surface’s inspector, or open Notes to read your track by bar. Inspect a control or drawing to look inside without changing it.
 
 Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be saved to the score or shared by link.
 
-Reload the same song in the same tab and your drawings reopen, even from Score. Each part you drew on keeps its surfaces, sounds, settings, mute and level. Playback waits for Play. Empty parts and the take don’t come back.
+Reload the same song in the same tab and your drawings reopen, even from Score. Each track you drew on keeps its surfaces, sounds, settings, mute and level. Playback waits for Play. Empty tracks and the take don’t come back.
 
 This is one temporary setup per tab. It follows you when you change songs in the jukebox. A fresh link starts without it. It depends on browser session storage, so don’t count on it after closing the tab.
 
