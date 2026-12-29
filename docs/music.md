@@ -8,7 +8,7 @@ These are our working words, not a universal standard.
 
 - **Player**: a human or robot who makes gestures.
 - **Gesture**: one action on a playing surface.
-- **Playing surface**: a keyboard, or Swarm. It includes the rules, such as turning wire crossings into notes.
+- **Playing surface**: a keyboard, Swarm or Steps. It includes the rules, such as turning wire crossings into notes.
 - **Instrument**: surface + sound.
 - **Sound**: what you hear, such as the Blood vibraphone.
 - **Part**: a musical contribution. It's editable, whoever plays it.
@@ -17,7 +17,7 @@ These are our working words, not a universal standard.
 - **Clock**: shared musical time.
 - **Mix**: levels, pan, effects and placement.
 
-A part keeps whatever is needed to reproduce it. For Swarm that's wires, fly paths and seed, which is not the same as recording the resulting notes.
+A part keeps whatever is needed to reproduce it. For Swarm that's wires, fly paths and seed; for Steps, each step's pitch, length, loudness and fog, plus the swing. Neither is the same as recording the resulting notes.
 
 "Voice" doesn't mean sound: in synth polyphony, a four-note chord normally uses four voices.
 
@@ -30,14 +30,14 @@ The Guide and the editor's hints use the words above. `.song` files and saved Ja
 | `voice bass upright part=root` | part `bass`, sound `upright`, chord role `root` |
 
 - **Shared sounds**: Jam plays the jukebox's sounds from the same code, `src/synth.js`, Blood's physical ones included. Change a sound and it changes in both. Some Jam instruments also have sounds of their own.
-- **Flip**: `bun run dev` opens it at <http://localhost:5173>, in development only. Swarm plays over four bars of Midnight Octet; flip to the score to read the last four bars you played, and back, without stopping playback. The score is read only: a take can't be edited or saved, and pressing Play starts a new one.
-- **Live inspection**: beside Swarm you can open its playing surface, sound and part, change the first two and see which fly and wire made each note.
+- **Flip**: `bun run dev` opens it at <http://localhost:5173>, in development only. Play Swarm or Steps, with any pitched sound, over four bars of Midnight Octet. Change surface or sound mid-take: both drawings stay, and earlier notes keep what they were played with. Flip to the score to read the last four bars you played, and back, without stopping playback. The score is read only: a take can't be edited or saved, and pressing Play starts a new one.
+- **Live inspection**: pick a note in the readout or score to see what made it: a fly and a wire, or a step. Or press Inspect, then tap a wire, fly, step or control to look at it without changing it. Fog has a page too: it lists the notes on Steps that play only some of the time.
 
 Jam and the jukebox are still two sites with their own pages, clocks and saved formats. Jam lives in [`jam/`](../jam/README.md).
 
 ## Roadmap
 
-1. **The program explains itself**, begun with Swarm and growing. No separate wiki or manual: the words above are ways into the running program, and each opens the real thing, where you can play it, look inside it and change it. Next, more of the words, and following any of them further in. Two influences: Emacs, where you can ask any part of the running system what it is, and Bret Victor, where you change a thing and see at once what it does.
+1. **The program explains itself**, begun with Swarm and Steps, and growing. No separate wiki or manual: the words above are ways into the running program, and each opens the real thing, where you can play it, look inside it and change it. Next, more of the words, and following any of them further in. Two influences: Emacs, where you can ask any part of the running system what it is, and Bret Victor, where you change a thing and see at once what it does.
 2. **Flip**: four bars, read only, works. Editing and keeping a take come later.
 3. Play with both, then generalise.
 
