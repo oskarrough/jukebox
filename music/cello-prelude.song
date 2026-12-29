@@ -1,0 +1,28 @@
+title    Cello Prelude
+about    First-principles physical cello compiled from Blood to WebAssembly: rosin stick-slip, 3-slice bow ribbon, coupled F#3 wood resonance, and Stradivarius body modes.
+key      G
+tags     wip cello
+tempo    76
+beats    4
+steps    4
+reverb   0.45
+
+voice solo  cello  vol=0.88 pan=-0.05 bright=1.05 att=0.06 rel=0.25 glide=0.09 rev=0.42
+voice low   cello  vol=0.68 pan=0.08  bright=0.75 att=0.09 rel=0.35 rev=0.35
+
+# Arpeggiated prelude across G2, D3, B3, A3, then a singing lyrical line with slides.
+pattern A
+solo | G2- D3- B3- A3- B3- D3- B3- D3- | G2- E3- C4- B3- C4- E3- C4- E3- | G2- F#3- C4- B3- C4- F#3- C4- F#3- | G2- G3- B3- A3- B3- G3- B3- G3- |
+low  | G2--------------- | C2--------------- | D2--------------- | G2--------------- |
+
+# Singing cantabile phrase with ~portamento slides and dynamics into the upper register.
+pattern B
+solo | B3--- ~D4- C4- B3- A3--- G3- | E3--- ~G3- F#3- G3- A3----- | D4!--- ~G4- F#4- E4- D4--- C4- | B3--- ~A3- G3?--------- |
+low  | G2------- D2------- | C2------- A2------- | D2------- F#2------- | G2--------------- |
+
+# Deep C-string resolution with a held double stop.
+pattern C
+solo | C3--- D3- E3- G3- ~F#3- E3- D3- | C3--- B2- A2- G2----- .. | G2+D3+B3!--------------- | -------- ........ |
+low  | C2------- B2------- | A2------- D2------- | G2--------------- | -------- ........ |
+
+loop A B C

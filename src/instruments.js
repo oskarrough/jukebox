@@ -8,6 +8,7 @@ export const GROUPS = [
 		'Keys and mallets',
 		[
 			['rhodes', 'tine electric piano with tremolo, growls hit hard'],
+			['piano', 'concert grand piano, felt hammer and warm spruce'],
 			['organ', 'electric organ with a quick vibrato'],
 			['pipe', 'pipe organ with an octave below, big room'],
 			['harpsichord', 'bright quill pluck with an octave on top'],
@@ -28,6 +29,7 @@ export const GROUPS = [
 		[
 			['strings', 'string section, slow bow and vibrato'],
 			['fiddle', 'solo violin with a wide vibrato'],
+			['cello', 'bowed physical cello, rosin bite and warm wood'],
 			['pizz', 'plucked strings, short and dark'],
 			['harp', 'concert harp, soft pluck, long ring'],
 			['guitar', 'acoustic guitar, warm pluck'],

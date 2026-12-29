@@ -1,0 +1,173 @@
+/// Shared DSP primitives for Blood physical-modeling instruments:
+/// biquad resonators, 1st-order dispersion allpass, ring-buffer fractional delay,
+/// xorshift noise, and physics test helpers.
+namespace jukebox.dsp
+
+pub const DELAY_LEN: u64 = 4096
+pub const DELAY_MASK: u64 = 4095
+
+/// 2nd-order direct-form-II-transposed biquad filter.
+@derive(Copy)
+pub struct Biquad {
+    b0: f64
+    b1: f64
+    b2: f64
+    a1: f64
+    a2: f64
+    z1: f64
+    z2: f64
+}
+
+pub fn biquad_bandpass(sr: f64, freq: f64, q: f64, gain: f64) -> Biquad {
+    let f = freq.clamp(20.0, sr * 0.45)
+    let w0 = std.f64.TAU * f / sr
+    let cw = w0.cos()
+    let sw = w0.sin()
+    let alpha = sw / (2.0 * q.max(0.2))
+    let inv = 1.0 / (1.0 + alpha)
+    Biquad {
+        b0: (alpha * gain) * inv,
+        b1: 0.0,
+        b2: (-alpha * gain) * inv,
+        a1: (-2.0 * cw) * inv,
+        a2: (1.0 - alpha) * inv,
+        z1: 0.0,
+        z2: 0.0,
+    }
+}
+
+pub fn biquad_lowpass(sr: f64, freq: f64, q: f64) -> Biquad {
+    let f = freq.clamp(40.0, sr * 0.46)
+    let w0 = std.f64.TAU * f / sr
+    let cw = w0.cos()
+    let sw = w0.sin()
+    let alpha = sw / (2.0 * q.max(0.2))
+    let inv = 1.0 / (1.0 + alpha)
+    let c = 1.0 - cw
+    Biquad {
+        b0: (c * 0.5) * inv,
+        b1: c * inv,
+        b2: (c * 0.5) * inv,
+        a1: (-2.0 * cw) * inv,
+        a2: (1.0 - alpha) * inv,
+        z1: 0.0,
+        z2: 0.0,
+    }
+}
+
+pub fn biquad_highpass(sr: f64, freq: f64, q: f64) -> Biquad {
+    let f = freq.clamp(15.0, sr * 0.45)
+    let w0 = std.f64.TAU * f / sr
+    let cw = w0.cos()
+    let sw = w0.sin()
+    let alpha = sw / (2.0 * q.max(0.2))
+    let inv = 1.0 / (1.0 + alpha)
+    let c = 1.0 + cw
+    Biquad {
+        b0: (c * 0.5) * inv,
+        b1: (-c) * inv,
+        b2: (c * 0.5) * inv,
+        a1: (-2.0 * cw) * inv,
+        a2: (1.0 - alpha) * inv,
+        z1: 0.0,
+        z2: 0.0,
+    }
+}
+
+@inline
+pub fn biquad_tick(mut f: Biquad, x: f64) -> f64 {
+    let y = f.b0 * x + f.z1
+    f.z1 = f.b1 * x - f.a1 * y + f.z2
+    f.z2 = f.b2 * x - f.a2 * y
+    y
+}
+
+/// 1st-order allpass filter H(z) = (c + z^-1) / (1 + c*z^-1).
+/// With c < 0, high frequencies have shorter group delay than DC, modeling stiff-string dispersion.
+@derive(Copy)
+pub struct Allpass1 {
+    c: f64
+    x1: f64
+    y1: f64
+}
+
+pub fn allpass1_new(c: f64) -> Allpass1 {
+    Allpass1 { c: c.clamp(-0.85, 0.85), x1: 0.0, y1: 0.0 }
+}
+
+@inline
+pub fn allpass1_tick(mut a: Allpass1, x: f64) -> f64 {
+    let y = a.c * x + a.x1 - a.c * a.y1
+    a.x1 = x
+    a.y1 = y
+    y
+}
+
+/// Exact low-frequency phase delay (in samples) of `Allpass1(c)`.
+@inline
+pub fn allpass1_dc_delay(c: f64) -> f64 {
+    (1.0 - c) / (1.0 + c)
+}
+
+@overflow(wrap)
+@inline
+pub fn next_noise(mut rng: u32) -> f64 {
+    let x = rng
+    let x1 = x ^ (x << 13)
+    let x2 = x1 ^ (x1 >> 17)
+    let x3 = x2 ^ (x2 << 5)
+    rng = if x3 == 0 { 0x6d2b_79f5u32 } else { x3 }
+    (rng.to_f64() / 2_147_483_648.0) - 1.0
+}
+
+@inline
+pub fn read_frac(buf: Vec<f64>, w_idx: u64, delay: f64) -> f64 {
+    let d = delay.clamp(1.0, (DELAY_LEN - 3).to_f64())
+    let d_int = d.floor().to_u64()
+    let frac = d - d_int.to_f64()
+    let i0 = (w_idx + DELAY_LEN - d_int) & DELAY_MASK
+    let i1 = (w_idx + DELAY_LEN - d_int - 1) & DELAY_MASK
+    let y0 = buf[i0]
+    let y1 = buf[i1]
+    y0 + frac * (y1 - y0)
+}
+
+/// 3-slice finite-width contact tap centered at `delay`.
+@inline
+pub fn read_ribbon(buf: Vec<f64>, w_idx: u64, delay: f64, spread: f64) -> f64 {
+    let c = read_frac(buf, w_idx, delay)
+    if spread < 0.15 { return c }
+    let lo = read_frac(buf, w_idx, (delay - spread).max(1.0))
+    let hi = read_frac(buf, w_idx, delay + spread)
+    0.25 * lo + 0.50 * c + 0.25 * hi
+}
+
+// ── Shared Physics Test Helpers ───────────────────────────────────────────────
+
+priv fn rms_slice(xs: Vec<f32>, from: u64, to: u64) -> f64 {
+    let n = to - from
+    if n == 0 { return 0.0 }
+    let sum = 0.0
+    for i in from..to {
+        let v = xs[i].to_f64()
+        sum += v * v
+    }
+    (sum / n.to_f64()).sqrt()
+}
+
+/// Estimate fundamental pitch via autocorrelation peak around the expected period.
+priv fn estimate_freq(xs: Vec<f32>, sr: f64, from: u64, len: u64, min_lag: u64, max_lag: u64) -> f64 {
+    let best_lag = min_lag
+    let best_corr = -1.0e30
+    for lag in min_lag..=max_lag {
+        let corr = 0.0
+        for i in 0..len {
+            corr += xs[from + i].to_f64() * xs[from + i + lag].to_f64()
+        }
+        if corr > best_corr {
+            best_corr = corr
+            best_lag = lag
+        }
+    }
+    sr / best_lag.to_f64()
+}

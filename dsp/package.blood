@@ -1,0 +1,9 @@
+/// Shared first-principles physical-modeling DSP library compiled from Blood to freestanding WebAssembly.
+Package {
+    name: "jukebox-dsp"
+    src: "."
+    entry: "jukebox.dsp.root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["dsp_*"] }
+}

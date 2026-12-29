@@ -1,0 +1,371 @@
+/// First-principles physical concert grand piano synthesizer (Chopin's Pleyel / grand).
+///
+/// Models:
+/// - Nonlinear wool-felt hammer collision (`F = K * d^2.5`) with velocity-dependent
+///   contact time and natural hammer rebound off the string.
+/// - Two bridge-coupled, slightly detuned steel unison strings per key producing
+///   authentic two-stage decay (bright in-phase prompt sound -> singing out-of-phase aftersound).
+/// - Stiff-string inharmonic dispersion via 1st-order allpass filters (c < 0), with exact
+///   DC phase-delay compensation so intonation stays dead-in-tune across the full keyboard.
+/// - Spruce soundboard modal resonator bank + subtle keybed/hammer thump + felt damper release.
+namespace jukebox.dsp
+
+/// Spruce concert grand soundboard: 6 parallel wooden modes + warm shelving.
+pub struct Soundboard {
+    m0: Biquad
+    m1: Biquad
+    m2: Biquad
+    m3: Biquad
+    m4: Biquad
+    m5: Biquad
+    hp: Biquad
+    lp: Biquad
+    thump: Biquad
+}
+
+priv fn soundboard_new(sr: f64, bright: f64) -> Soundboard {
+    let b = bright.clamp(0.25, 3.0)
+    Soundboard {
+        // Low spruce belly warmth
+        m0: biquad_bandpass(sr, 108.0, 3.4, 0.95),
+        m1: biquad_bandpass(sr, 232.0, 4.0, 0.88),
+        // Singing Chopin cantabile mid-wood resonances
+        m2: biquad_bandpass(sr, 425.0, 3.6, 0.78),
+        m3: biquad_bandpass(sr, 810.0, 3.4, 0.65),
+        // Ivory/wire presence and brilliance
+        m4: biquad_bandpass(sr, 1520.0, 3.0, 0.50 * b.sqrt()),
+        m5: biquad_bandpass(sr, 2850.0, 3.2, 0.34 * b),
+        hp: biquad_highpass(sr, 26.0, 0.707),
+        lp: biquad_lowpass(sr, (7800.0 * b).clamp(1800.0, 16000.0), 0.68),
+        thump: biquad_lowpass(sr, 210.0, 1.1),
+    }
+}
+
+@inline
+priv fn soundboard_tick(mut sb: Soundboard, bridge_sig: f64, hammer_thump: f64) -> f64 {
+    let modes =
+        biquad_tick(mut sb.m0, bridge_sig)
+        + biquad_tick(mut sb.m1, bridge_sig)
+        + biquad_tick(mut sb.m2, bridge_sig)
+        + biquad_tick(mut sb.m3, bridge_sig)
+        + biquad_tick(mut sb.m4, bridge_sig)
+        + biquad_tick(mut sb.m5, bridge_sig)
+    let th = biquad_tick(mut sb.thump, hammer_thump)
+    let raw = 0.42 * bridge_sig + 0.58 * modes + th
+    biquad_tick(mut sb.lp, biquad_tick(mut sb.hp, raw))
+}
+
+/// One stiff steel piano string waveguide (bridge side + agraffe/nut side at 2x sample rate).
+pub struct PianoString {
+    bridge_buf: Vec<f64>
+    nut_buf: Vec<f64>
+    w_idx: u64
+    bridge_lp_prev: f64
+    nut_lp_prev: f64
+    disp: Allpass1
+    // Strike-point displacement in mm (integrated during hammer contact).
+    y_strike: f64
+}
+
+priv fn piano_string_new(disp_c: f64) -> PianoString {
+    PianoString {
+        bridge_buf: Vec.filled(DELAY_LEN, 0.0),
+        nut_buf: Vec.filled(DELAY_LEN, 0.0),
+        w_idx: 0,
+        bridge_lp_prev: 0.0,
+        nut_lp_prev: 0.0,
+        disp: allpass1_new(disp_c),
+        y_strike: 0.0,
+    }
+}
+
+/// Render a physical concert grand piano note into `out`, returning the number of frames written.
+pub fn render_piano_into(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    rel: f32,
+    seed: u32,
+) -> u32 {
+    let max_frames = out.len()
+    if max_frames == 0 { return 0 }
+
+    let sr64 = sr.to_f64().clamp(8000.0, 192000.0)
+    let fs2 = sr64 * 2.0
+    let dt = 1.0 / sr64
+    let dt_ms = 1000.0 / fs2
+
+    let f0 = freq.to_f64().clamp(27.5, 4186.0)
+    let dur_t = dur.to_f64().clamp(0.02, 16.0)
+    let v_in = vel.to_f64().clamp(0.05, 1.5)
+    let br = bright.to_f64().clamp(0.25, 3.0)
+
+    // Register position from 0 (C2) to 1 (C6) for authentic hammer mass, felt stiffness,
+    // dispersion, and decay scaling across the 88-key range.
+    let reg = ((f0.ln() - 4.1807) / 2.7726).clamp(0.0, 1.25)
+
+    // Real pianos have no dampers above ~E6 (1318 Hz); below that, felt dampers stop the string.
+    let undamped = f0 > 1320.0
+    let rel_t = if rel > 0.0 {
+        rel.to_f64().clamp(0.03, 3.0)
+    } else if undamped {
+        0.90
+    } else {
+        0.18 + 0.14 * (1.0 - reg.clamp(0.0, 1.0))
+    }
+
+    // Natural free-ring decay time constant (longer in bass, shorter in high treble).
+    let ring_tau = (4.2 * (130.81 / f0).pow(0.55)).clamp(0.45, 7.5)
+    let tail_t = (if undamped { ring_tau * 1.4 } else { rel_t * 2.8 }).clamp(0.24, 3.2)
+    let want_frames = ((dur_t + tail_t) * sr64).ceil().to_u64()
+    let frames = if want_frames < max_frames { want_frames } else { max_frames }
+
+    // Hammer strike ratio beta (~1/7.6 of string length, slightly closer to bridge in treble).
+    let beta = (0.132 - 0.022 * reg.clamp(0.0, 1.0)).clamp(0.095, 0.145)
+
+    // Stiff-string dispersion allpass coefficient (c < 0 makes upper partials sharp).
+    // Kept small enough that low-frequency delay stays well inside any short high string.
+    let disp_c = (-0.28 + 0.14 * reg.clamp(0.0, 1.0)).clamp(-0.32, -0.08)
+    let disp_delay = allpass1_dc_delay(disp_c)
+
+    // Reflection lowpass filters (higher notes and brighter settings preserve more harmonics).
+    let a_bridge = (0.18 - 0.07 * reg.clamp(0.0, 1.0) / br.sqrt()).clamp(0.05, 0.28)
+    let a_nut = 0.06
+    let filter_delay = 2.0 + a_bridge + a_nut + disp_delay
+
+    // Two slightly detuned unison strings (~0.9 cents apart) for authentic two-stage decay.
+    let detune = 0.00052 * (1.0 + 0.25 * reg.clamp(0.0, 1.0))
+    let f_a = f0 * (1.0 - detune)
+    let f_b = f0 * (1.0 + detune)
+
+    let tot_a = ((fs2 / f_a) - filter_delay).clamp(6.0, (DELAY_LEN - 16).to_f64())
+    let tot_b = ((fs2 / f_b) - filter_delay).clamp(6.0, (DELAY_LEN - 16).to_f64())
+    let db_a = (tot_a * beta).clamp(2.0, tot_a - 2.5)
+    let dn_a = (tot_a - db_a).clamp(2.0, tot_a - 2.0)
+    let db_b = (tot_b * beta).clamp(2.0, tot_b - 2.5)
+    let dn_b = (tot_b - db_b).clamp(2.0, tot_b - 2.0)
+
+    // Per-reflection natural decay matching `ring_tau` (2 reflections per period).
+    let g_nat_bridge = (-0.65 / (f0 * ring_tau)).exp().clamp(0.95, 0.9996)
+    let g_nat_nut = (-0.35 / (f0 * ring_tau)).exp().clamp(0.97, 0.9998)
+
+    // Felt hammer physics parameters (normalized mm / ms units).
+    // Heavier, softer hammer in the bass; lighter, crisper hammer in the treble.
+    let m_h_ms = (1.15 - 0.72 * reg.clamp(0.0, 1.0)).clamp(0.28, 1.35)
+    let k_felt = (3.8 + 14.0 * reg.clamp(0.0, 1.0)) * br.pow(1.35)
+    let v_impact = (0.28 + 1.35 * v_in * v_in.sqrt()) * (0.92 + 0.16 * reg.clamp(0.0, 1.0))
+
+    let mut_sa = piano_string_new(disp_c)
+    let mut_sb = piano_string_new(disp_c)
+    let mut_sb_body = soundboard_new(sr64, br)
+    let mut_rng = if seed == 0 { 0x517c_c1b7u32 } else { seed }
+
+    // Hammer state (starts touching string at u=0 moving forward at v_impact).
+    let y_h = 0.0
+    let v_h = v_impact
+    let hammer_active = true
+    let hammer_ticks: u64 = 0
+
+    let aa_prev = 0.0
+    let dc_x = 0.0
+    let dc_y = 0.0
+
+    // Balanced output scaling across registers (compensates high-frequency strike energy).
+    let reg_gain = 1.15 / (1.0 + 0.35 * reg.clamp(0.0, 1.2))
+    let out_scale = 0.72 * reg_gain
+
+    for i in 0..frames {
+        let t = i.to_f64() * dt
+
+        // Damper engages smoothly when key is released (`t >= dur_t`), unless undamped high treble.
+        let (g_b, g_n): (f64, f64) = if t < dur_t || undamped {
+            (g_nat_bridge, g_nat_nut)
+        } else {
+            let damp_tau = (rel_t * 0.38).max(0.022)
+            let gd = (-0.5 / (f0 * damp_tau)).exp().clamp(0.76, 0.999)
+            (g_nat_bridge * gd, g_nat_nut * gd)
+        }
+
+        let mut_bridge_aa = 0.0
+        let mut_thump = 0.0
+
+        for _sub in 0..2 {
+            // 1. Read incoming waves for both unison strings.
+            let wa = mut_sa.w_idx
+            let wb = mut_sb.w_idx
+            let vb_a = read_frac(mut_sa.bridge_buf, wa, db_a)
+            let vn_a = read_frac(mut_sa.nut_buf, wa, dn_a)
+            let vb_b = read_frac(mut_sb.bridge_buf, wb, db_b)
+            let vn_b = read_frac(mut_sb.nut_buf, wb, dn_b)
+
+            // 2. Reflections, dispersion allpass, and weak bridge coupling between unison strings.
+            let ba_lp = g_b * ((1.0 - a_bridge) * vb_a + a_bridge * mut_sa.bridge_lp_prev)
+            mut_sa.bridge_lp_prev = vb_a
+            let bb_lp = g_b * ((1.0 - a_bridge) * vb_b + a_bridge * mut_sb.bridge_lp_prev)
+            mut_sb.bridge_lp_prev = vb_b
+
+            let bridge_sum = ba_lp + bb_lp
+            // Small bidirectional bridge coupling transfers energy between in-phase and out-of-phase modes.
+            let ba_disp = allpass1_tick(mut mut_sa.disp, ba_lp - 0.009 * bridge_sum)
+            let bb_disp = allpass1_tick(mut mut_sb.disp, bb_lp - 0.009 * bridge_sum)
+
+            let na_lp = g_n * ((1.0 - a_nut) * vn_a + a_nut * mut_sa.nut_lp_prev)
+            mut_sa.nut_lp_prev = vn_a
+            let nb_lp = g_n * ((1.0 - a_nut) * vn_b + a_nut * mut_sb.nut_lp_prev)
+            mut_sb.nut_lp_prev = vn_b
+
+            let in_left_a = -ba_disp
+            let in_right_a = -na_lp
+            let in_left_b = -bb_disp
+            let in_right_b = -nb_lp
+
+            // 3. Nonlinear wool-felt hammer collision (shared hammer striking both unison strings).
+            let mut_f_a = 0.0
+            let mut_f_b = 0.0
+            if hammer_active {
+                let vs_a = in_left_a + in_right_a
+                let vs_b = in_left_b + in_right_b
+                let vs_avg = 0.5 * (vs_a + vs_b)
+                let ys_avg = 0.5 * (mut_sa.y_strike + mut_sb.y_strike)
+
+                let comp = y_h - ys_avg
+                if comp > 0.0 {
+                    // Hunt-Crossley nonlinear felt stiffness + light hysteretic damping.
+                    let rel_v = v_h - vs_avg
+                    let hyst = (1.0 + 0.18 * rel_v).clamp(0.15, 2.5)
+                    let f_tot = (k_felt * comp * comp * comp.sqrt() * hyst).min(6.0)
+                    // Slight natural felt asymmetry (52% / 48%) enriches unison aftersound.
+                    mut_f_a = 0.52 * f_tot
+                    mut_f_b = 0.48 * f_tot
+                    v_h -= (f_tot / m_h_ms) * dt_ms
+                }
+                y_h += v_h * dt_ms
+                mut_sa.y_strike += (vs_a + mut_f_a) * dt_ms
+                mut_sb.y_strike += (vs_b + mut_f_b) * dt_ms
+                hammer_ticks += 1
+
+                // Hammer leaves string once rebounded past clearance (or safety cap at 12 ms).
+                if (y_h < ys_avg - 0.002 && v_h < 0.0) || hammer_ticks > 1200 {
+                    hammer_active = false
+                }
+            }
+
+            // 4. Write scattered velocity waves back into bridge and nut delay lines.
+            let next_wa = (wa + 1) & DELAY_MASK
+            mut_sa.bridge_buf[next_wa] = (in_right_a + mut_f_a).clamp(-8.0, 8.0)
+            mut_sa.nut_buf[next_wa] = (in_left_a + mut_f_a).clamp(-8.0, 8.0)
+            mut_sa.w_idx = next_wa
+
+            let next_wb = (wb + 1) & DELAY_MASK
+            mut_sb.bridge_buf[next_wb] = (in_right_b + mut_f_b).clamp(-8.0, 8.0)
+            mut_sb.nut_buf[next_wb] = (in_left_b + mut_f_b).clamp(-8.0, 8.0)
+            mut_sb.w_idx = next_wb
+
+            // 2-tap anti-alias filter before 2:1 decimation.
+            let sig = 0.55 * bridge_sum
+            mut_bridge_aa = 0.5 * (sig + aa_prev)
+            aa_prev = sig
+        }
+
+        // Subtle woody hammer/keybed thump on the initial 10 ms attack.
+        if t < 0.015 {
+            let th_env = (-t / 0.0035).exp()
+            mut_thump = next_noise(mut mut_rng) * th_env * 0.09 * v_in
+        }
+
+        // DC blocker removes any slow impact offset.
+        let dc_out = mut_bridge_aa - dc_x + 0.997 * dc_y
+        dc_x = mut_bridge_aa
+        dc_y = dc_out
+
+        let y = soundboard_tick(mut mut_sb_body, dc_out, mut_thump)
+        let rem = (frames - 1 - i).to_f64() * dt
+        let end_fade = (rem / 0.015).clamp(0.0, 1.0)
+
+        out[i] = ((y * out_scale).tanh() * end_fade).to_f32()
+    }
+
+    frames.to_u32()
+}
+
+// ── Piano Physics Tests ───────────────────────────────────────────────────────
+
+test "piano C4 strikes cleanly with accurate pitch, decay, and velocity brightness" {
+    let sr = 44100.0
+    let target = 261.63
+    let soft: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let loud: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let n_soft = render_piano_into(
+        mut soft.slice_mut(0, 44100),
+        44100.0f32,
+        261.63f32,
+        0.55f32,
+        0.35f32,
+        1.0f32,
+        0.18f32,
+        7u32,
+    )
+    let n_loud = render_piano_into(
+        mut loud.slice_mut(0, 44100),
+        44100.0f32,
+        261.63f32,
+        0.55f32,
+        1.05f32,
+        1.0f32,
+        0.18f32,
+        7u32,
+    )
+    assert n_soft > 30000
+    assert n_loud > 30000
+    let peak = 0.0
+    for i in 0..n_loud.to_u64() {
+        let v = loud[i]
+        assert v.is_finite()
+        let av = v.abs().to_f64()
+        if av > peak { peak = av }
+    }
+    assert peak <= 1.0
+    let soft_rms = rms_slice(soft, 1000, 16000)
+    let loud_rms = rms_slice(loud, 1000, 16000)
+    assert soft_rms > 0.015
+    assert loud_rms > soft_rms * 1.8
+    // Damper quiets the string cleanly by the end of release.
+    let end_rms = rms_slice(loud, n_loud.to_u64() - 1000, n_loud.to_u64())
+    assert end_rms < loud_rms * 0.15
+    // Fundamental pitch within 0.6% of C4 (261.63 Hz).
+    let est = estimate_freq(loud, sr, 2000, 2200, 140, 200)
+    assert (est - target).abs() / target < 0.006
+}
+
+test "piano intonation stays in tune across C2, C3, A4, and C6" {
+    let sr = 44100.0
+    let targets: [f64; 4] = [65.41, 130.81, 440.0, 1046.5]
+    for k in 0..4u64 {
+        let target = targets[k]
+        let buf: Vec<f32> = Vec.filled(28000, 0.0f32)
+        let n = render_piano_into(
+            mut buf.slice_mut(0, 28000),
+            44100.0f32,
+            target.to_f32(),
+            0.35f32,
+            0.85f32,
+            1.0f32,
+            0.16f32,
+            (k + 21).to_u32(),
+        )
+        assert n > 18000
+        for i in 0..n.to_u64() {
+            assert buf[i].is_finite()
+        }
+        let sustain = rms_slice(buf, 800, 10000)
+        assert sustain > 0.015
+        let expected_lag = (sr / target).round().to_u64()
+        let min_lag = (expected_lag * 8) / 10
+        let max_lag = (expected_lag * 12) / 10
+        let est = estimate_freq(buf, sr, 2500, 2400, min_lag, max_lag)
+        assert (est - target).abs() / target < 0.012
+    }
+}

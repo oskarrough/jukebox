@@ -5,6 +5,7 @@
 const MELODIC = [
 	'steeldrum',
 	'marimba',
+	'piano',
 	'rhodes',
 	'vibes',
 	'celesta',
@@ -28,6 +29,7 @@ const MELODIC = [
 	'bassoon',
 	'accordion',
 	'fiddle',
+	'cello',
 	'harp',
 	'guitar',
 	'drive',
@@ -133,7 +135,7 @@ const PARTS = ['chord', 'root', 'rootless', 'top', 'up']
 
 // Instruments that sound best an octave or two down: their chords and roots
 // sit around D2 unless center= says otherwise.
-const LOW = new Set(['808', 'logdrum', 'ebass', 'upright', 'fretless', 'synbass', 'tuba', 'bassoon', 'timpani'])
+const LOW = new Set(['808', 'logdrum', 'ebass', 'upright', 'fretless', 'synbass', 'tuba', 'bassoon', 'timpani', 'cello'])
 
 // Each chord as semitones above its root; 12 and up are the colours a
 // pianist plays above the octave: 14 the 9th, 17 the 11th, 21 the 13th.

@@ -1,0 +1,67 @@
+/// WebAssembly C ABI exports for all Blood physical instruments in the jukebox.
+namespace jukebox.dsp
+
+/// Render a physical bowed cello note into `out` (`mut [f32]` crosses WASM as ptr, len).
+@export("dsp_cello_note")
+pub fn dsp_cello_note(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    from_freq: f32,
+    glide: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    att: f32,
+    rel: f32,
+    seed: u32,
+) -> u32 {
+    render_cello_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed)
+}
+
+/// Render a physical concert grand piano note into `out` (`mut [f32]` crosses WASM as ptr, len).
+@export("dsp_piano_note")
+pub fn dsp_piano_note(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    rel: f32,
+    seed: u32,
+) -> u32 {
+    render_piano_into(mut out, sr, freq, dur, vel, bright, rel, seed)
+}
+
+/// Keep-alive anchor for `--emit cdylib` so every instrument export stays rooted in the WASM binary.
+@export("dsp_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x4a42_4453u32 {
+        let mut_one: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 0.0f32]
+        let _ = dsp_cello_note(
+            mut mut_one,
+            44100.0f32,
+            130.81f32,
+            0.0f32,
+            0.07f32,
+            0.05f32,
+            0.8f32,
+            1.0f32,
+            0.05f32,
+            0.1f32,
+            1u32,
+        )
+        let _ = dsp_piano_note(
+            mut mut_one,
+            44100.0f32,
+            261.63f32,
+            0.05f32,
+            0.8f32,
+            1.0f32,
+            0.1f32,
+            1u32,
+        )
+    }
+    0x4a42_4453u32
+}

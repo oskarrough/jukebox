@@ -19,6 +19,7 @@
 	},
 	"scripts": {
 		"render": "node scripts/render.js",
+		"build:dsp": "node scripts/build-dsp.js",
 		"dev": "vite",
 		"build": "bun run check && vite build",
 		"preview": "vite preview",

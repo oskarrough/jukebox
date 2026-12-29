@@ -1,0 +1,373 @@
+/// First-principles physical cello synthesizer.
+///
+/// Models a 2x-oversampled bowed string waveguide with a 3-slice finite-width bow ribbon,
+/// exact closed-form McIntyre-Schumacher-Woodhouse stick-slip friction with thermal rosin
+/// softening, a lightly coupled F#3 wood-body (wolf) mode, and a Stradivarius Forma B
+/// modal body resonator bank.
+namespace jukebox.dsp
+
+/// Stradivarius Forma B cello body resonator: 9 parallel acoustic modes (A0 air cavity,
+/// B1-/B1+ main wood modes, mid-plate formants, and bridge hill) plus air/wood shelving.
+pub struct CelloBody {
+    m0: Biquad
+    m1: Biquad
+    m2: Biquad
+    m3: Biquad
+    m4: Biquad
+    m5: Biquad
+    m6: Biquad
+    m7: Biquad
+    m8: Biquad
+    hp: Biquad
+    lp: Biquad
+}
+
+priv fn cello_body_new(sr: f64, bright: f64) -> CelloBody {
+    let b = bright.clamp(0.2, 3.0)
+    CelloBody {
+        m0: biquad_bandpass(sr, 65.0, 4.2, 1.35),
+        m1: biquad_bandpass(sr, 178.0, 6.2, 1.25),
+        m2: biquad_bandpass(sr, 226.0, 5.5, 1.15),
+        m3: biquad_bandpass(sr, 335.0, 4.4, 0.95),
+        m4: biquad_bandpass(sr, 515.0, 4.2, 0.85),
+        m5: biquad_bandpass(sr, 770.0, 3.8, 0.72),
+        m6: biquad_bandpass(sr, 1140.0, 3.5, 0.58 * b.sqrt()),
+        m7: biquad_bandpass(sr, 1780.0, 2.8, 0.52 * b),
+        m8: biquad_bandpass(sr, 2650.0, 3.0, 0.30 * b),
+        hp: biquad_highpass(sr, 42.0, 0.707),
+        lp: biquad_lowpass(sr, (4300.0 * b).clamp(1200.0, 12000.0), 0.72),
+    }
+}
+
+@inline
+priv fn cello_body_tick(mut body: CelloBody, x: f64) -> f64 {
+    let modes =
+        biquad_tick(mut body.m0, x)
+        + biquad_tick(mut body.m1, x)
+        + biquad_tick(mut body.m2, x)
+        + biquad_tick(mut body.m3, x)
+        + biquad_tick(mut body.m4, x)
+        + biquad_tick(mut body.m5, x)
+        + biquad_tick(mut body.m6, x)
+        + biquad_tick(mut body.m7, x)
+        + biquad_tick(mut body.m8, x)
+    let raw = 0.28 * x + 0.72 * modes
+    biquad_tick(mut body.lp, biquad_tick(mut body.hp, raw))
+}
+
+/// Complete physical cello voice state (block-steppable for future AudioWorklet streaming too).
+pub struct Cello {
+    sr: f64
+    fs2: f64
+    bridge_buf: Vec<f64>
+    nut_buf: Vec<f64>
+    w_idx: u64
+    bridge_lp_prev: f64
+    nut_lp_prev: f64
+    wolf: Biquad
+    rosin_theta: f64
+    slipping: bool
+    aa_prev: f64
+    dc_x: f64
+    dc_y: f64
+    body: CelloBody
+    rng: u32
+}
+
+/// Exact closed-form McIntyre-Schumacher-Woodhouse stick-slip solver with Stribeck
+/// thermal rosin friction and capture hysteresis.
+@inline
+priv fn solve_bow(
+    v_bow: f64,
+    v_h: f64,
+    f_bow: f64,
+    theta: f64,
+    was_slipping: bool,
+) -> (f64, f64, bool) {
+    if f_bow <= 1.0e-7 {
+        return (0.0, 0.0, false)
+    }
+    let mu_s = 0.86 - 0.18 * theta
+    let mu_d = 0.27 - 0.05 * theta
+    let v_c = 0.14 + 0.08 * theta
+
+    let f_s = f_bow * mu_s
+    let f_d = f_bow * mu_d
+
+    let dv0 = v_bow - v_h
+    let a = dv0.abs()
+    let sign = if dv0 >= 0.0 { 1.0 } else { -1.0 }
+
+    if !was_slipping && a <= f_s {
+        return (dv0, 0.0, false)
+    }
+
+    let b = a - f_d - v_c
+    let c = (a - f_s) * v_c
+    let disc = b * b + 4.0 * c
+
+    if a > f_s {
+        let u = 0.5 * (b + disc.max(0.0).sqrt())
+        let force = sign * (a - u)
+        return (force, u, true)
+    }
+
+    if was_slipping && b > 0.0 && disc >= 0.0 {
+        let u = 0.5 * (b + disc.sqrt())
+        if u > 1.0e-5 {
+            let force = sign * (a - u)
+            return (force, u, true)
+        }
+    }
+
+    (dv0, 0.0, false)
+}
+
+pub fn cello_new(sr: f64, bright: f64, seed: u32) -> Cello {
+    let fs2 = sr * 2.0
+    let s0 = if seed == 0 { 0x9e37_79b9u32 } else { seed }
+    Cello {
+        sr,
+        fs2,
+        bridge_buf: Vec.filled(DELAY_LEN, 0.0),
+        nut_buf: Vec.filled(DELAY_LEN, 0.0),
+        w_idx: 0,
+        bridge_lp_prev: 0.0,
+        nut_lp_prev: 0.0,
+        wolf: biquad_bandpass(fs2, 185.0, 20.0, 1.0),
+        rosin_theta: 0.0,
+        slipping: false,
+        aa_prev: 0.0,
+        dc_x: 0.0,
+        dc_y: 0.0,
+        body: cello_body_new(sr, bright),
+        rng: s0,
+    }
+}
+
+priv fn cello_step(
+    mut c: Cello,
+    freq: f64,
+    beta: f64,
+    v_bow: f64,
+    f_bow: f64,
+    grit: f64,
+    damping_boost: f64,
+) -> f64 {
+    let hf_factor = ((freq - 130.0) / 700.0).clamp(0.0, 1.0)
+    let a_bridge = 0.22 + 0.14 * hf_factor
+    let a_nut = 0.14 + 0.10 * hf_factor
+    let g_bridge = (0.9968 - 0.0025 * hf_factor) * damping_boost
+    let g_nut = (0.9986 - 0.0014 * hf_factor) * damping_boost
+
+    let period = (c.fs2 / freq.clamp(36.0, 1600.0)) - (2.0 + a_bridge + a_nut)
+    let total_d = period.clamp(8.0, (DELAY_LEN - 16).to_f64())
+    let d_bridge = (total_d * beta).clamp(2.5, total_d - 3.0)
+    let d_nut = (total_d - d_bridge).clamp(2.5, total_d - 2.5)
+    let ribbon_spread = (total_d * 0.003).min(2.5).min(d_bridge * 0.25)
+
+    let mut_sum = 0.0
+    for _sub in 0..2 {
+        let w = c.w_idx
+        let v_from_bridge = read_ribbon(c.bridge_buf, w, d_bridge, ribbon_spread)
+        let v_from_nut = read_ribbon(c.nut_buf, w, d_nut, ribbon_spread)
+
+        let b_filt = g_bridge * ((1.0 - a_bridge) * v_from_bridge + a_bridge * c.bridge_lp_prev)
+        c.bridge_lp_prev = v_from_bridge
+        let n_filt = g_nut * ((1.0 - a_nut) * v_from_nut + a_nut * c.nut_lp_prev)
+        c.nut_lp_prev = v_from_nut
+
+        let wolf_v = biquad_tick(mut c.wolf, b_filt)
+        let v_in_left = -b_filt + 0.018 * wolf_v
+        let v_in_right = -n_filt
+
+        let n_grit = next_noise(mut c.rng)
+        let f_eff = (f_bow * (1.0 + grit * n_grit)).max(0.0)
+        let v_h = v_in_left + v_in_right + 1.0e-5 * n_grit * f_bow
+
+        let (force, slip_u, now_slip) = solve_bow(v_bow, v_h, f_eff, c.rosin_theta, c.slipping)
+        c.slipping = now_slip
+
+        let heat = force.abs() * slip_u
+        let cool = 1.0 / (0.0022 * c.fs2)
+        c.rosin_theta = (c.rosin_theta + 0.045 * heat - cool * c.rosin_theta).clamp(0.0, 1.0)
+
+        let v_to_bridge = (v_in_right + force).clamp(-8.0, 8.0)
+        let v_to_nut = (v_in_left + force).clamp(-8.0, 8.0)
+
+        let next_w = (w + 1) & DELAY_MASK
+        c.bridge_buf[next_w] = v_to_bridge
+        c.nut_buf[next_w] = v_to_nut
+        c.w_idx = next_w
+
+        let bridge_sig = b_filt - 0.018 * wolf_v
+        mut_sum = 0.5 * (bridge_sig + c.aa_prev)
+        c.aa_prev = bridge_sig
+    }
+
+    let dc_out = mut_sum - c.dc_x + 0.996 * c.dc_y
+    c.dc_x = mut_sum
+    c.dc_y = dc_out
+
+    let out = cello_body_tick(mut c.body, dc_out)
+    (out * 0.95).tanh()
+}
+
+pub fn render_cello_into(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    from_freq: f32,
+    glide: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    att: f32,
+    rel: f32,
+    seed: u32,
+) -> u32 {
+    let max_frames = out.len()
+    if max_frames == 0 { return 0 }
+
+    let sr64 = sr.to_f64().clamp(8000.0, 192000.0)
+    let f_target = freq.to_f64().clamp(40.0, 1500.0)
+    let f_start = if from_freq > 20.0 { from_freq.to_f64().clamp(40.0, 1500.0) } else { f_target }
+    let glide_t = glide.to_f64().clamp(0.005, 2.0)
+    let dur_t = dur.to_f64().clamp(0.02, 16.0)
+    let v_in = vel.to_f64().clamp(0.05, 1.5)
+    let br = bright.to_f64().clamp(0.2, 3.0)
+    let att_t = if att > 0.0 { att.to_f64().clamp(0.008, 2.0) } else { 0.065 }
+    let rel_t = if rel > 0.0 { rel.to_f64().clamp(0.03, 2.5) } else { 0.22 }
+
+    let tail_t = (rel_t * 2.2).max(0.28).min(2.5)
+    let want_frames = ((dur_t + tail_t) * sr64).ceil().to_u64()
+    let frames = if want_frames < max_frames { want_frames } else { max_frames }
+
+    let beta_base = (0.135 / br.sqrt()).clamp(0.075, 0.19)
+    let low_boost = (160.0 / f_target).clamp(0.85, 1.35)
+    let v_bow_peak = (0.16 + 0.24 * v_in) * low_boost
+    let k_press = (0.48 + 0.14 * v_in).clamp(0.42, 0.72)
+
+    let rate_jitter = ((seed & 255u32).to_f64() / 255.0 - 0.5) * 0.5
+    let vib_rate = 5.2 + rate_jitter
+    let vib_delay = (att_t + 0.12).min(0.26)
+    let vib_rise = 0.28
+    let vib_depth = 0.0075
+
+    let mut_cello = cello_new(sr64, br, seed)
+    let dt = 1.0 / sr64
+    let ratio = f_target / f_start
+    let log_ratio = ratio.ln()
+    let out_scale = 0.62 * (0.55 + 0.55 * v_in)
+
+    for i in 0..frames {
+        let t = i.to_f64() * dt
+        let f_base = if from_freq > 20.0 && t < glide_t {
+            f_start * (log_ratio * (t / glide_t)).exp()
+        } else {
+            f_target
+        }
+        let vib_env = if t > vib_delay && t < dur_t + 0.06 {
+            ((t - vib_delay) / vib_rise).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+        let vib = 1.0 + vib_env * vib_depth * (std.f64.TAU * vib_rate * (t - vib_delay)).sin()
+        let f_now = f_base * vib
+
+        let (v_bow, f_bow, grit, damp_boost): (f64, f64, f64, f64) = if t < dur_t {
+            let u_v = (t / att_t).clamp(0.0, 1.0)
+            let env_v = u_v * u_v * (3.0 - 2.0 * u_v)
+            let u_f = (t / (att_t * 0.45).max(0.004)).clamp(0.0, 1.0)
+            let phrase = 1.0 + 0.04 * (std.f64.TAU * 1.1 * t).sin()
+            let vb = v_bow_peak * (0.12 + 0.88 * env_v) * phrase
+            let bite = (-t / 0.032).exp()
+            let fb = (k_press * (1.0 + 0.22 * bite)) * (vb / (beta_base * 0.80)) * u_f
+            let g = 0.025 + 0.065 * bite
+            (vb, fb, g, 1.0)
+        } else {
+            let tr = t - dur_t
+            let lift = (-tr / (rel_t * 0.25).max(0.012)).exp()
+            let vb = v_bow_peak * 0.45 * lift
+            let fb = k_press * (vb / (beta_base * 0.80)) * lift * lift
+            let tau_rel = (rel_t * 0.45).max(0.03)
+            let rel_decay = (-0.5 / (f_now * tau_rel)).exp().clamp(0.80, 0.999)
+            (vb, fb, 0.015, rel_decay)
+        }
+
+        let beta = (beta_base * (1.0 - 0.05 * (v_bow / v_bow_peak.max(0.01)))).clamp(0.07, 0.20)
+        let y = cello_step(mut mut_cello, f_now, beta, v_bow, f_bow, grit, damp_boost)
+
+        let rem = (frames - 1 - i).to_f64() * dt
+        let end_fade = (rem / 0.012).clamp(0.0, 1.0)
+        let start_fade = (t / 0.002).clamp(0.0, 1.0)
+
+        out[i] = (y * out_scale * start_fade * end_fade).to_f32()
+    }
+
+    frames.to_u32()
+}
+
+// ── Cello Physics Tests ───────────────────────────────────────────────────────
+
+test "cello C3 speaks cleanly with accurate pitch and finite samples" {
+    let sr = 44100.0
+    let target = 130.81
+    let buf: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let n = render_cello_into(
+        mut buf.slice_mut(0, 44100),
+        44100.0f32,
+        130.81f32,
+        0.0f32,
+        0.07f32,
+        0.55f32,
+        0.85f32,
+        1.0f32,
+        0.05f32,
+        0.18f32,
+        42u32,
+    )
+    assert n > 30000
+    let peak = 0.0
+    for i in 0..n.to_u64() {
+        let v = buf[i]
+        assert v.is_finite()
+        let av = v.abs().to_f64()
+        if av > peak { peak = av }
+    }
+    let sustain_rms = rms_slice(buf, 8820, 22050)
+    assert sustain_rms > 0.03
+    assert peak <= 1.0
+    let end_rms = rms_slice(buf, n.to_u64() - 1000, n.to_u64())
+    assert end_rms < sustain_rms * 0.15
+    let est = estimate_freq(buf, sr, 6000, 2200, 280, 400)
+    assert (est - target).abs() / target < 0.006
+}
+
+test "cello intonation stays in tune across C2, G2, A3, and A4" {
+    let sr = 44100.0
+    let targets: [f64; 4] = [65.41, 98.0, 220.0, 440.0]
+    for k in 0..4u64 {
+        let target = targets[k]
+        let buf: Vec<f32> = Vec.filled(28000, 0.0f32)
+        let n = render_cello_into(
+            mut buf.slice_mut(0, 28000),
+            44100.0f32,
+            target.to_f32(),
+            0.0f32,
+            0.07f32,
+            0.40f32,
+            0.85f32,
+            1.0f32,
+            0.04f32,
+            0.12f32,
+            (k + 11).to_u32(),
+        )
+        assert n > 15000
+        let expected_lag = (sr / target).round().to_u64()
+        let min_lag = (expected_lag * 8) / 10
+        let max_lag = (expected_lag * 12) / 10
+        let est = estimate_freq(buf, sr, 7000, 2800, min_lag, max_lag)
+        assert (est - target).abs() / target < 0.008
+    }
+}

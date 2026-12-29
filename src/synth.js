@@ -2,6 +2,8 @@
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
 
+import { physicalVoice, warmDsp } from './dsp.js'
+
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12)
 
@@ -262,6 +264,11 @@ const INST = {
 			partial(S, out, t, f * 9.9, { a: 0.001, tau: tau * 0.05, peak: v * 0.05 * p.bright })
 			noise(S, out, t, { f: f * 2.5, q: 1.2, tau: 0.004, peak: v * 0.06 })
 		},
+	},
+	piano: {
+		rev: 0.32,
+		level: 3.2,
+		play: physicalVoice('piano'),
 	},
 	// Tine electric piano: FM bark on the attack that mellows into a sine, a bell
 	// ping from the tine, and a slow tremolo. Play it harder and it growls.
@@ -626,6 +633,11 @@ const INST = {
 			vibrato(S, t, end, os, { rate: 5.8, depth: 14, delay: 0.18, rise: 0.25 })
 			noise(S, out, t, { type: 'highpass', f: 3000, q: 0.5, a: 0.01, tau: 0.03, peak: v * 0.03 })
 		},
+	},
+	cello: {
+		rev: 0.36,
+		level: 0.95,
+		play: physicalVoice('cello'),
 	},
 	harp: {
 		rev: 0.45,
@@ -1582,6 +1594,7 @@ function createSynth(ctx, dest, opts = {}) {
 		// Builds plucked-string buffers ahead of time, a few at a time, in the
 		// order they'll be heard from `cue`.
 		warm(song, cue = { list: 'intro', i: 0 }, budgetMs = 12) {
+			warmDsp(S, song, cue, mtof, budgetMs)
 			const todo = []
 			const seen = new Set()
 			const rest = song[cue.list].events.slice(cue.i)
