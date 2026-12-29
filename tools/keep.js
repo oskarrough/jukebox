@@ -5,26 +5,44 @@ import { INK } from './strum-guitar.js'
 const HAIR = 1e-6
 const SLIP = 0.05
 
-// `take` is what the roll shows (`yours.take`), which play.js trims to the last turn of the loop. Answers a
-// song like compile's, silent through `song`'s intro, so on the same clock every note falls where it was
-// heard. It shares nothing with the take, the track or the song; null if the track hasn't sounded in the loop.
-// A guitar string Strum plucked also has its `string` and `steel`, for tools/strum-sound.js.
-export function keep(take, track, song) {
-	const { intro, loop } = song
-	if (!take?.events.length || !loop.dur) return null
+// `track`'s notes in the last turn of the loop, as heard. `take` is what the roll shows (`yours.take`), which
+// play.js trims as the music comes round. On each note play.js leaves the song it was heard `over`, and
+// `silent` if the track was muted or turned right down.
+function lastTurn(take, track, { intro, loop }) {
 	const heard = []
+	if (!take?.events.length || !loop.dur) return heard
 	const last = take.events.at(-1).source.event.t
 	let next = last
 	for (const { source: n } of take.events.toReversed()) {
 		const { t } = n.event
 		// Earlier in time but later in the song: from before a jump back, and maybe played again since.
 		if (t > next + SLIP) break
+		// The score has been given another tempo or length since: its places aren't these.
+		if (n.over && (n.over.loop.dur !== loop.dur || n.over.intro.dur !== intro.dur)) break
 		next = t
 		// The music has come round to this place again, or never reached the loop.
 		if (t <= last - loop.dur + HAIR || t < intro.dur - HAIR) continue
-		if (n.track === track) heard.unshift(n)
+		if (n.track === track && !n.silent) heard.unshift(n)
 	}
-	if (!heard.length) return null
+	return heard
+}
+
+// Why there's nothing to keep, or null.
+export function whyNotKeep(take, track, song) {
+	const heard = lastTurn(take, track, song)
+	if (!heard.length) return 'Nothing heard from this track in the loop yet.'
+	// One breath over many notes can cross the seam, where a kept copy would have to strike again.
+	if (heard.some((n) => n.event.slur)) return 'Contour’s flute plays a line in one breath, which can’t be kept yet. Try another sound.'
+	return null
+}
+
+// Answers a song like compile's, silent through `song`'s intro, so on the same clock every note falls where it
+// was heard. It shares nothing with the take, the track or the song; null if whyNotKeep has a reason.
+// A guitar string Strum plucked also has its `string` and `steel`, for tools/strum-sound.js.
+export function keep(take, track, song) {
+	if (whyNotKeep(take, track, song)) return null
+	const { intro, loop } = song
+	const heard = lastTurn(take, track, song)
 
 	const voices = []
 	const byMix = new Map()

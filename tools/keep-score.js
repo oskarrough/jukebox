@@ -148,3 +148,20 @@ function compare(text, tracks, dur) {
 const sameBreath = (a = [], b = []) =>
 	a.length === b.length &&
 	a.every((s, i) => Object.keys(s).every((k) => (typeof s[k] === 'number' ? Math.abs(s[k] - b[i][k]) <= HAIR : s[k] === b[i][k])))
+
+// `changes` in a line each: how many notes, and the furthest any of them moves.
+export function differences(changes) {
+	const furthest = (what, by) => {
+		const all = changes.filter((c) => c.what === what)
+		return all.length ? [all.length, Math.max(...all.map(by))] : null
+	}
+	const notes = (n) => `${n} ${n === 1 ? 'note' : 'notes'}`
+	const loudness = furthest('loudness', (c) => Math.abs(20 * Math.log10(c.written / c.heard)))
+	const length = furthest('length', (c) => Math.abs(c.written - c.heard))
+	const breath = changes.filter((c) => c.what === 'breath').length
+	return [
+		loudness && `Loudness: ${notes(loudness[0])}, by up to ${loudness[1].toFixed(1)} dB`,
+		length && `Length: ${notes(length[0])}, by up to ${Math.ceil(length[1] * 1000)} ms`,
+		breath && `Breath: ${notes(breath)}, slightly longer or shorter`,
+	].filter(Boolean)
+}

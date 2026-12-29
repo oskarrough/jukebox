@@ -5,7 +5,7 @@ import { feed, join } from '../src/player.js'
 import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { createTrack, sounds } from '../tools/instrument.js'
-import { keep } from '../tools/keep.js'
+import { keep, whyNotKeep } from '../tools/keep.js'
 import { createTake, yours } from '../tools/take.js'
 
 const score = (tempo) => `title Bed
@@ -241,4 +241,21 @@ test('the synth renders a kept loop as it rendered the notes you heard', async (
 	const apart = was.reduce((most, x, i) => Math.max(most, Math.abs(x - is[i])), 0)
 	expect(peak).toBeGreaterThan(0.01)
 	expect(apart).toBeLessThan(peak * 1e-3)
+})
+
+test('what you didn’t hear isn’t kept: muted notes, and notes from before the score’s timing changed', () => {
+	const { tracks, heard, play } = stage('steps')
+	const [track] = tracks
+	track.active.example()
+	play(16, 16 + 64)
+	const half = Math.floor(heard.length / 2)
+	for (const n of heard) n.over = song
+	for (const n of heard.slice(0, half)) n.silent = true
+	expect(keep(yours.take, track, song).loop.events).toHaveLength(heard.length - half)
+	for (const n of heard) n.silent = true
+	expect(whyNotKeep(yours.take, track, song)).toContain('Nothing heard')
+	const faster = compile(score(140))
+	for (const n of heard) n.silent = false
+	heard[0].over = faster
+	expect(keep(yours.take, track, song).loop.events).toHaveLength(heard.length - 1)
 })

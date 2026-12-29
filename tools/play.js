@@ -8,6 +8,7 @@ import { end } from '../src/player.js'
 import { backings, drawingTime, loadBacking, placeAt, playDry, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
 import { cutContour, playContour } from './contour.js'
 import { createTrack, rowPitch, sounds } from './instrument.js'
+import { createKeptPlayer } from './keep-play.js'
 import { recover, recoverBare, remember } from './recovery.js'
 import { strumStrings } from './strum.js'
 import { createLiveStrum } from './live-blood/strum.js'
@@ -187,6 +188,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 	function follow() {
 		const was = on
 		if (!load()) return
+		keptPlayer.stop()
 		// Release the old grid before a new meter puts a different page under the pointer.
 		if (editing.active.id === 'steps' && clock.beats !== (on.why ? 4 : on.sections[0].beats)) letGo()
 		const previous = clock.tickDur
@@ -236,6 +238,10 @@ export function mountSurface(root, jb, onReady, two = false) {
 		inspector.notes(recent)
 	}
 
+	// A kept loop, heard from the inspector: while the song plays it takes the place of its track's drawing.
+	const keptPlayer = createKeptPlayer({ audio, synth, changed: () => mix() })
+	const silent = (track) => track.muted || !track.level || keptPlayer.holds(track)
+
 	// Each track gets its own fader and channels on the same synth, even if both use the same sound.
 	function yours(track) {
 		audio.resume()
@@ -250,14 +256,14 @@ export function mountSurface(root, jb, onReady, two = false) {
 	}
 	function level(track, initial = false) {
 		for (const { input, def, v } of track.hand?.session.ch ?? []) {
-			const gain = track.muted ? 0 : track.level * def.level * track.instrument.gain(v)
+			const gain = silent(track) ? 0 : track.level * def.level * track.instrument.gain(v)
 			if (initial) input.gain.value = gain
 			else input.gain.setTargetAtTime(gain, audio.currentTime, 0.01)
 		}
 	}
 	// Crack, crackle and gust go through the selected voice's channel, never past the track's fader.
 	function fire(track, noise) {
-		if (track.muted || !track.level) return
+		if (silent(track)) return
 		const v = sounds.indexOf(track.instrument.sound())
 		track.fire(yours(track).ch[v].input, noise)
 	}
@@ -287,6 +293,9 @@ export function mountSurface(root, jb, onReady, two = false) {
 	}
 	// Previews and scheduled notes share the same channels.
 	function play(track, note, at) {
+		// What Keep needs to know later: whether you heard it, and over which timing.
+		note.silent = silent(track)
+		note.over = on.song
 		if (liveStrings && note.surface === 'strum' && note.inst === 'guitar' && (track.muted || !track.level)) return
 		const session = yours(track)
 		if (note.surface === 'strum' && note.inst === 'guitar') track.strings.pluck(session.ch[note.event.v].input, note, at)
@@ -333,7 +342,9 @@ export function mountSurface(root, jb, onReady, two = false) {
 		select,
 		degree: kit(audio).degree,
 		audition,
+		hear: (track, take) => (take ? keptPlayer.play(track, take, clock.playing ? clock.startTime : null) : keptPlayer.stop()),
 		mixState: () => ({
+			hearing: keptPlayer.take,
 			backing: jb.backing(),
 			channels: [...on.tracks, ...mine].map((track) =>
 				track.instrument
@@ -374,6 +385,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		band = now
 		clock.playing = !!now
 		if (!now) {
+			keptPlayer.stop()
 			crossings(clock.now())
 			for (const track of mine) {
 				track.strings.stop()
@@ -388,6 +400,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		}
 		// An edit swaps in the new score on the same clock; anything else is a new place in the song.
 		if (was && Math.abs(now.start - clock.startTime) < 1e-4) return
+		keptPlayer.stop()
 		clock.startTime = now.start
 		next = Math.max(0, Math.ceil((audio.currentTime - now.start) / clock.tickDur - 1e-6))
 		pending.length = 0
@@ -813,6 +826,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		window.removeEventListener('pagehide', leave)
 		clearInterval(timer)
 		cancelAnimationFrame(frame)
+		keptPlayer.stop()
 		for (const track of mine) {
 			track.strings.dispose()
 			stopHand(track)

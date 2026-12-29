@@ -10,10 +10,15 @@ import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
 import { Glyph, SurfacePicker } from '../src/ui/SurfacePicker.jsx'
 import { jamUrl } from '../src/ui/jam.js'
+import { slug } from '../src/ui/slug.js'
 import { chordAtStep, placeAt, WHOLE } from './backings.js'
 import { rowPitch } from './instrument.js'
+import { keep, whyNotKeep } from './keep.js'
+import { differences, toScore } from './keep-score.js'
 import { controlFits, drumLevels, drumRows, madeBy, playable, rowLayout, rowLabel, strumsOf } from './surfaces.js'
+import { yours } from './take.js'
 import './inspector.css'
+import './keep.css'
 
 const percent = (v) => `${Math.round(v * 100)}%`
 const seconds = (v) => `${+v.toFixed(3)} s`
@@ -111,6 +116,42 @@ export function mountInspector(root, model) {
 		setSettings(settingsOf(sheets))
 	}
 	const [mix, setMix] = createSignal(model.mixState())
+	// One loop per track and backing, for as long as the page is open: { track, name, passage, take, score, crackle }.
+	const [kept, setKept] = createSignal([])
+	const [said, say] = createSignal(null)
+	const keptHere = createMemo(() => kept().find((k) => k.track === yourTrack() && k.name === tune().name && k.passage === tune().passage))
+	function keepLoop() {
+		const track = yourTrack()
+		const { name, passage, song } = tune()
+		const why = whyNotKeep(yours.take, track, song)
+		say(why)
+		if (why) return
+		const take = keep(yours.take, track, song)
+		const sparks = yours.take.events.some(({ source: n }) => n.track === track && n.surface === 'embers')
+		const crackle = sparks && track.surfaces.embers.params.crackle > 0
+		const score = toScore(take, { title: `${song.title} take` })
+		setKept((all) => [...all, { track, name, passage, take, score, crackle }])
+	}
+	function hear({ track, take }) {
+		say(null)
+		if (mix().hearing === take) return model.hear(null)
+		const { intro, loop } = song()
+		if (clock.playing && (intro.dur !== take.intro.dur || loop.dur !== take.loop.dur))
+			return say('The song’s timing has changed since you kept this. Stop the song to hear it alone.')
+		model.hear(track, take)
+	}
+	function discard(k) {
+		say(null)
+		if (mix().hearing === k.take) model.hear(null)
+		setKept((all) => all.filter((other) => other !== k))
+	}
+	function download({ score }) {
+		const a = document.createElement('a')
+		a.href = URL.createObjectURL(new Blob([score.text], { type: 'text/plain' }))
+		a.download = `${slug(`${song().title} take`)}.song`
+		a.click()
+		setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+	}
 	const [picking, setPicking] = createSignal(false)
 	const [trail, setTrail] = createSignal([{ page: 'Playing surface' }])
 	const current = () => trail().at(-1)
@@ -275,6 +316,68 @@ export function mountInspector(root, model) {
 					</Link>
 				)}
 			</For>
+		)
+	}
+	function Keep() {
+		return (
+			<div class="keep">
+				<Show
+					when={keptHere()}
+					fallback={
+						<span class="k">
+							<button
+								data-inspect="Notes"
+								aria-description="Hold on to the last loop you heard from this track, whatever you draw next."
+								onClick={keepLoop}
+							>
+								Keep last loop
+							</button>
+						</span>
+					}
+				>
+					{(k) => (
+						<>
+							<h3>Kept loop · {count(k().take.loop.events.length)}</h3>
+							<p>As you heard it, until you discard it or reload.{k().crackle ? ' Embers’ crackle isn’t in it.' : ''}</p>
+							<div class="keys">
+								<span class="k">
+									<button
+										data-inspect="Notes"
+										aria-pressed={String(mix().hearing === k().take)}
+										aria-description="With the song playing, it takes the place of your drawing. Stopped, it plays alone."
+										onClick={() => hear(k())}
+									>
+										{mix().hearing === k().take ? 'Stop kept loop' : 'Hear kept loop'}
+									</button>
+								</span>
+								<span class="k">
+									<button data-inspect="Notes" aria-description="Let go of this loop. Your drawing stays." onClick={() => discard(k())}>
+										Discard
+									</button>
+								</span>
+							</div>
+							<Show when={k().score.text} fallback={<p>No editable copy: {k().score.why}.</p>}>
+								<span class="k">
+									<button
+										data-inspect="Notes"
+										aria-description="A .song file of its own, without the backing. This song isn’t changed."
+										onClick={() => download(k())}
+									>
+										Download editable copy
+									</button>
+								</span>
+								<Show when={k().score.changes.length} fallback={<p>Every note fits the score exactly.</p>}>
+									<p>A score can’t hold every nuance. In the copy:</p>
+									<ul>
+										<For each={differences(k().score.changes)}>{(line) => <li>{line}</li>}</For>
+									</ul>
+								</Show>
+							</Show>
+						</>
+					)}
+				</Show>
+				<p role="status">{said()}</p>
+			</div>
 		)
 	}
 	// One change, including the destination row: don't pass through the previously selected row.
@@ -1125,6 +1228,7 @@ export function mountInspector(root, model) {
 		Notes: () => (
 			<>
 				<h2>{yourTrack().name}</h2>
+				<Keep />
 				<For
 					each={bars()}
 					keyed={(bar) => bar.label}
@@ -1338,12 +1442,18 @@ export function mountInspector(root, model) {
 		// Pages about the old song's tracks and notes go; what you drew is still here.
 		backing(on) {
 			last.set(on.name, on.passage)
+			say(null)
 			setTune(on)
 			update(on.stoppedAt)
-			setTrail((path) => path.filter(({ page, item }) => !(item && ['Track', 'Sound', 'Note'].includes(page))))
+			// So does a step that a shorter bar no longer has.
+			const { length } = surfaces().steps.surface.state.s
+			setTrail((path) =>
+				path.filter(({ page, item }) => !(item && ['Track', 'Sound', 'Note'].includes(page)) && !(page === 'Step' && item >= length)),
+			)
 			publish()
 		},
 		focus(track) {
+			say(null)
 			setMine(model.mine.slice())
 			setYourTrack(track)
 			setSelection(track.instrument)

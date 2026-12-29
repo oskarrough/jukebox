@@ -1,0 +1,21 @@
+#inspector .keep {
+	margin-bottom: 0.75rem;
+	padding-bottom: 0.5rem;
+	border-bottom: 1px solid var(--line);
+}
+#inspector .keep h3 {
+	margin-top: 0;
+}
+#inspector .keep .keys {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin-bottom: 0.5rem;
+}
+#inspector .keep ul {
+	margin: 0;
+	padding-left: 1.1rem;
+}
+#inspector .keep [role='status']:empty {
+	display: none;
+}

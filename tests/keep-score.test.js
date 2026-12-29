@@ -4,7 +4,7 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
 import { createTrack, sounds } from '../tools/instrument.js'
 import { keep } from '../tools/keep.js'
-import { toScore } from '../tools/keep-score.js'
+import { differences, toScore } from '../tools/keep-score.js'
 import { createTake, yours } from '../tools/take.js'
 
 const song = compile(`key Am
@@ -159,4 +159,15 @@ test('what the score can’t place or sound is refused, never moved', () => {
 	const one = kept('strum', (track, surface) => surface.setState({ hits: [[0, 0, 0.8]] }))
 	one.loop.events[0].t = 0
 	refused(one, 'Strum’s guitar strings aren’t a sound in the score')
+})
+
+test('the differences are summed up by kind, with the furthest any note moves', () => {
+	expect(
+		differences([
+			{ what: 'loudness', heard: 0.8, written: 0.8 },
+			{ what: 'loudness', heard: 0.35, written: 0.288 },
+			{ what: 'length', heard: 0.1, written: 0.0875 },
+		]),
+	).toEqual(['Loudness: 2 notes, by up to 1.7 dB', 'Length: 1 note, by up to 13 ms'])
+	expect(differences([])).toEqual([])
 })
