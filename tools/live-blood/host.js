@@ -65,3 +65,6 @@ export async function createLiveGuitar(ctx, { seed = 1 } = {}) {
 		},
 	})
 }
+
+// A rebuilt sound waits for a manual reload, so it never cuts off whoever is playing.
+import.meta.hot?.accept('../../src/dsp-wasm.js', () => {})
