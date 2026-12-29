@@ -2,7 +2,7 @@
 // Adding a new physical instrument: add its WASM export in dsp/exports.blood,
 // register it in PHYSICAL (melodic) or PHYSICAL_DRUMS below, and wire it into
 // src/synth.js, src/score.js, and src/instruments.js.
-import { Hat } from './hat.js'
+import { Hat, bufferedHat } from './hat.js'
 import { DSP_WASM_B64 } from './dsp-wasm.js'
 
 const MAX_CACHE = 240
@@ -407,32 +407,23 @@ function offlineHat(ctx, out, event) {
 	tracks.get(out).push(event)
 }
 
-async function liveHat(ctx, out) {
-	if (ctx.audioWorklet) {
-		if (!worklets.has(ctx)) worklets.set(ctx, ctx.audioWorklet.addModule(new URL('./hat.js', import.meta.url)))
-		await worklets.get(ctx)
+function liveHat(ctx, out) {
+	if (!ctx.audioWorklet) return bufferedHat(ctx, out, new Hat(hatModule, ctx.sampleRate, hatSeed))
+	if (!worklets.has(ctx)) worklets.set(ctx, ctx.audioWorklet.addModule(new URL('./hat.js', import.meta.url)))
+	const loaded = worklets.get(ctx).then(() => {
 		const node = new AudioWorkletNode(ctx, 'jukebox-hat', {
 			numberOfInputs: 0,
 			outputChannelCount: [1],
 			processorOptions: { module: hatModule, seed: hatSeed },
 		})
 		node.connect(out)
-		return (event) => {
+		return node
+	})
+	return (event) =>
+		loaded.then((node) => {
 			node.port.postMessage(event)
 			if (!event) node.disconnect()
-		}
-	}
-	// LAN previews over plain HTTP don't have AudioWorklet. The model still plays in blocks.
-	const node = ctx.createScriptProcessor(1024, 1, 1)
-	const hat = new Hat(hatModule, ctx.sampleRate, hatSeed)
-	node.onaudioprocess = (e) => hat.read(e.outputBuffer.getChannelData(0), Math.round(e.playbackTime * ctx.sampleRate))
-	node.connect(out)
-	return (event) => {
-		if (event) return hat.queue(event)
-		node.onaudioprocess = null
-		node.disconnect()
-		hat.free()
-	}
+		})
 }
 
 export function strikeHat(ctx, out, time, vel, hat = 'closed', pressure = 1) {
@@ -451,12 +442,12 @@ export function strikeHat(ctx, out, time, vel, hat = 'closed', pressure = 1) {
 			const left = pair.end - ctx.currentTime
 			if (left > 0 && ctx.state !== 'closed') return setTimeout(retire, Math.max(1000, 1000 * left))
 			pairs.delete(out)
-			pair.send.then((send) => send(null))
+			pair.send(null)
 		}
 		setTimeout(retire, 5000)
 	}
 	pair.end = Math.max(pair.end, time + 5)
-	pair.send.then((send) => send(event))
+	pair.send(event)
 }
 
 export const isPhysical = (name) => isHat(name) || Object.hasOwn(PHYSICAL, name) || Object.hasOwn(PHYSICAL_DRUMS, name)
