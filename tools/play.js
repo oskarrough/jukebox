@@ -135,7 +135,7 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 	// The bare instrument keeps a setup of its own, and leaves the drawing kept from the whole page alone.
 	const bare = jb.faceplate() ? recoverBare(newTrack, globalThis, legacy) : null
 	const draft = jb.recovery()
-	const setup = bare ?? recover(draft?.song === on.name ? draft : null, newTrack)
+	const setup = bare ?? recover(draft, newTrack)
 	const { mine } = setup
 	if (bare && homeClips) {
 		const same = homeClips.version === bare.version()
@@ -148,6 +148,8 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 		homeClips = null
 	}
 	let { editing } = setup
+	// Coming back via Home can put the same drawing over a different song.
+	if (!bare && draft && draft.song !== on.name) remember(on.name, mine, editing)
 	const hasPalm = () => liveStrings && editing.active.id === 'strum' && editing.instrument.sound().inst === 'guitar'
 	const palm = liveStrings ? createPalm(canvas, hasPalm, (depth) => editing.strings.damp(depth)) : null
 	// Key these snapshots by id. Reads follow the current track immediately; a selection, a

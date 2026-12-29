@@ -237,7 +237,7 @@ export function mountInspector(root, model) {
 	// The pages an address can open, ?panel=notes: each by its own name in small letters.
 	const pageNamed = (panel) => Object.keys(pages).find((page) => !ABOUT_ONE.includes(page) && slug(page) === panel) ?? HOME
 	const panelOf = (page) => (page === HOME || ABOUT_ONE.includes(page) ? null : slug(page))
-	const opened = (page) => ({ page, item: page === 'Track' ? yourTrack() : undefined })
+	const opened = (page, track) => ({ page, item: page === 'Track' ? track : undefined })
 	const [trail, setTrail] = createSignal([{ page: HOME }])
 	const current = () => trail().at(-1)
 	const beat = () => beatAt(now())
@@ -1187,10 +1187,10 @@ export function mountInspector(root, model) {
 								</Link>
 							)}
 						</For>
-						<For each={flies()}>
+						<For each={flies()} keyed={(fly) => fly.k}>
 							{(fly) => (
-								<Link to="Fly" item={fly.k} label={`Fly ${fly.k + 1}`}>
-									{fly.a} × {fly.b} cycles
+								<Link to="Fly" item={fly().k} label={`Fly ${fly().k + 1}`}>
+									{fly().a} × {fly().b} cycles
 								</Link>
 							)}
 						</For>
@@ -1641,7 +1641,7 @@ export function mountInspector(root, model) {
 	// The address opens a page, and names the page you turn to, so the link you copy opens what you see.
 	// `told` is what the inspector last said itself: anything else in the address is someone asking.
 	let told = panelOf(HOME)
-	if (untrack(jb.panel)) setTrail([opened(pageNamed(untrack(jb.panel)))])
+	if (untrack(jb.panel)) setTrail([opened(pageNamed(untrack(jb.panel)), model.editing)])
 	function Inspector() {
 		createEffect(
 			() => panelOf(current().page),
@@ -1651,12 +1651,12 @@ export function mountInspector(root, model) {
 			},
 		)
 		createEffect(
-			() => jb.panel(),
-			(panel) => {
+			() => [jb.panel(), yourTrack()],
+			([panel, track]) => {
 				if (panel === told) return
 				told = panel
 				if (panel) model.onInspect?.()
-				setTrail([opened(pageNamed(panel))])
+				setTrail([opened(pageNamed(panel), track)])
 			},
 			{ defer: true },
 		)
@@ -1762,7 +1762,8 @@ export function mountInspector(root, model) {
 			setTrail((path) =>
 				path.filter(
 					({ page, item }) =>
-						!(item && ['Track', 'Sound', 'Note'].includes(page)) &&
+						!(page === 'Track' && !item.instrument) &&
+						!(item && ['Sound', 'Note'].includes(page)) &&
 						!(page === 'Step' && item >= length) &&
 						!(page === 'Hit' && item.step >= clock.gridSteps) &&
 						!(page === 'Strum' && (item.strings || item.slot >= clock.gridSteps)),

@@ -776,12 +776,23 @@ export const jb = createRoot(() => {
 		if (faceplate() && !arranged() && score() !== text()) setText(score())
 	}
 
+	// A visit to Home unmounts the named-song surface. Read it on the way back,
+	// after the outgoing surface has finished putting its drawings away.
+	let away = null
+	function switchSong(n) {
+		if (n === HOME) {
+			if (booted()) away = name()
+			setRecovery(null)
+		} else if (faceplate()) setRecovery(away ? surfaceDraft(away) : null)
+		setName(n)
+	}
+
 	function select(n) {
 		if (n !== name()) {
 			keepHome()
 			setOnly(null)
 			if (n === HOME) setTool(null)
-			setName(n)
+			switchSong(n)
 		}
 		chooseVoice(null)
 		setPicked(null)
@@ -868,7 +879,7 @@ export const jb = createRoot(() => {
 		if (fresh && from !== HOME) setMade((m) => m.filter((n) => n !== from))
 		if (fresh && name() === from) {
 			keepHome()
-			setName(to)
+			switchSong(to)
 		}
 		flush()
 		keepDrafts()
@@ -950,6 +961,7 @@ export const jb = createRoot(() => {
 	// Whether the session has read its address yet; until then it has none to give.
 	const [booted, setBooted] = createSignal(false)
 	const [recovery, setRecovery] = createSignal(null)
+	const [visit, setVisit] = createSignal(0)
 
 	// The inspector's page beside the surface, as the address spells it: 'notes', or null for the one it
 	// opens on. The address sets it, and the inspector does when you turn its page.
@@ -961,6 +973,7 @@ export const jb = createRoot(() => {
 		booted() && !faceplate()
 			? {
 					song: name(),
+					visit: visit(),
 					view: view(),
 					panel: panel(),
 					guide: guide(),
@@ -1010,7 +1023,8 @@ export const jb = createRoot(() => {
 		window.addEventListener('pagehide', keepHome)
 		// A reload can reopen the player's drawings even on Score. Wait for Play in that case.
 		const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
-		setRecovery(reload && wanted && wanted !== HOME ? surfaceDraft(wanted) : null)
+		if (reload && wanted === HOME) away = surfaceDraft()?.song
+		else if (reload && wanted) setRecovery(surfaceDraft(wanted))
 		// Once the song has settled, a song link can play if the browser allows it.
 		if (wanted && !reload && !import.meta.env.DEV && asked.linked)
 			queueMicrotask(() => {
@@ -1125,6 +1139,7 @@ export const jb = createRoot(() => {
 		// User selection (not boot, Back, or draft recovery). The inspector may
 		// leave the song stopped for a while before Play.
 		pick(n) {
+			if (name() !== n) setVisit((v) => v + 1)
 			pick(n)
 			const s = song()
 			if (s && synth && atStart()) opening = prepareOpening(synth.S, s)

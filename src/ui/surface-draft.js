@@ -1,4 +1,4 @@
-// A single drawing setup follows the player between songs. Check the song once, at boot:
+// A single drawing setup follows the player between songs. Check the song on reload:
 // a link (even in a tab opened with a copy of sessionStorage) isn't a request to recover it.
 const KEY = 'jukebox:surface'
 
@@ -9,7 +9,9 @@ function valid(raw, song, slots = 2) {
 		// The drafts of a song call the tracks parts, their older name.
 		const { parts, tracks = parts, ...rest } = JSON.parse(raw)
 		const d = { ...rest, tracks }
-		if (d.v === 1 && d.song === song && Array.isArray(d.tracks) && d.tracks.length >= 1 && d.tracks.length <= slots) return d
+		// Reloading Home can ask which song the player left, never for a bare drawing here.
+		if (song === undefined ? typeof d.song !== 'string' : d.song !== song) return null
+		if (d.v === 1 && Array.isArray(d.tracks) && d.tracks.length >= 1 && d.tracks.length <= slots) return d
 	} catch {}
 	return null
 }

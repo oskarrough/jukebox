@@ -106,15 +106,16 @@ function Session(props) {
 	// The address bar links to what's playing: /song/konvoi?kind=convoy&d=20&car=1.
 	createEffect(
 		() => jb.link(),
-		(now) => {
+		(now, before) => {
 			if (!now) return
 			const to = write(now, DEEP)
 			// Against the last one written if it's still on its way, else the one in the address bar.
 			if (to === (latest ?? window.location.pathname + window.location.search)) return
 			wrote.add((latest = to))
-			// A song chosen from Home is a new history entry. Edits within it update that entry.
+			// Picking a song adds one Back step. Editing, saving and changing views stay on that step.
 			const home = read(window.location.pathname, window.location.search, DEEP).faceplate
-			navigate(to, { replace: !home, scroll: false, resolve: false })
+			const picked = before && before.visit !== now.visit
+			navigate(to, { replace: !home && !picked, scroll: false, resolve: false })
 		},
 	)
 	onSettled(tooltips)

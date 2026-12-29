@@ -25,7 +25,7 @@ A track keeps whatever is needed to reproduce it. For Swarm that's wires, fly pa
 ### On the faceplate
 
 - **Faceplate**: the strip of keys above the drawing.
-- **Songs**: browse the song list while the drawing plays. Picking a song from Home opens its score. Home returns to your drawing.
+- **Songs**: browse the song list while the drawing plays. Picking a song from Home opens its score. Back retraces your song choices, not your edits or view changes. Home returns to your drawing, also listed by its title under Browser drafts.
 - **Instrument controls**: what shapes the next note, such as swing, octave, breath or strings. Only what the surface and sound in use answer to.
 - **Surface**: where you play.
 - **Track keys**: at Home, 1 and 2 to start; + adds another, up to four. The surface and sound pickers belong to the one you hold.
@@ -118,7 +118,7 @@ To hold on to what you heard, open Notes in the inspector and press Keep last lo
 
 Reload the same song in the same tab and your drawings reopen, even from Score. Each track you drew on keeps its surfaces, sounds, settings, mute and level. Playback waits for Play. Kept loops come back too, even if you cleared the drawing, and so does the way back from an editable copy. A loop kept over one pattern is linked in Notes, since a reload opens the whole song. Empty tracks and the take don’t come back, nor do Backing’s switch and the mutes and levels of the song’s own tracks. If the browser has no room for a kept loop, Notes says it lasts only until you reload; the ones already saved stay.
 
-This is one temporary setup per tab. It follows you when you change songs in the jukebox. A fresh link starts without it. It depends on browser session storage, so don’t count on it after closing the tab.
+This is one temporary setup per tab. It follows you between songs, even if you stop at Home to play a different drawing. A fresh link starts without it. It depends on browser session storage, so don’t count on it after closing the tab.
 
 Home starts with two tracks. Press + to add a blank track and draw on it. Whichever you hold is the one you draw on and change; the others keep going. On a pitched surface, open the sound picker and press Choose clip, or drop audio on the track (up to five seconds and 2 MB). Steps plays the clip at the pitch and length you draw. On Scribble, draw across its waveform to play tiny pieces in stroke order. The clip never leaves the page and is gone after a reload.
 
