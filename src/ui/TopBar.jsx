@@ -38,6 +38,13 @@ const VIEWS = [
 	['score', 'Score', 'Write the song. The music keeps going.'],
 ]
 
+// Surface always opens on the instrument, and pressed again it comes back up from the inspector.
+function show(id) {
+	jb.setView(id)
+	flush()
+	if (id === 'surface') document.querySelector('.surface').scrollTop = 0
+}
+
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 export function TopBar() {
@@ -62,7 +69,7 @@ export function TopBar() {
 			<span class="seg view-switch" role="group" aria-label="View">
 				<For each={VIEWS}>
 					{([id, name, does]) => (
-						<button type="button" aria-pressed={String(jb.view() === id)} aria-description={does} onClick={() => jb.setView(id)}>
+						<button type="button" aria-pressed={String(jb.view() === id)} aria-description={does} onClick={() => show(id)}>
 							{name}
 						</button>
 					)}

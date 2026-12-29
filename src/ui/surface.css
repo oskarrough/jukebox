@@ -43,7 +43,8 @@
 	flex-direction: column;
 	overflow: hidden;
 	border-radius: var(--r);
-	background: color-mix(in lab, var(--key) 85%, var(--c-naples-yellow));
+	--paper: color-mix(in lab, var(--key) 85%, var(--c-naples-yellow));
+	background: var(--paper);
 	box-shadow: var(--well);
 }
 #surface {
@@ -54,16 +55,19 @@
 	touch-action: none;
 	cursor: crosshair;
 }
+/* A tray set into the same paper, a shade darker. */
 .surface .readout {
-	padding: 0.6rem 0.8rem;
-	background: var(--screen);
-	color: var(--cap);
+	--tray: color-mix(in lab, var(--paper) 86%, var(--c-raw-umber));
+	flex: none;
+	height: 2.1rem;
+	padding: 0 0.8rem;
+	background: var(--tray);
 	font: 0.76rem var(--score);
-	min-height: 2.9rem;
-	box-shadow: var(--bezel);
+	box-shadow:
+		inset 0 1px 0 color-mix(in lab, var(--tray) 75%, var(--c-sepia)),
+		inset 0 2px 3px color-mix(in lab, var(--c-sepia) 18%, transparent);
 }
 #position {
-	color: var(--lit);
 	font-size: 0.95rem;
 	min-width: 2.6rem;
 }
@@ -72,34 +76,43 @@
 	white-space: nowrap;
 	gap: 1rem;
 	flex: 1;
+	align-self: stretch;
 }
 .surface #notes button {
 	padding: 0;
 	border: 0;
 	background: none;
-	min-height: 1.65rem;
+	height: 100%;
 	gap: 0.22rem;
-	color: var(--key);
 	font-size: 0.86rem;
 }
 .surface #notes button:hover {
 	text-decoration: underline;
 }
+.surface #notes button:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: -3px;
+	border-radius: 5px;
+}
+/* the note that just played */
 .surface #notes button:first-child {
-	color: var(--lit);
+	color: var(--red);
+	font-weight: 700;
 }
 .surface #notes small {
-	color: var(--cap);
+	color: color-mix(in lab, var(--ink) 75%, var(--tray));
 	font-size: 0.65rem;
 }
 .surface meter {
 	width: 3.3rem;
-	accent-color: var(--c-emerald-green);
 }
-/* Unlit, the meter is a dark slot in the display. */
+/* Unlit, the meter is a slot in the tray. */
 .surface meter::-webkit-meter-bar {
 	border: 0;
-	background: color-mix(in lab, var(--cap) 25%, var(--screen));
+	background: color-mix(in lab, var(--tray) 70%, var(--c-sepia));
+}
+.surface meter::-webkit-meter-optimum-value {
+	background: var(--ink);
 }
 .surface .tools {
 	margin-top: 0.5rem;
@@ -169,10 +182,30 @@
 		padding: 0.65rem 0.25rem;
 	}
 }
+/* Phones: the instrument fills the pane, with the top of the inspector showing under it. */
 @media (max-width: 720px) {
 	.surface {
 		grid-area: main;
+		display: flex;
+		flex-direction: column;
 		padding: 0;
+	}
+	.surface > .deck {
+		flex: none;
+		min-height: calc(100% - var(--face) - 6px - 0.65rem);
+	}
+	.surface .sheet {
+		flex: 1 0 11rem;
+		height: auto;
+		order: 1;
+	}
+	/* Never as tall as the pane, so the drawing above it stays in sight and in reach. */
+	.surface > aside {
+		flex: none;
+		height: 60%;
+	}
+	.view-surface #roll {
+		height: 80px;
 	}
 	.surface :is(.strip, .tools) {
 		column-gap: 0.25rem;
@@ -189,16 +222,42 @@
 		margin-left: 0;
 		margin-right: auto;
 	}
+	/* The tools go above the drawing, which leaves it next to the inspector. */
 	.surface .tools {
 		flex-wrap: wrap;
-		font-size: 0.8rem;
+		justify-content: flex-end;
+		margin: 0 0 0.4rem;
+		font-size: 0.75rem;
+		line-height: 1.4;
+	}
+	.surface .strip {
+		margin-bottom: 0.4rem;
+	}
+	/* Fog, Erase, the example and Clear on one row. */
+	.surface .tools .k > button {
+		padding: 0 0.5rem;
 	}
 	.surface #help {
 		flex: 1 0 100%;
-		min-height: 3em;
+		order: 1;
+		min-height: 2.8em;
 	}
 	.surface .readout {
-		padding: 0.5rem;
+		padding: 0 0.5rem;
+	}
+}
+/* Most phones: the sections still show where the song is, so the roll makes way for the drawing. */
+@media (max-width: 720px) and (max-height: 800px) {
+	.view-surface .screen {
+		display: none;
+	}
+}
+@media (pointer: coarse), (max-width: 720px) {
+	.surface .readout {
+		height: 2.5rem;
+	}
+	.surface #notes button {
+		min-width: 2.5rem;
 	}
 }
 @media (pointer: coarse) {

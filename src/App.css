@@ -1136,10 +1136,20 @@ kbd {
 	}
 	.view-switch {
 		grid-area: view;
-		display: flex;
+		justify-self: center;
 	}
-	.view-switch > button {
-		flex: 1;
+	/* On a surface the chord pad and the bricks go: they write the score. Play stays in the middle. */
+	.app.view-surface {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		grid-template-areas:
+			'lcd lcd lcd lcd lcd'
+			'screen screen screen screen screen'
+			'view view view view view'
+			'main main main main main'
+			'toggle loop play game more';
+	}
+	.view-surface :is(.pad-toggle, .bricks-toggle, .chord-pad, #bricks) {
+		display: none;
 	}
 	.app:not(.songs-open) .songs {
 		display: none;
