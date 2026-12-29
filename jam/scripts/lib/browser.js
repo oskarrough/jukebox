@@ -61,7 +61,9 @@ export function playwright() {
 
 // A headless Chromium of the script's own, silent from its first page: the smoke tests turn sound on to
 // run the engine, and none of it may reach a speaker.
-export const launch = (pw = playwright()) => pw.chromium.launch({ args: ['--mute-audio'] })
+// `args` are more Chromium flags, for a script that needs them.
+export const launch = (pw = playwright(), args = []) =>
+	pw.chromium.launch({ args: ['--mute-audio', ...args] })
 
 // A page that records every uncaught error and console.error. Relay 404s are expected with ?ws=off.
 // ready: wait for window.jam (the jam page); pass false for pages without it, like the lab.

@@ -3,7 +3,7 @@
 ## Landing
 
 - Several agents work here at once. Land from your own workspace: `jj workspace add --name <you> ../jukebox-<you> -r main@origin` from the jukebox repo root, commit only your paths in small commits, straight to `main`. Pull (rebase) before you start and again before you push. When done, `jj workspace forget <you>`, delete the folder and stop any server you started.
-- Run every command below in `jam/`. `pnpm check` (lint, 2 s) and `pnpm two-tabs` (the two-player smoke test) before every push. Touched `sync/` or `src/transport/`? Also `cd sync && NODE_PATH=$(npm root -g) node test.mjs` (needs Playwright).
+- Run every command below in `jam/`. `pnpm check` (lint, 2 s) and `pnpm two-tabs` (the two-player smoke test) before every push. Touched `sync/` or `src/transport/`? Also `pnpm relay-chord` (a chord change over a slow local relay, in real pages) and `cd sync && node test.mjs`. All three run a muted headless Chromium: Playwright is a dev dependency here, and a fresh machine needs `pnpm exec playwright install chromium` once.
 - Every push to `main` that touches `jam/`, or the jukebox sounds it plays, runs `.github/workflows/jam.yml` (repo root): lint, then deploy to jam.0sk.ar if the repo has the `CLOUDFLARE_API_TOKEN` secret. Without it, deploy by hand after pushing: `pnpm run deploy` in `jam/`, never at the repo root. See `gh run list -w jam -L 3`.
 - After you push, if `jj st` in Oskar's main jukebox checkout shows no changes, move it to the new main so Oskar's local server serves it: `jj git fetch && jj new main@origin`.
 
