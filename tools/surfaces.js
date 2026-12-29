@@ -21,9 +21,8 @@ export function drumLevels({ hits, vel }) {
 }
 
 // Strum's example: in each bar a whole strum down, then the top three strings on the way back up.
-const strums = Array.from({ length: 8 }, (_, k) =>
-	(k % 2 ? [5, 4, 3] : [0, 1, 2, 3, 4, 5]).map((j) => [k * 8, j, k % 2 ? 0.6 : 0.8]),
-).flat()
+const strums = (bar) =>
+	Array.from({ length: 8 }, (_, k) => (k % 2 ? [5, 4, 3] : [0, 1, 2, 3, 4, 5]).map((j) => [k * (bar / 2), j, k % 2 ? 0.6 : 0.8])).flat()
 
 // The strums drawn, one per place written; nylon and steel on the same place stay two.
 export const strumsOf = (hits) => [...new Map(hits.map(([slot, , , steel]) => [`${slot} ${!!steel}`, { slot, steel: !!steel }])).values()]
@@ -80,7 +79,8 @@ const sheets = {
 	strum: {
 		sound: 'guitar',
 		empty: { hits: [] },
-		example: { hits: strums },
+		example: { hits: strums(16) },
+		waltz: { hits: strums(12) },
 		help: 'Swipe across the strings where you want the strum, faster for louder. Shift-drag to erase.',
 		what: 'strums',
 		trigger: 'string you cross',
@@ -302,7 +302,8 @@ export function createSurfaces({ swing = 0, playNote, previewNote, holdNote, int
 				interpretation: interpretation && (() => interpretation(id)),
 			}
 			const surface = onGrid(id) ? stepPages(create, host, id) : create(host)
-			surface.setState(structuredClone(start.empty))
+			if (surface.restore) surface.restore(structuredClone(start.empty))
+			else surface.setState(structuredClone(start.empty))
 			function example() {
 				// Swarm keeps the flies you have.
 				if (id === 'swarm') surface.state.wires.push(...structuredClone(start.example.wires))

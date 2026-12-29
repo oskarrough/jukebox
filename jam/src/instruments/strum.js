@@ -1,6 +1,7 @@
 // 07 Strum: six strings lying across the sheet, time running left to right. Swipe down or up across them
 // and the strum lands where you swiped; it replays on the current chord, so a rhythm becomes a progression.
 // A host with its own sound and harmony can pass, all optional:
+//   stepSlots: write one strum slot per clock step instead of Jam’s 64 slots
 //   strings(step) -> { chord, midi: [6, low to high], left: steps until it changes }, or null for silence
 //   playNote(note) for scheduled hits, previewNote(note) for the ones under your hand
 import { kit, mtof } from './lib/kit.js'
@@ -63,6 +64,7 @@ export default {
 	sample: (steps) => gen(steps),
 	create(ctx) {
 		const { audio, out, params, clock } = ctx
+		const slots = ctx.stepSlots ? clock.steps : SLOTS
 		const engine = kit(audio)
 		const th = theme(ctx)
 		const size = [1, 1]
@@ -75,7 +77,7 @@ export default {
 		const lit = flashes() // keyed by slot (the whole strum) and slot*8+string (one knot)
 
 		const yOf = (j) => (j + 0.5) / STRINGS
-		const slotAt = (x) => clamp(Math.floor(x * SLOTS), 0, SLOTS - 1)
+		const slotAt = (x) => clamp(Math.floor(x * slots), 0, slots - 1)
 		function notes(abs) {
 			const c = engine.chord(abs, clock.steps)
 			const [r, third, fifth] = c.notes.map((n) => n + 12 * params.octave)
@@ -100,7 +102,7 @@ export default {
 				chord: tuned.chord,
 				string: j,
 				slot,
-				step: Math.floor((slot * clock.steps) / SLOTS),
+				step: Math.floor((slot * clock.steps) / slots),
 				steel,
 			})
 			ring[j] = { t: time, v: vel }
@@ -136,7 +138,7 @@ export default {
 			const steel = ink === 'steel'
 			if (hosted) {
 				// stopped, there's no playhead to agree with: hear the chord you're writing on
-				const at = clock.playing === false && cur ? (cur.s * clock.steps) / SLOTS : absNow(clock)
+				const at = clock.playing === false && cur ? (cur.s * clock.steps) / slots : absNow(clock)
 				hand(ctx.previewNote, j, vel, now, at, cur?.s ?? 0, steel)
 			} else pluck(j, vel, now, Math.floor(absNow(clock)), steel)
 			if (!params.record || !cur) return
@@ -172,7 +174,7 @@ export default {
 			for (let j = 0; j < STRINGS; j++) g.fillRect(0, lane(j) - 0.5, w, 1)
 			g.lineCap = 'round'
 			for (const st of all) {
-				const x = (st.s / SLOTS) * w,
+				const x = (st.s / slots) * w,
 					f = lit.glow(st.s, t.now, 0.6),
 					js = st.hs.map((p) => p[0])
 				g.strokeStyle = st.steel ? th.fg : th.accent
@@ -189,9 +191,9 @@ export default {
 		}
 
 		function rub(e) {
-			const rx = Math.max(1.5, ((Math.min(e.w, e.h) * 0.04) / e.w) * SLOTS)
+			const rx = Math.max(1.5, ((Math.min(e.w, e.h) * 0.04) / e.w) * slots)
 			state.hits = state.hits.filter(
-				([s, j]) => Math.abs(e.y - yOf(j)) > 0.5 / STRINGS || Math.abs(e.x * SLOTS - s) > rx,
+				([s, j]) => Math.abs(e.y - yOf(j)) > 0.5 / STRINGS || Math.abs(e.x * slots - s) > rx,
 			)
 		}
 
@@ -230,7 +232,7 @@ export default {
 						// turning back starts the next strum, where the hand is now (a slot on if it hasn't moved)
 						if (cur.dir && dir !== cur.dir && !cur.fresh) {
 							let s = slotAt(e.x)
-							if (s === cur.s) s = (s + 1) % SLOTS
+							if (s === cur.s) s = (s + 1) % slots
 							cur = { s, dir: 0, fresh: true }
 						}
 						cur.dir = dir
@@ -243,7 +245,7 @@ export default {
 			}),
 			step(i, time, dur) {
 				const abs = absOf(clock, time)
-				subSlots(i, time, dur, clock.steps, (s, t) => {
+				const strike = (s, t) => {
 					let k = 0
 					for (const [hs, j, v, steel] of state.hits)
 						if (hs === s) {
@@ -253,7 +255,9 @@ export default {
 							lit.hit(s * 8 + j, t + 0.011 * k++)
 						}
 					if (k) lit.hit(s, t)
-				})
+				}
+				if (ctx.stepSlots) strike(i, time)
+				else subSlots(i, time, dur, clock.steps, strike)
 			},
 			frame(g, w, h, clock, shape) {
 				size[0] = w
@@ -269,13 +273,13 @@ export default {
 					spread = Math.min(w * 0.05, gap * 0.6),
 					held = (s) => {
 						if (!t.playing) return 1
-						const d = (((t.phase - s / SLOTS) % 1) + 1) % 1
+						const d = (((t.phase - s / slots) % 1) + 1) % 1
 						const c = clamp((d - 0.03) / 0.35, 0, 1)
 						return c * c * (3 - 2 * c)
 					}
 				const bumps = Array.from({ length: STRINGS }, () => [])
 				for (const st of all) {
-					st.x = (st.s / SLOTS) * w
+					st.x = (st.s / slots) * w
 					st.k = held(st.s)
 					for (const [j, v] of st.hs)
 						bumps[j].push([st.x, pull * st.dir * st.k * (0.45 + 0.55 * v)])

@@ -623,15 +623,15 @@ export function mountSurface(root, jb, onReady, two = false) {
 	}
 	// Over Strum: the chords of the four bars you're in, the pitches its strings have now, and the playhead.
 	function drawTuning(w, h) {
-		const at = Math.floor(clock.elapsed() / clock.stepDur)
-		const from = at - (at % clock.steps)
+		const at = Math.floor(clock.elapsed() / clock.gridDur)
+		const from = at - (at % clock.gridSteps)
 		g.font = 'bold 12px monospace'
 		g.fillStyle = INK_THEME.fg
 		const hit = editing.instrument.sound().drum
 		let last
-		for (let s = 0; !hit && s < clock.steps; s++) {
+		for (let s = 0; !hit && s < clock.gridSteps; s++) {
 			const chord = on.strings(from + s)?.chord ?? 'no chord'
-			if (chord !== last) g.fillText(chord, (s / clock.steps) * w + 4, 13)
+			if (chord !== last) g.fillText(chord, (s / clock.gridSteps) * w + 4, 13)
 			last = chord
 		}
 		on.strings(at)?.midi.forEach((midi, j) =>

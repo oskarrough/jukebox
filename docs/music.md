@@ -45,7 +45,7 @@ The jukebox opens on Surface with Midnight Octet; a link to a song opens on Scor
 
 Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, one meter, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay when you change songs.
 
-Every surface plays in 4/4. In 3/4, play Steps, Drums or Swarm over Nocturne in G Minor. Steps repeats every twelve sixteenths. The flies take four bars to come round, crossing wires between steps. Other surfaces sit out until you return to 4/4.
+Every surface plays in 4/4. In 3/4, play Steps, Drums or Swarm over Nocturne in G Minor. Strum also plays in 3/4 if the score has a chord row. Steps repeats every twelve sixteenths. The flies take four bars to come round, crossing wires between steps. Other surfaces sit out until you return to 4/4.
 
 ### Instruments
 
@@ -53,7 +53,7 @@ Open Instruments to browse 15 surfaces. All of them play here. Pair any of them 
 
 - Swarm: a fly crossing a wire plays a note. Higher wires give higher pitches.
 - Steps: draw one bar of twelve steps in 3/4 or sixteen in 4/4. Each meter keeps its own drawing, with the same sound and swing. Hold for loudness, pull the knob for length. Fog makes a step play less often.
-- Strum: swipe six strings. They follow the backing chord, even if it changes mid-bar. No chord means silence, even with an unpitched sound. On the faceplate the guitar is six live strings: swipe one that’s still ringing and you pluck that same string again.
+- Strum: swipe six strings. Each meter keeps its own four bars of swipes. The strings follow the backing chord, even if it changes mid-bar. No chord means silence, even with an unpitched sound. On the faceplate the guitar is six live strings: swipe one that’s still ringing and you pluck that same string again.
 - Drums: draw four bars, 48 steps in 3/4 or 64 in 4/4. Each meter keeps its own hits, with the same kit. Tap or drag to paint hits, higher in the row for louder. Shift-drag to erase. Each row has its own sound. Pitched sounds play the root, fifth and octave from bottom to top. Put cello on all three rows in D minor and a simultaneous hit plays D3, A3 and D4.
 - Bass: draw a riff, then pull the knot to stretch it or squeeze it.
 - Bell: drag up to drop a marble from higher. Each bounce sounds a little softer.

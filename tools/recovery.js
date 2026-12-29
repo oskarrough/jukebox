@@ -97,6 +97,11 @@ const drumLoop = (state, size) =>
 	tuple(state.vel, size) &&
 	state.vel.every((a) => tuple(a, 3) && a.every((x) => int(x, 1, 9)))
 
+const strumLoop = (state, size) =>
+	Array.isArray(state?.hits) &&
+	state.hits.length <= 96 &&
+	state.hits.every((h) => (tuple(h, 3) || (tuple(h, 4) && h[3] === 1)) && int(h[0], 0, size - 1) && int(h[1], 0, 5) && unit(h[2]))
+
 // setState accepts Jam's older formats too. Only feed it the shapes our sheets actually write.
 const valid = {
 	sweep: ({ auto }) => tuple(auto, 64) && auto.every((a) => a === null || (tuple(a, 2) && a.every(unit))),
@@ -143,10 +148,7 @@ const valid = {
 				flies.every((f) => tuple(f, 3) && int(f[0], 0, 23) && Number.isFinite(f[1]) && Number.isFinite(f[2])))),
 	steps: (state) => stepBar(state, 16) && (state.waltz === undefined || stepBar(state.waltz, 12)),
 	drums: (state) => drumLoop(state, 64) && (state.waltz === undefined || drumLoop(state.waltz, 48)),
-	strum: ({ hits }) =>
-		Array.isArray(hits) &&
-		hits.length <= 96 &&
-		hits.every((h) => (tuple(h, 3) || (tuple(h, 4) && h[3] === 1)) && int(h[0], 0, 63) && int(h[1], 0, 5) && unit(h[2])),
+	strum: (state) => strumLoop(state, 64) && (state.waltz === undefined || strumLoop(state.waltz, 48)),
 }
 
 function restore(track, data) {
@@ -173,7 +175,8 @@ function restore(track, data) {
 			const x = saved.params?.[key]
 			if (validSetting(x, spec)) params[key] = x
 		}
-		surface.setState(state)
+		if (surface.restore) surface.restore(state)
+		else surface.setState(state)
 	}
 	track.instrument = createInstrument(surface, row, rows.map(sound), chosen)
 	track.level = level
