@@ -215,6 +215,16 @@ main.app.view-faceplate {
 	flex: none;
 	align-self: start;
 }
+#sound-picker .clip {
+	display: flex;
+	align-items: center;
+	gap: 0.8rem;
+	color: var(--dim);
+	font: 500 0.8rem var(--sans);
+}
+#sound-picker .clip button {
+	white-space: nowrap;
+}
 #sound-picker .sounds {
 	overflow-y: auto;
 	overscroll-behavior: contain;

@@ -25,13 +25,16 @@ export function Faceplate(props) {
 	const [tracks, setTracks] = createSignal([])
 	const [browsing, setBrowsing] = createSignal(false)
 	const [error, setError] = createSignal('')
-	async function drop(e) {
+	function drop(e) {
 		e.preventDefault()
 		if (!hands || !e.dataTransfer.files.length) return
 		const track = e.target.closest('[data-track]')
 		if (track) focus(Number(track.dataset.track))
+		loadClip([...e.dataTransfer.files])
+	}
+	async function loadClip(files) {
 		try {
-			await hands.drop([...e.dataTransfer.files])
+			await hands.loadClip(files)
 			show()
 		} catch (err) {
 			setError(err.message)
@@ -63,7 +66,7 @@ export function Faceplate(props) {
 		hands.select(changes)
 		show()
 		const now = hands.instrument()
-		props.onPick?.(rowLayout(now.surface) ? null : { surface: now.surface, sound: now.sound().inst })
+		props.onPick?.(now.sample || rowLayout(now.surface) ? null : { surface: now.surface, sound: now.sound().inst })
 	}
 	// A link's surface and sound: shown without a sound, and not kept until you change something yourself.
 	// Names the faceplate doesn't have leave it as you left it. What's showing already is left alone.
@@ -151,7 +154,7 @@ export function Faceplate(props) {
 					<InstrumentControls controls={owned('surface')} set={set} />
 				</div>
 				<div class="group">
-					<SoundPicker instrument={instrument()} select={select} />
+					<SoundPicker instrument={instrument()} select={select} loadClip={loadClip} />
 					<Show when={error()}>
 						<output role="alert">{error()}</output>
 					</Show>

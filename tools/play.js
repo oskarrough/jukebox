@@ -542,6 +542,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		pending.length = 0
 		for (const track of mine) {
 			track.strings.stop()
+			if (!was) track.instrument.sample?.stop()
 			if (was || track.active.id === 'contour' || track.active.cutOnChange) pauseDrawing(track)
 		}
 		if (was) return
@@ -678,6 +679,16 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		}
 		g.clearRect(0, 0, w, h)
 		g.save()
+		// On Scribble, x is where the grain comes from in the clip.
+		if (active.id === 'scribble' && instrument.sample) {
+			const { peaks } = instrument.sample
+			g.fillStyle = INK_THEME.faint
+			const width = w / peaks.length
+			peaks.forEach((value, i) => {
+				const size = Math.max(1, value * h * 0.7)
+				g.fillRect(i * width, (h - size) / 2, width * 0.8, size)
+			})
+		}
 		const fits = clock.fits(active.id)
 		active.surface.frame(g, w, h, fits ? clock : { ...clock, playing: false, pos: () => 0 }, 'sheet')
 		g.restore()
@@ -854,13 +865,12 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		warm(track, !asked && jb.faceplate() && !!changes.sound && !clock.playing)
 	}
 
-	// A drop is for the track and selection under the pointer, not whichever
-	// happens to be in focus when decoding finishes.
+	// A chosen or dropped clip belongs to the track and selection at the start of decoding.
 	let loading = false
 	let gone = false
-	async function drop(files) {
+	async function loadClip(files) {
 		if (!bare || loading) return
-		if (files.length !== 1) throw new Error('Drop one audio clip.')
+		if (files.length !== 1) throw new Error('Choose one audio clip.')
 		const before = editing.instrument
 		if (rowLayout(before.surface)) throw new Error('Drop the clip on a pitched surface like Steps.')
 		loading = true
@@ -997,6 +1007,14 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		point(e, 'up')
 		const { before } = press
 		press = null
+		const { active, instrument } = editing
+		if (!clock.playing && active.id === 'steps' && instrument.sample) {
+			const k = active.surface.state.s.findIndex((cell, i) => cell && String(cell) !== String(before.s[i]))
+			if (k >= 0) {
+				instrument.sample.stop()
+				active.surface.preview(k)
+			}
+		}
 		report(before)
 	}
 	function letGo() {
@@ -1025,7 +1043,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	guide()
 	for (const track of mine) warm(track)
 	onReady?.({
-		drop,
+		loadClip,
 		addTrack,
 		deleteTrack,
 		select: (changes) => select(changes),

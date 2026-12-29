@@ -42,6 +42,7 @@ export function stepPages(create, ctx, count) {
 			waltz.mark(null)
 			if (step != null) page().mark(step)
 		},
+		preview: (k) => page().preview(k),
 		step: (i, time, dur) => page().step(i, time, dur),
 		frame(g, w, h, clock, shape) {
 			const active = page()

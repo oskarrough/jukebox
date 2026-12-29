@@ -4,6 +4,14 @@ import { rowLayout, rowLabel } from '../../tools/surfaces.js'
 import { GROUPS } from '../instruments.js'
 
 export function SoundPicker(props) {
+	let input
+	function choose() {
+		const files = [...input.files]
+		input.value = '' // let the player choose the same clip again
+		if (!files.length) return
+		input.closest('[popover]').hidePopover()
+		props.loadClip(files)
+	}
 	// There's no instrument until the surface has loaded.
 	const sound = () => props.instrument?.sound().inst ?? 'guitar'
 	const layout = () => props.instrument && rowLayout(props.instrument.surface)
@@ -27,6 +35,17 @@ export function SoundPicker(props) {
 				popover
 				onToggle={(e) => e.currentTarget.querySelector('.sounds [aria-pressed="true"]')?.scrollIntoView({ block: 'center' })}
 			>
+				<Show when={props.instrument && !layout()}>
+					<div class="clip">
+						<input ref={input} hidden type="file" accept="audio/*" onChange={choose} />
+						<span class="k">
+							<button type="button" onClick={() => input.click()} aria-describedby="clip-limit">
+								Choose clip
+							</button>
+						</span>
+						<span id="clip-limit">Up to 5 seconds · 2 MB · stays on this device</span>
+					</div>
+				</Show>
 				<Show when={layout()}>
 					<div class="seg moulded rows">
 						<For each={[2, 1, 0]}>

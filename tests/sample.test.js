@@ -32,7 +32,7 @@ test('Steps plays one local clip at original and double speed, on the clock', as
 		for (const type of ['down', 'up']) steps.pointer({ type, shape: 'sheet', w: 640, h: 320, x: (k + 0.5) / 16, y })
 		steps.step(k, clock.startTime + k * clock.stepDur, clock.stepDur)
 	}
-	const pcm = (await audio.startRendering()).getChannelData(0)
+	const pcm = (await audio.startRendering()).getChannelData(0).slice()
 	const hits = []
 	for (let i = 0; i < pcm.length; i++) if (Math.abs(pcm[i]) > 0.005 && i / rate - (hits.at(-1) ?? 0) > 0.001) hits.push(i / rate)
 	expect(hits).toHaveLength(4)
@@ -40,6 +40,27 @@ test('Steps plays one local clip at original and double speed, on the clock', as
 	expect(hits[1] - hits[0]).toBeCloseTo(0.04, 3)
 	expect(hits[2]).toBeCloseTo(0.4025, 3)
 	expect(hits[3] - hits[2]).toBeCloseTo(0.02, 3)
+})
+
+test('a stopped Steps edit previews the same clip gesture as playback without advancing the clock', async () => {
+	const audio = offline()
+	const clock = { steps: 64, stepDur: 0.15, startTime: 0.1, playing: false }
+	Object.assign(kit(audio).key, { root: 'D', scale: 'minor pent' })
+	const previews = [],
+		played = []
+	const track = createTrack('Track 2', 'steps', { audio, clock, playNote: (n) => played.push(n), previewNote: (n) => previews.push(n) })
+	track.instrument = track.instrument.change({ sample: await loadSample(audio, impulses()) })
+	const sheet = track.active.surface
+	sheet.state.s[1] = [4, 8, 8, 9]
+	sheet.state.s[3] = [9, 2, 3, 9]
+	for (const k of [1, 2, 3]) sheet.preview(k)
+	expect(clock.startTime).toBe(0.1)
+	expect(played).toHaveLength(0)
+	expect(previews.map((n) => n.midi)).toEqual([60, 72])
+	for (const k of [1, 2, 3]) sheet.step(k, clock.startTime + k * clock.stepDur, clock.stepDur)
+	expect(previews.map((n) => track.note(n).event)).toEqual(played.map((n) => track.note(n, null, n.time).event))
+	expect(previews[0].duration).toBeCloseTo(0.3)
+	expect(previews[0].velocity).toBeGreaterThan(previews[1].velocity)
 })
 
 test('velocity is bounded, a short note cuts the second impulse, and stop cancels pending hits', async () => {
@@ -51,7 +72,7 @@ test('velocity is bounded, a short note cuts the second impulse, and stop cancel
 	play(0.1, 1)
 	play(0.2, 0.5)
 	for (let i = 0; i < 10; i++) play(0.3, 10)
-	const pcm = (await audio.startRendering()).getChannelData(0)
+	const pcm = (await audio.startRendering()).getChannelData(0).slice()
 	const peak = (a, b) => Math.max(...pcm.slice(a * rate, b * rate).map(Math.abs))
 	expect(peak(0.1, 0.12)).toBeGreaterThan(0.01)
 	expect(peak(0.13, 0.19)).toBe(0)
@@ -89,7 +110,7 @@ test('Scribble scans the same impulse pair in stroke order: height changes spaci
 		],
 	})
 	for (let i = 0; i < clock.steps; i++) sheet.step(i, 0.1 + i * clock.stepDur, clock.stepDur)
-	const pcm = (await audio.startRendering()).getChannelData(0)
+	const pcm = (await audio.startRendering()).getChannelData(0).slice()
 	const hits = []
 	for (let i = 0; i < pcm.length; i++)
 		if (Math.abs(pcm[i]) > 0.004 && i / rate - (hits.at(-1)?.time ?? 0) > 0.001) hits.push({ time: i / rate, sign: Math.sign(pcm[i]) })
@@ -119,7 +140,7 @@ test('a Scribble tap previews a grain immediately; erasing neither previews nor 
 	for (const alt of [false, true]) for (const type of ['down', 'up']) sheet.pointer({ type, x: 0.4, y: 0.5, w: 800, h: 240, alt })
 	sheet.step(0, 0.5, 0.15)
 	expect(heard).toEqual([{ time: 0, midi: 60, scan: 0.4, duration: 0.32 }])
-	const pcm = (await audio.startRendering()).getChannelData(0)
+	const pcm = (await audio.startRendering()).getChannelData(0).slice()
 	expect(Math.max(...pcm.slice(0, rate / 2))).toBeGreaterThan(0.005)
 	expect(Math.max(...pcm.slice(rate / 2).map(Math.abs))).toBe(0)
 })

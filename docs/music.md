@@ -105,7 +105,7 @@ Reload the same song in the same tab and your drawings reopen, even from Score. 
 
 This is one temporary setup per tab. It follows you when you change songs in the jukebox. A fresh link starts without it. It depends on browser session storage, so don’t count on it after closing the tab.
 
-The faceplate starts with two tracks. Press + to add a blank track and draw on it. Whichever you hold is the one you draw on and change; the others keep going. Drop an audio clip of up to five seconds on a track to play it on a pitched surface. The clip never leaves the page and is gone after a reload.
+The faceplate starts with two tracks. Press + to add a blank track and draw on it. Whichever you hold is the one you draw on and change; the others keep going. On a pitched surface, open the sound picker and press Choose clip, or drop audio on the track (up to five seconds and 2 MB). Steps plays the clip at the pitch and length you draw. On Scribble, draw across its waveform to play tiny pieces in stroke order. The clip never leaves the page and is gone after a reload.
 
 The faceplate keeps one setup of its own in this browser, even after you close it: all tracks, each with its surface, sounds, drawings and controls. It opens as you left it, silent until Play. With two tabs open, the last edit wins. A link such as `/play/contour/flute` shows on the track you hold and isn’t kept until you change something there. Leave it untouched and Back returns what that track had, a dropped clip included.
 

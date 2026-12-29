@@ -191,7 +191,7 @@ export default {
 			return Infinity
 		}
 
-		function voice(st, time, dur, k, abs) {
+		function voice(st, time, dur, k, abs, send = ctx.playNote) {
 			const [p, , v] = st
 			const steps = lenOf(st)
 			const midi = engine.degree(p, params.octave + 1)
@@ -201,9 +201,9 @@ export default {
 			const gain = 0.03 + (v / 9) * 0.16
 			const velocity = 0.35 + (v / 9) * 0.6
 			// a host with its own sound can't be cut later, so it's told now when the note ends
-			if (ctx.playNote) {
+			if (send) {
 				const duration = Math.min(hold, nextIn(abs, steps, dur))
-				return ctx.playNote({ midi, time, duration, velocity, step: k })
+				return send({ midi, time, duration, velocity, step: k })
 			}
 			cut(time)
 			const kind = INKS[inkOf(st)]?.[0]
@@ -772,6 +772,12 @@ export default {
 				shape = e.shape || (isStrip(e.w, e.h) ? 'ring' : 'sheet')
 				return shape === 'sheet' ? sheetPointer(e) : ringPointer(e)
 			}),
+			// Hear an edit at its own pitch, length and loudness without moving the clock.
+			preview(k) {
+				const st = state.s[k]
+				if (st && ctx.previewNote)
+					voice(st, audio.currentTime, clock.stepDur, k, k, ctx.previewNote)
+			},
 			step(i, time, dur) {
 				const abs = absOf(clock, time)
 				const st = noteAt(abs)
