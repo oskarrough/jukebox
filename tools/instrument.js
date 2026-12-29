@@ -203,6 +203,8 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 		// shaping it. A scheduled note keeps its gesture when the next one changes.
 		note(gesture, key, startTime, source = track.instrument) {
 			const note = source.note(gesture, key, startTime)
+			// A live snare asks the synth to remember this stroke and its seed for Keep.
+			if (note.inst === 'asnare' && gesture.track) note.event.snareSlot = null
 			const spec = tones[note.inst]
 			if (spec?.field) {
 				const voice = voices[note.event.v]
