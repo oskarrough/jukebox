@@ -13,7 +13,7 @@
 //   pause()       the same, in place. Call it on stop, seek and switching away.
 //   hasEmber(id)  false once a spark is erased or cleared: drop its pending notes
 // A hosted setState takes what snapshot() gave.
-import { GROUNDS, INK, PAPER } from '../palette.js'
+import { GROUNDS, SEAT_COLORS } from '../palette.js'
 import { rub } from './lib/erase.js'
 import { kit, mtof } from './lib/kit.js'
 import {
@@ -26,7 +26,6 @@ import {
 	clamp,
 	dist,
 	TAU,
-	tint,
 	isStrip,
 } from './lib/util.js'
 import { tap, line } from './lib/demo.js'
@@ -34,86 +33,61 @@ import { tap, line } from './lib/demo.js'
 const MAX = 48
 const FLIGHT = 0.45 // seconds a spark takes to rise
 
-// A little print, 100 units across. The cuts in the charcoal let the fire show through.
-const red = GROUNDS.flamingo.sun
-const gold = GROUNDS.flamingo.sky[0]
-const coals = [
-	[-40, 0, -37, -5, -31, -6, -29, -2, -33, 1],
-	[-31, -7, -27, -12, -20, -13, -17, -8, -24, -6, -21, -6, -27, 0],
-	[-18, -14, -12, -18, -5, -16, -9, -12, -6, -13, -7, -9, -14, -8],
-	[5, -10, 10, -16, 19, -14, 16, -11, 18, -11, 12, -6],
-	[19, -8, 24, -11, 29, -8, 31, -4, 25, -5, 28, -3, 21, -2],
-	[33, -5, 39, -3, 40, 0, 32, 1, 30, -1],
-	[-31, 2, -23, -4, -15, -6, -20, -2, -15, -4, -12, 1, -23, 4],
-	[-12, -6, -7, -8, -2, -5, -5, 0, -10, 1],
-	[-10, 4, -1, -4, 6, -5, 3, -1, 8, -3, 10, 3, 2, 6, 3, 3, 0, 5],
-	[11, 1, 15, -5, 19, -6, 23, 1, 17, 4],
-	[24, 3, 24, 0, 29, -2, 32, 2],
-	[-49, 1, -45, -1, -44, 1],
-	[-38, 4, -34, 3, -35, 5],
-	[43, -1, 46, -3, 50, 0, 44, 1],
-	[34, 4, 36, 2, 40, 3],
+// A broad pull of ink, tapered on one edge and cut straight on the other.
+const pigments = [
+	GROUNDS.vallotton.sky[0],
+	GROUNDS.flamingo.near,
+	GROUNDS.vallotton.field,
+	SEAT_COLORS[3],
+	GROUNDS.flamingo.sun,
 ]
 
-function cut(g, points) {
-	g.beginPath()
-	for (let i = 0; i < points.length; i += 2) g.lineTo(points[i], points[i + 1])
-	g.fill()
-}
-
-function firebed(g, th, blaze, flare) {
-	// Let the coals breathe even before the audio clock starts.
-	const now = performance.now() / 1000
-	const breath = 0.5 + 0.5 * Math.sin(now * 2.5)
-	const glow = Math.min(1, 0.27 + 0.4 * breath + blaze)
-	g.fillStyle = th.faint
-	cut(g, [-47, 2, -29, -2, 36, -2, 46, 1, 9, 6, -21, 5])
-	g.fillStyle = red
-	cut(g, [-37, -2, -23, -12, -9, -15, 3, -11, 14, -14, 27, -7, 36, 0, 3, 4, -20, 2])
-
-	// The narrow tips curl away faster than the foot of the flame.
-	if (blaze > 0) {
-		for (let i = -1; i <= 1; i++) {
-			const x = i * 13
-			const lean = 7 * Math.sin(now * 5 + i * 2) - i * 2
-			const top = -10 - blaze * (i ? 12 + i * 3 : 23) * (1 + 0.24 * Math.sin(now * 9 + i * 4))
+function print(g, marks, r, ink) {
+	// Two passes so the translucent washes mix, but never bury a sharp edge.
+	g.save()
+	for (const wash of [true, false]) {
+		g.globalCompositeOperation = wash ? 'multiply' : 'source-over'
+		for (const { x, y, size, pressure, angle, color, repeats, life, hit } of marks) {
+			g.save()
+			g.translate(x, y)
+			g.rotate(angle)
+			g.scale(size, size * pressure)
+			g.fillStyle = color
+			// The last three pulls fan out from the finger as each new one lands.
+			const copies = wash ? repeats : 0
+			for (let i = 0; i <= copies; i++) {
+				if (i) g.rotate(-0.38 * (i === 1 ? 1 - hit : 1))
+				g.beginPath()
+				g.moveTo(-0.4, 0.02)
+				if (wash) {
+					g.globalAlpha = (i ? 0.18 / i : 0.31 + hit * 0.39) * life
+					g.bezierCurveTo(-0.29, -0.41, 0.28, -0.4, 0.68, -0.2)
+					g.lineTo(0.39, 0.18)
+				} else {
+					g.globalAlpha = 0.94 * life
+					g.quadraticCurveTo(-0.05, -0.21 - hit * 0.2, 0.39, 0.18)
+				}
+				g.quadraticCurveTo(0.18, 0.02, -0.4, 0.02)
+				g.fill()
+			}
+			g.restore()
+		}
+	}
+	// Keep the exact touch points and their countdowns readable even over other notes.
+	g.fillStyle = g.strokeStyle = ink
+	g.lineWidth = Math.max(1, r * 0.18)
+	for (const { x, y, life, hit, wait } of marks) {
+		g.globalAlpha = 0.45 + 0.55 * life
+		g.beginPath()
+		g.arc(x, y, r * (1 + hit), 0, TAU)
+		g.fill()
+		if (wait > 0) {
 			g.beginPath()
-			g.moveTo(x - 9, -5)
-			g.bezierCurveTo(x - 10, top * 0.64, x + lean + 3, top * 0.63, x + lean, top)
-			g.bezierCurveTo(x + lean + 10, top * 0.52, x + 5, top * 0.55, x + 10, -5)
-			g.fill()
+			g.arc(x, y, 2.4 * r, -TAU / 4, -TAU / 4 + TAU * Math.min(1, wait))
+			g.stroke()
 		}
 	}
-	// A gust peels off a few flecks, deliberately unlike the round playable sparks.
-	if (flare > 0) {
-		g.globalAlpha = flare
-		for (let i = -1; i <= 1; i++) {
-			const x = 20 * i + 6 * Math.sin(i + now * 7)
-			const y = -14 - (1 - flare) * (i ? 50 + i * 9 : 77)
-			cut(g, [x, y, x + 1, y - 4, x + 3, y - 6, x + 2, y - 1])
-		}
-	}
-	g.fillStyle = gold
-	g.globalAlpha = glow
-	const tip = -10 - breath * 2 - blaze * 11
-	const side = tip * 0.7
-	cut(g, [-29, -1, -8, side, -5, -9, 2, tip, 4, -8, 12, side, 12, -6, 24, 0, 0, 3])
-	g.fillStyle = PAPER
-	cut(g, [-6, -4, 1, tip * 0.65, 0, -5, 6, -7, 3, 1])
-	g.globalAlpha = 1
-	g.fillStyle = INK
-	for (const chip of coals) cut(g, chip)
-	g.fillStyle = PAPER
-	g.globalAlpha = 0.34
-	cut(g, [-30, -7, -27, -11, -21, -12])
-	cut(g, [-16, -14, -12, -17, -8, -16])
-	cut(g, [-1, -3, 4, -4, -5, 1])
-	cut(g, [21, -8, 24, -10, 28, -8])
-	g.fillStyle = gold
-	g.globalAlpha = glow
-	cut(g, [-22, -4, -17, -4, -21, -2])
-	cut(g, [17, -5, 16, -1, 15, -2])
-	cut(g, [2, 0, 6, -2, 4, 0])
+	g.restore()
 }
 
 export const fireSound = (audio, dest, noise) => kit(audio).voices.noise(dest, noise)
@@ -333,91 +307,36 @@ export default {
 			frame(g, w, h, clock, shape) {
 				size[0] = w
 				size[1] = h
+				if (!state.sparks.length) return
 				const t = view(clock)
 				const loopDur = clock.stepDur * clock.steps
-				// everything scales with the sheet, so sparks read as sparks when zoomed in
-				const k = clamp(Math.min(w, h) / 150, 1, 4)
+				const m = Math.min(w, h)
 				const strip = isStrip(w, h, shape)
-				const fx = w / 2,
-					fy = h * (strip ? 0.92 : 0.96)
-				const heat = Math.min(1, state.sparks.length / 12)
-				const flare = gust >= 0 ? Math.max(0, 1 - (audio.currentTime - gust) / 0.8) : 0
-				g.lineCap = 'round'
 				const loop = loopNow()
-				// A negative age means the first pop is still ahead.
-				const sincePop = (sp) => {
-					const phase = t.phase - sp.s / SLOTS
-					const age = loop - sp.born + phase
-					return (age < 0 ? age : (phase + 1) % 1) * loopDur
-				}
-				let pulse = 0
-				if (t.playing) {
-					for (const sp of state.sparks) {
-						const since = sincePop(sp)
-						if (since >= 0) pulse = Math.max(pulse, 1 - since / 0.22)
-					}
-				}
-				const scale = strip ? h * 0.008 : Math.min(w * 0.004, h * 0.003)
-				g.save()
-				g.translate(fx, fy)
-				g.scale(scale, scale)
-				firebed(g, th, heat + flare + pulse * 0.3, flare)
-				g.restore()
-				for (const sp of state.sparks) {
-					const life = params.life > 0 ? 1 - Math.max(0, loop - sp.born) / (params.life + 1) : 1
-					const tx = sp.x * w,
-						ty = sp.y * h
-					const since = sincePop(sp)
-					const until = since < 0 ? -since : loopDur - since
-					// A live throw gets only half a flight's notice (see throwAt).
-					const flight = since < 0 ? FLIGHT / 2 : FLIGHT
-					// for a host, a ring round each waiting coal unwinds to nothing as it pops
+				const marks = state.sparks.map((sp) => {
+					const at = Math.floor((sp.s * clock.steps) / SLOTS) / clock.steps
+					const age = loop - sp.born + (t.playing ? t.phase - at : -1)
+					const life = params.life > 0 ? 1 - clamp(age / (params.life + 1), 0, 1) : 1
+					const since = (age % 1) * loopDur
+					const hit = t.playing && age >= 0 ? Math.max(0, 1 - since / 0.34) ** 2 : 0
 					const wait = hosted && t.playing ? due(sp, loop, t.phase) : undefined
-					if (t.playing && until < flight && until > 0 && wait !== null) {
-						const u = 1 - until / flight
-						const x = fx + (tx - fx) * u + Math.sin(u * 9 + sp.x * 20) * 4 * k * (1 - u)
-						const y = fy + (ty - fy) * (1 - (1 - u) * (1 - u))
-						// A taper along the flight tangent distinguishes it from a waiting note.
-						g.save()
-						g.translate(x, y)
-						g.rotate(Math.atan2(2 * (ty - fy) * (1 - u), tx - fx))
-						g.fillStyle = th.accent
-						g.beginPath()
-						g.moveTo(-10 * k * Math.sin(Math.PI * u), 0)
-						g.arc(0, 0, 2 * k, -0.28 * TAU, 0.28 * TAU)
-						g.fill()
-						g.restore()
+					const pitch = Math.round((1 - sp.y) * params.range)
+					const tilt = Math.sin(sp.x * 6 + sp.y * 3) * 1.1 + (0.5 - sp.y) * 2.3
+					return {
+						x: sp.x * w,
+						y: sp.y * h,
+						size: m * (0.5 + 0.14 * Math.sin(14 * sp.x + 5 * sp.y)),
+						pressure: 0.82 + 0.24 * Math.cos(sp.y * 12 - sp.x * 4),
+						angle: tilt + at * Math.PI,
+						color: pigments[pitch % pigments.length],
+						repeats: clamp(Math.floor(age), 0, 3),
+						life,
+						hit,
+						wait,
 					}
-					if (t.playing && since >= 0 && since < 0.5) {
-						const u = since / 0.5
-						g.strokeStyle = tint(th.accent, (1 - u) * life)
-						g.lineWidth = 1.2 * k
-						for (let j = 0; j < 6; j++) {
-							const a = (j / 6) * TAU + sp.x * 10
-							const r1 = (3 + u * 16) * k,
-								r2 = r1 + 4 * k
-							g.beginPath()
-							g.moveTo(tx + Math.cos(a) * r1, ty + Math.sin(a) * r1)
-							g.lineTo(tx + Math.cos(a) * r2, ty + Math.sin(a) * r2)
-							g.stroke()
-						}
-					}
-					// a live spark is a coal: accent heart, ink rim; it greys and shrinks as it dies
-					const r = (1.4 + life * 2.2) * k
-					g.fillStyle = life > 0.5 ? th.accent : tint(th.fg, 0.25 + 0.5 * life)
-					g.beginPath()
-					g.arc(tx, ty, r, 0, TAU)
-					g.fill()
-					g.strokeStyle = tint(th.fg, 0.3 + 0.6 * life)
-					g.lineWidth = Math.max(1, k * 0.6)
-					g.stroke()
-					if (wait > 0) {
-						g.strokeStyle = tint(th.fg, 0.35)
-						g.beginPath()
-						g.arc(tx, ty, r + 3 * k, -TAU / 4, -TAU / 4 + TAU * Math.min(1, wait))
-						g.stroke()
-					}
-				}
+				})
+
+				print(g, marks, Math.max(strip ? 2 : 4, m * 0.011), th.fg)
 			},
 			setState(s) {
 				// a host's sparks count from the next loop, so it needs no clock here
