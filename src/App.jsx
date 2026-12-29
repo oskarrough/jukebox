@@ -45,7 +45,7 @@ function Machine() {
 	const asked = useAsked()
 	const faceplate = createMemo(() => asked().faceplate)
 	return (
-		<Show when={!faceplate()} fallback={<Faceplate tracks={asked().tracks} />}>
+		<Show when={!faceplate()} fallback={<Faceplate tracks={asked().tracks} pair={asked().pair} />}>
 			<TopBar />
 			<SongList />
 			<Roll />
@@ -61,7 +61,7 @@ function Machine() {
 // Only links that ask for it are the router's: the ones to Jam, the tools and the guide's songs load
 // their own pages, as they always have.
 const Router = createRouter({
-	routes: [{ path: ['/', '/song/:slug', '/jukebox', '*other'], component: Machine }],
+	routes: [{ path: ['/', '/song/:slug', '/play/:surface/:sound', '/jukebox', '*other'], component: Machine }],
 	explicitLinks: true,
 })
 

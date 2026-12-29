@@ -19,9 +19,13 @@ export function read(pathname, search, dev = false) {
 	}
 	// A try-out on the dev server: /?tracks is the faceplate with two tracks.
 	const tracks = dev && pathname === '/' && q.size === 1 && q.has('tracks')
+	// Also there: /play/contour/flute is the faceplate on that surface with that sound. The names are
+	// as written; the faceplate knows which exist.
+	const play = dev && !q.size ? /^\/play\/([a-z]+)\/([a-z0-9_]+)\/?$/.exec(pathname) : null
 	return {
-		faceplate: tracks || (dev && pathname === '/' && !q.size),
+		faceplate: tracks || !!play || (dev && pathname === '/' && !q.size),
 		tracks,
+		pair: play ? { surface: play[1], sound: play[2] } : null,
 		song: named ?? FIRST,
 		// Without a song the address isn't a link to one, so nothing starts playing by itself.
 		linked: named !== null,

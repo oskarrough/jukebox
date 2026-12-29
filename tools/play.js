@@ -671,7 +671,8 @@ export function mountSurface(root, jb, onReady, two = false) {
 		guide()
 	}
 	// The clock and notes already on their way carry on; the new surface takes over from the next step.
-	function select(changes) {
+	// `asked` is a link's choice, not the player's: shown the same, but nothing to keep yet.
+	function select(changes, asked = false) {
 		if (changes.surface && changes.surface !== editing.active.id) {
 			letGo()
 			pauseDrawing(editing)
@@ -689,7 +690,8 @@ export function mountSurface(root, jb, onReady, two = false) {
 			for (let i = from; i < next; i++) stepDrawing(clock, i, editing.active)
 			pending.sort((a, b) => a.time - b.time)
 		}
-		rememberHere()
+		if (asked) bare?.opened(editing)
+		else rememberHere()
 		guide()
 		inspector.instrument(selected)
 		level(editing)
@@ -811,7 +813,8 @@ export function mountSurface(root, jb, onReady, two = false) {
 	guide()
 	for (const track of mine) warm(track)
 	onReady?.({
-		select,
+		select: (changes) => select(changes),
+		open: (changes) => select(changes, true),
 		audition,
 		controls,
 		setControl,

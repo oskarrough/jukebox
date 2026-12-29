@@ -51,3 +51,18 @@ test('/?tracks is the faceplate with two tracks, on the dev server only', () => 
 	expect(read('/', '?tracks&view=score', true)).toMatchObject({ faceplate: false, tracks: false })
 	expect(read('/', '?tracks')).toMatchObject({ faceplate: false, tracks: false })
 })
+
+test('/play/contour/flute is the faceplate with that pairing, on the dev server only', () => {
+	expect(read('/play/contour/flute', '', true)).toMatchObject({
+		faceplate: true,
+		tracks: false,
+		pair: { surface: 'contour', sound: 'flute' },
+	})
+	expect(read('/play/steps/cello/', '', true).pair).toEqual({ surface: 'steps', sound: 'cello' })
+	expect(read('/', '', true).pair).toBe(null)
+	expect(read('/song/konvoi', '', true).pair).toBe(null)
+	expect(read('/play/contour', '', true)).toMatchObject({ faceplate: false, pair: null })
+	// A song link wins, as everywhere.
+	expect(read('/play/contour/flute', '?song=konvoi', true)).toMatchObject({ faceplate: false, pair: null, song: 'konvoi' })
+	expect(read('/play/contour/flute', '')).toMatchObject({ faceplate: false, pair: null })
+})
