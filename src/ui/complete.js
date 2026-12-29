@@ -7,12 +7,13 @@
 // offered, for the ghost after the caret, unless you ask for them all.
 import { CHORDS, DRUMS, LOW, MELODIC, OPTIONS, PARTS, PATTERN_OPTIONS, SETTINGS, noteToMidi, parse } from '../score.js'
 import { prefersFlats, transposeNoteName } from '../key.js'
-import { INSTRUMENTS as SOUNDS } from '../instruments.js'
+import { DISABLED_SOUNDS, INSTRUMENTS as SOUNDS } from '../instruments.js'
 import { HINTS, START } from './hints.js'
 
-export const INSTRUMENTS = [...MELODIC, ...DRUMS]
+const enabled = (name) => !DISABLED_SOUNDS.has(name)
+export const INSTRUMENTS = [...MELODIC, ...DRUMS].filter(enabled)
 // The instruments in the guide's order, each with its group and how it sounds.
-const LISTED = SOUNDS.map((i) => i.name)
+const LISTED = SOUNDS.map((i) => i.name).filter(enabled)
 const ABOUT = Object.fromEntries(SOUNDS.map((i) => [i.name, { group: i.group, hint: i.sound }]))
 const about = (w) => ABOUT[w] ?? {}
 const told = (w) => ({ hint: HINTS[w] })

@@ -4,7 +4,7 @@ import { compile, noteToMidi, parseKey, MELODIC, DRUMS } from '../src/score.js'
 import { mtof } from '../src/synth.js'
 import { HEAR, cueAt, join, shape, runChain, effectState, EFFECTS } from '../src/player.js'
 import { BRICKS, addBrick, brickInto, brickVoice, growRepeats } from '../src/bricks.js'
-import { INSTRUMENTS } from '../src/instruments.js'
+import { DISABLED_SOUNDS, INSTRUMENTS } from '../src/instruments.js'
 import { addSection, moveSection, removeSection, repeatSection, sectionsOf } from '../src/ui/arrange.js'
 import { paint } from '../src/ui/paint.js'
 import { caretAt, columnOf, marksFor } from '../src/ui/link.js'
@@ -475,7 +475,9 @@ mute ki`
 		const at = (t, all) => suggest(t, t.length, key, all)
 		const voice = at('voice kick kick\nvoice ')
 		expect(voice).toMatchObject({ quiet: false, free: true, likely: false })
-		expect(voice.items).toHaveLength(INSTRUMENTS.length)
+		const enabled = INSTRUMENTS.map((i) => i.name).filter((name) => !DISABLED_SOUNDS.has(name))
+		expect(voice.items.map((i) => i.word)).toEqual(enabled)
+		expect(at('voice kit ').items.map((i) => i.word)).toEqual(enabled)
 		expect(voice.items[0]).toMatchObject({ word: 'rhodes', group: 'Keys and mallets' })
 		expect(voice.items.find((i) => i.word === 'kick').insert).toBe('kick2 kick ')
 		expect(voice.items.find((i) => i.word === '808').insert).toBe('sub 808 ')

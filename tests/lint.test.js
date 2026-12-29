@@ -25,6 +25,9 @@ describe('errors at the error', () => {
 		expect(at(HEAD + 'pattern A\nleed | C4--- |\nkick | x... |')).toEqual([{ ln: 5, word: 'leed', fix: 'lead' }])
 		expect(at(HEAD + 'pattern A\nlead | C4--- |\nloop B')).toEqual([{ ln: 6, word: 'B', fix: null }])
 	})
+	test('a misspelt sound still gets an error without offering a disabled sound', () => {
+		expect(at('beats 1\nvoice kit bruh\npattern A\nkit | x... |')).toContainEqual({ ln: 2, word: 'bruh', fix: null })
+	})
 	test('a wrong bar is underlined on its own', () => {
 		const [m] = at(HEAD + 'pattern A\nlead | C4--- | C4-- |')
 		expect(m).toEqual({ ln: 5, word: 'C4--', fix: 'C4-- .' })
