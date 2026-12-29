@@ -16,7 +16,7 @@ const texts = Object.fromEntries(
 )
 const all = backings(texts)
 const ready = all.flatMap(({ name, passages }) => passages.filter((p) => !p.why && p.name !== WHOLE).map((p) => [name, p.name]))
-const wholes = all.filter(({ passages }) => passages[0].name === WHOLE && !passages[0].why).map((s) => s.name)
+const wholes = all.filter(({ passages }) => passages.some((p) => p.name === WHOLE && !p.why)).map((s) => s.name)
 const loaded = new Map()
 function whole(name) {
 	if (!loaded.has(name)) loaded.set(name, loadBacking(texts[name], WHOLE))
@@ -35,6 +35,20 @@ test('every song is listed, and one that does not fit says why', () => {
 	expect(why('doble-fila', 'debajo')).toBeNull()
 })
 
+// Worked out from the scores alone, so a new song is checked as soon as it's in music/.
+test('every song and passage that fits is on offer, and nothing else', () => {
+	const fits = (song, s) => !song.errors.length && !!song.key && s.beats === 4 && s.steps === 4 && s.bars % 4 === 0
+	for (const { name, passages } of all) {
+		const song = compile(texts[name])
+		const sections = [...song.intro.sections, ...song.loop.sections]
+		const offered = passages.filter((p) => !p.why).map((p) => p.name)
+		const expected = [...new Set(sections.filter((s) => fits(song, s)).map((s) => s.name))]
+		const steady = sections.every((s) => fits(song, s) && s.tempo === sections[0].tempo && !s.trans)
+		if (sections.length && steady && song.loop.dur) expected.unshift(WHOLE)
+		expect([name, ...offered]).toEqual([name, ...expected])
+	}
+})
+
 test('every passage on offer is a whole number of drawings long, at its own tempo', () => {
 	expect(ready.length).toBeGreaterThan(0)
 	for (const [name, passage] of ready) {
@@ -45,7 +59,6 @@ test('every passage on offer is a whole number of drawings long, at its own temp
 		const steps = groove.bars * groove.beats * groove.steps
 		expect(steps % 64).toBe(0)
 		expect(song.loop.dur).toBeCloseTo((steps * 60) / groove.tempo / 4)
-		expect(song.loop.events.length).toBeGreaterThan(0)
 		expect(song.loop.events.every((e) => e.t < song.loop.dur)).toBe(true)
 	}
 })
@@ -68,8 +81,8 @@ test('a passage has the notes, sounds and levels Jukebox plays there', () => {
 })
 
 test('a song opens whole if it fits, and says why if not', () => {
-	expect(wholes).toHaveLength(12)
-	for (const name of wholes) expect(all.find((s) => s.name === name).start).toBe(WHOLE)
+	expect(wholes).toEqual(expect.arrayContaining(['midnight-octet', 'schiller-amapiano', 'cello-prelude']))
+	for (const { name, start, passages } of all) if (passages.length) expect(start === WHOLE).toBe(wholes.includes(name))
 	expect(why('close-shave', WHOLE)).toBe('intro: 2 bars')
 	expect(all.find((s) => s.name === 'close-shave').start).toBe('A')
 	const odd = (lines) =>
@@ -119,7 +132,9 @@ test('every bar of a whole song has its place, on each turn', () => {
 })
 
 test('Strum follows the chords from section to section and back to the loop', () => {
-	for (const name of ['midnight-octet', 'hermannstrasse-um-drei']) {
+	const chorded = wholes.filter((name) => whole(name).sections.some((s) => s.chords.length))
+	expect(chorded).toEqual(expect.arrayContaining(['midnight-octet', 'hermannstrasse-um-drei']))
+	for (const name of chorded) {
 		const on = whole(name)
 		const strings = strumStrings(on.sections, on.loopAt)
 		let step = 0
@@ -156,18 +171,24 @@ test('a chord sounds only where one is written', () => {
 	expect(chordAtStep({ chords: [{ step: 0, len: 4, sym: 'C' }] }, 8)).toBeUndefined()
 })
 
-test('one passage from each ready song is heard across the seam', async () => {
-	for (const [name, passage] of new Map(ready.map(([n, p]) => [n, [n, p]])).values()) {
+test('every passage on offer is heard across the seam', async () => {
+	const rate = 22050
+	for (const [name, passage] of ready) {
 		const { song } = loadBacking(texts[name], passage)
-		const audio = new OfflineAudioContext(1, 22050 * 2, 22050)
+		// Join half a second before the seam and stay until the first note after it has sounded.
+		const seam = 0.5
+		const first = song.loop.events[0]?.t ?? 0
+		const length = seam + first + 0.5
+		const audio = new OfflineAudioContext(1, Math.ceil(rate * length), rate)
 		const synth = synthFor(audio, audio.destination)
-		// Join just before the seam, so the render crosses it.
-		const start = 1 - song.loop.dur
-		const band = { song, session: synth.session(song), start, cue: cueAt(song, 1 - start - 1) }
-		feed(band, 2 + AHEAD, 0)
+		const band = { song, session: synth.session(song), start: seam - song.loop.dur, cue: cueAt(song, song.loop.dur - seam) }
+		feed(band, length, 0)
 		expect(band.cue.offset).toBeCloseTo(song.loop.dur)
 		const out = (await audio.startRendering()).getChannelData(0)
 		expect(out.every(Number.isFinite)).toBe(true)
-		expect(Math.max(...out.subarray(22050).map(Math.abs))).toBeGreaterThan(0.001)
+		if (song.loop.events.length) {
+			const peak = out.subarray(Math.floor(rate * (seam + first))).reduce((most, v) => Math.max(most, Math.abs(v)), 0)
+			expect(peak, `${name} ${passage}`).toBeGreaterThan(0.001)
+		}
 	}
 }, 60000)
