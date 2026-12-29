@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { compile } from '../src/score.js'
+import { nudge } from '../src/ui/nudge.js'
 
 const rhythm = (name) =>
 	compile(`beats 2
@@ -23,4 +24,8 @@ test('one hat lane can open, close by foot and strike closed, even in a repeated
 		expect(song.loop.events.map(({ st, vel, hat }) => (hat ? [st, vel, hat] : [st, vel]))).toEqual([...bar, ...bar])
 	}
 	expect(rhythm('kick').errors.map((e) => e.word)).toEqual(['O', 'p', 'c'])
+})
+
+test('nudging an articulation never changes the stroke before it', () => {
+	for (const mark of 'Ocp') expect(nudge(`h | x${mark}.. |`, 5, 1, false, new Set(['h']))).toBeNull()
 })

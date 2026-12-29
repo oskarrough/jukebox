@@ -2,6 +2,7 @@
 // semitone (an octave when `big`), a number by its last digit (ten of them),
 // a drum step from . to o to x to X.
 import { prefersFlats, transposeNoteName, transposeToken } from '../key.js'
+import { HAT_MARKS } from '../score.js'
 
 const MUSIC = /^(\s*)([A-Za-z_]\w*)(?:@\d+)?\s*\|/
 const DRUM_STEPS = '.oxX'
@@ -24,6 +25,7 @@ export function nudge(text, pos, dir, big, drums, key) {
 	if (inBars && drums.has(music[2])) {
 		// The step under the caret, or just before it.
 		for (const c of [col, col - 1]) {
+			if (HAT_MARKS[line[c]]) return null
 			const i = DRUM_STEPS.indexOf(line[c])
 			if (i < 0) continue
 			const to = DRUM_STEPS[Math.max(0, Math.min(DRUM_STEPS.length - 1, i + dir))]
