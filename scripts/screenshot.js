@@ -40,11 +40,14 @@ async function open(page, url) {
 	}
 	if (!faceplate) {
 		await page.locator(`[data-name=${JSON.stringify(song)}] .song.on`).waitFor({ state: 'attached' })
-		if (view === 'surface') await page.locator('#inspector nav select').waitFor()
+		if (view === 'surface') await page.locator('.faceplate [popovertarget="surface-picker"]').waitFor()
 	}
 	await painted(page)
-	if (panel && (view !== 'surface' || slug(await page.locator('#inspector nav select').inputValue()) !== panel))
-		throw new Error(`Inspector did not open on ${panel}`)
+	const inspector = page.locator('#inspector:popover-open')
+	if (panel) {
+		if (view !== 'surface' || slug(await inspector.locator('[data-page]').getAttribute('data-page')) !== panel)
+			throw new Error(`Inspector did not open on ${panel}`)
+	} else if (await inspector.count()) throw new Error('Inspector opened without a requested panel')
 }
 
 // Only log catalogue slugs, never draft names, page text or the query string.
