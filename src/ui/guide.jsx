@@ -1,11 +1,20 @@
-// The song format guide, opened from the top bar's "?". Its words for agents
-// are in .agents/skills/compose-song/reference.md: change both together.
-import { For } from 'solid-js'
+// The song format guide, opened from the top bar's "?" or by an address ending in ?guide. Its words
+// for agents are in .agents/skills/compose-song/reference.md: change both together.
+import { For, createEffect } from 'solid-js'
 import { GROUPS } from '../instruments.js'
+import { jb } from './state.js'
 
 export function Guide() {
+	let pop
+	// The address opens and closes it; however else it opens or closes, the address hears.
+	createEffect(
+		() => jb.guide(),
+		(open) => {
+			if (open !== pop.matches(':popover-open')) pop.togglePopover(open)
+		},
+	)
 	return (
-		<div id="guide" class="pop guide" popover>
+		<div id="guide" class="pop guide" popover ref={pop} onToggle={(e) => jb.setGuide(e.newState === 'open')}>
 			<p>
 				The format started as Simon Willison's <a href="https://tools.simonwillison.net/scrimshaw-jukebox">Scrimshaw</a>. A song is a head,
 				some tracks, some patterns and a <code>loop</code> line. Anything after <code>#</code> is a comment.

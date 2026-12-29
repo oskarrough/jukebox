@@ -1,6 +1,7 @@
 // The page's addresses: what one asks the session for, and the one that links to what's playing.
 // A song has its own, /song/konvoi; how the game places it rides along as ?kind=convoy&d=20&car=1,
 // and on the surface the inspector's page as ?view=surface&panel=notes.
+// ?guide has the song format guide open over it.
 // Older links, /?song=konvoi and /jukebox, still open the same things.
 
 // The song behind an address that names none.
@@ -39,6 +40,7 @@ export function read(pathname, search, dev = false) {
 		room: q.get('room'),
 		// The inspector's page, by its name in small letters: notes, mix, clock-beat. It knows which exist.
 		panel: /^[a-z0-9-]+$/.test(q.get('panel') ?? '') ? q.get('panel') : null,
+		guide: q.has('guide'),
 	}
 }
 
@@ -56,5 +58,7 @@ export function write(now, deep = true) {
 		if (now.car) q.set('car', '1')
 	}
 	const path = deep ? `/song/${encodeURIComponent(now.song)}` : '/'
-	return q.size ? `${path}?${q}` : path
+	// A bare word at the end, not guide=.
+	const asked = [...(q.size ? [q] : []), ...(now.guide ? ['guide'] : [])].join('&')
+	return asked ? `${path}?${asked}` : path
 }

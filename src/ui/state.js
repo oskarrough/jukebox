@@ -931,12 +931,15 @@ export const jb = createRoot(() => {
 	// The inspector's page beside the surface, as the address spells it: 'notes', or null for the one it
 	// opens on. The address sets it, and the inspector does when you turn its page.
 	const [panel, setPanel] = createSignal(null)
+	// Whether the song format guide is open over the page: the address can open it, and says when it is.
+	const [guide, setGuide] = createSignal(false)
 	const link = createMemo(() =>
 		booted() && !faceplate()
 			? {
 					song: name(),
 					view: view(),
 					panel: panel(),
+					guide: guide(),
 					room: roomAsked,
 					game: inGame(),
 					kind: fx.source.kind,
@@ -961,6 +964,7 @@ export const jb = createRoot(() => {
 		setInGame(asked.game)
 		setView(asked.view)
 		setPanel(asked.panel)
+		setGuide(asked.guide)
 		return alone ? FACEPLATE : untrack(names).includes(asked.song) ? asked.song : null
 	}
 
@@ -1121,6 +1125,8 @@ export const jb = createRoot(() => {
 		link,
 		panel,
 		setPanel,
+		guide,
+		setGuide,
 		faceplate,
 	}
 })

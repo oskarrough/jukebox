@@ -78,3 +78,12 @@ test("the inspector's page rides along on the surface", () => {
 	expect(read('/song/midnight-octet', '?view=surface').panel).toBe(null)
 	expect(read('/song/midnight-octet', '?view=surface&panel=No%20Such!').panel).toBe(null)
 })
+
+test('?guide has the guide open over the song, and nothing else changes', () => {
+	expect(read('/song/konvoi', '?guide')).toMatchObject({ song: 'konvoi', view: 'score', guide: true })
+	expect(read('/song/konvoi', '').guide).toBe(false)
+	expect(canon('/song/konvoi', '?guide')).toBe('/song/konvoi?guide')
+	expect(canon('/song/konvoi', '?guide=')).toBe('/song/konvoi?guide')
+	expect(canon('/song/konvoi', '?guide&view=surface&panel=notes')).toBe('/song/konvoi?view=surface&panel=notes&guide')
+	expect(canon('/', '?song=konvoi&guide', false)).toBe('/?song=konvoi&guide')
+})
