@@ -111,6 +111,11 @@ export function mountInspector(root, model) {
 		return `${track.surfaces[surface].name} + ${split ? rows.toReversed().map(soundName).join(', ') : soundName(sound())}`
 	}
 	const [notes, setNotes] = createSignal([])
+	function wireSound(line) {
+		const last = notes().find((note) => note.line === line)
+		if (last) return `Last played ${last.title}`
+		return sound('swarm').drum ? 'Hit on crossing' : 'Pitch follows height'
+	}
 	const [gesture, setGesture] = createSignal(null)
 	// The step in hand on the roll while the arrows would move it, as { track, step }.
 	const [inHand, setInHand] = createSignal(null)
@@ -567,9 +572,14 @@ export function mountInspector(root, model) {
 		)
 	}
 	function Keep() {
+		// The backing picker hides demos when you leave them. You can still return from a copy.
+		const returnTo = () => {
+			const from = origin()
+			return from && Object.hasOwn(jb.texts(), from.name) ? from : null
+		}
 		return (
 			<div class="keep">
-				<Show when={songs().some((s) => s.name === origin()?.name) && origin()}>
+				<Show when={returnTo()}>
 					{(from) => (
 						<>
 							<p>You’re in an editable copy. Your drawings are muted here, so you hear only the score.</p>
@@ -1138,11 +1148,10 @@ export function mountInspector(root, model) {
 						</For>
 					</Show>
 					<Show when={on() === 'swarm'}>
-						<p>Coordinates run from 0 to 1 across and down.</p>
 						<For each={wires()}>
 							{(line, i) => (
 								<Link to="Wire" item={line} label={`W${i() + 1}`}>
-									{wire(line)}
+									{wireSound(line)}
 								</Link>
 							)}
 						</For>
@@ -1159,13 +1168,18 @@ export function mountInspector(root, model) {
 		),
 		Wire: (line) => (
 			<>
-				<h2>{wires().includes(line) ? `Wire ${wires().indexOf(line) + 1}` : 'Removed wire'}</h2>
+				<h2>
+					{wires().includes(line) ? `Wire ${wires().indexOf(line) + 1}` : 'Removed wire'} · {wireSound(line)}
+				</h2>
 				<p>
-					{wire(line)}.{' '}
 					{sound('swarm').drum
-						? 'Every crossing triggers a hit.'
-						: `The midpoint sets the base pitch, ${percent(1 - (line[1] + line[3]) / 2)} up the surface.`}
+						? 'Each fly triggers a hit as it crosses.'
+						: 'The higher the middle of the wire, the higher the note. Some flies play two scale steps higher.'}
 				</p>
+				<details>
+					<summary>Coordinates</summary>
+					<p>{wire(line)} · 0 to 1 across and down.</p>
+				</details>
 				<Link to="Playing surface" item="swarm">
 					Swarm
 				</Link>
@@ -1506,7 +1520,7 @@ export function mountInspector(root, model) {
 					</p>
 					<Show when={n.line}>
 						<Link to="Wire" item={n.line} label={`Wire ${n.wire + 1}`}>
-							{wire(n.line)}
+							{n.title} on this crossing
 						</Link>
 						<Link to="Fly" item={n.fly} label={`Fly ${n.fly + 1}`}>
 							Flight path

@@ -25,13 +25,14 @@ A track keeps whatever is needed to reproduce it. For Swarm that's wires, fly pa
 ### On the faceplate
 
 - **Faceplate**: the strip of keys above the drawing.
-- **Songs**: browse the song list while the drawing plays. Picking a song from Home opens its score. Back retraces your song choices, not your edits or view changes. Home returns to your drawing, also listed by its title under Browser drafts.
+- **Songs**: browse the song list while the drawing plays. Picking a song from Home opens its score. Back retraces your song choices, not your edits or view changes. Home returns to your drawing, also listed by its title under Browser drafts. × on Home resets its score and title; drawings and clips stay. Undo brings the score back.
 - **Instrument controls**: what shapes the next note, such as swing, octave, breath or strings. Only what the surface and sound in use answer to.
 - **Surface**: where you play.
-- **Track keys**: at Home, 1 and 2 to start; + adds another, up to four. The surface and sound pickers belong to the one you hold.
+- **Track keys**: at Home, 1 and 2 to start; + adds another, up to four. The surface and sound pickers belong to the one you hold. Press its number again for level, mute and Keep last loop.
 - **Surface picker**: how you play, such as Steps or Strum.
 - **Sound picker**: what you hear. A filled diamond marks a physical model, a hollow circle a synth. The `demo` folder uses the same marks for its four-bar solos.
 - **Transport**: play or stop, volume and which bar you're on.
+- **Listen**: the headphones beside volume. Pick a place, such as My car. Press the lit key again to hear the original. A song link includes your listening settings; the score doesn't.
 
 ## Today
 
@@ -43,9 +44,9 @@ The Guide and the editor's hints use the words above. `.song` files and saved Ja
 
 ### Surface and Score
 
-On the dev server `/` opens Home on Surface. You start with an Untitled song: four bars of chords for your drawing to follow, no voices playing over it. Press Songs, the staggered bars for the piano roll, or Inspector to show what you need. Switch to Score to edit the song while it plays. Home keeps your score and title in this browser. Saving writes the score, not the drawing.
+On the dev server `/` opens Home on Surface. You start with an Untitled song: four bars of chords for your drawing to follow, no voices playing over it. Press Songs to open the list or the staggered bars to see the piano roll. Switch to Score to edit the song while it plays. Home keeps your score and title in this browser. Saving writes the score, not the drawing.
 
-A song link opens on Score. `/jukebox` and the public homepage start on Surface with Midnight Octet. Both views share the clock and mix. Unsaved score edits are heard too. Muting a track in one view mutes it in the other; the inspector’s faders don’t write to the score.
+A song link opens on Score. `/jukebox` and the public homepage start on Surface with Midnight Octet. Both views share the clock and mix. Unsaved score edits are heard too. Muting a track in one view mutes it in the other; the faders in Mix don’t write to the score.
 
 Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, one meter, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay when you change songs.
 
@@ -53,11 +54,11 @@ Every surface plays in 4/4. In 3/4, play Steps, Drums, Bass or Swarm over Noctur
 
 ### Instruments
 
-Open Instruments to see how many surfaces and sounds are available. Pair any surface with any [sound in the catalog](../src/instruments.js), in either order. The inspector shows the result under Instrument and links it to Your track. In Sound, preview without choosing or filter by family or Physical.
+Open Tools → Instruments to browse the surfaces and sounds. Pair any surface with any [sound in the catalog](../src/instruments.js), in either order. The controls for each sit beside its picker. In the sound picker, press Find and preview sounds to listen without choosing or filter by family or Physical. The tag beside Sound opens Named instruments. Name saves the pairing and its settings, not the drawing. Hold a name to hear it on a drawing on the same surface, or press Use to put it on the track.
 
 In Songs, the `demo` folder has solos for every physical instrument and a selection of synth sounds. The hi-hat has two sound names (`hat` and `ohat`) but one solo: [Hat](../music/hat.song) opens and closes the same pair on one track.
 
-- Swarm: a fly crossing a wire plays a note. Higher wires give higher pitches.
+- Swarm: a fly crossing a wire plays a note. Higher wires give higher pitches. Range spreads them out and Length sets how long they ring. Seed changes the flight paths without moving the wires. Trails shows or hides the paths.
 - Steps: draw one bar of twelve steps in 3/4 or sixteen in 4/4. Each meter keeps its own drawing, with the same sound and swing. Hold for loudness, pull the knob for length. Fog makes a step play less often.
 - Strum: swipe six strings. Each meter keeps its own four bars of swipes. The strings follow the backing chord, even if it changes mid-bar. No chord means silence, even with an unpitched sound. At Home the guitar is six live strings: swipe one that’s still ringing and you pluck that same string again. Touch the blue strip to damp all six, lightly on the left or firmly on the right, or hold D. The touch is live, not drawn.
 - Drums: draw four bars, 48 steps in 3/4 or 64 in 4/4. Each meter keeps its own hits, with the same kit. Tap or drag to paint hits, higher in the row for louder. Shift-drag to erase. Each row has its own sound. Pitched sounds play the root, fifth and octave from bottom to top. Put cello on all three rows in D minor and a simultaneous hit plays D3, A3 and D4.
@@ -106,15 +107,15 @@ A named song starts with one drawing track and an empty drawing for each surface
 
 To play two tracks together, draw a beat on Drums, press + above the drawing and draw on Steps. The new track starts silent. Pick either track to edit it while both play. Each has its own drawings, instrument, row sounds, mute and level.
 
-The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and Gears and by sound elsewhere. Held notes on Drift, Bloom and Sweep sound but aren’t in the take. Click a note or hit to return to its track and see its source in Surface’s inspector, or open Notes to read your track by bar. Inspect a control or drawing to look inside without changing it.
+The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and Gears and by sound elsewhere. Held notes on Drift, Bloom and Sweep sound but aren’t in the take. Click a note or hit to return to its track and see what played it. Under the drawing, press the bar number to choose a song or pattern, Notes to read the track by bar, or Mix for levels. Press Inspect, then a control or a mark to look inside without changing it. Escape cancels or closes the details.
 
 Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be shared by link.
 
-To hold on to what you heard, open Notes in the inspector and press Keep last loop. It keeps one loop per track for each song or pattern, whatever you draw next, until you discard it or close the tab. At Home, kept loops last only until you leave Home or reload, and can’t include local clips.
+To hold on to what you heard, open Notes under the drawing and press Keep last loop. It keeps one loop per track for each song or pattern, whatever you draw next, until you discard it or close the tab. At Home, kept loops last only until you leave Home or reload, and can’t include local clips.
 
 - It holds only what you heard from that track in the loop: no intro, no muted notes, and gaps if you press before the loop has come round. Embers’ crackle isn’t in it, and a line Contour plays on flute can be kept only whole: pressed part way through a breath, Keep waits for its last note, and a line across the start of the loop can’t be kept. Scribble’s grains and Sweep’s moving filter can’t be kept, nor can notes held on Drift and Bloom, which aren’t in the take.
 - Hear kept loop plays it in place of that track’s drawing while the song plays, or alone when it’s stopped.
-- Edit as new song opens it in Score as a song of its own, without the backing; the song you’re in doesn’t change, unsaved edits included. On a named song, your drawings are muted while the copy is open, so they don’t double it. Back to, in Notes, returns you to the song with your drawings and Backing as they were. A score rounds lengths and loudness, so the inspector lists what differs. When a score can’t hold the loop, as with Strum’s guitar or notes off the grid, it says why instead.
+- Edit as new song opens it in Score as a song of its own, without the backing; the song you’re in doesn’t change, unsaved edits included. On a named song, your drawings are muted while the copy is open, so they don’t double it. Back to, in Notes, returns you to the song with your drawings and Backing as they were. A score rounds lengths and loudness, so Notes lists what differs. When a score can’t hold the loop, as with Strum’s guitar or notes off the grid, it says why instead.
 
 Reload the same song in the same tab and your drawings reopen, even from Score. Each track you drew on keeps its surfaces, sounds, settings, mute and level. Playback waits for Play. Kept loops come back too, even if you cleared the drawing, and so does the way back from an editable copy. A loop kept over one pattern is linked in Notes, since a reload opens the whole song. Empty tracks and the take don’t come back, nor do Backing’s switch and the mutes and levels of the song’s own tracks. If the browser has no room for a kept loop, Notes says it lasts only until you reload; the ones already saved stay.
 
