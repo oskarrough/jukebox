@@ -115,6 +115,25 @@ priv struct UprightProbe {
     max_neg_disp: f64
 }
 
+/// Where the finger plucks a placed note (`spot` 0 to 1), in metres from the bridge, and the open
+/// string's length. A note with no spot (`spot < 0`) is plucked where it always was.
+/// Measured: a bass's string is 1.03-1.065 m (Zehetner, mdw Vienna 2015, p.13: 1.065) and its
+///   fingerboard ends about 0.22 m from the bridge (same thesis, derived from his sensor positions),
+///   which is `spot` 0.4 here.
+/// Players' practice, stated not measured: jazz pizzicato at the end of the fingerboard, soft
+///   orchestral pizzicato toward the middle of the string (Guettler); loud a quarter to a sixth of
+///   the sounding length from the bridge, soft the middle (Peabody faculty).
+/// What it does is theory, and is how the string starts: the bridge feels partial n as
+///   sin(n pi beta) / n, beta the plucked share of the sounding length, so partials near 1 / beta
+///   are missing and a pluck by the bridge is thin and bright; decay does not depend on it (Mansour,
+///   Woodhouse & Scavone 2016, Fig. 6, simulation). No measured bass spectra against position found.
+/// The hand's place is a larger share of a stopped note: 0.22 m is 0.21 of the open string and
+///   0.41 an octave up (geometry). Assumed: a note is played on the highest string that reaches it.
+/// Tuned: 0.06 m and 0.46 m as the ends.
+const BASS_STRING: f64 = 1.06
+const BASS_PLUCK_NEAR: f64 = 0.06
+const BASS_PLUCK_FAR: f64 = 0.46
+
 /// Render a physical upright double bass note into `out`, returning frames written.
 pub fn render_upright_into(
     mut out: [f32],
@@ -127,6 +146,7 @@ pub fn render_upright_into(
     bright: f32,
     rel: f32,
     seed: u32,
+    spot: f32,
 ) -> u32 {
     let mut_empty: [f32; 0] = []
     let p = render_upright_core(
@@ -141,6 +161,7 @@ pub fn render_upright_into(
         bright,
         rel,
         seed,
+        spot,
     )
     p.frames
 }
@@ -157,6 +178,7 @@ priv fn render_upright_core(
     bright: f32,
     rel: f32,
     seed: u32,
+    spot: f32,
 ) -> UprightProbe {
     let max_frames = out.len()
     if max_frames == 0 {
@@ -204,7 +226,14 @@ priv fn render_upright_core(
     let j_pad = next_noise(mut mut_rng) * 0.65
 
     // Pluck in lower third (beta ~0.28, Zehetner §2.1) + pitch-scaled wound-string stiffness dispersion (tuned).
-    let beta = ((0.29 - 0.045 * v_norm) / br.sqrt() + 0.030 * j_pos).clamp(0.14, 0.36)
+    let beta = if spot >= 0.0 {
+        // the hand's place on the instrument, as a share of the sounding length of this note's string
+        let open = if f_target >= 97.999 * 0.988 { 97.999 } else if f_target >= 73.416 * 0.988 { 73.416 } else if f_target >= 55.0 * 0.988 { 55.0 } else { 41.203 }
+        let from_bridge = BASS_PLUCK_NEAR + (BASS_PLUCK_FAR - BASS_PLUCK_NEAR) * spot.to_f64().clamp(0.0, 1.0)
+        (from_bridge / BASS_STRING * (f_target / open).max(1.0) * (1.0 + 0.03 * j_pos)).clamp(0.03, 0.5)
+    } else {
+        ((0.29 - 0.045 * v_norm) / br.sqrt() + 0.030 * j_pos).clamp(0.14, 0.36)
+    }
     let disp_c = (-0.055 - 0.085 * ((f_target - 41.2) / 200.0).clamp(0.0, 1.0)).clamp(-0.18, -0.045)
 
     // Woodhouse (2004) passive symmetric 2x2 bridge admittance matrix tilted theta_p = 0.34 rad.
@@ -746,6 +775,7 @@ test "upright register E1 through C3 plucks cleanly with accurate pitch and fini
             1.0f32,
             0.18f32,
             (k + 3).to_u32(),
+            -1.0f32,
         )
         assert n > 22000
         for i in 0..n.to_u64() {
@@ -767,9 +797,9 @@ test "upright string pitch settles downward from release and grazing fires only 
     let str_norm: Vec<f32> = Vec.filled(28000, 0.0f32)
     let str_hard: Vec<f32> = Vec.filled(28000, 0.0f32)
 
-    let p_soft = render_upright_core(mut buf.slice_mut(0, 28000), mut str_soft.slice_mut(0, 28000), 44100.0f32, 49.0f32, 0.0f32, 0.07f32, 0.45f32, 0.45f32, 1.0f32, 0.18f32, 7u32)
-    let p_norm = render_upright_core(mut buf.slice_mut(0, 28000), mut str_norm.slice_mut(0, 28000), 44100.0f32, 49.0f32, 0.0f32, 0.07f32, 0.45f32, 0.80f32, 1.0f32, 0.18f32, 7u32)
-    let p_hard = render_upright_core(mut buf.slice_mut(0, 28000), mut str_hard.slice_mut(0, 28000), 44100.0f32, 49.0f32, 0.0f32, 0.07f32, 0.45f32, 1.00f32, 1.0f32, 0.18f32, 7u32)
+    let p_soft = render_upright_core(mut buf.slice_mut(0, 28000), mut str_soft.slice_mut(0, 28000), 44100.0f32, 49.0f32, 0.0f32, 0.07f32, 0.45f32, 0.45f32, 1.0f32, 0.18f32, 7u32, -1.0f32)
+    let p_norm = render_upright_core(mut buf.slice_mut(0, 28000), mut str_norm.slice_mut(0, 28000), 44100.0f32, 49.0f32, 0.0f32, 0.07f32, 0.45f32, 0.80f32, 1.0f32, 0.18f32, 7u32, -1.0f32)
+    let p_hard = render_upright_core(mut buf.slice_mut(0, 28000), mut str_hard.slice_mut(0, 28000), 44100.0f32, 49.0f32, 0.0f32, 0.07f32, 0.45f32, 1.00f32, 1.0f32, 0.18f32, 7u32, -1.0f32)
 
     // Grazing gate: strictly free on soft and normal plucks; hard pull grazes early then clears free.
     assert p_soft.graze_early == 0
@@ -794,14 +824,14 @@ test "upright string pitch settles downward from release and grazing fires only 
 test "upright open string decays slower than stopped neighbor and short notes stop cleanly" {
     let open_buf: Vec<f32> = Vec.filled(32000, 0.0f32)
     let stop_buf: Vec<f32> = Vec.filled(32000, 0.0f32)
-    let _ = render_upright_into(mut open_buf.slice_mut(0, 32000), 44100.0f32, 73.416f32, 0.0f32, 0.07f32, 0.55f32, 0.80f32, 1.0f32, 0.18f32, 11u32)
-    let _ = render_upright_into(mut stop_buf.slice_mut(0, 32000), 44100.0f32, 77.782f32, 0.0f32, 0.07f32, 0.55f32, 0.80f32, 1.0f32, 0.18f32, 11u32)
+    let _ = render_upright_into(mut open_buf.slice_mut(0, 32000), 44100.0f32, 73.416f32, 0.0f32, 0.07f32, 0.55f32, 0.80f32, 1.0f32, 0.18f32, 11u32, -1.0f32)
+    let _ = render_upright_into(mut stop_buf.slice_mut(0, 32000), 44100.0f32, 77.782f32, 0.0f32, 0.07f32, 0.55f32, 0.80f32, 1.0f32, 0.18f32, 11u32, -1.0f32)
     let open_ratio = rms_slice(open_buf, 15000, 21000) / rms_slice(open_buf, 2200, 6600)
     let stop_ratio = rms_slice(stop_buf, 15000, 21000) / rms_slice(stop_buf, 2200, 6600)
     assert open_ratio > stop_ratio * 1.15
 
     let short_buf: Vec<f32> = Vec.filled(32000, 0.0f32)
-    let _ = render_upright_into(mut short_buf.slice_mut(0, 32000), 44100.0f32, 73.416f32, 0.0f32, 0.07f32, 0.25f32, 0.80f32, 1.0f32, 0.18f32, 11u32)
+    let _ = render_upright_into(mut short_buf.slice_mut(0, 32000), 44100.0f32, 73.416f32, 0.0f32, 0.07f32, 0.25f32, 0.80f32, 1.0f32, 0.18f32, 11u32, -1.0f32)
     assert rms_slice(short_buf, 14000, 18000) < rms_slice(open_buf, 14000, 18000) * 0.35
 }
 
@@ -833,4 +863,42 @@ test "guitar E2, D3, and E4 pluck cleanly with accurate pitch and decay" {
         let est = estimate_freq(buf, sr, 8000, 2200, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
         assert (est - target).abs() / target < 0.006
     }
+}
+
+/// One second of open A (55 Hz) plucked at `spot`, and the string before the body.
+priv fn bass_at(spot: f32) -> (Vec<f32>, Vec<f32>) {
+    let buf: Vec<f32> = Vec.filled(50000, 0.0f32)
+    let string: Vec<f32> = Vec.filled(50000, 0.0f32)
+    let _ = render_upright_core(mut buf.slice_mut(0, 50000), mut string.slice_mut(0, 50000), 44100.0f32, 55.0f32, 0.0f32, 0.07f32, 1.0f32, 0.80f32, 1.0f32, 0.18f32, 7u32, spot)
+    (buf, string)
+}
+
+/// Level of partial `n` of a 55 Hz string over 0.4 s from 50 ms (Hann window).
+priv fn bass_partial(xs: Vec<f32>, n: f64) -> f64 {
+    let re = 0.0
+    let im = 0.0
+    for i in 0..17640u64 {
+        let w = 0.5 - 0.5 * (std.f64.TAU * i.to_f64() / 17639.0).cos()
+        let ph = std.f64.TAU * 55.0 * n * i.to_f64() / 44100.0
+        let x = w * xs[2205 + i].to_f64()
+        re += x * ph.cos()
+        im += x * ph.sin()
+    }
+    (re * re + im * im).sqrt()
+}
+
+test "an upright plucked by the bridge is thin and bright, at the fingerboard's end it loses the partials there" {
+    let (near_out, near) = bass_at(0.0f32)
+    let (end_out, end) = bass_at(0.4f32)
+    // At the end of the fingerboard the finger is 0.22 m along a 1.06 m string, 0.21 of it: partial 5
+    // has a node there (5 x 0.21 = 1.04). By the bridge (0.057 of it) it is nearly at full strength.
+    let fifth_near = bass_partial(near, 5.0) / bass_partial(near, 1.0)
+    let fifth_end = bass_partial(end, 5.0) / bass_partial(end, 1.0)
+    assert fifth_end < 0.18 * fifth_near
+    // The same pull by the bridge moves the string less: sin(pi 0.057) / sin(pi 0.21) = -10.6 dB on
+    // the fundamental.
+    let fund = bass_partial(near, 1.0) / bass_partial(end, 1.0)
+    assert fund > 0.22 && fund < 0.40
+    // and what is heard is quieter by the bridge too
+    assert rms_slice(near_out, 0, 22050) < 0.7 * rms_slice(end_out, 0, 22050)
 }

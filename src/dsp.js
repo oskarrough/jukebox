@@ -151,13 +151,30 @@ const PHYSICAL = {
 				quant(v, 0.05),
 				quant(p.bright || 1, 0.05),
 				quant(p.rel || 0.14, 0.02),
+				p.spot == null ? '' : quant(p.spot, 0.05),
 			].join(':')
 		},
 		tail(f, p) {
 			return Math.min(1.8, Math.max(0.18, (p.rel || 0.14) * 2.4))
 		},
 		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
-			return e.dsp_upright_note(ptr, maxFrames, sr, f, p.from || 0, p.glide || 0.07, dur, v, p.bright || 1, p.rel || 0.14, seed) >>> 0
+			// a negative spot is a note with no spot=, plucked where it always was
+			return (
+				e.dsp_upright_note(
+					ptr,
+					maxFrames,
+					sr,
+					f,
+					p.from || 0,
+					p.glide || 0.07,
+					dur,
+					v,
+					p.bright || 1,
+					p.rel || 0.14,
+					seed,
+					p.spot ?? -1,
+				) >>> 0
+			)
 		},
 	},
 	guitar: {
@@ -426,6 +443,7 @@ function warmList(S, song, events, mtof) {
 				rel: voice.rel,
 				glide: voice.glide,
 				motor: voice.motor,
+				spot: voice.spot,
 				from,
 				breath: ev.breath || null,
 			}

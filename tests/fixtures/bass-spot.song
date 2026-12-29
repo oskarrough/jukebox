@@ -1,0 +1,21 @@
+title    Bass spot
+about    One walking bar on the upright in three places: where it has always been plucked, hard by the bridge, and well up over the fingerboard. The three are set to the same loudness so only the colour differs.
+key      Dm
+tempo    96
+beats    4
+steps    4
+reverb   0.1
+
+voice plain  upright vol=0.71 rev=0.14 rel=0.2
+voice bridge upright vol=2    rev=0.14 rel=0.2 spot=0
+voice neck   upright vol=0.64 rev=0.14 rel=0.2 spot=0.9
+
+# 0:00 as it was; 0:05 by the bridge; 0:10 up over the fingerboard. Two bars each.
+pattern A
+plain  | D2--- F2--- A2--- C3--- | A1------- D2------- |
+pattern B
+bridge | D2--- F2--- A2--- C3--- | A1------- D2------- |
+pattern C
+neck   | D2--- F2--- A2--- C3--- | A1------- D2------- |
+
+loop A B C

@@ -38,7 +38,8 @@ pub fn dsp_piano_note(
     render_piano_into(mut out, sr, freq, dur, vel, bright, rel, seed)
 }
 
-/// Acoustic double bass (`upright`).
+/// Acoustic double bass (`upright`). `spot` places the plucking finger, 0 by the bridge to 1 well up
+/// over the fingerboard; negative leaves it where it always was.
 @export("dsp_upright_note")
 pub fn dsp_upright_note(
     mut out: [f32],
@@ -51,8 +52,9 @@ pub fn dsp_upright_note(
     bright: f32,
     rel: f32,
     seed: u32,
+    spot: f32,
 ) -> u32 {
-    render_upright_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, seed)
+    render_upright_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, seed, spot)
 }
 
 /// Acoustic guitar (`guitar`).
@@ -196,7 +198,7 @@ pub fn root(flag: u32) -> u32 {
         let mut_one: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 0.0f32]
         let _ = dsp_cello_note(mut mut_one, 44100.0f32, 130.81f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.05f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
         let _ = dsp_piano_note(mut mut_one, 44100.0f32, 261.63f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32)
-        let _ = dsp_upright_note(mut mut_one, 44100.0f32, 73.42f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32)
+        let _ = dsp_upright_note(mut mut_one, 44100.0f32, 73.42f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32, -1.0f32)
         let _ = dsp_guitar_note(mut mut_one, 44100.0f32, 146.83f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32)
         let _ = dsp_trumpet_note(mut mut_one, 44100.0f32, 293.66f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.02f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
         let _ = dsp_sax_note(mut mut_one, 44100.0f32, 220.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.03f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)

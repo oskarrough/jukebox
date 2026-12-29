@@ -601,8 +601,9 @@ function parse(text) {
 					else v.motor = inRange(ln, k, val, 0, 12, 0, '0 to 12 pulses a second, 0 for the motor off')
 					break
 				case 'spot':
-					if (instL !== 'asnare') err(ln, 'spot is where the stick lands: only asnare takes it', { kind: 'opt', word: 'spot' })
-					else v.spot = inRange(ln, k, val, 0, 1, 0.33, '0 to 1, the centre of the head to its rim')
+					if (instL === 'asnare') v.spot = inRange(ln, k, val, 0, 1, 0.33, '0 to 1, the centre of the head to its rim')
+					else if (instL === 'upright') v.spot = inRange(ln, k, val, 0, 1, 0.4, '0 to 1, by the bridge to up over the fingerboard')
+					else err(ln, 'spot is where the stick lands or the finger plucks: only asnare and upright take it', { kind: 'opt', word: 'spot' })
 					break
 				case 'part':
 					if (PARTS.includes(val.toLowerCase())) v.part = val.toLowerCase()
