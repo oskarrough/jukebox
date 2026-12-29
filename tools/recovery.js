@@ -6,7 +6,7 @@ import { rowLayout, validSetting } from './surfaces.js'
 // Jam's state is the drawing itself. Swarm's `flies` are edited path templates and phases,
 // never the positions, trails or flashes computed for a frame.
 function drawn({ surfaces }) {
-	return surfaces.swarm.surface.state.flies != null || Object.values(surfaces).some((sheet) => sheet.count())
+	return surfaces.swarm.surface.state.flies != null || Object.values(surfaces).some((sheet) => sheet.surface.drawn?.() ?? sheet.count())
 }
 
 function snapshot({ instrument, surfaces, level, muted, tones }) {
@@ -35,6 +35,21 @@ const int = (x, min, max) => Number.isInteger(x) && x >= min && x <= max
 const unit = (x) => Number.isFinite(x) && x >= 0 && x <= 1
 const tuple = (a, n) => Array.isArray(a) && a.length === n
 const sound = (name) => sounds.find((v) => v.inst === name)
+
+const stepBar = (state, size) =>
+	state?.v === 2 &&
+	state.len === size &&
+	tuple(state.s, size) &&
+	state.s.every(
+		(n) =>
+			n === 0 ||
+			((tuple(n, 4) || tuple(n, 5)) &&
+				int(n[0], 0, 14) &&
+				int(n[1], 1, size) &&
+				int(n[2], 0, 9) &&
+				int(n[3], 0, 9) &&
+				(n.length === 4 || int(n[4], 0, 3))),
+	)
 
 // setState accepts Jam's older formats too. Only feed it the shapes our sheets actually write.
 const valid = {
@@ -77,20 +92,7 @@ const valid = {
 			(Array.isArray(flies) &&
 				flies.length <= 24 &&
 				flies.every((f) => tuple(f, 3) && int(f[0], 0, 23) && Number.isFinite(f[1]) && Number.isFinite(f[2])))),
-	steps: ({ v, len, s }) =>
-		v === 2 &&
-		len === 16 &&
-		tuple(s, 16) &&
-		s.every(
-			(n) =>
-				n === 0 ||
-				((tuple(n, 4) || tuple(n, 5)) &&
-					int(n[0], 0, 14) &&
-					int(n[1], 1, 16) &&
-					int(n[2], 0, 9) &&
-					int(n[3], 0, 9) &&
-					(n.length === 4 || int(n[4], 0, 3))),
-		),
+	steps: (state) => stepBar(state, 16) && (state.waltz === undefined || stepBar(state.waltz, 12)),
 	drums: ({ hits, vel }) =>
 		tuple(hits, 64) && hits.every((m) => int(m, 0, 7)) && tuple(vel, 64) && vel.every((a) => tuple(a, 3) && a.every((x) => int(x, 1, 9))),
 	strum: ({ hits }) =>

@@ -5,7 +5,7 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { DRY } from '../src/effects.js'
 import { AHEAD, cueAt, feed, synthFor } from '../src/player.js'
 import { compile } from '../src/score.js'
-import { backings, chordAtStep, drawingTime, loadBacking, nthSection, placeAt, playDry, WHOLE } from '../tools/backings.js'
+import { backings, chordAtStep, drawingTime, loadBacking, nthSection, placeAt, playDry, stepDrawing, WHOLE } from '../tools/backings.js'
 import { createTrack } from '../tools/instrument.js'
 import { stringsFor, strumStrings } from '../tools/strum.js'
 
@@ -138,7 +138,7 @@ test('Swarm flies the same wire every twelve beats through the Nocturne intro, A
 	const on = whole('nocturne-in-g-minor')
 	expect(why('nocturne-in-g-minor', WHOLE)).toBeNull()
 	expect(on.sections.map((s) => s.step)).toEqual([0, 48, 96])
-	const clock = drawingTime(on.sections[0])
+	const clock = { ...drawingTime(on.sections[0]), startTime: 0 }
 	const beat = 60 / 68
 	const flight = 12 * beat
 	expect(clock.steps * clock.stepDur).toBeCloseTo(flight, 8)
@@ -146,7 +146,7 @@ test('Swarm flies the same wire every twelve beats through the Nocturne intro, A
 	const track = createTrack('Your track', 'swarm', { audio: new OfflineAudioContext(1, 1, 22050), clock, playNote: (n) => heard.push(n) })
 	track.active.example()
 	const [wire] = track.active.surface.state.wires
-	expect(Object.keys(track.surfaces).filter(clock.fits)).toEqual(['swarm'])
+	expect(Object.keys(track.surfaces).filter(clock.fits)).toEqual(['swarm', 'steps'])
 	let first
 	for (const [lap, name] of ['intro', 'A', 'B', 'A'].entries()) {
 		const start = lap * flight
@@ -156,7 +156,7 @@ test('Swarm flies the same wire every twelve beats through the Nocturne intro, A
 			expect(at / section.barDur).toBeCloseTo(bar, 5)
 		}
 		heard.length = 0
-		for (let i = 0; i < clock.steps; i++) track.active.surface.step(i, (lap * clock.steps + i) * clock.stepDur, clock.stepDur)
+		for (let i = 0; i < clock.ticks; i++) stepDrawing(clock, lap * clock.ticks + i, track.active)
 		expect(heard.length).toBeGreaterThan(0)
 		const crossings = heard.map((n) => {
 			expect(n.track).toBe(track)

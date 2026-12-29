@@ -2,6 +2,7 @@ import { registry } from '../jam/src/instruments/index.js'
 import { marblesOf, parseMarbles } from '../jam/src/instruments/bell.js'
 import { W } from '../jam/src/instruments/tide.js'
 import { val } from '../jam/src/instruments/lib/util.js'
+import { stepPages } from './steps.js'
 
 export const drumRows = [
 	{ mark: '●', name: 'Bottom', inst: 'kick' },
@@ -50,6 +51,7 @@ const sheets = {
 	steps: {
 		params: { octave: -1 },
 		empty: { v: 2, len: 16, s: Array(16).fill(0) },
+		waltz: { v: 2, len: 12, s: [[2, 3, 8, 9], 0, 0, 0, [5, 2, 5, 9], 0, 0, 0, [7, 2, 5, 9], 0, 0, 0] },
 		example: { v: 2, len: 16, s: [[5, 3, 7, 9], 0, 0, 0, 0, 0, [7, 2, 5, 9], 0, 0, 0, [8, 2, 6, 9], 0, 0, [6, 1, 4, 4], 0, 0] },
 		help: 'Tap or drag to draw notes. Hold one for loudness, pull its knob for length.',
 		what: 'notes',
@@ -199,11 +201,13 @@ export function createSurfaces({ swing = 0, playNote, previewNote, ...ctx }) {
 			Object.assign(params, start.params)
 			if ('swing' in params) params.swing = Math.min(swing, specs.swing.max)
 			const tag = (send) => send && ((note) => send({ ...note, surface: id }))
-			const surface = create({ ...ctx, params, playNote: tag(playNote), previewNote: tag(previewNote) })
+			const host = { ...ctx, params, playNote: tag(playNote), previewNote: tag(previewNote) }
+			const surface = id === 'steps' ? stepPages(create, host) : create(host)
 			surface.setState(structuredClone(start.empty))
 			function example() {
 				// Swarm keeps the flies you have.
 				if (id === 'swarm') surface.state.wires.push(...structuredClone(start.example.wires))
+				else if (id === 'steps' && ctx.clock.beats === 3) surface.setState(start.waltz)
 				else surface.setState(start.example ? structuredClone(start.example) : sample(ctx.clock.steps))
 			}
 			const { help, what, trigger, controls } = start

@@ -6,17 +6,28 @@ import { compile, parse } from '../src/score.js'
 // meet on a grid of 192 ticks: four per sixteenth, three per slice. In 4/4 all three coincide.
 export function drawingTime({ tempo, beats, barDur }) {
 	const steps = 64
-	const stepDur = (4 * barDur) / steps
-	const tickDur = beats === 3 ? stepDur / 3 : stepDur
-	return { bpm: tempo, beats, steps, stepDur, tickDur, fits: (id) => beats === 4 || (beats === 3 && id === 'swarm') }
+	const gridSteps = 4 * beats * 4
+	const ticks = beats === 3 ? 192 : steps
+	const duration = 4 * barDur
+	return {
+		bpm: tempo,
+		beats,
+		steps,
+		stepDur: duration / steps,
+		gridSteps,
+		gridDur: duration / gridSteps,
+		ticks,
+		tickDur: duration / ticks,
+		fits: (id) => beats === 4 || (beats === 3 && (id === 'swarm' || id === 'steps')),
+	}
 }
 
 export function stepDrawing(clock, tick, { id, surface }) {
-	const stride = clock.beats === 3 ? (id === 'steps' ? 4 : 3) : 1
+	const steps = id === 'steps' ? clock.gridSteps : clock.steps
+	const stride = clock.ticks / steps
 	if (tick % stride) return
 	const step = tick / stride
-	const steps = id === 'steps' ? 4 * clock.beats * 4 : clock.steps
-	const dur = clock.tickDur * stride
+	const dur = id === 'steps' ? clock.gridDur : clock.stepDur
 	surface.step(step % steps, clock.startTime + step * dur, dur)
 }
 

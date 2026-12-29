@@ -26,10 +26,9 @@ const inkOf = (st) => (st && st[4]) | 0
 const rhodes = jukebox('rhodes', -8),
 	organ = jukebox('organ', -7)
 
-const BAR = 16 // cells a bar; a pattern is 1, 2, 4 or 8 bars of them
 const BARS = [1, 2, 4, 8]
 // a pattern's cell count from a saved part's: whole bars, 1 to 8 (older parts were all one bar)
-const cellsOf = (n) => BAR * BARS.reduce((a, b) => (b * BAR <= n ? b : a), 1)
+const cellsOf = (n, bar) => bar * BARS.reduce((a, b) => (b * bar <= n ? b : a), 1)
 const PMAX = 14
 const fresh = (p = 7) => [p, 1, 7, 9]
 // version 1 kept length as 0..9, a pluck's decay; roughly the steps that pluck was heard for
@@ -88,9 +87,8 @@ const thickOf = (st) => 9 - clamp(st[3], 0, 9) // 0 is clear air
 const roll = (abs, k) =>
 	((Math.imul((abs * 2654435761) ^ (k * 40503), 2246822519) >>> 0) % 10007) / 10007
 
-function gen() {
-	const len = BAR
-	const s = Array(BAR).fill(0)
+function gen(len = 16) {
+	const s = Array(len).fill(0)
 	let p = 5 + Math.floor(Math.random() * 5)
 	for (let k = 0; k < len; k++) {
 		const strong = k % 4 === 0
@@ -144,12 +142,13 @@ export default {
 		return g
 	},
 	create(ctx) {
-		const { params, out, audio, clock } = ctx
+		// Jam always starts with sixteen cells per bar. A host can give a waltz its own sheet.
+		const { params, out, audio, clock, barSteps = 16 } = ctx
 		const engine = kit(audio)
 		const size = [1, 1]
 		let shape = 'ring'
-		const state = { v: 2, len: BAR, s: Array(BAR).fill(0) }
-		let N = BAR // cells in the pattern, state.s.length; len under it only in older parts (polymeter, no longer drawn)
+		const state = { v: 2, len: barSteps, s: Array(barSteps).fill(0) }
+		let N = barSteps // cells in the pattern, state.s.length; len under it only in older parts (polymeter, no longer drawn)
 		const fx = flashes()
 		const ui = { pull: -1, swinging: false, fog: false } // the tail being pulled, and whether fog is in hand; local to this player
 		let press = null
@@ -774,9 +773,9 @@ export default {
 			},
 			setState(s) {
 				const old = !(s.v >= 2)
-				N = cellsOf(s.s?.length | 0)
+				N = cellsOf(s.s?.length | 0, barSteps)
 				// a whole-bar len is the whole pattern (the host may have resized it); shorter is an old polymeter part
-				state.len = s.len % BAR ? clamp(s.len | 0, 1, N) : N
+				state.len = s.len % barSteps ? clamp(s.len | 0, 1, N) : N
 				state.s = Array.from({ length: N }, (_, k) => {
 					if (!Array.isArray(s.s[k])) return 0
 					const st = s.s[k].slice(0, 5).map((v) => v | 0)
@@ -791,17 +790,17 @@ export default {
 			},
 			// the host's bracket: longer copies the bars you have into the new ones, shorter cuts from the end
 			get bars() {
-				return N / BAR
+				return N / barSteps
 			},
 			set bars(b) {
-				if (!BARS.includes(b) || b * BAR === N) return
+				if (!BARS.includes(b) || b * barSteps === N) return
 				const from = state.len
-				N = b * BAR
+				N = b * barSteps
 				state.s = Array.from({ length: N }, (_, k) => structuredClone(state.s[k % from]) || 0)
 				state.len = N
 			},
 			randomize() {
-				this.setState(gen())
+				this.setState(gen(barSteps))
 			},
 			dispose() {
 				held = null
