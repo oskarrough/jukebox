@@ -24,7 +24,7 @@ export function SoundPicker(props) {
 	return (
 		<>
 			<span class="k">
-				<button type="button" popovertarget="sound-picker" aria-description={description()}>
+				<button type="button" popovertarget="sound-picker" data-inspect="Sound" aria-description={description()}>
 					<Show
 						when={props.instrument?.sample}
 						fallback={
@@ -61,7 +61,7 @@ export function SoundPicker(props) {
 				onToggle={(e) => e.currentTarget.querySelector('.sounds [aria-pressed="true"]')?.scrollIntoView({ block: 'center' })}
 			>
 				<div class="sound-options">
-					<Show when={props.instrument && !layout()}>
+					<Show when={props.loadClip && !layout()}>
 						<div class="clip">
 							<input ref={input} hidden type="file" accept="audio/*" onChange={choose} />
 							<span class="k">

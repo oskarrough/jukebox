@@ -112,6 +112,10 @@ svg {
 	gap: 0.5rem;
 	min-width: 0;
 }
+.top .songs-toggle button {
+	grid-auto-flow: column;
+	gap: 0.35rem;
+}
 /* the volume dial: a key's face with a hand that turns, black while its fader is open */
 .volume > div {
 	box-sizing: border-box;
@@ -205,7 +209,7 @@ svg {
 	min-width: 0;
 	height: 2.6rem;
 	display: grid;
-	grid-template-columns: minmax(5rem, 10rem) minmax(0, 1fr) auto auto;
+	grid-template-columns: minmax(5rem, min(10rem, 34%)) minmax(0, 1fr) auto auto;
 	align-items: center;
 	gap: 0.6rem;
 	background: var(--screen);
@@ -1046,12 +1050,8 @@ kbd {
 	}
 }
 
-/* phones: a player. The display on top, the roll, the score, and a
-   row of controls under the thumb. The songs open over all of it but that row. */
+/* Phones: the songs cover the work, leaving the display and playback keys in reach. */
 @media (max-width: 720px) {
-	:root {
-		--dock: 4.5rem;
-	}
 	/* the phone is the case */
 	body {
 		--gutter: 0px;
@@ -1064,13 +1064,13 @@ kbd {
 	.app:not(.songs-open) {
 		padding: 0.5rem 0.75rem;
 		grid-template-columns: repeat(7, minmax(0, 1fr));
-		grid-template-rows: auto auto auto minmax(0, 1fr) var(--dock);
+		grid-template-rows: auto auto auto auto minmax(0, 1fr);
 		grid-template-areas:
 			'lcd lcd lcd lcd lcd lcd lcd'
-			'screen screen screen screen screen screen screen'
+			'toggle loop pad play bricks game more'
 			'view view view view view view view'
-			'main main main main main main main'
-			'toggle loop pad play bricks game more';
+			'screen screen screen screen screen screen screen'
+			'main main main main main main main';
 	}
 	.top {
 		display: contents;
@@ -1090,6 +1090,17 @@ kbd {
 	}
 	.songs-toggle {
 		grid-area: toggle;
+	}
+	.top .songs-toggle button {
+		padding: 0;
+	}
+	.songs-toggle svg {
+		display: none;
+	}
+	.roll-toggle {
+		grid-area: view;
+		align-self: center;
+		justify-self: end;
 	}
 	.loop-toggle {
 		grid-area: loop;
@@ -1168,10 +1179,10 @@ kbd {
 		grid-template-columns: repeat(5, minmax(0, 1fr));
 		grid-template-areas:
 			'lcd lcd lcd lcd lcd'
-			'screen screen screen screen screen'
+			'toggle loop play game more'
 			'view view view view view'
-			'main main main main main'
-			'toggle loop play game more';
+			'screen screen screen screen screen'
+			'main main main main main';
 	}
 	.view-surface :is(.pad-toggle, .bricks-toggle, .chord-pad, #bricks) {
 		display: none;
@@ -1185,7 +1196,7 @@ kbd {
 	.songs {
 		position: fixed;
 		z-index: 5;
-		inset: 0.5rem 0.75rem calc(var(--dock) + 1rem);
+		inset: 10.5rem 0.75rem 0.75rem;
 		background: var(--body);
 		--corner: var(--r);
 		border-radius: var(--corner);
@@ -1198,7 +1209,7 @@ kbd {
 	}
 	.more,
 	#game {
-		inset: auto 0.75rem calc(var(--dock) + 1rem);
+		inset: 10.5rem 0.75rem auto;
 		width: auto;
 		margin: 0;
 	}

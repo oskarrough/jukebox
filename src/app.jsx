@@ -2,7 +2,7 @@
 // and to hear the way the game places it. The address bar always links to what's
 // playing: /song/sonnenallee?kind=bar&d=6. State and actions live in ui/state.js;
 // each part of the page is a component in ui/.
-import { Show, createEffect, createMemo, onSettled } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 import { createRouter, useLocation, useNavigate } from '@solidjs/router'
 import { read, write } from './ui/address.js'
 import { jb } from './ui/state.js'
@@ -12,7 +12,6 @@ import { SongSidebar } from './ui/song-list.jsx'
 import { Roll } from './ui/roll.jsx'
 import { Editor } from './ui/editor.jsx'
 import { Surface } from './ui/surface.jsx'
-import { Faceplate } from './ui/faceplate.jsx'
 import { tooltips } from './ui/tooltips.js'
 import { GamePanel } from './ui/game-panel.jsx'
 import { Guide } from './ui/guide.jsx'
@@ -32,18 +31,23 @@ import './ui/corners.css'
 // does; the production host answers 404 there, so until it's told otherwise the song stays in ?song=.
 const DEEP = import.meta.env.DEV
 
-// What the address asks for (ui/address.js). An experiment, in dev only: the plain address opens just
-// the faceplate. A song's address and every ?link open the whole page.
+// In development the plain address opens your own drawing and its score.
 function useAsked() {
 	const location = useLocation()
 	return createMemo(() => read(location.pathname, location.search, import.meta.env.DEV))
 }
 
-// The whole page, or the faceplate alone. One route with every address the page answers to, so
-// it stays as it is from one song's address to the next.
+// One editor, one transport. Only the drawing setup changes between Home and named songs.
 function Machine() {
 	const asked = useAsked()
-	const faceplate = createMemo(() => asked().faceplate)
+	const [roll, setRoll] = createSignal(() => !jb.faceplate())
+	const visible = () => jb.view() === 'score' || roll() || jb.piano() || jb.padOpen() || jb.bricksOpen()
+	function toggleRoll() {
+		if (jb.piano()) jb.togglePiano()
+		if (jb.padOpen()) jb.togglePad()
+		if (jb.bricksOpen()) jb.toggleBricks()
+		setRoll(!visible())
+	}
 	const navigate = useNavigate()
 	// On a link to a surface and sound, the address follows what you then choose by hand. A surface
 	// with a sound for each row has no such link, so there it's the plain address.
@@ -51,18 +55,21 @@ function Machine() {
 		if (!asked().pair) return
 		navigate(pair ? `/play/${pair.surface}/${pair.sound}` : '/', { replace: true, scroll: false, resolve: false })
 	}
-	const onSong = (song) => navigate(write({ song }, DEEP), { scroll: false, resolve: false })
 	return (
-		<Show when={!faceplate()} fallback={<Faceplate tracks={asked().tracks} pair={asked().pair} onPick={picked} onSong={onSong} />}>
-			<TopBar />
+		<>
+			<TopBar roll={visible()} toggleRoll={toggleRoll} />
 			<SongSidebar />
-			<Roll />
+			<Show when={visible()}>
+				<Roll />
+			</Show>
 			<Editor />
-			<Surface />
+			<Show when={jb.faceplate()} fallback={<Surface />}>
+				<Surface home tracks={asked().tracks} pair={asked().pair} onPick={picked} />
+			</Show>
 			<GamePanel />
 			<Guide />
 			<Feedback />
-		</Show>
+		</>
 	)
 }
 
@@ -105,7 +112,9 @@ function Session(props) {
 			// Against the last one written if it's still on its way, else the one in the address bar.
 			if (to === (latest ?? window.location.pathname + window.location.search)) return
 			wrote.add((latest = to))
-			navigate(to, { replace: true, scroll: false, resolve: false })
+			// A song chosen from Home is a new history entry. Edits within it update that entry.
+			const home = read(window.location.pathname, window.location.search, DEEP).faceplate
+			navigate(to, { replace: !home, scroll: false, resolve: false })
 		},
 	)
 	onSettled(tooltips)
@@ -139,7 +148,6 @@ function Session(props) {
 		<main
 			class={{
 				app: true,
-				'view-faceplate': jb.faceplate(),
 				'songs-open': jb.songsOpen(),
 				live: jb.live(),
 				'view-surface': jb.view() === 'surface',

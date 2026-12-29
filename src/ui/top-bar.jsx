@@ -1,7 +1,7 @@
 // The top bar: songs toggle, play, volume, Surface or Score, loop one pattern, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
 // the key, download, Jam, the game's sound and the guide. On a phone the display is on top and the
-// controls in a row at the bottom, the key, download, Jam, guide and feedback behind ⋯.
-import { For, flush } from 'solid-js'
+// controls just under it, the key, download, Jam, guide and feedback behind ⋯.
+import { For, Show, flush } from 'solid-js'
 import { KEY_ROOTS } from '../key.js'
 import { jamUrl } from './jam.js'
 import { jb } from './state.js'
@@ -38,25 +38,26 @@ function show(id) {
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
-export function TopBar() {
+export function TopBar(props) {
 	return (
 		<header class="top">
-			{import.meta.env.DEV && (
+			<Show when={import.meta.env.DEV && !jb.faceplate()}>
 				<span class="k wobbly home">
 					<a href="/" link aria-description="Back to your drawing">
 						Home
 					</a>
 				</span>
-			)}
+			</Show>
 			<span class="k wobbly songs-toggle">
 				<button
 					type="button"
 					aria-controls="songs"
 					aria-pressed={String(jb.songsOpen())}
-					aria-label={jb.songsOpen() ? 'Hide songs' : 'Show songs'}
+					aria-description={jb.songsOpen() ? 'Hide songs' : 'Show songs'}
 					onClick={() => jb.setSongsOpen((open) => !open)}
 				>
 					<SidebarIcon />
+					<span>Songs</span>
 				</button>
 			</span>
 			<Play />
@@ -70,6 +71,18 @@ export function TopBar() {
 					)}
 				</For>
 			</span>
+			<Show when={jb.view() === 'surface'}>
+				<span class="k roll-toggle">
+					<button
+						type="button"
+						aria-pressed={String(props.roll)}
+						aria-description="Show or hide the piano roll"
+						onClick={() => props.toggleRoll()}
+					>
+						Roll
+					</button>
+				</span>
+			</Show>
 			<span class="k wobbly loop-toggle">
 				<button
 					type="button"

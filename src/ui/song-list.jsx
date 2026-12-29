@@ -81,15 +81,15 @@ export function SongSidebar() {
 	)
 }
 
-// The faceplate browses these same folders, leaving edits to the sidebar.
-export function SongList(props) {
-	const remembered = () => (props.onSong ? home : sidebar)
+// Home and named songs remember their own open folders.
+function SongList() {
+	const remembered = () => (jb.faceplate() ? home : sidebar)
 	return (
 		<div class="list">
 			<For each={jb.folders()} keyed={(folder) => folder.tag}>
 				{(folder) => (
 					<details
-						open={remembered().open(folder().tag) ?? (!props.onSong && folder().tag !== 'demo')}
+						open={remembered().open(folder().tag) ?? (!jb.faceplate() && folder().tag !== 'demo')}
 						onToggle={(e) => remembered().remember(folder().tag, e.currentTarget.open)}
 					>
 						<summary>
@@ -109,7 +109,7 @@ export function SongList(props) {
 									class="entry"
 									data-name={s().name}
 									onKeyDown={(e) => {
-										if (props.onSong || (e.key !== 'Backspace' && e.key !== 'Delete')) return
+										if (jb.faceplate() || (e.key !== 'Backspace' && e.key !== 'Delete')) return
 										e.preventDefault()
 										discard(s().name)
 									}}
@@ -120,9 +120,9 @@ export function SongList(props) {
 										aria-description={s().song?.about || `Play ${s().song?.title || s().name}`}
 										onClick={(e) => {
 											e.currentTarget.focus()
+											if (jb.faceplate()) jb.setView('score')
 											jb.pick(s().name)
 											if (!jb.live()) jb.play()
-											props.onSong?.(s().name)
 											leave()
 										}}
 									>
@@ -130,7 +130,7 @@ export function SongList(props) {
 										<span>{s().song?.title || s().name}</span>
 										<Show when={folder().tag === 'demo' && s().song?.voices[0]?.inst}>{(inst) => <SoundKind inst={inst()} />}</Show>
 									</button>
-									<Show when={!props.onSong && jb.fateOf(s().name)}>
+									<Show when={!jb.faceplate() && jb.fateOf(s().name)}>
 										<button
 											type="button"
 											class="drop"

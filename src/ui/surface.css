@@ -4,10 +4,16 @@
 	grid-area: editor;
 	min-height: 0;
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 19.5rem;
-	gap: 0.9rem;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr);
+	gap: 0.6rem 0.9rem;
 	padding: 0.2rem 0 0.3rem;
 	line-height: 1.5;
+}
+@media (min-width: 941px) {
+	.surface:has(aside:not([hidden])) {
+		grid-template-columns: minmax(0, 1fr) 19.5rem;
+	}
 }
 .surface[hidden],
 .view-surface .editor {
@@ -25,36 +31,10 @@
 	min-height: 0;
 }
 /* :where, so the ids in it don't outrank the rules below */
-.surface :where(.strip, .readout, .tools, #notes, #notes button, label) {
+.surface :where(.readout, #notes, #notes button, aside label) {
 	display: flex;
 	align-items: center;
 	gap: 0.55rem;
-}
-.surface .strip {
-	flex-wrap: wrap;
-	margin-bottom: 0.55rem;
-}
-#surfaces,
-#surfaces .k > button {
-	display: flex;
-	align-items: center;
-	gap: 0.4rem;
-}
-#surfaces .glyph .f {
-	fill: currentColor;
-}
-#surfaces .picker {
-	inset: 0;
-	margin: auto;
-	max-height: 60dvh;
-}
-@supports (position-area: bottom) {
-	#surfaces .picker {
-		inset: auto;
-		margin: 0.4rem 0;
-		position-area: bottom span-right;
-		position-try-fallbacks: flip-block;
-	}
 }
 #surface-picker {
 	max-height: 60dvh;
@@ -73,8 +53,9 @@
 	padding: 0.6rem 0;
 	height: 5rem;
 }
-.surface #sounds {
-	margin-left: auto;
+#quiet:not(:empty) {
+	font-size: 0.87rem;
+	margin-bottom: 0.4rem;
 }
 .surface .sheet {
 	flex: 1;
@@ -143,30 +124,6 @@
 	color: color-mix(in lab, var(--ink) 75%, var(--tray));
 	font-size: 0.65rem;
 }
-/* Track tabs sit on the edge of the paper. Switching tabs leaves both drawings playing. */
-.surface #hands {
-	display: flex;
-	align-self: stretch;
-	gap: 0.25rem;
-}
-.surface #hands button {
-	border: 0;
-	padding-inline: 0.5rem;
-	background: transparent;
-	font: 600 0.78rem var(--sans);
-	white-space: nowrap;
-	color: var(--ink);
-}
-.surface #hands button:hover {
-	background: var(--paper);
-}
-.surface #hands [aria-pressed='true'] {
-	background: var(--paper);
-	box-shadow: inset 0 -3px var(--ink);
-}
-.surface #hands .muted {
-	text-decoration: line-through;
-}
 .surface meter {
 	width: 3.3rem;
 }
@@ -178,24 +135,19 @@
 .surface meter::-webkit-meter-optimum-value {
 	background: var(--ink);
 }
-.surface .tools {
-	margin-top: 0.5rem;
-	color: var(--dim);
-	/* Room for two lines of help, so the drawing keeps its size when the words change. */
-	min-height: 3em;
-}
-.surface .tools > :first-child {
-	margin-right: auto;
-}
-.surface .tools .k {
-	flex: none;
-}
-/* A button that is away takes its key bed with it. */
-.surface .tools .k:has(> [hidden]:only-child) {
-	display: none;
+#edit:popover-open {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.55rem;
+	width: 23rem;
 }
 #help {
+	flex-basis: 100%;
 	text-wrap: pretty;
+}
+.surface .tools .k:has(> [hidden]:only-child) {
+	display: none;
 }
 .surface aside h2 {
 	font-size: 1rem;
@@ -208,23 +160,23 @@
 	font-size: 0.87rem;
 	margin: 0.5rem 0 1rem;
 }
-.surface label {
+.surface aside label {
 	min-height: 2.5rem;
 	font-weight: 550;
 }
-.surface label:has(input[type='range']) {
+.surface aside label:has(input[type='range']) {
 	display: grid;
 	grid-template-columns: 5rem 1fr auto;
 }
-.surface label input[type='range'] {
+.surface aside label input[type='range'] {
 	min-width: 3rem;
 }
-.surface label output {
+.surface aside label output {
 	font: 0.8rem var(--score);
 	min-width: 3.4rem;
 	text-align: right;
 }
-.surface input[type='checkbox'] {
+.surface aside input[type='checkbox'] {
 	accent-color: var(--ink);
 	width: 1rem;
 	height: 1rem;
@@ -293,86 +245,37 @@
 	margin-block: 0.6rem;
 	font-weight: 550;
 }
-/* Narrow: the surface first, at a size worth drawing on, and what it's made of under it. */
+/* On a small screen the inspector is the next page down. */
 @media (max-width: 940px) {
 	.surface {
-		grid-template-columns: minmax(0, 1fr);
-		grid-auto-rows: max-content;
-		gap: 0.65rem;
+		display: flex;
+		flex-direction: column;
 		overflow-y: auto;
 	}
-	.surface .sheet {
+	.surface > .deck {
+		flex: 1 0 14rem;
+	}
+	.surface > aside {
 		flex: none;
-		height: clamp(15rem, 46vh, 24rem);
+		height: 75%;
+	}
+	.surface:has(aside:not([hidden])) > .deck {
+		flex-basis: clamp(15rem, 45dvh, 28rem);
 	}
 	.surface aside section {
 		padding: 0.65rem 0.25rem;
 	}
 }
-/* Phones: the instrument fills the pane, with the top of the inspector showing under it. */
 @media (max-width: 720px) {
 	.surface {
 		grid-area: main;
-		display: flex;
-		flex-direction: column;
 		padding: 0;
-	}
-	.surface > .deck {
-		flex: none;
-		min-height: calc(100% - var(--face) - 6px - 0.65rem);
-	}
-	.surface .sheet {
-		flex: 1 0 11rem;
-		height: auto;
-		order: 1;
-	}
-	/* Never as tall as the pane, so the drawing above it stays in sight and in reach. */
-	.surface > aside {
-		flex: none;
-		height: 60%;
 	}
 	.view-surface #roll {
 		height: 80px;
 	}
-	.surface :is(.strip, .tools) {
-		column-gap: 0.25rem;
-		row-gap: 0.4rem;
-	}
-	/* The tools go above the drawing, which leaves it next to the inspector. */
-	.surface .tools {
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		margin: 0 0 0.4rem;
-		font-size: 0.75rem;
-		line-height: 1.4;
-	}
-	.surface .strip {
-		margin-bottom: 0.4rem;
-	}
-	/* Pair the surface with its catalogue and the sound with its backing. */
-	.surface .strip {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-	}
-	.surface .strip .k,
-	.surface .strip .k > button {
-		flex: 1;
-		justify-content: center;
-	}
-	.surface #sounds {
-		margin-left: 0;
-	}
-	.surface :is(.strip, .tools) .k > button {
-		padding: 0 0.5rem;
-	}
-	/* One scroll, not a list scrolling inside a scrolling pane. */
 	#inspector .sound-list {
 		max-height: none;
-	}
-	.surface #help {
-		flex: 1 0 100%;
-		order: 1;
-		min-height: 2.8em;
 	}
 	.surface .readout {
 		padding: 0 0.5rem;
@@ -381,18 +284,6 @@
 	.surface #notes {
 		flex-wrap: wrap;
 		align-content: flex-start;
-	}
-	.surface #hands button {
-		padding-inline: 0.35rem;
-	}
-	.surface #hands .tone {
-		display: none;
-	}
-}
-/* Most phones: the sections still show where the song is, so the roll makes way for the drawing. */
-@media (max-width: 720px) and (max-height: 800px) {
-	.view-surface .screen {
-		display: none;
 	}
 }
 @media (pointer: coarse), (max-width: 720px) {
@@ -404,7 +295,7 @@
 	}
 }
 @media (pointer: coarse) {
-	.surface input[type='range'] {
+	.surface aside input[type='range'] {
 		height: 2.5rem;
 	}
 }

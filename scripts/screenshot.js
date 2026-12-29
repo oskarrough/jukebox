@@ -39,10 +39,10 @@ async function open(page, url) {
 	}
 	if (!faceplate) {
 		await page.locator(`[data-name=${JSON.stringify(song)}] .song.on`).waitFor({ state: 'attached' })
-		if (view === 'surface') await page.locator('#inspector select').waitFor()
+		if (view === 'surface') await page.locator('#inspector nav select').waitFor()
 	}
 	await painted(page)
-	if (panel && (view !== 'surface' || slug(await page.locator('#inspector select').inputValue()) !== panel))
+	if (panel && (view !== 'surface' || slug(await page.locator('#inspector nav select').inputValue()) !== panel))
 		throw new Error(`Inspector did not open on ${panel}`)
 }
 

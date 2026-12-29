@@ -1,5 +1,4 @@
-// Play or stop, how loud, and which bar you're on. The top bar uses Play and Volume too.
-import { Repeat } from 'solid-js'
+// The shared transport.
 import { createVolume } from '../../jam/src/volume.js'
 import { PlayIcon, StopIcon } from './icons.jsx'
 import { jb } from './state.js'
@@ -14,7 +13,7 @@ export function Play() {
 	)
 }
 
-export function Volume(props) {
+export function Volume() {
 	return (
 		<span class="k wobbly volume">
 			<div
@@ -24,7 +23,7 @@ export function Volume(props) {
 				aria-description="Volume: press and drag"
 				aria-valuemin="0"
 				aria-valuemax="100"
-				ref={(el) => createVolume(el, jb.setVolume, props.saveAs ?? 'jukebox:volume')}
+				ref={(el) => createVolume(el, jb.setVolume, 'jukebox:volume')}
 			>
 				<svg viewBox="0 0 20 20">
 					<path class="track" d="M4.34 15.66a8 8 0 1 1 11.32 0" />
@@ -33,19 +32,5 @@ export function Volume(props) {
 				</svg>
 			</div>
 		</span>
-	)
-}
-
-export function Transport() {
-	// A drawing is four bars, once round the loop.
-	const bar = () => (jb.live() ? Math.floor((jb.pos() / jb.length(jb.song())) * 4) : -1)
-	return (
-		<div class="transport">
-			<span class="bars" aria-hidden="true">
-				<Repeat count={4}>{(i) => <i class={{ lit: bar() === i }} />}</Repeat>
-			</span>
-			<Volume saveAs="jukebox:bare-volume" />
-			<Play />
-		</div>
 	)
 }

@@ -5,7 +5,7 @@ import { playable, surfaceHelp } from '../../tools/surfaces.js'
 // oxlint-disable-next-line solid/no-innerhtml -- the glyphs are Jam's own source
 export const Glyph = (props) => <svg class="glyph" viewBox="0 0 32 32" aria-hidden="true" innerHTML={props.of.glyph} />
 
-// How you play. On the faceplate it's under the surface, in the full player over it.
+// How you play, beside the controls for this surface.
 export function SurfacePicker(props) {
 	const current = () => registry.get(props.surface)
 	return (

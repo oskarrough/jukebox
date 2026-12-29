@@ -828,19 +828,20 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 			: !clock.fits(active.id) && `${active.name} sits out in 3/4. Your drawing stays here.`
 		const rubbing = active.id === 'strum' && erase
 		canvas.setAttribute('aria-label', `${active.name}. ${help}`)
-		$('help').textContent = unfit
-			? unfit
-			: untuned
-				? `This ${what} has no chords written, so ${active.name} stays quiet.`
-				: rubbing
-					? 'Drag over strings to rub them out.'
-					: fog
-						? rub
-							? 'Rub a note to thin its fog.'
-							: 'Rub a note to fog it. Thicker fog, fewer plays.'
-						: rub
-							? 'Tap or drag over notes to rub them out.'
-							: help
+		// Surface must explain silence even with Tools tucked away.
+		const reason = unfit || (untuned ? `This ${what} has no chords written, so ${active.name} stays quiet.` : '')
+		$('quiet').textContent = reason
+		$('help').textContent =
+			reason ||
+			(rubbing
+				? 'Drag over strings to rub them out.'
+				: fog
+					? rub
+						? 'Rub a note to thin its fog.'
+						: 'Rub a note to fog it. Thicker fog, fewer plays.'
+					: rub
+						? 'Tap or drag over notes to rub them out.'
+						: help)
 		$('fog').setAttribute('aria-pressed', String(fog))
 		$('erase').setAttribute('aria-pressed', String(rub || rubbing))
 		$('stepTools').hidden = active.id !== 'steps' && active.id !== 'strum'

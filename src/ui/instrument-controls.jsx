@@ -135,7 +135,7 @@ function Control(props) {
 export function InstrumentControls(props) {
 	return (
 		<Show when={props.controls.length}>
-			<div class="instrument-controls" role="group" aria-label="Shape the next note">
+			<div class="instrument-controls" data-inspect="Instrument" role="group" aria-label="Shape the next note">
 				<For each={props.controls} keyed={(c) => c.id}>
 					{(c) => <Control of={c()} set={(value) => props.set(c().id, value)} />}
 				</For>
