@@ -346,10 +346,16 @@ function synthesize(S, name, f, d, v, p, slot = null) {
 	return buf
 }
 
-function synthesizeDrum(S, name, v) {
+// Where a placed hit lands, 0 the centre to 1 by the rim, or -1 for a hit with no `spot`: only the
+// snare takes one. Snapped to twentieths so a groove's hits share their renders.
+const spotOf = (name, spot) => (name === 'asnare' && spot != null ? quant(spot, 0.05) / 20 : -1)
+const drumKey = (name, sr, v, spot) => `drum:${name}:${Math.round(sr)}:${quant(v, 0.05)}${spot < 0 ? '' : `:${spot}`}`
+
+function synthesizeDrum(S, name, v, at = null) {
 	const spec = PHYSICAL_DRUMS[name]
 	const sr = S.ctx.sampleRate
-	const key = `drum:${name}:${Math.round(sr)}:${quant(v, 0.05)}`
+	const spot = spotOf(name, at)
+	const key = drumKey(name, sr, v, spot)
 
 	let buf = S.dsp?.get(key)
 	if (!buf) {
@@ -360,7 +366,7 @@ function synthesizeDrum(S, name, v) {
 		if (!ptr) throw new Error(`${name} wasm allocation failed`)
 		try {
 			const seed = (seedCounter++ * 2654435761) >>> 0 || 1
-			const written = e.dsp_drum_hit(ptr, maxFrames, sr, v, spec.kind, seed) >>> 0
+			const written = e.dsp_drum_hit(ptr, maxFrames, sr, v, spec.kind, seed, spot) >>> 0
 			const len = Math.max(1, Math.min(written, maxFrames))
 			buf = S.ctx.createBuffer(1, len, sr)
 			const view = new Float32Array(e.memory.buffer, ptr, len)
@@ -386,8 +392,8 @@ export function physicalVoice(name) {
 }
 
 export function physicalDrum(name) {
-	return (S, out, t, v) => {
-		const buf = synthesizeDrum(S, name, v)
+	return (S, out, t, v, p) => {
+		const buf = synthesizeDrum(S, name, v, p?.spot)
 		const src = S.ctx.createBufferSource()
 		src.buffer = buf
 		src.connect(out)
@@ -403,10 +409,10 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 	for (const ev of rest.concat(song.loop.events)) {
 		const voice = song.voices[ev.v]
 		if (PHYSICAL_DRUMS[voice.inst]) {
-			const key = `drum:${voice.inst}:${Math.round(S.ctx.sampleRate)}:${quant(ev.vel, 0.05)}`
+			const key = drumKey(voice.inst, S.ctx.sampleRate, ev.vel, spotOf(voice.inst, voice.spot))
 			if (seen.has(key)) continue
 			seen.add(key)
-			todo.push(['drum', voice.inst, ev.vel])
+			todo.push(['drum', voice.inst, ev.vel, voice.spot])
 			continue
 		}
 		const spec = PHYSICAL[voice.inst]
@@ -443,7 +449,7 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 		const t0 = performance.now()
 		while (i < todo.length && performance.now() - t0 < budgetMs) {
 			const item = todo[i++]
-			if (item[0] === 'drum') synthesizeDrum(S, item[1], item[2])
+			if (item[0] === 'drum') synthesizeDrum(S, item[1], item[2], item[3])
 			else synthesize(S, item[1], item[2], item[3], item[4], item[5], item[6])
 		}
 		if (i < todo.length) setTimeout(step, 15)

@@ -44,6 +44,7 @@ The file's words are older than the musical ones. In `voice bass upright part=ro
 | `tail`   | 0 to 0.9, 0.5    | how much of each echo comes back; repeats get darker and bounce left and right           |
 | `pump`   | 0 to 1, 0        | ducks the track on every hit of a `kick` track and swells back over a beat; 1 is silent  |
 | `motor`  | 0 to 12          | `vibes` only: one motor for the whole instrument, in pulses a second; 0 is the motor off |
+| `spot`   | 0 to 1           | `asnare` only: where the stick lands, 0 the centre of the head to 1 by the rim           |
 | `part`   | a word, `chord`  | chord role, what x steps play: `chord`, `root`, `rootless`, `top` or `up`                |
 
 Drum sounds (the Drums group) take drum lanes; every other sound takes notes.
@@ -88,4 +89,5 @@ One character a step: `x` a hit, `X` an accent, `o` a soft hit, `.` a rest. Spac
 - The whole mix then runs through a gentle bass lift, a slight top cut, a compressor and a limiter. Nothing to set.
 - `echo=3` on a track repeats it every 3 steps, in time with the song; `tail=` sets how much of each repeat comes back. `music/hermannstrasse-um-drei.song` uses it on its stab.
 - `motor=4` on `vibes` turns the fans the way the instrument does: one shaft, so the notes of a chord swell and fade together and a note struck late joins the pulse already running. 1 to 5 is what a modern motor gives; `motor=0` switches it off and the bars ring plain, the dry sound of bebop vibes. Without `motor` each note has its own tremolo, as older songs expect. For both in one song, give it two vibes tracks.
+- `spot=` on `asnare` places the stick. In the centre (`spot=0`) the hit is loudest, short and dry; further out it gets quieter and the head starts to ring on a note a fifth or so up, as loud as the drum's own by the rim (`spot=1`). 0.33 is where hits land without it, but any `spot` also shortens the drum's low ring to what a real snare does (0.1 s), so even `spot=0.33` is drier than no `spot`. For a backbeat in the centre and ghost notes near the edge, give the song two `asnare` parts.
 - `pump=0.6` on pads, chords or bass makes the mix breathe with the kick, as in house; the song needs a track that plays `kick`. `0.3` is a nudge, `0.6` is house, `1` cuts the track on every hit.

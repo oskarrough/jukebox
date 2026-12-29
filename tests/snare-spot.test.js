@@ -1,0 +1,83 @@
+import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { OPTIONS, compile, parse } from '../src/score.js'
+import { render } from '../scripts/render.js'
+import { physicalDrum } from '../src/dsp.js'
+import { HINTS } from '../src/ui/hints.js'
+
+const SR = 44100
+const rms = (x, a, b) => Math.hypot(...x.subarray(Math.round(a * SR), Math.round(b * SR))) / Math.sqrt((b - a) * SR)
+const dB = (x) => 20 * Math.log10(x)
+// Level of the line nearest `f` Hz between `a` and `b` seconds.
+function line(x, a, b, f) {
+	let best = 0
+	for (let d = -10; d <= 10; d += 2) {
+		let re = 0
+		let im = 0
+		const i0 = Math.round(a * SR)
+		const n = Math.round((b - a) * SR)
+		for (let i = 0; i < n; i++) {
+			const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1))
+			re += w * x[i0 + i] * Math.cos((2 * Math.PI * (f + d) * i) / SR)
+			im += w * x[i0 + i] * Math.sin((2 * Math.PI * (f + d) * i) / SR)
+		}
+		best = Math.max(best, Math.hypot(re, im))
+	}
+	return best
+}
+
+test('spot is an asnare option, off unless asked for, and explained', () => {
+	expect(OPTIONS).toContain('spot')
+	expect(HINTS.spot).toBeTruthy()
+	const song = (voice) => parse(`tempo 120\nvoice s ${voice}\npattern A\ns | x... |\nloop A`)
+	expect(song('asnare').song.voiceMap.s.spot).toBeNull()
+	expect(song('asnare spot=0').song.voiceMap.s.spot).toBe(0)
+	expect(song('asnare spot=1.5').errors[0].msg).toBe('spot takes 0 to 1, the centre of the head to its rim')
+	expect(song('atom spot=0.5').errors[0].msg).toContain('only asnare')
+})
+
+test('placed hits are their own renders; a hit with no spot is the one it always was', () => {
+	const made = []
+	const ctx = {
+		sampleRate: SR,
+		createBuffer: (_, length) => {
+			const data = new Float32Array(length)
+			made.push(data)
+			return { duration: length / SR, getChannelData: () => data }
+		},
+		createBufferSource: () => ({ connect() {}, start() {}, stop() {} }),
+	}
+	const S = { ctx }
+	const hit = physicalDrum('asnare')
+	hit(S, null, 0, 0.8)
+	hit(S, null, 0, 0.8, { spot: null })
+	hit(S, null, 0, 0.8, { spot: 0 })
+	hit(S, null, 0, 0.8, { spot: 1 })
+	hit(S, null, 0, 0.8, { spot: 0.99 })
+	expect(S.dsp.size).toBe(3)
+	const [plain, centre, rim] = made
+	// by the rim the head rings on its second mode, about as loud as its first; in the centre it cannot
+	expect(dB(line(rim, 0, 0.4, 285) / line(rim, 0, 0.4, 205))).toBeGreaterThan(-3)
+	expect(dB(line(centre, 0, 0.4, 285) / line(centre, 0, 0.4, 205))).toBeLessThan(-30)
+	expect(dB(line(plain, 0, 0.4, 285) / line(plain, 0, 0.4, 205))).toBeLessThan(-30)
+	// the same stroke is quieter by the rim
+	expect(dB(rms(centre, 0, 0.4) / rms(rim, 0, 0.4))).toBeGreaterThan(2)
+	// a tom takes no spot
+	const tom = physicalDrum('atom')
+	const T = { ctx }
+	tom(T, null, 0, 0.8)
+	tom(T, null, 0, 0.8, { spot: 1 })
+	expect(T.dsp.size).toBe(1)
+})
+
+test('the snare fixture plays the same hit in four places, level with the unplaced one where it lands', async () => {
+	const song = compile(readFileSync(new URL('./fixtures/snare-spot.song', import.meta.url), 'utf8'))
+	expect(song.errors).toEqual([])
+	const [left] = await render(song, 20)
+	// bars of 2.5 s: unplaced, centre, halfway, rim
+	const bar = (n) => rms(left, n * 2.5, n * 2.5 + 2.5)
+	expect(Math.abs(dB(bar(2) / bar(0)))).toBeLessThan(2.5)
+	expect(dB(bar(1) / bar(3))).toBeGreaterThan(2)
+	expect(dB(line(left, 7.5, 7.9, 285) / line(left, 7.5, 7.9, 205))).toBeGreaterThan(-3)
+	expect(dB(line(left, 2.5, 2.9, 285) / line(left, 2.5, 2.9, 205))).toBeLessThan(-30)
+})

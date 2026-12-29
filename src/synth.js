@@ -2001,7 +2001,7 @@ function createSynth(ctx, dest, opts = {}) {
 						const s = ev.slur
 						if (s && c.slur?.run === s.run && Math.abs(c.slur.t + ev.t - t) < 0.05) return
 						if (c.v.drum) {
-							c.def.hit(S, c.input, t, ev.vel)
+							c.def.hit(S, c.input, t, ev.vel, c.v)
 							return
 						}
 						let d = ev.d

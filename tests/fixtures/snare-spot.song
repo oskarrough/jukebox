@@ -1,0 +1,29 @@
+title    Snare spot
+about    One acoustic snare struck in four places at the same strength, then one groove twice: as it was, and with the backbeats in the centre and the ghost notes out by the rim.
+tempo    96
+beats    4
+steps    4
+reverb   0
+
+voice plain  asnare vol=0.8 rev=0
+voice centre asnare vol=0.8 rev=0 spot=0
+voice half   asnare vol=0.8 rev=0 spot=0.5
+voice rim    asnare vol=0.8 rev=0 spot=1
+
+# 0:00 as it was; 0:02.5 centre; 0:05 halfway; 0:07.5 by the rim. Four hits each.
+pattern A
+plain  | x... x... x... x... |
+pattern B
+centre | x... x... x... x... |
+pattern C
+half   | x... x... x... x... |
+pattern D
+rim    | x... x... x... x... |
+# 0:10 a groove as it was, two bars; 0:15 the same with backbeats in the centre and ghosts by the rim.
+pattern E
+plain  | ..o. x..o .o.. x.o. | ..o. x..o .o.o x.oo |
+pattern F
+centre | .... x... .... x... | .... x... .... x... |
+rim    | ..o. ...o .o.. ..o. | ..o. ...o .o.o ..oo |
+
+loop A B C D E F

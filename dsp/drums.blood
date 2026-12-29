@@ -21,6 +21,33 @@ priv fn in_head(r: u64, c: u64) -> bool {
     (dr * dr + dc * dc) < 42
 }
 
+/// Where the stick lands on a snare, `spot` 0 (centre) to 1 (by the rim), as a share of the radius.
+/// A hit that names its spot is also heard and damped as measured, below; a hit that doesn't
+/// (`spot < 0`) is every snare hit there was before, untouched.
+const SPOT_REACH: f64 = 0.86
+
+/// What the air takes from a head moving as a whole, in Pa per m3/s of the head's volume flow.
+/// Measured: on a 36 cm snare the (0,1) mode is damped 5.07 % and the (1,1) mode 1.10 % (Skrodzka
+///   et al., Archives of Acoustics 31, 2006, Table 1), a 60 dB decay of 0.10 s against 0.31 s. This
+///   model's heads lose the same to every mode, so its (0,1) rang 0.34 s and its (1,1) 0.29 s.
+/// Calibrated: this value gives (0,1) 0.11 s here and leaves (1,1) at 0.28 s, since a head rocking
+///   about a diameter moves no net air.
+const RAD_LOAD: f64 = 400.0
+
+/// The listening point of a placed hit: a microphone over the far rim from the stick, each patch of
+/// the batter head heard by one over its distance. Assumed: the place. Calibrated: the height,
+/// so the (1,1) line against the (0,1) line of a whole stroke follows what was measured as the
+/// stick moves out: about -8, -5 and 0 dB at 5.5, 11 and 16.5 cm from the centre (Wagner, KTH MSc
+/// 2006, Fig. 4.8, 14 in snare without wires; hand-played, not speed-matched) and -4.8 dB halfway,
+/// +1.6 dB near the edge (Rasmus, Aalto BSc 2026, Table 2). Here: -10, -2.5 and +1.7 dB.
+const MIC_REACH: f64 = 0.85
+const MIC_HEIGHT: f64 = 0.40
+
+/// Output gain of a placed hit. With the (0,1) ring as short as measured a hit carries less
+/// energy; this brings a hit at spot 0.33, where unplaced hits land, to within about 1 dB of an
+/// unplaced one over the whole hit and over its first 30 ms. Tuned.
+const HEARD_GAIN: f64 = 2.0
+
 /// Core coupled two-head 2D FDTD drum solver in SI units.
 /// `kind`: 0 = akick, 1 = asnare, 2 = atom.
 pub fn render_membrane_into(
@@ -29,6 +56,7 @@ pub fn render_membrane_into(
     vel: f32,
     kind: u32,
     seed: u32,
+    spot: f32,
 ) -> u32 {
     let max_frames = out.len()
     if max_frames == 0 { return 0 }
@@ -89,6 +117,8 @@ pub fn render_membrane_into(
             (0.005, 0.010, 2.0e4, 75.0, 0.018, 1.7, 2.0e7, 0.09, 3.5, 0.24, 0.50, 0.025)
         }
 
+    let heard = spot >= 0.0 && kind == 1u32
+    let strike_frac = if heard { spot.to_f64().clamp(0.0, 1.0) * SPOT_REACH } else { strike_frac }
     let want_frames = (dur_s * sr64).ceil().to_u64()
     let frames = if want_frames < max_frames { want_frames } else { max_frames }
 
@@ -170,6 +200,33 @@ pub fn render_membrane_into(
         footprint[idx] *= foot_norm
     }
 
+    // A placed hit's listening point (MIC_REACH, MIC_HEIGHT): each cell of the batter head counts by
+    // one over its distance to the microphone, scaled to average 1, so the whole head moving together
+    // is heard as before and a head rocking about a diameter is heard too.
+    let mic: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    if heard {
+        let mic_r = 7.0 - (MIC_REACH * 6.5) * (strike_ang + 0.15 * j2).sin()
+        let mic_c = 7.0 - (MIC_REACH * 6.5) * (strike_ang + 0.15 * j2).cos()
+        let mic_z = MIC_HEIGHT / h
+        let mic_sum: f64 = 0.0
+        let cells: f64 = 0.0
+        for r in 1..(GRID_N - 1) {
+            for c in 1..(GRID_N - 1) {
+                if in_head(r, c) {
+                    let dr = r.to_f64() - mic_r
+                    let dc = c.to_f64() - mic_c
+                    let w = 1.0 / (dr * dr + dc * dc + mic_z * mic_z).sqrt()
+                    mic[r * GRID_N + c] = w
+                    mic_sum += w
+                    cells += 1.0
+                }
+            }
+        }
+        for idx in 0..GRID_CELLS {
+            mic[idx] = mic[idx] * cells / mic_sum
+        }
+    }
+
     // Two coupled 15x15 membrane grids (batter head 1 & resonant head 2) + Laplacian history.
     let u1_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
     let u1_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
@@ -241,6 +298,7 @@ pub fn render_membrane_into(
     let tap_d = 6 * GRID_N + 5
 
     let k_sub = k * 0.25
+    let rad_load = if heard { RAD_LOAD } else { 0.0 }
 
     for i in 0..frames {
         // 1. Volume displacements V1, V2, Berger gradient energies G1, G2, and Laplacians.
@@ -375,7 +433,7 @@ pub fn render_membrane_into(
                     let idx = row + c
                     let l1c = lap1_curr[idx]
                     let bih1 = lap1_curr[idx - 1] + lap1_curr[idx + 1] + lap1_curr[idx - GRID_N] + lap1_curr[idx + GRID_N] - 4.0 * l1c
-                    let f1_area = -f_b_avg * footprint[idx] + p_cav
+                    let f1_area = -f_b_avg * footprint[idx] + p_cav - rad_load * v1_dot
                     u1_next[idx] = (
                         2.0 * u1_curr[idx]
                         - om_b0_1 * u1_prev[idx]
@@ -387,7 +445,7 @@ pub fn render_membrane_into(
 
                     let l2c = lap2_curr[idx]
                     let bih2 = lap2_curr[idx - 1] + lap2_curr[idx + 1] + lap2_curr[idx - GRID_N] + lap2_curr[idx + GRID_N] - 4.0 * l2c
-                    let f2_area = p_cav - wire_force_cell[idx]
+                    let f2_area = p_cav - wire_force_cell[idx] - rad_load * v2_dot
                     u2_next[idx] = (
                         2.0 * u2_curr[idx]
                         - om_b0_2 * u2_prev[idx]
@@ -401,7 +459,14 @@ pub fn render_membrane_into(
         }
 
         // 6. Physical acoustic radiation pickup (monopole breathing/port + dipole + off-center head velocities).
-        let y_mono = v1_dot + v2_dot + qp_dot
+        let mut_mic: f64 = 0.0
+        if heard {
+            for idx in 0..GRID_CELLS {
+                mut_mic += mic[idx] * (u1_next[idx] - u1_curr[idx])
+            }
+            mut_mic = mut_mic * h2 * sr64
+        }
+        let y_mono = (if heard { mut_mic } else { v1_dot }) + v2_dot + qp_dot
         let y_dip = v1_dot - v2_dot
         let u1_vel_tap = (
             (u1_next[tap_c] - u1_curr[tap_c])
@@ -456,7 +521,7 @@ pub fn render_membrane_into(
         q_p_curr = q_p_next
         u_s_prev = u_s_curr
 
-        let y = biquad_tick(mut mut_hp, raw)
+        let y = biquad_tick(mut mut_hp, if heard { raw * HEARD_GAIN } else { raw })
         let rem = (frames - 1 - i).to_f64() * k
         let end_fade = (rem / 0.018).clamp(0.0, 1.0)
         out[i] = (y.tanh() * end_fade).to_f32()
@@ -470,7 +535,7 @@ pub fn render_membrane_into(
 test "2D FDTD acoustic kick, snare, and tom strike cleanly with finite samples and decay" {
     for kind in 0..3u32 {
         let buf: Vec<f32> = Vec.filled(32000, 0.0f32)
-        let n = render_membrane_into(mut buf.slice_mut(0, 32000), 44100.0f32, 0.90f32, kind, kind + 51u32)
+        let n = render_membrane_into(mut buf.slice_mut(0, 32000), 44100.0f32, 0.90f32, kind, kind + 51u32, -1.0f32)
         assert n > 16000
         let peak = 0.0
         for i in 0..n.to_u64() {
@@ -486,4 +551,59 @@ test "2D FDTD acoustic kick, snare, and tom strike cleanly with finite samples a
         assert early_rms > 0.03
         assert end_rms < early_rms * 0.22
     }
+}
+
+/// One snare hit of 0.45 s at 44.1 kHz, placed at `spot` (negative: unplaced).
+priv fn snare_at(spot: f32) -> Vec<f32> {
+    let buf: Vec<f32> = Vec.filled(20000, 0.0f32)
+    let _ = render_membrane_into(mut buf.slice_mut(0, 20000), 44100.0f32, 0.8f32, 1u32, 51u32, spot)
+    buf
+}
+
+/// Level of the line at `freq` over `len` samples from `from` (Hann window, searched +-10 Hz).
+priv fn line_level(xs: Vec<f32>, from: u64, len: u64, freq: f64) -> f64 {
+    let best = 0.0
+    for d in 0..11u64 {
+        let f = freq - 10.0 + 2.0 * d.to_f64()
+        let re = 0.0
+        let im = 0.0
+        for i in 0..len {
+            let w = 0.5 - 0.5 * (std.f64.TAU * i.to_f64() / (len - 1).to_f64()).cos()
+            let ph = std.f64.TAU * f * i.to_f64() / 44100.0
+            let x = w * xs[from + i].to_f64()
+            re += x * ph.cos()
+            im += x * ph.sin()
+        }
+        let m = (re * re + im * im).sqrt()
+        if m > best { best = m }
+    }
+    best
+}
+
+test "a snare struck off-centre rings on its (1,1) mode, struck in the centre it does not" {
+    let centre = snare_at(0.0f32)
+    let half = snare_at(0.5f32)
+    let rim = snare_at(1.0f32)
+    // whole stroke, 0-0.4 s: the 285 Hz (1,1) line against the 205 Hz (0,1) line
+    let c = line_level(centre, 0, 17640, 285.0) / line_level(centre, 0, 17640, 205.0)
+    let h = line_level(half, 0, 17640, 285.0) / line_level(half, 0, 17640, 205.0)
+    let r = line_level(rim, 0, 17640, 285.0) / line_level(rim, 0, 17640, 205.0)
+    assert c < 0.03 // more than 30 dB under: the centre is a node of (1,1)
+    assert h > 0.25 && h < 0.9 // measured -5 dB halfway (Wagner, Rasmus); here about -7
+    assert r > 0.8 && r < 2.0 // measured 0 to +1.6 dB by the rim; here about +2
+    // the same stick speed is quieter by the rim than in the centre
+    assert rms_slice(rim, 0, 17640) < 0.75 * rms_slice(centre, 0, 17640)
+}
+
+test "a placed snare's (0,1) mode dies in about the measured 0.1 s; an unplaced hit is as it was" {
+    let placed = snare_at(0.33f32)
+    // 40-90 ms against 90-140 ms: a 0.10 s decay loses 30 dB in 50 ms, the old 0.34 s lost 9
+    let fall = line_level(placed, 1764, 2205, 205.0) / line_level(placed, 3969, 2205, 205.0)
+    assert fall > 14.0 && fall < 60.0
+    let plain = snare_at(-1.0f32)
+    let old = line_level(plain, 1764, 2205, 205.0) / line_level(plain, 3969, 2205, 205.0)
+    assert old < 4.0
+    // level-matched: a placed hit where unplaced ones land is within 1.5 dB of one
+    let ratio = rms_slice(placed, 0, 17640) / rms_slice(plain, 0, 17640)
+    assert ratio > 0.84 && ratio < 1.19
 }

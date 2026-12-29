@@ -23,6 +23,7 @@ export const START = {
 	tail: '0.5',
 	pump: '0.5',
 	motor: '4',
+	spot: '0.7',
 	tempo: '120',
 	beats: '4',
 	steps: '4',
@@ -47,6 +48,7 @@ export const HINTS = {
 	tail: 'How long echoes last',
 	pump: 'Dips with the kick',
 	motor: 'Vibes tremolo, pulses a second',
+	spot: 'Snare: centre to rim',
 	part: 'Chord role: which notes an x plays',
 	// settings, in the head or on a pattern
 	tempo: 'Beats a minute',
