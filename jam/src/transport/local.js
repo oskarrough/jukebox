@@ -183,7 +183,10 @@ export function createLocalTransport({
 
 	function setLoop(patch) {
 		const current = clock.loopAt()
-		const { at, loop } = nextLoopAt(current, { ...current, ...patch }, clock.now() + 200)
+		// A bar far enough off that no tab has scheduled its first notes yet: the engine's 200 ms of
+		// lookahead, and the time this takes to reach the other tabs.
+		const reach = Math.max(80, fake.latency * 1.5 + fake.jitter + 40)
+		const { at, loop } = nextLoopAt(current, { ...current, ...patch }, clock.now() + 200 + reach)
 		clock.setLoop(loop, at)
 		tx({ t: 'loop', loop, at })
 		schedule(at - LOOKAHEAD, () => emit('loop', { loop, at }))

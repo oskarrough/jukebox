@@ -20,7 +20,7 @@ export function createEngine(transport, { seatIds, instruments }) {
 	const { clock } = transport
 	const audio = new (window.AudioContext || window.webkitAudioContext)()
 	const cfg = { lookaheadMs: 200, tickMs: 25 } // generous lookahead: the dial and heart share the main thread
-	const stats = { scheduled: 0, late: 0, lastLateMs: 0 }
+	const stats = { scheduled: 0, late: 0, lastLateMs: 0, staleLoops: 0 }
 	let soundOn = false
 	const listeners = {}
 	const emit = (ev, d) => (listeners[ev] || []).forEach((fn) => fn(d))
@@ -29,7 +29,11 @@ export function createEngine(transport, { seatIds, instruments }) {
 	const { master, roomIn, analyser } = mixBus(audio)
 	master.gain.value = 0
 
-	const loop = () => clock.loopAt()
+	// The loop a note belongs to is the one playing when it sounds. Steps are scheduled a little ahead, so
+	// while one is being scheduled `ahead` is its loop: a chord that changes on the bar line is heard on
+	// the bar line's own note. Everything drawn asks outside of that and gets the loop playing now.
+	let ahead = null
+	const loop = () => ahead ?? clock.loopAt()
 	kit(audio).follow(loop)
 	// a seat's own loop: `len` steps (set on its sheet like a clip length, any whole number of 16ths), else the jam's.
 	// Shorter loops repeat; mixed lengths drift against each other and meet again.
@@ -190,9 +194,17 @@ export function createEngine(transport, { seatIds, instruments }) {
 	})
 
 	let nextT = null
+	// the last step scheduled and the loop it was given, to notice a loop that changed behind it
+	let sent = null
 	function tick() {
 		if (!soundOn) return
 		const now = clock.now()
+		// A change that arrives after its first notes were scheduled can't be taken back: they sound in the
+		// old loop. The transport lands changes far enough ahead that this shouldn't happen; count it if it does.
+		if (sent && clock.loopAt(sent.t) !== sent.l) {
+			stats.staleLoops++
+			sent = null
+		}
 		let l = loop()
 		if (nextT === null || nextT < now - 200 || nextT > now + 2000) {
 			const sm = stepMs(l)
@@ -209,7 +221,8 @@ export function createEngine(transport, { seatIds, instruments }) {
 				stats.lastLateMs = late
 			}
 			// a few ms late still sounds; much later would land off the beat, so drop it
-			if (late <= 30)
+			if (late <= 30) {
+				ahead = l
 				for (const L of seats) {
 					const n = steps(L, l)
 					try {
@@ -218,6 +231,9 @@ export function createEngine(transport, { seatIds, instruments }) {
 						console.error(L.module.id, e)
 					}
 				}
+				ahead = null
+			}
+			sent = { t: nextT, l }
 			stats.scheduled++
 			const next = nextT + sm,
 				ln = clock.loopAt(next)
