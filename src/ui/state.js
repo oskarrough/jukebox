@@ -210,11 +210,13 @@ export const jb = createRoot(() => {
 	// Where the next Play starts, in seconds into the song.
 	let from = 0
 	const [live, setLive] = createSignal(false)
-	const [pos, setPos] = createSignal(0)
+	const length = (s) => (s ? s.intro.dur + s.loop.dur : 0)
+	const [clock, setClock] = createSignal(0)
+	// A stopped playhead can outlast the song after a shortening edit.
+	const pos = createMemo(() => (live() ? clock() : Math.min(clock(), length(song()))))
 	// How loud each voice looks right now, by index, for the meters.
 	const [levels, setLevels] = createSignal([])
 
-	const length = (s) => (s ? s.intro.dur + s.loop.dur : 0)
 	// Seconds since the start, folded into the song: past the intro, round the loop.
 	function folded(s, at) {
 		at = Math.max(0, at)
@@ -258,21 +260,24 @@ export const jb = createRoot(() => {
 		synth.cut()
 		playing = null
 		setLive(false)
-		setPos(from)
+		setClock(from)
 	}
 
 	const toggle = () => (playing ? stop() : play())
+
+	// Set the clock before a song change so the new song starts in place.
+	function cue(at) {
+		from = at
+		setClock(at)
+		if (playing) since = at - (context.currentTime + 0.05)
+	}
 
 	// Jumps to `at` seconds into the song, playing or not; past its end is
 	// another turn of the loop.
 	function seek(at) {
 		const s = untrack(nowPlaying)
-		if (s) at = folded(s, at)
-		from = at
-		setPos(at)
-		if (!playing) return
-		since = at - (context.currentTime + 0.05)
-		start(playing.song)
+		cue(s ? folded(s, at) : at)
+		if (playing) start(playing.song)
 	}
 
 	// Dragging time: what plays holds still while you move through it, and
@@ -301,7 +306,7 @@ export const jb = createRoot(() => {
 		if (playing.src.kind !== srcKind()) start(playing.song)
 		tune(playing, runChain(inGame() ? fx : DRY), 0, now)
 		feed(playing, now + AHEAD, now)
-		setPos(folded(playing.song, Math.max(0, now - playing.start)))
+		setClock(folded(playing.song, Math.max(0, now - playing.start)))
 	}
 
 	// An edit or another song swaps in what plays; muting turns voices down.
@@ -313,14 +318,6 @@ export const jb = createRoot(() => {
 				return
 			}
 			if (playing && s !== playing.song) start(s)
-			if (!playing) setPos(Math.min(from, length(s)))
-		},
-	)
-	// Looping another pattern plays it from its top.
-	createEffect(
-		() => only(),
-		(o) => {
-			if (o) seek(0)
 		},
 	)
 	createEffect(
@@ -487,7 +484,7 @@ export const jb = createRoot(() => {
 		const here = sectionAt(w, at)
 		const bar = here ? here.bar * here.sec.barDur : 0
 		if (!untrack(only)) seek(here ? (at < w.intro.dur ? 0 : w.intro.dur) + here.sec.start + bar : s.start)
-		else if (untrack(only) !== s.name) setOnly(s.name)
+		else if (untrack(only) !== s.name) loop(s.name)
 		else seek(bar)
 		if (!playing) play()
 	}
@@ -622,27 +619,23 @@ export const jb = createRoot(() => {
 	// Looping one pattern starts it from the top; back to the song, playing
 	// goes on from where that pattern first comes.
 	function toggleLoop() {
-		const was = untrack(only)
-		setOnly(was ? null : (untrack(caret)?.pattern ?? sectionAt(untrack(nowPlaying), untrack(pos))?.sec.name ?? null))
-		flush()
-		const first = was ? marksFor(untrack(song), { pattern: was, k: -1 }).first : 0
-		seek(first ?? 0)
+		loop(untrack(only) ? null : (untrack(caret)?.pattern ?? sectionAt(untrack(nowPlaying), untrack(pos))?.sec.name))
 	}
 
-	// Loops pattern `pattern` from its top, or plays the whole song again.
-	function loop(pattern) {
-		if ((pattern ?? null) === untrack(only)) return
-		if (pattern) return setOnly(pattern)
-		toggleLoop()
+	function loop(pattern = null) {
+		const was = untrack(only)
+		if (pattern === was) return
+		const first = pattern ? 0 : marksFor(untrack(whole), { pattern: was, k: -1 }).first
+		cue(first ?? 0)
+		setOnly(pattern)
+		flush()
 	}
 
 	function pick(n) {
 		setName(n)
 		chooseVoice(null)
 		setPicked(null)
-		from = 0
-		setPos(0)
-		if (playing) since = -(context.currentTime + 0.05)
+		cue(0)
 		setCaret(null)
 		flush()
 	}
