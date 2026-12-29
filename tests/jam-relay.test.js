@@ -3,6 +3,8 @@
 // for every tab: otherwise the bar's first notes sound in the old loop. No sound, and only a relay on this machine.
 import { afterAll, expect, test } from 'bun:test'
 import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
 import { SCHEDULED, createRoom, reach } from '../jam/sync/room.js'
 import { createTransport } from '../jam/sync/sync.js'
 
@@ -74,7 +76,11 @@ test('a peer cannot hold the room back by claiming to be far, and nonsense is no
 })
 
 // A relay on this machine, 100 ms (±20%) each way, and two tabs' transports talking to it.
-const PORT = 8700 + Math.floor(Math.random() * 90)
+// a port nothing else holds: on a taken one the relay dies unheard, and the tabs talk to whoever is there
+const probe = createServer().listen(0)
+await once(probe, 'listening')
+const PORT = probe.address().port
+probe.close()
 let relay
 const tabs = []
 afterAll(() => {
