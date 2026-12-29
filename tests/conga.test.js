@@ -5,7 +5,7 @@ import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { isPhysical } from '../src/dsp.js'
 import { DSP_WASM_B64 } from '../src/dsp-wasm.js'
-import { RingingDrum } from '../src/hat.js'
+import { RingingDrum, bufferedHat } from '../src/hat.js'
 import { ready, sound } from '../jam/src/instruments/lib/sounds.js'
 
 const rate = 44100
@@ -48,4 +48,46 @@ test('the conga demo plays all three strengths on the one head', () => {
 	expect(song.errors).toEqual([])
 	expect(song.voices.map((v) => v.inst)).toEqual(['conga'])
 	expect([...new Set(song.loop.events.map((e) => e.vel))].sort()).toEqual([0.42, 0.8, 1.05])
+})
+
+test.each([0, 384])('plain HTTP: slaps 16 ms apart on one tick keep ringing through a %i-frame clock jump', async (jump) => {
+	const module = new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64'))
+	const rate = 48000
+	const audio = new OfflineAudioContext(1, 3800, rate)
+	const drum = new RingingDrum(module, rate, 78871, 'conga')
+	let now = 0
+	const clock = {
+		sampleRate: rate,
+		get currentTime() {
+			return now
+		},
+		createBuffer: audio.createBuffer.bind(audio),
+		createBufferSource: audio.createBufferSource.bind(audio),
+	}
+	const send = bufferedHat(clock, audio.destination, drum, drum.prime())
+	const reference = new RingingDrum(module, rate, 78871, 'conga')
+	for (const [tapMs, frame, expected, vel] of [
+		[0, 240, 240, 0.42],
+		[32, 1776, 1776 + jump, 1.05],
+		[48, 1776, 2544 + jump, 1.05],
+	]) {
+		const event = { frame, tapMs, vel, slap: vel > 0.95 ? 1 : 0, tail: 2 * rate }
+		if (tapMs === 32) now = 1536 / rate
+		// The device advances as the first slap is being queued.
+		if (tapMs === 32 && jump)
+			clock.createBufferSource = () => {
+				now = (1776 + jump) / rate
+				return audio.createBufferSource()
+			}
+		send(event)
+		reference.queue({ ...event, frame: expected })
+		await Promise.resolve()
+	}
+	send(null)
+	const expected = new Float32Array(audio.length)
+	reference.read(expected, 0)
+	reference.free()
+	const actual = (await audio.startRendering()).getChannelData(0).slice()
+	expect(actual.findIndex((v) => Math.abs(v) > 1e-6)).toBe(241)
+	expect(actual.every((v, i) => Math.abs(v - expected[i]) < 1e-6)).toBe(true)
 })

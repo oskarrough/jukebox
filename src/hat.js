@@ -16,6 +16,14 @@ export class RingingDrum {
 		this.until = 0
 		this.next = null
 	}
+	// Run the cold processing loop before a hand lands. Restore the entire head,
+	// including its random state, and keep this snapshot for the first block.
+	prime() {
+		const snapshot = new Uint8Array(this.e.memory.buffer).slice()
+		this.process(this.handle, this.ptr, CAPACITY)
+		new Uint8Array(this.e.memory.buffer).set(snapshot)
+		return snapshot
+	}
 	queue(event) {
 		let before = this.last && this.last.frame <= event.frame ? this.last : this
 		while (before.next && before.next.frame <= event.frame) before = before.next
@@ -79,7 +87,7 @@ if (typeof registerProcessor === 'function') {
 // Plain HTTP has no AudioWorklet. ScriptProcessor delays a fresh tap by two whole
 // blocks and can drop sound at smaller sizes. Schedule short buffers on the kick's
 // clock instead. A hand or foot can still land inside the next few rendered blocks.
-export function bufferedHat(ctx, out, hat) {
+export function bufferedHat(ctx, out, hat, snapshot) {
 	const rate = ctx.sampleRate
 	const size = Math.round(rate * 0.03)
 	const now = () => Math.round(ctx.currentTime * rate)
@@ -87,7 +95,7 @@ export function bufferedHat(ctx, out, hat) {
 	const spare = []
 	const events = []
 	let cursor = 0
-	let timer
+	let timer, previousTap
 	function read(samples) {
 		const end = cursor + samples.length
 		for (const event of events) {
@@ -96,6 +104,12 @@ export function bufferedHat(ctx, out, hat) {
 		}
 		hat.read(samples, cursor)
 		cursor = end
+	}
+	function rewind(state, until, start, at) {
+		new Uint8Array(hat.e.memory.buffer).set(state)
+		hat.until = until
+		cursor = start
+		if (cursor < at) read(new Float32Array(at - cursor))
 	}
 	function pump(attack) {
 		clearTimeout(timer)
@@ -112,32 +126,42 @@ export function bufferedHat(ctx, out, hat) {
 			}
 			// Each drum owns its WASM instance. No allocations while ringing: save
 			// the motion in reusable buffers, plus the deadline for the ringing tail.
-			const state = spare.pop() ?? new Uint8Array(hat.e.memory.buffer.byteLength)
-			state.set(new Uint8Array(hat.e.memory.buffer))
+			const state = snapshot ?? spare.pop() ?? new Uint8Array(hat.e.memory.buffer.byteLength)
+			if (snapshot) snapshot = null
+			else state.set(new Uint8Array(hat.e.memory.buffer))
 			let start = cursor
 			const until = hat.until
-			const buffer = ctx.createBuffer(1, size, rate)
+			// Get the attack queued first, but cover a coarse Chromium clock tick (up to 24 ms here).
+			const tapped = start === attack?.frame
+			const buffer = ctx.createBuffer(1, tapped && attack.tapMs != null ? Math.round(rate * 0.024) : size, rate)
 			read(buffer.getChannelData(0))
 			if (cursor <= time) {
 				spare.push(state)
 				continue
 			}
 			const source = ctx.createBufferSource()
-			source.buffer = buffer
 			source.connect(out)
 			// A manual strike may already be due by the time the buffer is ready.
 			// Start its whole attack, and line up the next buffer with its actual end.
-			const tapped = start === attack?.frame
 			if (tapped && attack === events.at(-1)) {
 				const late = Math.max(0, now() - start)
 				if (late) {
 					attack.frame += late
+					if (attack.tapMs != null && until > start && late < size) {
+						// The old head kept ringing while the clock advanced. Carry that motion
+						// up to the actual slap instead of playing an earlier state twice.
+						rewind(state, until, start, attack.frame)
+						state.set(new Uint8Array(hat.e.memory.buffer))
+						read(buffer.getChannelData(0))
+					} else {
+						cursor += late
+						hat.until += late
+					}
 					start += late
-					cursor += late
-					hat.until += late
 				}
 			}
 			const at = Math.max(start, time)
+			source.buffer = buffer
 			source.start(at / rate, (at - start) / rate)
 			blocks.push({ start, end: cursor, state, source, until })
 			if (tapped) {
@@ -154,6 +178,15 @@ export function bufferedHat(ctx, out, hat) {
 			hat = null
 			return
 		}
+		// Two hand previews can arrive on the same audio tick. Inside one block
+		// use the gap between taps; sequenced strokes keep their exact score frames.
+		if (event.tapMs != null) {
+			if (previousTap) {
+				const gap = Math.round(((event.tapMs - previousTap.tapMs) * rate) / 1000)
+				if (gap > 0 && gap < size) event.frame = previousTap.frame + gap
+			}
+			previousTap = event
+		}
 		event.frame = Math.max(event.frame, now())
 		const at = event.frame
 		// Undo only the unplayed part. Re-run the lead-in to recover the exact ringing
@@ -166,10 +199,7 @@ export function bufferedHat(ctx, out, hat) {
 				if (b.start < at) blocks.push({ ...b, end: at })
 				else spare.push(b.state)
 			}
-			new Uint8Array(hat.e.memory.buffer).set(first.state)
-			hat.until = first.until
-			cursor = first.start
-			if (cursor < at) read(new Float32Array(at - cursor))
+			rewind(first.state, first.until, first.start, at)
 		}
 		cursor = Math.min(cursor, at)
 		events.push(event)

@@ -1435,8 +1435,8 @@ const DRUM = {
 	conga: {
 		rev: 0.18,
 		level: 1.24,
-		hit(S, out, t, v) {
-			strikeConga(S.ctx, out, t, v)
+		hit(S, out, t, v, _p, event) {
+			strikeConga(S.ctx, out, t, v, event?.tapMs)
 		},
 	},
 	tumba: {

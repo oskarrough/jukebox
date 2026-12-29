@@ -440,8 +440,25 @@ function offlineRingingDrum(ctx, out, kind, event) {
 	tracks[kind].get(out).push(event)
 }
 
+const readyCongas = new WeakMap()
+// Plain HTTP builds the head on the main thread. Do it when the player chooses
+// conga, not inside the five milliseconds between touching it and hearing it.
+export function prepareConga(ctx) {
+	if (ctx.startRendering || ctx.audioWorklet || readyCongas.has(ctx)) return
+	drumModule ??= new WebAssembly.Module(getBytes())
+	const drum = new RingingDrum(drumModule, ctx.sampleRate, seeds.conga, 'conga')
+	readyCongas.set(ctx, { drum, snapshot: drum.prime() })
+}
+
 function liveRingingDrum(ctx, out, kind) {
-	if (!ctx.audioWorklet) return bufferedHat(ctx, out, new RingingDrum(drumModule, ctx.sampleRate, seeds[kind], kind))
+	if (!ctx.audioWorklet) {
+		if (kind === 'conga' && readyCongas.has(ctx)) {
+			const { drum, snapshot } = readyCongas.get(ctx)
+			readyCongas.delete(ctx)
+			return bufferedHat(ctx, out, drum, snapshot)
+		}
+		return bufferedHat(ctx, out, new RingingDrum(drumModule, ctx.sampleRate, seeds[kind], kind))
+	}
 	if (!worklets.has(ctx)) worklets.set(ctx, ctx.audioWorklet.addModule(new URL('./hat.js', import.meta.url)))
 	const loaded = worklets.get(ctx).then(() => {
 		const node = new AudioWorkletNode(ctx, 'jukebox-hat', {
@@ -475,8 +492,9 @@ export function strikeRide(ctx, out, time, vel, zone) {
 	})
 }
 
-export function strikeConga(ctx, out, time, vel) {
+export function strikeConga(ctx, out, time, vel, tapMs) {
 	sendRingingDrum(ctx, out, time, 'conga', {
+		tapMs,
 		frame: Math.max(0, Math.round(time * ctx.sampleRate)),
 		vel,
 		slap: vel > 0.95 ? 1 : 0,
