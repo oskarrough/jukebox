@@ -5,6 +5,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
+import { inOrder } from '../jam/sync/lag.js'
 import { SCHEDULED, createRoom, reach } from '../jam/sync/room.js'
 import { createTransport } from '../jam/sync/sync.js'
 
@@ -37,6 +38,18 @@ function roomWith(rtts, loop) {
 		},
 	}
 }
+
+test('a quick switch from Bass to Steps stays in order even when the second edit has less simulated lag', () => {
+	const { room, peers } = roomWith([null])
+	const timers = []
+	const receive = inOrder((fire) => timers.push(fire))
+	for (const instrument of ['bass', 'steps'])
+		receive(() => room.message('p0', { t: 'edit', seat: 'seat1', at: 1_002_500, data: { instrument } }, peers.get('p0')))
+	timers[1]()
+	expect(room.state.seats.seat1).toBeUndefined()
+	timers[0]()
+	expect(room.state.seats.seat1).toMatchObject({ rev: 2, data: { instrument: 'steps' } })
+})
 
 test('a loop change lands on the first bar line every peer can still schedule, near or far', () => {
 	const loop = { bpm: 96, beatsPerBar: 4, bars: 4, origin: 1_000_000 }
@@ -107,10 +120,7 @@ test('over a slow relay, the change reaches both tabs before either has schedule
 		}
 		return t
 	}
-	// one after the other: the fake lag delays each message on its own, so two joining at once can hear
-	// of each other out of order, which a real socket never does
 	const a = open('a')
-	await sleep(500)
 	const b = open('b')
 	// clocks lock on the relay's, and the relay has heard how far each is
 	await sleep(3600)

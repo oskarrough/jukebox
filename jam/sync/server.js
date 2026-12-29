@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
+import { inOrder } from './lag.js'
 import { createRoom, peerId } from './room.js'
 import { fileOf } from '../scripts/lib/files.js'
 
@@ -92,9 +93,7 @@ function getRoom(roomId) {
 		const room = createRoom({
 			now: Date.now,
 			send: (id, msg) => {
-				const ws = sockets.get(id)
-				const s = JSON.stringify(msg)
-				later(() => ws?.readyState === 1 && ws.send(s))
+				sockets.get(id)?.(JSON.stringify(msg))
 			},
 			peers: () => info.entries(),
 			setPeer: (id, p) => info.set(id, p),
@@ -108,16 +107,18 @@ const wss = new WebSocketServer({ server: http })
 wss.on('connection', (ws, req) => {
 	const roomId = (new URL(req.url, 'http://x').searchParams.get('room') || '').slice(0, 64)
 	const id = peerId()
+	const receive = inOrder(later),
+		send = inOrder(later)
 	let r = null
 	const join = (name) => {
 		r = getRoom(name)
-		r.sockets.set(id, ws)
+		r.sockets.set(id, (s) => send(() => ws.readyState === 1 && ws.send(s)))
 		r.info.set(id, {})
 	}
 	if (roomId) join(roomId)
 
 	ws.on('message', (raw) =>
-		later(() => {
+		receive(() => {
 			let m
 			try {
 				m = JSON.parse(raw)
@@ -128,17 +129,19 @@ wss.on('connection', (ws, req) => {
 			r.room.message(id, m, r.info.get(id))
 		}),
 	)
-	ws.on('close', () => {
-		if (!r) return
-		r.sockets.delete(id)
-		r.info.delete(id)
-		r.room.left()
-		if (r.sockets.size === 0)
-			setTimeout(
-				() => r.sockets.size === 0 && rooms.delete([...rooms].find(([, v]) => v === r)?.[0]),
-				10 * 60_000,
-			)
-	})
+	ws.on('close', () =>
+		receive(() => {
+			if (!r) return
+			r.sockets.delete(id)
+			r.info.delete(id)
+			r.room.left()
+			if (r.sockets.size === 0)
+				setTimeout(
+					() => r.sockets.size === 0 && rooms.delete([...rooms].find(([, v]) => v === r)?.[0]),
+					10 * 60_000,
+				)
+		}),
+	)
 })
 
 http.listen(PORT, () =>
