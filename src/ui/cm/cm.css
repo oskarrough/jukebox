@@ -190,8 +190,8 @@
 	box-shadow:
 		0 0 0 2px var(--c),
 		0 3px 0 0 color-mix(in lab, var(--c) 60%, var(--c-black)),
-		0 0 calc(var(--a) * 8px) calc(var(--a) * 2px) var(--c);
-	filter: brightness(calc(1 + var(--a) * 0.12));
+		0 0 calc(var(--a, 0) * 8px) calc(var(--a, 0) * 2px) var(--c);
+	filter: brightness(calc(1 + var(--a, 0) * 0.12));
 	user-select: none;
 	-webkit-touch-callout: none;
 }

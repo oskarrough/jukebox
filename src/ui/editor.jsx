@@ -32,6 +32,7 @@ import { mistakes } from './lint.js'
 import { compile } from '../score.js'
 import { inherited } from './cm/meaning.js'
 import { drift, flip, hintAt, numbersIn, scrub } from './cm/controls.js'
+import { chipLights } from './cm/lights.js'
 import { ghost, ghostAt, info, meaning, notes, painted, setInfo } from './cm/look.js'
 import './cm/cm.css'
 
@@ -44,6 +45,7 @@ const lineOf = (state) => state.doc.lineAt(state.selection.main.head).number
 export function Editor() {
 	let host
 	let view
+	let lights = null
 	let typing = 0
 	// The text last handed to the song, so it isn't put back.
 	let sent = null
@@ -511,12 +513,14 @@ export function Editor() {
 			clearTimeout(typing)
 			useEditor(null)
 			view.destroy()
+			lights?.remove()
+			lights = null
 		}
 	})
 
 	createEffect(song, (s) => view?.dispatch({ effects: setInfo.of(s) }))
 	// How loud each voice is right now lights its name, without redrawing the score.
-	createEffect(jb.levels, (levels) => levels.forEach((l, i) => host?.style.setProperty(`--a${i}`, l.toFixed(2))))
+	createEffect(jb.levels, (levels) => (lights ??= chipLights()).set(levels))
 
 	// Another song gets a score of its own, with its own undo; the same song
 	// changed elsewhere (saved, discarded, undone) takes the change as an edit.

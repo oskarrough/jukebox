@@ -35,7 +35,7 @@ function markOf(cls, c, hit, voice, i, w) {
 		if (hit) attributes['data-hit'] = hit
 		if (voice) {
 			attributes['data-voice'] = voice
-			attributes.style += `; --a: var(--a${i}, 0)`
+			attributes['data-level'] = i
 		}
 		marks.set(id, (m = Decoration.mark({ class: cls, attributes })))
 	}
