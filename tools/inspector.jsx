@@ -10,10 +10,11 @@ import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
 import { Glyph, SurfacePicker } from '../src/ui/SurfacePicker.jsx'
 import { jamUrl } from '../src/ui/jam.js'
-import { slug } from '../src/ui/slug.js'
+import { jb } from '../src/ui/state.js'
 import { chordAtStep, placeAt, WHOLE } from './backings.js'
 import { rowPitch } from './instrument.js'
 import { keep, whyNotKeep } from './keep.js'
+import { createAside } from './keep-aside.js'
 import { differences, toScore } from './keep-score.js'
 import { controlFits, drumLevels, drumRows, madeBy, playable, rowLayout, rowLabel, strumsOf } from './surfaces.js'
 import { yours } from './take.js'
@@ -129,7 +130,7 @@ export function mountInspector(root, model) {
 		const take = keep(yours.take, track, song)
 		const sparks = yours.take.events.some(({ source: n }) => n.track === track && n.surface === 'embers')
 		const crackle = sparks && track.surfaces.embers.params.crackle > 0
-		const score = toScore(take, { title: `${song.title} take` })
+		const score = toScore(take)
 		setKept((all) => [...all, { track, name, passage, take, score, crackle }])
 	}
 	function hear({ track, take }) {
@@ -145,13 +146,30 @@ export function mountInspector(root, model) {
 		if (mix().hearing === k.take) model.hear(null)
 		setKept((all) => all.filter((other) => other !== k))
 	}
-	function download({ score }) {
-		const a = document.createElement('a')
-		a.href = URL.createObjectURL(new Blob([score.text], { type: 'text/plain' }))
-		a.download = `${slug(`${song().title} take`)}.song`
-		a.click()
-		setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+	const aside = createAside()
+	// The song the copy that's open was kept over.
+	const [origin, setOrigin] = createSignal(null)
+	// A new song beside this one, never over it. Nothing plays until you press Play, and then only the copy:
+	// your drawings and Backing's switch, which would double it or silence it, wait until you leave it.
+	function openCopy({ take }) {
+		model.hear(null)
+		const { name: from, passage, song } = tune()
+		const base = `${song.title} take`
+		let text
+		const name = jb.create({ base, written: (title) => (text = toScore(take, { title }).text) })
+		const playing = model.mine.filter((track) => !track.muted)
+		const quiet = !model.mixState().backing
+		for (const track of playing) model.adjust(track, { muted: true })
+		if (quiet) jb.setBacking(true)
+		aside.open({ name, text }, () => {
+			for (const track of playing) model.adjust(track, { muted: false })
+			if (quiet) jb.setBacking(false)
+			setOrigin(null)
+		})
+		setOrigin({ name: from, passage, title: song.title })
+		model.score()
 	}
+
 	const [picking, setPicking] = createSignal(false)
 	const [trail, setTrail] = createSignal([{ page: 'Playing surface' }])
 	const current = () => trail().at(-1)
@@ -321,6 +339,24 @@ export function mountInspector(root, model) {
 	function Keep() {
 		return (
 			<div class="keep">
+				<Show when={origin()}>
+					{(from) => (
+						<>
+							<p>You’re in an editable copy. Your drawings are muted here, so you hear only the score.</p>
+							<p>
+								<span class="k">
+									<button
+										data-inspect="Notes"
+										aria-description="The song, your drawings and the kept loop are as you left them."
+										onClick={() => model.choose(from().name, from().passage)}
+									>
+										Back to {from().title}
+									</button>
+								</span>
+							</p>
+						</>
+					)}
+				</Show>
 				<Show
 					when={keptHere()}
 					fallback={
@@ -360,10 +396,10 @@ export function mountInspector(root, model) {
 								<span class="k">
 									<button
 										data-inspect="Notes"
-										aria-description="A .song file of its own, without the backing. This song isn’t changed."
-										onClick={() => download(k())}
+										aria-description="A new song to edit in Score, without the backing. This song, your drawing and the kept loop stay as they are."
+										onClick={() => openCopy(k())}
 									>
-										Download editable copy
+										Edit as new song
 									</button>
 								</span>
 								<Show when={k().score.changes.length} fallback={<p>Every note fits the score exactly.</p>}>
@@ -1443,6 +1479,7 @@ export function mountInspector(root, model) {
 		backing(on) {
 			last.set(on.name, on.passage)
 			say(null)
+			aside.at(on)
 			setTune(on)
 			update(on.stoppedAt)
 			// So does a step that a shorter bar no longer has.

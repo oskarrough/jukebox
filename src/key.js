@@ -183,10 +183,10 @@ export function starter(key = 'C', { title = 'New song', tag = '' } = {}) {
 	return `${head.join('\n')}\ntempo    100\nbeats    4\nsteps    4\n`
 }
 
-// A name for a new song: Untitled, then Untitled 2, 3 … until you name it.
-export function newTitle(taken = []) {
+// A name for a new song: Untitled, then Untitled 2, 3 … until you name it. Or `base`, counted the same way.
+export function newTitle(taken = [], base = 'Untitled') {
 	const used = new Set(taken.map((t) => t.toLowerCase()))
-	let title = 'Untitled'
-	for (let n = 2; used.has(title.toLowerCase()); n++) title = `Untitled ${n}`
+	let title = base
+	for (let n = 2; used.has(title.toLowerCase()); n++) title = `${base} ${n}`
 	return title
 }

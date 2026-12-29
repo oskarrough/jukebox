@@ -1,7 +1,9 @@
 // A kept loop written as a score, silently: what the score plays back against what was really heard.
 import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
+import { drawingTime, loadBacking, stepDrawing, WHOLE } from '../tools/backings.js'
 import { createTrack, sounds } from '../tools/instrument.js'
 import { keep } from '../tools/keep.js'
 import { differences, toScore } from '../tools/keep-score.js'
@@ -170,4 +172,29 @@ test('the differences are summed up by kind, with the furthest any note moves', 
 		]),
 	).toEqual(['Loudness: 2 notes, by up to 1.7 dB', 'Length: 1 note, by up to 13 ms'])
 	expect(differences([])).toEqual([])
+})
+
+test('a waltz: twelve swung steps come back in bars of three beats', () => {
+	const waltz = loadBacking(readFileSync(new URL('../music/nocturne-in-g-minor.song', import.meta.url), 'utf8'), WHOLE)
+	const { song } = waltz
+	const audio = new OfflineAudioContext(1, 1, 44100)
+	const clock = { ...drawingTime(waltz.sections[0]), startTime: 2, playing: true, now: () => 0, pos: () => 0 }
+	const take = createTake()
+	const track = createTrack('Tune', 'steps', {
+		audio,
+		clock,
+		playNote: (n) => take.add(Object.assign(n, track.note(n, song.key, 2)), n.voice),
+	})
+	const { surface, params } = track.active
+	surface.setState({ v: 2, len: 12, s: Array.from({ length: 12 }, (_, k) => (k % 5 === 1 || k === 11 ? 0 : [k, 1, 7, 9])) })
+	params.swing = 0.2
+	const ticks = Math.round((song.intro.dur + song.loop.dur) / clock.tickDur)
+	for (let t = 0; t < ticks; t++) stepDrawing(clock, t, track.active)
+	take.show(1, true)
+	const loop = keep(yours.take, track, song)
+	const out = toScore(loop)
+	check(loop, out)
+	expect(out.text).toContain('beats=3 steps=4 swing=0.2')
+	const bars = song.loop.sections.reduce((n, s) => n + s.bars, 0)
+	expect(compile(out.text).loop.sections).toMatchObject([{ bars, beats: 3 }])
 })

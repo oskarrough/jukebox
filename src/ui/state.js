@@ -729,19 +729,24 @@ export const jb = createRoot(() => {
 		flush()
 	}
 
-	// A new song, blank, with the bricks open to start it.
-	function create() {
+	// A new song, blank, with the bricks open to start it; or holding what `written` answers for a title: the
+	// first free one after `base`. Returns its name.
+	function create({ base, written } = {}) {
 		let n = 'new'
 		for (let i = 2; names().includes(n); i++) n = `new-${i}`
-		const title = newTitle(songs().map((s) => s.song?.title ?? s.name))
-		const blank = starter('C', { title })
+		const title = newTitle(
+			songs().map((s) => s.song?.title ?? s.name),
+			base,
+		)
+		const first = written ? written(title) : starter('C', { title })
 		if (playing) stop()
 		setMade((m) => [...m, n])
-		setTexts((s) => void (s[n] = blank))
+		setTexts((s) => void (s[n] = first))
 		keepDrafts()
-		setTool('bricks')
+		if (!written) setTool('bricks')
 		pick(n)
 		requestAnimationFrame(() => editor?.focus(true))
+		return n
 	}
 
 	// Drops a loop brick into the song: a new voice playing it in every

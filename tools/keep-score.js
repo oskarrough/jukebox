@@ -47,7 +47,7 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 		const events = loop.events.flatMap((event, i) => (event.v === v ? [{ event, step: places[i] }] : []))
 		// tools/strum-sound.js plays these; the score's guitar is another sound.
 		if (events.some(({ event }) => event.string != null)) return no('Strum’s guitar strings aren’t a sound in the score')
-		const gate = voice.drum ? 1 : gateOf(events)
+		const gate = voice.drum ? 1 : Number(gateOf(events).toFixed(6))
 		// A track plays one note at a time: one struck while another rings goes to a second track.
 		const lanes = []
 		for (const { event, step } of events) {
