@@ -1,6 +1,46 @@
 // The relay's whole protocol, transport-agnostic. server.js (Node + ws) and worker.js (Durable Object) both wrap it.
 // The server is the time authority: every timestamp on the wire is server ms from `now()`.
 
+// Only clients that know a song import must clear inactive drawings may edit.
+// A hibernated socket can still have an older attachment after a deploy.
+export const PROTOCOL = 2
+const current = (peer) => peer?.joined && peer.protocol === PROTOCOL
+
+// One atomic edit on a switch. Ordinary strokes omit drawings, a new song sends {}.
+// Both the relay's welcome and the tabs' seat history keep complete tracks. In particular,
+// an edit on the same bar as a switch can replace that switch before it ever plays.
+export function trackData(previous, data) {
+	if (!data || typeof data !== 'object') return null
+	if (!Object.hasOwn(data, 'drawings'))
+		return previous?.drawings ? { ...data, drawings: previous.drawings } : data
+	const { drawings, instrument } = data
+	if (!plain(drawings) || !identifier(instrument) || Object.hasOwn(drawings, instrument))
+		return null
+	const entries = Object.entries(drawings)
+	if (entries.length > 16) return null
+	for (const [name, drawing] of entries) {
+		if (!identifier(name) || !plain(drawing) || Object.keys(drawing).length !== 2) return null
+		if (!plain(drawing.state) || !plain(drawing.params) || !safe(drawing, 0)) return null
+		if (Object.values(drawing.params).some((v) => typeof v === 'object')) return null
+	}
+	// At most 384 KiB of inactive drawings in the four tracks together, including on welcome.
+	if (new TextEncoder().encode(JSON.stringify(drawings)).length > 96 * 1024) return null
+	return data
+}
+const plain = (o) => o && typeof o === 'object' && Object.getPrototypeOf(o) === Object.prototype
+const identifier = (s) =>
+	typeof s === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(s) && s !== 'constructor'
+function safe(value, depth) {
+	if (value === null || typeof value === 'boolean' || Number.isFinite(value)) return true
+	if (typeof value === 'string') return value.length <= 4096
+	if (depth >= 6) return false
+	if (Array.isArray(value)) return value.length <= 4096 && value.every((v) => safe(v, depth + 1))
+	return (
+		plain(value) &&
+		Object.entries(value).every(([k, v]) => identifier(k.toLowerCase()) && safe(v, depth + 1))
+	)
+}
+
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 const barMs = (l) => (l.beatsPerBar * 60000) / l.bpm
 // How far ahead of now a tab has already scheduled its notes: the engine's lookahead, in ms.
@@ -45,17 +85,20 @@ export function createRoom(io, state = {}) {
 	}
 	const peerList = () =>
 		[...io.peers()]
-			.filter(([, p]) => p.joined)
+			.filter(([, p]) => current(p))
 			.map(([id, p]) => ({ id, name: p.name, seat: p.seat, color: p.color, joinedAt: p.joinedAt }))
 	const broadcast = (msg, except) => {
-		for (const [id, p] of io.peers()) if (id !== except && p.joined) io.send(id, msg)
+		for (const [id, p] of io.peers()) if (id !== except && current(p)) io.send(id, msg)
 	}
 	// one way to the peer furthest away, in ms, as each last measured it; one that hasn't said counts as near
 	const furthest = () =>
-		Math.max(0, ...[...io.peers()].map(([, p]) => (p.joined && p.rtt ? p.rtt / 2 : 0)))
+		Math.max(0, ...[...io.peers()].map(([, p]) => (current(p) && p.rtt ? p.rtt / 2 : 0)))
 	const save = () => io.persist?.({ loop: s.loop, seats: s.seats, seq: s.seq })
 
 	function message(id, m, info) {
+		if (!m || typeof m !== 'object') return
+		if (m.t === 'hello' ? m.protocol !== PROTOCOL : !current(info))
+			return io.send(id, { t: 'reload' })
 		if (m.t === 'ping') {
 			// a peer says how long its round trips take, so a loop change can be set to land after it gets there
 			const rtt = Number.isFinite(m.rtt) ? clamp(Math.round(m.rtt), 0, FAR * 2) : null
@@ -67,6 +110,7 @@ export function createRoom(io, state = {}) {
 		if (m.t === 'hello') {
 			io.setPeer(id, {
 				joined: true,
+				protocol: PROTOCOL,
 				name: String(m.name || '').slice(0, 32),
 				seat: m.seat ?? null,
 				color: m.color ?? null,
@@ -74,6 +118,7 @@ export function createRoom(io, state = {}) {
 			})
 			io.send(id, {
 				t: 'welcome',
+				protocol: PROTOCOL,
 				id,
 				now: io.now(),
 				loop: s.loop,
@@ -82,7 +127,6 @@ export function createRoom(io, state = {}) {
 			})
 			return broadcast({ t: 'peers', peers: peerList() })
 		}
-		if (!info?.joined) return
 
 		if (m.t === 'presence') {
 			const p = { ...info }
@@ -94,8 +138,11 @@ export function createRoom(io, state = {}) {
 		} else if (m.t === 'edit') {
 			const at = Math.max(Number(m.at) || 0, io.now())
 			const seat = String(m.seat)
+			if (!identifier(seat) || (m.data?.drawings !== undefined && !/^seat[1-4]$/.test(seat))) return
+			const data = trackData(s.seats[seat]?.data, m.data)
+			if (!data) return
 			const rev = (s.seats[seat]?.rev || 0) + 1
-			s.seats[seat] = { owner: id, data: m.data, at, rev }
+			s.seats[seat] = { owner: id, data, at, rev }
 			broadcast({
 				t: 'edit',
 				from: id,

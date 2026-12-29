@@ -41,14 +41,13 @@ export function loadSong(engine, transport, song) {
 	checkSong(song)
 	const { bpm, beatsPerBar, bars, root, scale, chords } = song.loop
 	transport.setLoop({ bpm, beatsPerBar, bars, root, scale, chords, robots: false })
-	song.seats.forEach((d, i) => {
-		const L = engine.seats[i]
-		if (!L || !d?.instrument) return
+	engine.seats.forEach((L, i) => {
+		const d = song.seats[i]?.instrument ? song.seats[i] : { instrument: 'empty', state: null }
 		L.riff = null
-		engine.applyPart(L, structuredClone(d))
+		engine.replace(L, structuredClone(d))
 		Object.assign(L.mix, readMix(d.mix), { mute: !!d.mute })
 		engine.applyMix(L)
-		engine.push(L, { now: true })
+		engine.push(L, { now: true, drawings: true })
 	})
 }
 

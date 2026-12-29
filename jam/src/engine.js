@@ -3,7 +3,7 @@
 
 import { registry } from './instruments/index.js'
 import { kit } from './instruments/lib/kit.js'
-import { openSurface } from './track.js'
+import { changeSurface, openSurface } from './track.js'
 
 import { SEAT_COLORS, INK_THEME } from './palette.js'
 export { SEAT_COLORS }
@@ -90,6 +90,7 @@ export function createEngine(transport, { seatIds, instruments }) {
 			module: null,
 			instance: null,
 			params: {},
+			drawings: {},
 			len: null,
 			canvas: document.createElement('canvas'),
 		}
@@ -145,7 +146,19 @@ export function createEngine(transport, { seatIds, instruments }) {
 		emit('seats')
 	}
 
+	// Only a deliberate change of surface remembers the old one. A part from a peer, an
+	// undo point or another song replaces the whole track, even when it has no drawings.
+	function switchTo(L, id) {
+		if (L.module.id === id) return
+		const mod = registry.get(id)
+		const { back, others } = changeSurface(L.drawings, partOf(L), mod)
+		L.drawings = others
+		setInstrument(L, id, back ?? { state: mod.sample?.(steps(L)) })
+		push(L, { now: true, drawings: true })
+	}
+
 	function applyPart(L, data) {
+		L.drawings = data.drawings ?? {}
 		L.len = okLen(data.len)
 		if (data.instrument !== L.module.id) setInstrument(L, data.instrument, data)
 		else {
@@ -162,8 +175,9 @@ export function createEngine(transport, { seatIds, instruments }) {
 
 	const seatById = (id) => seats.find((L) => L.id === id)
 	const lastSent = new Map()
-	function push(L, { now = false } = {}) {
+	function push(L, { now = false, drawings = false } = {}) {
 		const data = structuredClone(partOf(L))
+		if (drawings) data.drawings = L.drawings
 		if (L.riff) data.riff = L.riff
 		if (L.mix.mute) data.mute = true
 		const m = mixData(L.mix)
@@ -282,7 +296,12 @@ export function createEngine(transport, { seatIds, instruments }) {
 		transport,
 		on,
 		setInstrument,
+		switchTo,
 		applyPart,
+		replace(L, data) {
+			applyPart(L, { ...data, drawings: {} })
+			emit('apply', L)
+		},
 		push,
 		pushSoon,
 		applyMix,

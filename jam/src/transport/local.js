@@ -1,6 +1,6 @@
 // Local rooms share edits over BroadcastChannel. The debug panel can simulate latency and clock skew.
 import { LOOKAHEAD, loopTimeline, seatHistory } from '../../sync/sync.js'
-import { SCHEDULED, nextLoopAt, reach } from '../../sync/room.js'
+import { PROTOCOL, SCHEDULED, nextLoopAt, reach } from '../../sync/room.js'
 
 const localNow = () => performance.timeOrigin + performance.now()
 
@@ -45,14 +45,13 @@ export function createLocalTransport({
 	const fake = { latency: 0, jitter: 0, quantize: 'bar' }
 	let welcomed = false,
 		sent = 0,
-		recv = 0,
-		rev = 0
+		recv = 0
 
 	clock.setLoop({ bpm: 96, beatsPerBar: 4, bars: 4, origin: Math.floor(localNow()) })
 
 	let chan = null
 	try {
-		chan = new BroadcastChannel('roughjam:' + room)
+		chan = new BroadcastChannel(`roughjam-${PROTOCOL}:${room}`)
 	} catch {}
 	const tx = (m) => {
 		if (!chan) return
@@ -124,7 +123,7 @@ export function createLocalTransport({
 					welcomed = true
 					clock.setLoop(m.loop, -Infinity)
 					for (const [seat, l] of Object.entries(m.seats))
-						record(seat, { at: l.at, data: l.data, rev: l.rev, from: l.owner })
+						record(seat, { at: l.at, data: l.data, rev: l.rev, from: l.owner }, true)
 					emit('welcome', { id, loop: m.loop, seats: m.seats, peers: peers() })
 					break
 				case 'edit':
@@ -170,12 +169,14 @@ export function createLocalTransport({
 		const now = clock.now()
 		// an edit "now" still lands no earlier than one already on its way for this seat, or that older edit,
 		// landing on its bar later, would undo it (a mute right after a mix drag came back unmuted)
+		// Sequence the track, not this tab: the last editor may have left in the same bar.
+		const last = history.snapshot()[seat]
 		const at =
 			opts.now || fake.quantize === 'off'
-				? Math.max(now, history.snapshot()[seat]?.at ?? 0)
+				? Math.max(now, last?.at ?? 0)
 				: clock.nextBar(now + Math.max(80, fake.latency * 1.5 + fake.jitter + 40) + LOOKAHEAD)
-		const r = ++rev
-		record(seat, { at, data, rev: r, from: id })
+		const r = (last?.rev ?? 0) + 1
+		if (!record(seat, { at, data, rev: r, from: id })) return
 		tx({ t: 'edit', seat, data, at, rev: r })
 		emit('pending', { seat, data, at })
 		return at

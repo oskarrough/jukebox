@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { registry } from '../jam/src/instruments/index.js'
-import { openSurface } from '../jam/src/track.js'
+import { changeSurface, openSurface } from '../jam/src/track.js'
 
 const spec = { id: 'pebbles', params: { octave: { value: 1 }, shape: { value: 'sine' }, size: 3 }, create: (ctx) => ctx }
 
@@ -22,4 +22,17 @@ test('a host can wrap the surface, on the same settings', () => {
 test('no instrument opens on a setting without a value', () => {
 	for (const mod of registry.values())
 		for (const value of Object.values(openSurface({ ...mod, create: () => null }, {}).params)) expect(value).toBeDefined()
+})
+
+test('switching back restores a separate drawing and only settings the instrument accepts', () => {
+	const state = { s: [0, [2, 1, 7, 9]] }
+	const params = { octave: -1, swing: 4, extra: true }
+	const { others } = changeSurface({}, { instrument: 'steps', state, params }, registry.get('bass'))
+	state.s[1][0] = 4
+	params.octave = 2
+	const { back, others: left } = changeSurface(others, { instrument: 'bass', state: { riff: '..' }, params: {} }, registry.get('steps'))
+	expect(back).toEqual({ state: { s: [0, [2, 1, 7, 9]] }, params: { octave: -1 } })
+	expect(Object.keys(left)).toEqual(['bass'])
+	back.state.s[1][0] = 5
+	expect(others.steps.state.s[1][0]).toBe(2)
 })

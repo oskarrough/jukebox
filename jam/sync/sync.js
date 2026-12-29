@@ -1,4 +1,4 @@
-// roughjam sync client. One module, no deps.
+// roughjam sync client.
 //   const t = createTransport({ url: 'ws://host:8787', room: 'open', name: 'oskar', seat: 'bass' })
 //   t.on('apply', ({ seat, data, at }) => ...)   // fires LOOKAHEAD ms before `at` (server ms)
 //   const at = t.edit('bass', state)             // quantized to next bar, returns server ms
@@ -7,6 +7,8 @@
 //   t.debug()                                    // {connected, peers, rtt, offset, drift, jitter, ...}
 // Every timestamp on the wire is server ms. Local time is performance.timeOrigin + performance.now(),
 // which is monotonic, unlike Date.now().
+
+import { PROTOCOL, trackData } from './room.js'
 
 export const LOOKAHEAD = 120 // ms before `at` that 'apply' fires, so audio can schedule exactly on the bar
 const SAMPLES = 24
@@ -162,8 +164,11 @@ export function seatHistory(clock, isLocal) {
 		timers.add(h)
 	}
 
-	function record(seat, entry) {
+	function record(seat, entry, snapshot = false) {
+		const data = trackData(snapshot ? null : seats[seat]?.at(-1)?.data, entry.data)
+		if (!data) return null
 		const h = (seats[seat] ||= [])
+		entry.data = data
 		h.push(entry)
 		h.sort((a, b) => a.at - b.at || a.rev - b.rev)
 		while (h.length > 4) h.shift()
@@ -249,7 +254,7 @@ export function createTransport({ url, room = 'open', name = '', seat = null, co
 		ws.onopen = () => {
 			connected = true
 			retry = 0
-			tx({ t: 'hello', room, ...me })
+			tx({ t: 'hello', room, ...me, protocol: PROTOCOL })
 			let n = 0
 			// each ping also says how long the round trip has been taking, once that's known: the relay lands
 			// loop changes late enough to reach whoever is furthest away
@@ -265,13 +270,19 @@ export function createTransport({ url, room = 'open', name = '', seat = null, co
 		ws.onmessage = (e) => {
 			recv++
 			const m = JSON.parse(e.data)
+			if (m.t === 'reload' || (m.t === 'welcome' && m.protocol !== PROTOCOL)) {
+				closed = true
+				ws.close()
+				emit('reload')
+				return
+			}
 			if (m.t === 'pong') clock.addSample(m.c0, m.s, localNow())
 			else if (m.t === 'welcome') {
 				id = m.id
 				peers = m.peers
 				clock.setLoop(m.loop, -Infinity)
 				for (const [seat, l] of Object.entries(m.seats))
-					record(seat, { at: l.at, data: l.data, rev: l.rev, from: l.owner })
+					record(seat, { at: l.at, data: l.data, rev: l.rev, from: l.owner }, true)
 				emit('welcome', { id, loop: m.loop, seats: m.seats, peers })
 				emit('peers', peers)
 			} else if (m.t === 'peers') {
@@ -282,6 +293,8 @@ export function createTransport({ url, room = 'open', name = '', seat = null, co
 					// Our own edit: already scheduled locally. Server may have pushed `at` later if we were late.
 					const entry = pending.get(m.nonce)
 					pending.delete(m.nonce)
+					// Once acknowledged, this edit no longer outranks the next player's on the same bar.
+					entry.rev = m.rev
 					if (m.at !== m.proposed) {
 						history.forget(m.seat, entry)
 						record(m.seat, { at: m.at, data: m.data, rev: m.rev, from: m.from })
@@ -310,7 +323,9 @@ export function createTransport({ url, room = 'open', name = '', seat = null, co
 		const margin = Math.max(80, (rtt ?? 100) * 1.5 + 40) + LOOKAHEAD
 		const at = clock.nextBar(clock.now() + margin)
 		const nonce = Math.random().toString(36).slice(2)
-		pending.set(nonce, record(seat, { at, data, rev: Infinity, from: id || 'me' }))
+		const entry = record(seat, { at, data, rev: Infinity, from: id || 'me' })
+		if (!entry) return
+		pending.set(nonce, entry)
 		tx({ t: 'edit', seat, data, at, nonce, proposed: at })
 		emit('pending', { seat, data, at })
 		return at

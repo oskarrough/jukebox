@@ -126,8 +126,7 @@ function buildPanel(gui, { engine, transport, view, bots, me, sit, presence, reg
 				return L.module.id
 			},
 			set instrument(v) {
-				engine.setInstrument(L, v, { state: registry.get(v).sample?.(engine.steps(L)) })
-				engine.push(L)
+				engine.switchTo(L, v)
 			},
 		}
 		f.add(sel, 'instrument', ids)

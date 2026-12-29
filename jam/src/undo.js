@@ -1,18 +1,21 @@
-// Undo: your own ring's history. A snapshot is the ring's {instrument, state, params} taken just before a change;
-// undo sends the old one like any edit, so everyone hears it.
-
+// The other surfaces change only on a switch. Share them between undo points until then.
 import { partOf } from './engine.js'
 
 export function createUndo(engine, { limit = 64 } = {}) {
 	const past = new Map(),
 		future = new Map()
 	const list = (m, i) => (m.has(i) || m.set(i, []), m.get(i))
-	const snap = (L) => structuredClone(partOf(L))
+	engine.on('apply', ({ index }) => {
+		past.delete(index)
+		future.delete(index)
+	})
+	const snap = (L) => ({ ...structuredClone(partOf(L)), drawings: L.drawings })
 	const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 	function restore(L, d) {
+		const drawings = L.drawings !== d.drawings
 		engine.applyPart(L, d)
-		engine.push(L, { now: true })
+		engine.push(L, { now: true, drawings })
 	}
 	function move(from, to, i) {
 		const L = engine.seats[i],
@@ -42,13 +45,14 @@ export function createUndo(engine, { limit = 64 } = {}) {
 		// bookmark and silent return: a two-finger tap's first finger has already drawn a dot
 		mark: (i) => ({
 			i,
+			history: list(past, i),
 			n: list(past, i).length,
 			f: list(future, i).slice(),
 			s: engine.seats[i]?.instance ? snap(engine.seats[i]) : null,
 		}),
 		rewind(m) {
 			const L = engine.seats[m.i]
-			if (!L || !m.s) return
+			if (!L || !m.s || past.get(m.i) !== m.history) return
 			list(past, m.i).length = Math.min(m.n, list(past, m.i).length)
 			future.set(m.i, m.f.slice())
 			if (!same(snap(L), m.s)) restore(L, m.s)

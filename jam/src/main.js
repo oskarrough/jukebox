@@ -1,5 +1,6 @@
 // roughjam: wires transport, engine, view, bots and the debug panel together.
 
+import { PROTOCOL } from '../sync/room.js'
 import { rng } from './instruments/lib/util.js'
 import { createLocalTransport } from './transport/local.js'
 import { createEngine } from './engine.js'
@@ -346,6 +347,7 @@ const freeName = () => {
 	while (taken.has(`player ${n}`)) n++
 	return `player ${n}`
 }
+transport.on('reload', () => say('Reload to join this jam.'))
 transport.on('welcome', ({ seats: snap }) => {
 	if (!me.name) me.name = freeName()
 	presence?.start()
@@ -356,8 +358,14 @@ transport.on('welcome', ({ seats: snap }) => {
 	else if (replay) setTimeout(deal)
 })
 let restoring = 0
-const saveKey = 'roughjam.song.' + room
+// Old tabs still autosave on pagehide. Give this room its own key after the first read.
+const saveKey = `roughjam-${PROTOCOL}.song.${room}`
 async function restore(snap) {
+	// A newcomer can arrive while a switch is on its way to the bar line. Never
+	// deal into a seemingly empty ring before the room has put the track there.
+	const at = snap?.[seats[me.seat]?.id]?.at
+	if (at > transport.clock.now())
+		await new Promise((ok) => setTimeout(ok, at - transport.clock.now()))
 	let song = null,
 		from = ''
 	try {
@@ -367,7 +375,7 @@ async function restore(snap) {
 			song = await decodeSong(songHash[2])
 		} else if (!Object.keys(snap || {}).length) {
 			from = 'saved'
-			const saved = localStorage.getItem(saveKey)
+			const saved = localStorage.getItem(saveKey) ?? localStorage.getItem('roughjam.song.' + room)
 			song = saved && (await decodeSong(saved))
 		}
 		if (!song) return false
@@ -412,8 +420,10 @@ function deal() {
 		const L = seats[me.seat]
 		if (L.module !== want) {
 			// dealt into a blank jam it starts blank too
-			engine.setInstrument(L, want.id, bare ? {} : { state: want.sample?.(engine.steps(L)) })
-			engine.push(L)
+			if (bare) {
+				engine.setInstrument(L, want.id)
+				engine.push(L)
+			} else engine.switchTo(L, want.id)
 		}
 		if (q.get('instrument')) view.setFocus?.(me.seat)
 		ghost.play()

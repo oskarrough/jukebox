@@ -275,11 +275,7 @@ export function controlFits(name, sound, id) {
 	return !sound.drum || !['octave', 'range', 'decay'].includes(name)
 }
 
-export function validSetting(x, spec) {
-	if (typeof spec.value === 'boolean') return typeof x === 'boolean'
-	if (spec.options) return spec.options.includes(x)
-	return Number.isFinite(x) && x >= spec.min && x <= spec.max && (spec.step !== 1 || Number.isInteger(x))
-}
+export { validSetting } from '../jam/src/track.js'
 
 // Step and draw only the surface in view. The others keep their drawings.
 // ctx is what Jam gives an instrument, less params; swing is the song's, so Steps leans with the backing.
