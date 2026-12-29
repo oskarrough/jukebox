@@ -23,11 +23,11 @@
 			<span class="seg" id="views" role="group" aria-label="Flip">
 				<button
 					aria-pressed="true"
-					aria-controls="swarm edit"
+					aria-controls="surface edit"
 					data-inspect="Playing surface"
-					title="Return to the wires without stopping the clock."
+					title="Return to your drawing without stopping the clock."
 				>
-					Swarm
+					Surface
 				</button>
 				<button
 					aria-pressed="false"
@@ -39,6 +39,24 @@
 				</button>
 			</span>
 			<span class="k"><button id="backing" data-inspect="Mix" aria-pressed="true" title="Mute or restore the groove">Backing</button></span>
+			<span class="seg" id="surfaces" role="group" aria-label="Playing surface">
+				<button
+					aria-pressed="true"
+					data-surface="swarm"
+					data-inspect="Playing surface"
+					title="Play with flies and wires. The other surface keeps its drawing."
+				>
+					Swarm
+				</button>
+				<button
+					aria-pressed="false"
+					data-surface="steps"
+					data-inspect="Playing surface"
+					title="Play a bar of sixteen steps. The other surface keeps its drawing."
+				>
+					Steps
+				</button>
+			</span>
 			<span class="k" id="sounds"></span>
 			<div class="clock" data-inspect="Clock & beat" title="The display counts bars and beats in the loop.">
 				<span id="tempo"></span><output id="position" aria-live="off"></output>
@@ -47,33 +65,38 @@
 		<div class="instrument">
 			<section>
 				<div class="sheet">
-					<canvas
-						id="swarm"
-						data-inspect="Playing surface"
-						title="Drag to draw. Tap a wire to cut it, a fly to catch it or empty space to release one."
-						aria-label="Swarm. Drag to draw a wire, tap a wire to cut it."
-					></canvas>
+					<canvas id="surface" data-inspect="Playing surface"></canvas>
 					<canvas
 						id="roll"
 						title="Pick a note, chord row or pattern to inspect it."
 						hidden
-						aria-label="Midnight Octet and your Swarm notes, read only"
+						aria-label="Midnight Octet and your notes, read only"
 					></canvas>
 					<div class="readout">
-						<div id="notes">Play to hear the crossings</div>
+						<div id="notes">Play to hear your part</div>
 						<meter id="level" data-inspect="Mix" title="Peak of the combined output." aria-label="Peak level" value="0"></meter>
 					</div>
 				</div>
 				<div id="take" hidden>
-					<div class="tools" data-inspect="Score" title="Crossings stay on the page for one turn of the loop.">
-						Swarm · last four bars <span>Read only</span>
+					<div class="tools" data-inspect="Score" title="Your notes stay on the page for one turn of the loop.">
+						Your part · last four bars <span>Read only</span>
 					</div>
 					<div id="bars"></div>
 				</div>
 				<div class="tools" id="edit">
-					Drag to draw a wire, tap one to cut it. Tap empty space to release a fly, tap a fly to catch it.<span class="k"
-						><button id="clear" data-inspect="Part" title="Remove all wires. The flies keep their paths.">Clear wires</button></span
+					<span id="help"></span>
+					<span class="k" id="stepTools" hidden
+						><button id="fog" data-inspect="Fog" aria-pressed="false" title="Paint fog over notes so they play less often.">Fog</button
+						><button
+							id="erase"
+							data-inspect="Playing surface"
+							aria-pressed="false"
+							title="Rub out notes, or just their fog while Fog is on. Holding Shift does the same."
+						>
+							Erase
+						</button></span
 					>
+					<span class="k"><button id="clear" data-inspect="Part"></button></span>
 				</div>
 			</section>
 			<aside id="inspector" aria-label="Live inspection"></aside>
@@ -83,11 +106,11 @@
 			<ol>
 				<li><strong>Live inspection</strong> Pick a note, or press Inspect and tap a control to see what it does.</li>
 				<li>
-					<strong>Flip</strong> Switch between Swarm and Score over four bars of
+					<strong>Flip</strong> Switch between your surface and Score over four bars of
 					<a href="/?song=midnight-octet" data-inspect="Song" title="Open the full score in Jukebox.">Midnight Octet</a>. The loop keeps
 					playing.
 				</li>
-				<li><strong>Not yet</strong> Edit or save a take. Pressing Play starts a fresh take with your wires.</li>
+				<li><strong>Not yet</strong> Edit or save a take. Pressing Play starts a fresh take with your drawings.</li>
 			</ol>
 		</footer>
 	</main>

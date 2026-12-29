@@ -1,10 +1,11 @@
 import { render } from '@solidjs/web'
 import { createSignal, For, Show, onSettled } from 'solid-js'
 import { segDist } from '../jam/src/instruments/lib/util.js'
-import swarm, { fliesOf, flyPos } from '../jam/src/instruments/swarm.js'
+import { fliesOf, flyPos } from '../jam/src/instruments/swarm.js'
 import { isPhysical } from '../src/dsp.js'
 import { GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi } from '../src/key.js'
+import { madeBy } from './surfaces.js'
 import './inspector.css'
 
 const percent = (v) => `${Math.round(v * 100)}%`
@@ -17,10 +18,10 @@ const soundName = (voice) => (voice.inst === 'vibes' ? 'vibraphone' : voice.inst
 // The engine owns the clock, the parts and their sound. Only publish changes
 // here, never schedule music (or redraw the inspector on every canvas frame).
 export function mountInspector(root, model) {
-	const { song, original, key, clock, params, state, parts, live, sounds, recent } = model
+	const { song, original, key, clock, surfaces, degree, parts, live, sounds, recent } = model
 	const { loop } = song
 	const groove = loop.sections[0]
-	const swarmPart = parts.at(-1)
+	const yourPart = parts.at(-1)
 	const events = (part) => loop.events.filter((e) => parts[e.v] === part)
 	const backing = parts.filter((p) => events(p).length)
 	const position = (beat) => `${Math.floor(beat / groove.beats) + 1}.${(beat % groove.beats) + 1}`
@@ -32,20 +33,39 @@ export function mountInspector(root, model) {
 	const [active, setActive] = createSignal(model.initial)
 	const [notes, setNotes] = createSignal([])
 	const [gesture, setGesture] = createSignal(null)
-	const [wires, setWires] = createSignal(state.wires.slice())
-	const [settings, setSettings] = createSignal({ ...params })
+	const { swarm, steps } = surfaces
+	const [on, setOn] = createSignal('swarm')
+	const surfaceName = () => surfaces[on()].name
+	const [wires, setWires] = createSignal(swarm.surface.state.wires.slice())
+	const [cells, setCells] = createSignal(structuredClone(steps.surface.state.s))
+	const [settings, setSettings] = createSignal({ swarm: { ...swarm.params }, steps: { ...steps.params } })
+	// Both surfaces, since pages about the one you left stay open.
+	function publish() {
+		setWires(swarm.surface.state.wires.slice())
+		setCells(structuredClone(steps.surface.state.s))
+		setSettings({ swarm: { ...swarm.params }, steps: { ...steps.params } })
+	}
 	const [mix, setMix] = createSignal(model.mixState())
 	const [picking, setPicking] = createSignal(false)
 	const [trail, setTrail] = createSignal([{ page: 'Playing surface' }])
 	const current = () => trail().at(-1)
 	const beat = () => beatAt(now())
-	const flies = () => fliesOf(state, settings().seed, settings().count)
-	function pickSwarm(e) {
+	const flies = () => fliesOf(swarm.surface.state, settings().swarm.seed, settings().swarm.count)
+	const drawn = () => cells().flatMap((st, k) => (st ? [k] : []))
+	const foggy = () => drawn().filter((k) => cells()[k][3] < 9)
+	const stepPitch = (st) => fromMidi(degree(st[0], settings().steps.octave + 1))
+	const odds = (st) => `${(st[3] + 1) * 10}%`
+	function pickSurface(e) {
 		const {
 			offsetX: x,
 			offsetY: y,
 			target: { clientWidth: w, clientHeight: h },
 		} = e
+		if (on() === 'steps') {
+			if (y > h * 0.9) go('Playing surface', undefined, 'Drag the small ticks sideways to swing the offbeats.')
+			else go('Step', Math.min(cells().length - 1, Math.floor((x / w) * cells().length)))
+			return
+		}
 		for (const fly of flies()) {
 			const [a, b] = flyPos(fly, clock.pos() / clock.steps)
 			if (Math.hypot(x - a * w, y - b * h) < 18) return go('Fly', fly.k)
@@ -54,7 +74,11 @@ export function mountInspector(root, model) {
 		if (hit) go('Wire', hit)
 		else go('Playing surface', undefined, e.target.title)
 	}
-	const counts = () => `${wires().length} / 8 wires · ${flies().length} / ${swarm.params.count.max} flies`
+	const count = (n) => `${n} ${n === 1 ? 'note' : 'notes'}`
+	const counts = (id = on()) =>
+		id === 'steps'
+			? `${count(drawn().length)} · ${foggy().length} in fog`
+			: `${wires().length} / 8 wires · ${flies().length} / ${swarm.specs.count.max} flies`
 	let panel
 	function go(page, item, hint) {
 		setPicking(false)
@@ -65,12 +89,12 @@ export function mountInspector(root, model) {
 			if (top < 0 || top > innerHeight / 2) root.scrollIntoView({ block: 'start' })
 		})
 	}
-	function change(name, value) {
-		params[name] = value
-		setSettings({ ...params })
+	function change(id, name, value) {
+		surfaces[id].params[name] = value
+		publish()
 	}
 	function Range(props) {
-		const spec = () => swarm.params[props.name]
+		const spec = () => surfaces[props.surface].specs[props.name]
 		return (
 			<label data-inspect={props.page ?? 'Playing surface'} title={props.hint}>
 				{props.label}
@@ -80,11 +104,11 @@ export function mountInspector(root, model) {
 					min={spec().min}
 					max={spec().max}
 					step={spec().step}
-					value={settings()[props.name]}
-					onInput={(e) => change(props.name, e.currentTarget.valueAsNumber)}
+					value={settings()[props.surface][props.name]}
+					onInput={(e) => change(props.surface, props.name, e.currentTarget.valueAsNumber)}
 				/>
 				<output>
-					{settings()[props.name]}
+					{settings()[props.surface][props.name]}
 					{props.name === 'decay' ? ' s' : ''}
 				</output>
 			</label>
@@ -132,9 +156,9 @@ export function mountInspector(root, model) {
 	}
 	function Recent(props) {
 		return (
-			<For each={props.filter ? notes().filter(props.filter) : notes()} fallback={<p>No recent crossings.</p>}>
+			<For each={props.filter ? notes().filter(props.filter) : notes()} fallback={<p>No recent notes.</p>}>
 				{(note) => (
-					<Link to="Note" item={note} label={`${note.pitch} · W${note.wire + 1}`}>
+					<Link to="Note" item={note} label={`${note.pitch} · ${madeBy(note).short}`}>
 						{seconds(note.event.t)} · {note.inst}
 					</Link>
 				)}
@@ -146,7 +170,7 @@ export function mountInspector(root, model) {
 			<For each={props.parts}>
 				{(p) => (
 					<Link to="Part" item={p} label={p.name}>
-						{p === swarmPart ? soundName(active()) : `${soundName(p.voice)} · ${events(p).length || 'rests'}`}
+						{p === yourPart ? soundName(active()) : `${soundName(p.voice)} · ${events(p).length || 'rests'}`}
 					</Link>
 				)}
 			</For>
@@ -219,8 +243,8 @@ export function mountInspector(root, model) {
 									aria-pressed={voice.drum ? undefined : String(voice === active())}
 									title={
 										voice.drum
-											? 'Drums are preview only. Swarm plays pitched notes.'
-											: 'Use this sound for new crossings. Earlier notes keep their sound.'
+											? 'Drums are preview only. Your part plays pitched notes.'
+											: 'Use this sound for new notes. Earlier notes keep their sound.'
 									}
 									onClick={() => (voice.drum ? model.audition(voice) : choose(voice))}
 								>
@@ -240,6 +264,35 @@ export function mountInspector(root, model) {
 			</>
 		)
 	}
+	function StepLinks(props) {
+		return (
+			<For each={props.each} fallback={<p>None yet.</p>}>
+				{(k) => (
+					<Link to="Step" item={k} label={`Step ${k + 1}`}>
+						{cells()[k] ? `${stepPitch(cells()[k])} · plays ${odds(cells()[k])}` : ''}
+					</Link>
+				)}
+			</For>
+		)
+	}
+	function StepsRules() {
+		return (
+			<>
+				<p>
+					Sixteen steps, left to right, repeat every bar. Higher is higher in pitch. To look at one without changing it, press Inspect, then
+					tap it.
+				</p>
+				<Range
+					surface="steps"
+					label="Swing"
+					name="swing"
+					hint="Play the offbeats later, by this much of a step. It starts at the song’s swing."
+				/>
+				<Range surface="steps" label="Octave" name="octave" hint="Move every note on Steps up or down by octaves." />
+				<Link to="Fog">{count(foggy().length)}</Link>
+			</>
+		)
+	}
 	const pages = {
 		Song: () => (
 			<>
@@ -254,7 +307,7 @@ export function mountInspector(root, model) {
 				<Link to="Clock & beat">
 					{clock.bpm} bpm · {position(beat())}
 				</Link>
-				<Link to="Parts">{backing.length} backing + Swarm</Link>
+				<Link to="Parts">{backing.length} backing + yours</Link>
 				<Link to="Mix">Backing {mix().backing ? 'on' : 'off'}</Link>
 				<Link to="Player">You</Link>
 				<Link to="Score">Live take</Link>
@@ -282,7 +335,7 @@ export function mountInspector(root, model) {
 					{groove.name} · {groove.bars} bars
 				</h2>
 				<p>
-					{loop.events.length} events shared across {backing.length} parts. Swarm plays over them.
+					{loop.events.length} events shared across {backing.length} parts. Your part plays over them.
 				</p>
 				<Link to="Arrangement">{song.title}</Link>
 				<Link to="Harmony">{chordAt(beat()).sym}</Link>
@@ -295,7 +348,7 @@ export function mountInspector(root, model) {
 					{song.key.name} · {chordAt(beat()).sym}
 				</h2>
 				<p>
-					The backing follows these chords. Swarm stays in {key.root} {key.scale.replace('pent', 'pentatonic')}.
+					The backing follows these chords. Your part stays in {key.root} {key.scale.replace('pent', 'pentatonic')}.
 				</p>
 				<For each={groove.chords}>
 					{(chord) => (
@@ -305,7 +358,7 @@ export function mountInspector(root, model) {
 					)}
 				</For>
 				<Link to="Pattern">{groove.name}</Link>
-				<Link to="Playing surface">Swarm</Link>
+				<Link to="Playing surface">{surfaceName()}</Link>
 			</>
 		),
 		'Clock & beat': () => (
@@ -314,8 +367,8 @@ export function mountInspector(root, model) {
 					{clock.bpm} bpm · {position(beat())}
 				</h2>
 				<p>
-					Bar {Math.floor(beat() / groove.beats) + 1} of {groove.bars}, beat {(beat() % groove.beats) + 1} of {groove.beats}. Swarm and
-					Score share this clock.
+					Bar {Math.floor(beat() / groove.beats) + 1} of {groove.bars}, beat {(beat() % groove.beats) + 1} of {groove.beats}. Your surface
+					and Score share this clock.
 				</p>
 				<p>
 					{seconds(groove.barDur / groove.beats)} per beat · {groove.steps} steps per beat · {percent(original.swing)} swing in the backing.
@@ -331,16 +384,16 @@ export function mountInspector(root, model) {
 					Peak {percent(peak())} · Reverb {percent(song.reverb)}
 				</h2>
 				<p>Backing {mix().backing ? 'on' : 'off'}. Pick a part to inspect its sound.</p>
-				<For each={[swarmPart, ...backing]}>{(p) => <Fader part={p} link />}</For>
+				<For each={[yourPart, ...backing]}>{(p) => <Fader part={p} link />}</For>
 				<Link to="Parts">All parts</Link>
 			</>
 		),
 		Score: () => (
 			<>
-				<h2>Swarm · last {groove.bars} bars</h2>
-				<p>Pick a note on the roll or in the bars below. Play starts a fresh take with the same wires.</p>
+				<h2>Your part · last {groove.bars} bars</h2>
+				<p>Pick a note on the roll or in the bars below. Play starts a fresh take with the same drawings.</p>
 				<Link to="Pattern">{groove.name}</Link>
-				<Link to="Part">Swarm</Link>
+				<Link to="Part">{yourPart.name}</Link>
 				<Recent />
 			</>
 		),
@@ -348,14 +401,14 @@ export function mountInspector(root, model) {
 			<>
 				<h2>{song.title}</h2>
 				<p>Events per part in {groove.name}.</p>
-				<PartList parts={[swarmPart, ...parts.slice(0, -1)]} />
+				<PartList parts={[yourPart, ...parts.slice(0, -1)]} />
 			</>
 		),
-		Part: (part = swarmPart) => (
+		Part: (part = yourPart) => (
 			<>
 				<h2>{part.name}</h2>
 				<Show
-					when={part === swarmPart}
+					when={part === yourPart}
 					fallback={
 						<>
 							<Link to="Sound" item={part.voice}>
@@ -367,16 +420,24 @@ export function mountInspector(root, model) {
 						</>
 					}
 				>
-					<p>The part keeps wires and flight paths, not just notes.</p>
-					<Link to="Instrument">Swarm + {soundName(active())}</Link>
-					<Link to="Playing surface">Seed {settings().seed}</Link>
+					<p>The part keeps what you drew on each surface, not just its notes.</p>
+					<Link to="Instrument">
+						{surfaceName()} + {soundName(active())}
+					</Link>
+					<For each={Object.values(surfaces)}>
+						{({ id, name }) => (
+							<Link to="Playing surface" item={id} label={name}>
+								{counts(id)}
+							</Link>
+						)}
+					</For>
 				</Show>
-				<Show when={part === swarmPart || events(part).length}>
+				<Show when={part === yourPart || events(part).length}>
 					<Fader part={part} />
 				</Show>
-				<Link to="Mix">{part !== swarmPart && !mix().backing ? 'Backing off' : 'All levels'}</Link>
+				<Link to="Mix">{part !== yourPart && !mix().backing ? 'Backing off' : 'All levels'}</Link>
 				<Show
-					when={part === swarmPart}
+					when={part === yourPart}
 					fallback={
 						<For each={events(part)} fallback={<p>This part rests throughout {groove.name}.</p>}>
 							{(event) => (
@@ -387,22 +448,24 @@ export function mountInspector(root, model) {
 						</For>
 					}
 				>
-					<p>{counts()}. Coordinates run from 0 to 1 across and down.</p>
-					<For each={wires()}>
-						{(line, i) => (
-							<Link to="Wire" item={line} label={`W${i() + 1}`}>
-								{wire(line)}
-							</Link>
-						)}
-					</For>
-					<For each={flies()}>
-						{(fly) => (
-							<Link to="Fly" item={fly.k} label={`Fly ${fly.k + 1}`}>
-								{fly.a} × {fly.b} cycles
-							</Link>
-						)}
-					</For>
-					<Link to="Notes">Recent crossings</Link>
+					<Show when={on() === 'swarm'} fallback={<StepLinks each={drawn()} />}>
+						<p>Coordinates run from 0 to 1 across and down.</p>
+						<For each={wires()}>
+							{(line, i) => (
+								<Link to="Wire" item={line} label={`W${i() + 1}`}>
+									{wire(line)}
+								</Link>
+							)}
+						</For>
+						<For each={flies()}>
+							{(fly) => (
+								<Link to="Fly" item={fly.k} label={`Fly ${fly.k + 1}`}>
+									{fly.a} × {fly.b} cycles
+								</Link>
+							)}
+						</For>
+					</Show>
+					<Link to="Notes">Recent notes</Link>
 				</Show>
 			</>
 		),
@@ -412,7 +475,9 @@ export function mountInspector(root, model) {
 				<p>
 					{wire(line)}. The midpoint sets the base pitch, {percent(1 - (line[1] + line[3]) / 2)} up the surface.
 				</p>
-				<Link to="Part">Swarm</Link>
+				<Link to="Playing surface" item="swarm">
+					Swarm
+				</Link>
 				<Recent filter={(note) => note.line === line} />
 			</>
 		),
@@ -426,23 +491,63 @@ export function mountInspector(root, model) {
 						</p>
 					)}
 				</Show>
-				<Link to="Part">Swarm</Link>
+				<Link to="Playing surface" item="swarm">
+					Swarm
+				</Link>
 				<Recent filter={(note) => note.fly === k} />
+			</>
+		),
+		Step: (k) => (
+			<>
+				<h2>
+					Step {k + 1}
+					{cells()[k] ? ` · ${stepPitch(cells()[k])}` : ''}
+				</h2>
+				<p>
+					Beat {Math.floor(k / groove.steps) + 1}, sixteenth {(k % groove.steps) + 1}, in every bar.
+				</p>
+				<Show when={cells()[k]} fallback={<p>No note here.</p>}>
+					{(st) => (
+						<>
+							<p>
+								Loudness {st()[2]} of 9. Held for {st()[1]} {st()[1] === 1 ? 'step' : 'steps'}, or until the next note plays.
+							</p>
+							<Link to="Fog">Plays {odds(st())} of the time</Link>
+						</>
+					)}
+				</Show>
+				<Link to="Playing surface" item="steps">
+					Steps
+				</Link>
+				<Recent filter={(note) => note.step === k} />
+			</>
+		),
+		Fog: () => (
+			<>
+				<h2>Fog · {count(foggy().length)}</h2>
+				<p>A note in fog plays only some of the time. The thicker the fog, the rarer the note.</p>
+				<p>Turn on Fog under Steps and rub a note. Add Erase, or hold Shift, to thin it.</p>
+				<StepLinks each={foggy()} />
+				<Link to="Playing surface" item="steps">
+					Steps
+				</Link>
 			</>
 		),
 		Player: () => (
 			<>
 				<h2>You</h2>
-				<p>You draw wires and release or catch flies. The clock moves them, even when you flip to Score.</p>
+				<p>You draw on Swarm or Steps. The clock plays the one you chose, even when you flip to Score.</p>
 				<Link to="Gesture">{gesture()?.action ?? 'None yet'}</Link>
-				<Link to="Instrument">Swarm + {soundName(active())}</Link>
-				<Link to="Part">Swarm</Link>
+				<Link to="Instrument">
+					{surfaceName()} + {soundName(active())}
+				</Link>
+				<Link to="Part">{yourPart.name}</Link>
 			</>
 		),
 		Gesture: () => (
 			<>
 				<h2>{gesture()?.action ?? 'No gesture yet'}</h2>
-				<Show when={gesture()} fallback={<p>Draw a wire or tap the surface to see your last action here.</p>}>
+				<Show when={gesture()} fallback={<p>Tap or draw on the surface to see your last action here.</p>}>
 					{(g) => (
 						<p>
 							{g().detail} · bar.beat {position(beatAt(g().time))}
@@ -450,36 +555,53 @@ export function mountInspector(root, model) {
 					)}
 				</Show>
 				<Link to="Player">You</Link>
-				<Link to="Playing surface">Swarm</Link>
+				<Link to="Playing surface">{surfaceName()}</Link>
 				<Link to="Part">{counts()}</Link>
 			</>
 		),
-		'Playing surface': () => (
-			<>
-				<h2>Swarm</h2>
-				<p>A fly crossing a wire plays a note. Higher wires play higher notes.</p>
-				<Range label="Pitch range" name="range" hint="Spread the wire heights across more or fewer scale steps." />
-				<Range label="Seed" name="seed" hint="Choose a repeatable set of flight paths. Wires stay put." />
-				<label data-inspect="Playing surface" title="Show or hide the trails without changing what plays.">
-					<input type="checkbox" id="trails" checked={settings().trails} onChange={(e) => change('trails', e.currentTarget.checked)} />
-					Show flight paths
-				</label>
-				<Link to="Sound">
-					{soundName(active())} · {seconds(settings().decay)}
-				</Link>
-				<Link to="Part">{counts()}</Link>
-				<Link to="Gesture">{gesture()?.action ?? 'None yet'}</Link>
-				<Link to="Song">{song.title}</Link>
-			</>
-		),
+		'Playing surface': (pinned) => {
+			const id = () => pinned ?? on()
+			return (
+				<>
+					<h2>{surfaces[id()].name}</h2>
+					<Show when={id() === 'swarm'} fallback={<StepsRules />}>
+						<p>A fly crossing a wire plays a note. Higher wires play higher notes.</p>
+						<Range surface="swarm" label="Pitch range" name="range" hint="Spread the wire heights across more or fewer scale steps." />
+						<Range surface="swarm" label="Seed" name="seed" hint="Choose a repeatable set of flight paths. Wires stay put." />
+						<label data-inspect="Playing surface" title="Show or hide the trails without changing what plays.">
+							<input
+								type="checkbox"
+								id="trails"
+								checked={settings().swarm.trails}
+								onChange={(e) => change('swarm', 'trails', e.currentTarget.checked)}
+							/>
+							Show flight paths
+						</label>
+					</Show>
+					<Show when={id() !== on()}>
+						<span class="k">
+							<button data-inspect="Instrument" title="Play this surface from the next step on." onClick={() => model.select(id())}>
+								Play on {surfaces[id()].name}
+							</button>
+						</span>
+					</Show>
+					<Link to="Sound">{soundName(active())}</Link>
+					<Link to="Part">{counts(id())}</Link>
+					<Link to="Gesture">{gesture()?.action ?? 'None yet'}</Link>
+					<Link to="Song">{song.title}</Link>
+				</>
+			)
+		},
 		Instrument: () => (
 			<>
-				<h2>Swarm + {soundName(active())}</h2>
-				<p>One surface, {live.length} pitched sounds. Switch without moving the wires.</p>
-				<Link to="Playing surface">Swarm</Link>
+				<h2>
+					{surfaceName()} + {soundName(active())}
+				</h2>
+				<p>Any surface plays any of {live.length} pitched sounds. Change either and your drawings stay.</p>
+				<Link to="Playing surface">{surfaceName()}</Link>
 				<Link to="Sound">{soundName(active())}</Link>
 				<Link to="Player">You</Link>
-				<Link to="Part">Swarm</Link>
+				<Link to="Part">{yourPart.name}</Link>
 			</>
 		),
 		Sound: (pinned) => {
@@ -501,9 +623,19 @@ export function mountInspector(root, model) {
 						when={pinned}
 						fallback={
 							<>
-								<Range label="Note length" page="Sound" name="decay" hint="Set how long future Swarm notes last, in seconds." />
+								<Show when={on() === 'swarm'} fallback={<p>On Steps, pull a note’s knob to change its length.</p>}>
+									<Range
+										surface="swarm"
+										label="Note length"
+										page="Sound"
+										name="decay"
+										hint="Set how long future Swarm notes last, in seconds."
+									/>
+								</Show>
 								<Picker />
-								<Link to="Instrument">Swarm + {soundName(active())}</Link>
+								<Link to="Instrument">
+									{surfaceName()} + {soundName(active())}
+								</Link>
 							</>
 						}
 					>
@@ -516,19 +648,19 @@ export function mountInspector(root, model) {
 							<span class="k">
 								<button
 									data-inspect="Instrument"
-									title="Switch the sound for future crossings."
+									title="Switch the sound for future notes."
 									onClick={() => choose(live.find((v) => v.inst === pinned.inst))}
 								>
-									Use on Swarm
+									Use this sound
 								</button>
 							</span>
 						</Show>
-						<Link to="Sound" label="Swarm sound">
+						<Link to="Sound" label="Your sound">
 							{soundName(active())}
 						</Link>
 					</Show>
-					<Link to="Part" item={part ?? swarmPart}>
-						{part?.name ?? swarmPart.name}
+					<Link to="Part" item={part ?? yourPart}>
+						{part?.name ?? yourPart.name}
 					</Link>
 					<Link to="Mix">All levels</Link>
 				</>
@@ -536,14 +668,14 @@ export function mountInspector(root, model) {
 		},
 		Notes: () => (
 			<>
-				<h2>Recent crossings</h2>
+				<h2>Recent notes</h2>
 				<Recent />
 				<Link to="Parts">Backing notes</Link>
 			</>
 		),
 		Note: (n) => {
 			const { event } = n
-			const part = parts[event.v] ?? swarmPart
+			const part = parts[event.v] ?? yourPart
 			const voice = part.voice ?? live[event.v - song.voices.length]
 			const at = beatAt(event.t)
 			return (
@@ -552,7 +684,7 @@ export function mountInspector(root, model) {
 						{pitch(event)} · {seconds(event.t)}
 					</h2>
 					<p>
-						{part === swarmPart ? 'From take start' : 'From pattern start'} · {seconds(event.d)} long · velocity {percent(event.vel)}
+						{part === yourPart ? 'From take start' : 'From pattern start'} · {seconds(event.d)} long · velocity {percent(event.vel)}
 					</p>
 					<Show when={n.line}>
 						<Link to="Wire" item={n.line} label={`Wire ${n.wire + 1}`}>
@@ -560,6 +692,16 @@ export function mountInspector(root, model) {
 						</Link>
 						<Link to="Fly" item={n.fly} label={`Fly ${n.fly + 1}`}>
 							Flight path
+						</Link>
+					</Show>
+					<Show when={n.surface === 'steps'}>
+						<Link to="Step" item={n.step} label={`Step ${n.step + 1}`}>
+							As it is now
+						</Link>
+					</Show>
+					<Show when={n.surface}>
+						<Link to="Playing surface" item={n.surface}>
+							{surfaces[n.surface].name}
 						</Link>
 					</Show>
 					<Link to="Part" item={part}>
@@ -572,7 +714,7 @@ export function mountInspector(root, model) {
 						{chordAt(at).sym} at {position(at)}
 					</Link>
 					<Link to="Clock & beat">Now {position(beat())}</Link>
-					<Link to="Notes">Recent crossings</Link>
+					<Link to="Notes">Recent notes</Link>
 				</>
 			)
 		},
@@ -587,13 +729,9 @@ export function mountInspector(root, model) {
 				if (e.type === 'keydown' && !['Enter', ' '].includes(e.key) && !(e.target.type === 'range' && e.key.startsWith('Arrow'))) return
 				e.preventDefault()
 				e.stopPropagation()
-				if (e.type === 'click' && el.id === 'swarm') return pickSwarm(e)
+				if (e.type === 'click' && el.id === 'surface') return pickSurface(e)
 				if (e.type === 'click' || e.type === 'keydown')
-					go(
-						el.dataset.inspect,
-						sounds.find((v) => v.inst === el.dataset.sound),
-						el.title,
-					)
+					go(el.dataset.inspect, el.dataset.surface ?? sounds.find((v) => v.inst === el.dataset.sound), el.title)
 			}
 			const types = ['pointerdown', 'mousedown', 'click', 'keydown']
 			for (const type of types) document.addEventListener(type, pick, true)
@@ -618,7 +756,7 @@ export function mountInspector(root, model) {
 						</button>
 					</span>
 					<select aria-label="Inspect object" value={current().page} onChange={(e) => go(e.currentTarget.value)}>
-						<For each={Object.keys(pages)}>{(page) => <option hidden={['Note', 'Fly', 'Wire'].includes(page)}>{page}</option>}</For>
+						<For each={Object.keys(pages)}>{(page) => <option hidden={['Note', 'Fly', 'Wire', 'Step'].includes(page)}>{page}</option>}</For>
 					</select>
 					<span class="k">
 						<button
@@ -648,7 +786,7 @@ export function mountInspector(root, model) {
 		() => (
 			<button
 				data-inspect="Sound"
-				title="Choose a sound for future crossings or preview one without changing the part."
+				title="Choose a sound for future notes or preview one without changing the part."
 				onClick={() => go('Sound')}
 			>
 				Sound · {soundName(active())} ›
@@ -671,9 +809,9 @@ export function mountInspector(root, model) {
 		},
 		gesture(action, detail) {
 			setGesture({ action, detail, time: clock.elapsed() })
-			setWires(state.wires.slice())
-			setSettings({ ...params })
+			publish()
 		},
+		surface: setOn,
 		picking,
 	}
 }

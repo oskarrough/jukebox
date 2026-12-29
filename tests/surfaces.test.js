@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { registry } from '../jam/src/instruments/index.js'
-import { createSurfaces } from '../tools/surfaces.js'
+import { createSurfaces, madeBy, stepsGesture } from '../tools/surfaces.js'
 
 const DUR = 0.15625 // a 16th at 96 bpm
 const START = 0.1
@@ -27,7 +27,7 @@ test('Steps hands over each note: pitch, swung time, length and loudness', () =>
 	const { steps, play } = setup(0.26)
 	draw(steps, { 0: [5, 1, 9, 9], 3: [0, 4, 0, 9] })
 	const [a, b] = play(steps, 0, 16)
-	expect(a).toEqual({ midi: 69, time: START, duration: DUR * 0.55, velocity: 0.95, step: 0 })
+	expect(a).toEqual({ midi: 69, time: START, duration: DUR * 0.55, velocity: 0.95, step: 0, surface: 'steps' })
 	expect(b.midi).toBe(57)
 	expect(b.time).toBeCloseTo(START + 3.26 * DUR)
 	expect(b.duration).toBeCloseTo(4 * DUR - 0.03)
@@ -77,6 +77,17 @@ test("Steps' own gestures draw, mist, clear and swing", () => {
 	touch(steps, 'move', 0.5 + 0.25 / 16, 0.95)
 	touch(steps, 'up', 0.5 + 0.25 / 16, 0.95)
 	expect(params.swing).toBe(0.25)
+})
+
+test('a note names its surface and what made it; a gesture says what it did', () => {
+	const { swarm, steps, play } = setup()
+	expect(madeBy(play(swarm)[0]).short).toBe('W1')
+	expect(madeBy(play(steps)[0])).toEqual({ short: 'S1', full: 'Step 1' })
+	const was = bar({ 1: [5, 1, 7, 9] })
+	expect(stepsGesture(was, structuredClone(was))).toBeNull()
+	expect(stepsGesture(was, bar({ 1: [5, 1, 7, 7] }))).toEqual({ action: 'Fogged a note', detail: 'Step 2' })
+	expect(stepsGesture(was, bar({}))).toEqual({ action: 'Erased a note', detail: 'Step 2' })
+	expect(stepsGesture(bar({}), bar({ 1: [5, 1, 7, 9], 2: [5, 1, 7, 9] }))).toEqual({ action: 'Drew notes', detail: 'Steps 2, 3' })
 })
 
 test('a lost press on Steps changes nothing', () => {

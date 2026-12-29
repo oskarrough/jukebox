@@ -4,8 +4,7 @@ import '../src/App.css'
 import '../src/ui/kit.css'
 import '../src/ui/corners.css'
 import './play.css'
-import swarm from '../jam/src/instruments/swarm.js'
-import { val, clamp } from '../jam/src/instruments/lib/util.js'
+import { clamp } from '../jam/src/instruments/lib/util.js'
 import { INK_THEME } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { INSTRUMENTS } from '../src/instruments.js'
@@ -14,26 +13,28 @@ import { pageKeydown } from '../src/ui/shortcuts.js'
 import { compile, parse } from '../src/score.js'
 import { AHEAD, cueAt, feed, synthFor } from '../src/player.js'
 import score from '../music/midnight-octet.song?raw'
+import { createSurfaces, madeBy, stepsGesture } from './surfaces.js'
 import { liveScore } from './take.js'
 import { mountInspector } from './inspector.jsx'
 
 const $ = (id) => document.getElementById(id)
-const canvas = $('swarm')
+const canvas = $('surface')
 const g = canvas.getContext('2d')
 const audio = new AudioContext()
 const meter = audio.createAnalyser()
 meter.connect(audio.destination)
 const samples = new Float32Array(meter.fftSize)
 const song = compile(score, 'groove')
+const original = parse(score).song
 const groove = song.loop.sections[0]
 // Stable channel numbers keep old notes tied to their sound after a switch.
-const sounds = parse(INSTRUMENTS.map(({ name }) => `voice swarm_${name} ${name}`).join('\n')).song.voices
+const sounds = parse(INSTRUMENTS.map(({ name }) => `voice your_${name} ${name}`).join('\n')).song.voices
 const live = sounds.filter((voice) => !voice.drum)
 const voices = [...song.voices, ...live]
-// All Swarm sounds share a single fader, independent of Backing.
+// Whatever surface and sound you play is one part with one fader, independent of Backing.
 const parts = song.voices.map((voice) => ({ name: voice.name, voice, level: voice.vol, muted: false }))
-const swarmPart = { name: 'Swarm', level: live[0].vol, muted: false }
-parts.push(swarmPart)
+const yourPart = { name: 'Your part', level: live[0].vol, muted: false }
+parts.push(yourPart)
 const muted = new Set()
 let backing = true
 const key = kit(audio).key
@@ -58,31 +59,30 @@ const clock = {
 	elapsed: () => (clock.playing ? Math.max(0, audio.currentTime - clock.startTime) : stoppedAt),
 	pos: () => (clock.elapsed() / clock.stepDur) % clock.steps,
 }
-const params = Object.fromEntries(Object.entries(swarm.params).map(([name, spec]) => [name, val(spec)]))
-Object.assign(params, { seed: 1, count: 6 })
-const surface = swarm.create({
+const surfaces = createSurfaces({
 	audio,
 	clock,
-	params,
 	theme: INK_THEME,
+	swing: original.swing,
 	playNote(note) {
-		pending.push({ ...note, line: surface.state.wires[note.wire], pitch: fromMidi(note.midi) })
+		pending.push({ ...note, line: surfaces.swarm.surface.state.wires[note.wire], pitch: fromMidi(note.midi) })
 	},
 })
-const { state } = surface
-surface.setState({ wires: [[0.19, 0.67, 0.81, 0.39]] })
+const { swarm, steps } = surfaces
+let active = swarm
 
 const inspector = mountInspector($('inspector'), {
 	song,
-	original: parse(score).song,
+	original,
 	sounds,
 	soundButton: $('sounds'),
 	live,
 	initial: live[sound],
 	key,
 	clock,
-	params,
-	state,
+	surfaces,
+	select,
+	degree: kit(audio).degree,
 	parts,
 	recent,
 	choose(voice) {
@@ -93,7 +93,7 @@ const inspector = mountInspector($('inspector'), {
 		synth ??= synthFor(audio, meter)
 		preview?.stop(0.005)
 		preview = synth.session({ voices: [voice], reverb: song.reverb })
-		preview.play({ v: 0, m: [recent[0]?.midi ?? ROOTS[key.root] + 12], d: params.decay, vel: 0.6 }, audio.currentTime + 0.01)
+		preview.play({ v: 0, m: [recent[0]?.midi ?? ROOTS[key.root] + 12], d: swarm.params.decay, vel: 0.6 }, audio.currentTime + 0.01)
 	},
 	mixState: () => ({ backing, channels: parts.map(({ level, muted }) => ({ level, muted })) }),
 	adjust(part, changes) {
@@ -110,7 +110,7 @@ function schedule() {
 	feed(band, now + AHEAD, now)
 	next = Math.max(next, Math.floor((now - clock.startTime) / clock.stepDur))
 	while (clock.startTime + next * clock.stepDur < now + 0.06) {
-		surface.step(next % clock.steps, clock.startTime + next * clock.stepDur, clock.stepDur)
+		active.surface.step(next % clock.steps, clock.startTime + next * clock.stepDur, clock.stepDur)
 		next++
 	}
 	pending.sort((a, b) => a.time - b.time)
@@ -120,8 +120,8 @@ function schedule() {
 function mix() {
 	muted.clear()
 	voices.forEach((v, i) => {
-		const part = parts[i] ?? swarmPart
-		const off = part.muted || (part !== swarmPart && !backing)
+		const part = parts[i] ?? yourPart
+		const off = part.muted || (part !== yourPart && !backing)
 		if (off || !part.level) muted.add(v.name)
 		if (clock.playing) {
 			const { input, def } = band.session.ch[i]
@@ -180,7 +180,7 @@ window.addEventListener('pagehide', (e) => {
 	}
 })
 
-// Swarm can find a crossing a whole step early. Bind its sound close to
+// A surface can find a note a whole step early. Bind its sound close to
 // the strike, then show that exact event when the clock reaches it.
 function crossings(now) {
 	for (const n of pending) {
@@ -202,10 +202,10 @@ function showNote(note) {
 	inspector.notes()
 	const el = document.createElement('button')
 	el.textContent = note.pitch
-	const wire = document.createElement('small')
-	wire.textContent = `W${note.wire + 1}`
-	el.append(wire)
-	el.title = `Fly ${note.fly + 1} · Wire ${note.wire + 1} · ${note.inst}`
+	const from = document.createElement('small')
+	from.textContent = madeBy(note).short
+	el.append(from)
+	el.title = `${madeBy(note).full} · ${note.inst}`
 	el.onclick = () => inspector.go('Note', note)
 	$('notes').prepend(el)
 	if ($('notes').childElementCount > historySize) $('notes').lastElementChild.remove()
@@ -220,10 +220,11 @@ function drawSurface(now) {
 		g.setTransform(r, 0, 0, r, 0, 0)
 	}
 	g.clearRect(0, 0, w, h)
-	surface.frame(g, w, h, clock, 'sheet')
+	active.surface.frame(g, w, h, clock, 'sheet')
+	if (active !== swarm) return
 	g.fillStyle = INK_THEME.fg
 	g.font = 'bold 12px monospace'
-	state.wires.forEach((line, i) => {
+	swarm.surface.state.wires.forEach((line, i) => {
 		const hit = recent.find((n) => n.line === line && now - n.time < 0.45)
 		const text = `W${i + 1}${hit ? ' · ' + hit.pitch : ''}`
 		g.fillText(text, clamp(line[0] * w - 7, 4, w - g.measureText(text).width - 4), clamp(line[1] * h - 11, 14, h - 4))
@@ -253,48 +254,119 @@ function paint() {
 	frame = requestAnimationFrame(paint)
 }
 
-let pointer = null
+const GUIDE = {
+	swarm: {
+		title: 'Drag to draw. Tap a wire to cut it, a fly to catch it or empty space to release one.',
+		help: 'Drag to draw a wire, tap one to cut it. Tap empty space to release a fly, tap a fly to catch it.',
+		clear: ['Clear wires', 'Remove all wires. The flies keep their paths.'],
+	},
+	steps: {
+		title: 'Tap a step for a note. To look at a step without changing it, press Inspect first.',
+		help: 'Tap or drag to draw notes. Hold one for loudness, pull its knob for length.',
+		clear: ['Clear notes', 'Remove every note from Steps. Swarm keeps its wires.'],
+	},
+}
+let erase = false
+function guide() {
+	const { title, help, clear } = GUIDE[active.id]
+	const fog = active === steps && steps.surface.ink === 'fog'
+	const rub = active === steps && erase
+	canvas.title = title
+	canvas.setAttribute('aria-label', `${active.name}. ${help}`)
+	$('help').textContent = fog
+		? rub
+			? 'Rub a note to thin its fog.'
+			: 'Rub a note to fog it. Thicker fog, fewer plays.'
+		: rub
+			? 'Tap or drag over notes to rub them out.'
+			: help
+	$('fog').setAttribute('aria-pressed', String(fog))
+	$('erase').setAttribute('aria-pressed', String(rub))
+	$('stepTools').hidden = active !== steps
+	;[$('clear').textContent, $('clear').title] = clear
+	for (const button of $('surfaces').children) button.setAttribute('aria-pressed', String(button.dataset.surface === active.id))
+}
+$('fog').onclick = () => {
+	steps.surface.ink = steps.surface.ink === 'fog' ? 'pluck' : 'fog'
+	guide()
+}
+$('erase').onclick = () => {
+	erase = !erase
+	guide()
+}
+// The clock and notes already on their way carry on; the new surface takes over from the next step.
+function select(id) {
+	if (id === active.id) return
+	letGo()
+	active = surfaces[id]
+	guide()
+	inspector.surface(id)
+}
+for (const button of $('surfaces').children) button.onclick = () => select(button.dataset.surface)
+
+// What the drawing was when the press began, to say what the gesture did.
+const drawing = () =>
+	active === steps
+		? { s: structuredClone(steps.surface.state.s), swing: steps.params.swing }
+		: { wires: swarm.surface.state.wires.slice(), flies: swarm.surface.state.flies?.length ?? swarm.params.count }
+function report(before) {
+	const after = drawing()
+	if (active === steps) {
+		const did = stepsGesture(before.s, after.s)
+		if (did) inspector.gesture(did.action, did.detail)
+		else if (before.swing !== after.swing) inspector.gesture('Changed the swing', `${Math.round(after.swing * 100)}%`)
+	} else if (after.flies !== before.flies)
+		inspector.gesture(after.flies > before.flies ? 'Released a fly' : 'Caught a fly', `${after.flies} flies`)
+	else if (before.wires.length > after.wires.length)
+		inspector.gesture('Cut a wire', `W${1 + before.wires.findIndex((line) => !after.wires.includes(line))}`)
+	else if (before.wires.at(-1) !== after.wires.at(-1)) inspector.gesture('Drew a wire', `W${after.wires.length}`)
+}
+let press = null
 function point(e, type) {
 	const box = canvas.getBoundingClientRect()
-	surface.pointer({
+	active.surface.pointer({
 		type,
 		x: clamp((e.clientX - box.left) / box.width, 0, 1),
 		y: clamp((e.clientY - box.top) / box.height, 0, 1),
 		shape: 'sheet',
+		alt: press.alt,
 	})
 }
 canvas.onpointerdown = (e) => {
-	if (pointer !== null || e.button !== 0) return
-	pointer = e.pointerId
-	canvas.setPointerCapture(pointer)
+	if (press || e.button !== 0) return
+	press = { id: e.pointerId, alt: e.shiftKey || (erase && active === steps), before: drawing() }
+	canvas.setPointerCapture(e.pointerId)
 	point(e, 'down')
 }
 canvas.onpointermove = (e) => {
-	if (pointer === e.pointerId) point(e, 'move')
+	if (press?.id === e.pointerId) point(e, 'move')
 }
 canvas.onpointerup = (e) => {
-	if (pointer !== e.pointerId) return
+	if (press?.id !== e.pointerId) return
 	point(e, 'move')
-	const before = state.wires.slice()
-	const flies = state.flies?.length ?? params.count
 	point(e, 'up')
-	pointer = null
-	const after = state.flies?.length ?? params.count
-	if (after !== flies) inspector.gesture(after > flies ? 'Released a fly' : 'Caught a fly', `${after} flies`)
-	else if (before.length > state.wires.length)
-		inspector.gesture('Cut a wire', `W${1 + before.findIndex((line) => !state.wires.includes(line))}`)
-	else if (before.at(-1) !== state.wires.at(-1)) inspector.gesture('Drew a wire', `W${state.wires.length}`)
+	const { before } = press
+	press = null
+	report(before)
+}
+function letGo() {
+	if (!press) return
+	const { before } = press
+	press = null
+	active.surface.pointer({ type: 'cancel', alt: true })
+	report(before)
 }
 canvas.onlostpointercapture = (e) => {
-	if (pointer !== e.pointerId) return
-	surface.pointer({ type: 'cancel', alt: true })
-	pointer = null
+	if (press?.id === e.pointerId) letGo()
 }
 $('clear').onclick = () => {
-	const count = state.wires.length
-	state.wires.length = 0
-	inspector.gesture('Cleared wires', `${count} removed`)
+	const { state } = active.surface
+	const count = active === steps ? state.s.filter(Boolean).length : state.wires.length
+	if (active === steps) steps.surface.clear()
+	else state.wires.length = 0
+	inspector.gesture(active === steps ? 'Cleared notes' : 'Cleared wires', `${count} removed`)
 }
+guide()
 
 // A flip only changes what is visible. Neither view owns the transport.
 for (const button of $('views').children) {

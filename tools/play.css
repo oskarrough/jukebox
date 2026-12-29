@@ -131,6 +131,10 @@ meter {
 	margin-top: 0.5rem;
 	color: var(--dim);
 }
+/* Room for two lines of help, so the drawing keeps its size when the words change. */
+#edit {
+	min-height: 3em;
+}
 .tools .k {
 	flex: none;
 }
@@ -256,6 +260,9 @@ footer strong {
 	border-radius: 0.2rem;
 }
 @media (max-width: 510px) {
+	#edit {
+		min-height: 4.5rem;
+	}
 	.clock {
 		gap: 0.32rem;
 	}

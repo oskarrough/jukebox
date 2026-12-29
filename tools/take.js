@@ -1,7 +1,8 @@
 import { drawRoll, hitRoll, voiceColors } from '../src/roll.js'
+import { madeBy } from './surfaces.js'
 
 // A projection only: these notes never go back to the scheduler. Keep one lap
-// of Swarm on the page even when you flip just after a loop boundary.
+// of your part on the page even when you flip just after a loop boundary.
 export function liveScore(song, voices, canvas, bars, inspect) {
 	const { loop } = song
 	const section = loop.sections[0]
@@ -31,7 +32,7 @@ export function liveScore(song, voices, canvas, bars, inspect) {
 		el.textContent = n.pitch
 		el.style.setProperty('--tone', colors[event.v])
 		el.style.order = Math.round((event.t % loop.dur) * 1000)
-		el.title = `${n.inst} · wire ${n.wire + 1} · ${(event.t % loop.dur).toFixed(2)} s`
+		el.title = `${n.inst} · ${madeBy(n).full} · ${(event.t % loop.dur).toFixed(2)} s`
 		cells[Math.floor((event.t % loop.dur) / section.barDur)].append(el)
 		notes.push({ el, note: n })
 		roll = null
