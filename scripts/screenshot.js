@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launch } from '../jam/scripts/lib/browser.js'
 import { read } from '../src/ui/address.js'
+import { slug } from '../src/ui/slug.js'
 
 // The canvas is in the DOM before its player has even loaded. Both the roll and
 // the surface resize their backing store and paint on animation frames.
@@ -29,7 +30,7 @@ async function open(page, url) {
 	const response = await page.goto(url.href)
 	// Use the original request (after HTTP redirects), not a fallback the router wrote later.
 	const { pathname, search } = new URL(response.url())
-	const { faceplate, pair, song, view } = read(pathname, search, true)
+	const { faceplate, pair, song, view, panel } = read(pathname, search, true)
 	if (!pair && !/^\/(?:song\/[^/]+\/?)?$/.test(pathname)) throw new Error(`Unknown Jukebox path ${pathname}`)
 	await page.locator(faceplate || view === 'surface' ? '#surface' : '.cm-content').waitFor()
 	if (pair) {
@@ -41,6 +42,8 @@ async function open(page, url) {
 		if (view === 'surface') await page.locator('#inspector select').waitFor()
 	}
 	await painted(page)
+	if (panel && (view !== 'surface' || slug(await page.locator('#inspector select').inputValue()) !== panel))
+		throw new Error(`Inspector did not open on ${panel}`)
 }
 
 export async function screenshot(address = '/', act) {
