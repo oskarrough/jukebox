@@ -8,6 +8,7 @@ import swarm from '../jam/src/instruments/swarm.js'
 import { val, clamp } from '../jam/src/instruments/lib/util.js'
 import { INK_THEME } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
+import { INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi } from '../src/key.js'
 import { pageKeydown } from '../src/ui/shortcuts.js'
 import { compile, parse } from '../src/score.js'
@@ -25,9 +26,11 @@ meter.connect(audio.destination)
 const samples = new Float32Array(meter.fftSize)
 const song = compile(score, 'groove')
 const groove = song.loop.sections[0]
-const live = parse('voice bars vibes\nvoice bow cello').song.voices
+// Stable channel numbers keep old notes tied to their sound after a switch.
+const sounds = parse(INSTRUMENTS.map(({ name }) => `voice swarm_${name} ${name}`).join('\n')).song.voices
+const live = sounds.filter((voice) => !voice.drum)
 const voices = [...song.voices, ...live]
-// Both Swarm sounds share one part. Keep individual levels when Backing is off.
+// All Swarm sounds share a single fader, independent of Backing.
 const parts = song.voices.map((voice) => ({ name: voice.name, voice, level: voice.vol, muted: false }))
 const swarmPart = { name: 'Swarm', level: live[0].vol, muted: false }
 parts.push(swarmPart)
@@ -38,8 +41,8 @@ key.root = Object.keys(ROOTS).find((name) => ROOTS[name] % 12 === song.key.pc)
 key.scale = song.key.minor ? 'minor pent' : 'major pent'
 $('title').textContent = song.title
 $('tempo').textContent = `${song.key.name} · ${groove.tempo} bpm`
-let sound = 0
-let synth, band, timer, frame
+let sound = live.findIndex((v) => v.inst === 'vibes')
+let synth, band, timer, frame, preview
 let stoppedAt = 0
 let next = 0
 const historySize = 6
@@ -63,10 +66,7 @@ const surface = swarm.create({
 	params,
 	theme: INK_THEME,
 	playNote(note) {
-		if (note.time < audio.currentTime - 0.02) return
-		const event = { v: song.voices.length + sound, t: note.time - clock.startTime, m: [note.midi], vel: note.velocity, d: note.duration }
-		band.session.play(event, note.time)
-		pending.push({ ...note, event, line: surface.state.wires[note.wire], pitch: fromMidi(note.midi), inst: live[sound].inst })
+		pending.push({ ...note, line: surface.state.wires[note.wire], pitch: fromMidi(note.midi) })
 	},
 })
 const { state } = surface
@@ -75,14 +75,26 @@ surface.setState({ wires: [[0.19, 0.67, 0.81, 0.39]] })
 const inspector = mountInspector($('inspector'), {
 	song,
 	original: parse(score).song,
+	sounds,
+	soundButton: $('sounds'),
 	live,
+	initial: live[sound],
 	key,
 	clock,
 	params,
 	state,
 	parts,
 	recent,
-	choose,
+	choose(voice) {
+		sound = live.indexOf(voice)
+	},
+	audition(voice) {
+		audio.resume()
+		synth ??= synthFor(audio, meter)
+		preview?.stop(0.005)
+		preview = synth.session({ voices: [voice], reverb: song.reverb })
+		preview.play({ v: 0, m: [recent[0]?.midi ?? ROOTS[key.root] + 12], d: params.decay, vel: 0.6 }, audio.currentTime + 0.01)
+	},
 	mixState: () => ({ backing, channels: parts.map(({ level, muted }) => ({ level, muted })) }),
 	adjust(part, changes) {
 		Object.assign(part, changes)
@@ -124,6 +136,7 @@ $('backing').onclick = () => {
 	mix()
 }
 function start() {
+	preview?.stop(0.005)
 	audio.resume()
 	synth ??= synthFor(audio, meter)
 	synth.warm(song)
@@ -141,6 +154,7 @@ function start() {
 	$('transport').textContent = '■ Stop'
 }
 function stop() {
+	preview?.stop(0.005)
 	if (!clock.playing) return
 	crossings(clock.now())
 	stoppedAt = clock.elapsed()
@@ -166,9 +180,20 @@ window.addEventListener('pagehide', (e) => {
 	}
 })
 
-// Show crossings when the ear reaches them, not when the scheduler finds them.
+// Swarm can find a crossing a whole step early. Bind its sound close to
+// the strike, then show that exact event when the clock reaches it.
 function crossings(now) {
-	while (pending.length && pending[0].time <= now) showNote(pending.shift())
+	for (const n of pending) {
+		if (n.time > now + 0.035) break
+		if (n.event || n.time < now - 0.02) continue
+		n.inst = live[sound].inst
+		n.event = { v: song.voices.length + sound, t: n.time - clock.startTime, m: [n.midi], vel: n.velocity, d: n.duration }
+		band.session.play(n.event, n.time)
+	}
+	while (pending.length && pending[0].time <= now) {
+		const n = pending.shift()
+		if (n.event) showNote(n)
+	}
 }
 function showNote(note) {
 	take.add(note)
@@ -271,13 +296,6 @@ $('clear').onclick = () => {
 	inspector.gesture('Cleared wires', `${count} removed`)
 }
 
-const sounds = [...$('sounds').children]
-function choose(i) {
-	sound = i
-	for (const [index, button] of sounds.entries()) button.setAttribute('aria-pressed', String(i === index))
-	inspector.sound(live[sound])
-}
-for (const [i, button] of sounds.entries()) button.onclick = () => choose(i)
 // A flip only changes what is visible. Neither view owns the transport.
 for (const button of $('views').children) {
 	button.onclick = () => {
@@ -287,5 +305,4 @@ for (const button of $('views').children) {
 		}
 	}
 }
-choose(sound)
 paint()

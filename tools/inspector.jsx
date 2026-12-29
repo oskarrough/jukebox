@@ -2,7 +2,8 @@ import { render } from '@solidjs/web'
 import { createSignal, For, Show, onSettled } from 'solid-js'
 import { segDist } from '../jam/src/instruments/lib/util.js'
 import swarm, { fliesOf, flyPos } from '../jam/src/instruments/swarm.js'
-import { INSTRUMENTS } from '../src/instruments.js'
+import { isPhysical } from '../src/dsp.js'
+import { GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi } from '../src/key.js'
 import './inspector.css'
 
@@ -10,12 +11,13 @@ const percent = (v) => `${Math.round(v * 100)}%`
 const seconds = (v) => `${+v.toFixed(3)} s`
 const coords = (line) => line.map((v) => v.toFixed(2)).join(', ')
 const wire = (line) => `${coords(line.slice(0, 2))} → ${coords(line.slice(2))}`
+const info = (voice) => INSTRUMENTS.find((i) => i.name === voice.inst)
 const soundName = (voice) => (voice.inst === 'vibes' ? 'vibraphone' : voice.inst)
 
 // The engine owns the clock, the parts and their sound. Only publish changes
 // here, never schedule music (or redraw the inspector on every canvas frame).
 export function mountInspector(root, model) {
-	const { song, original, key, clock, params, state, parts, live, recent } = model
+	const { song, original, key, clock, params, state, parts, live, sounds, recent } = model
 	const { loop } = song
 	const groove = loop.sections[0]
 	const swarmPart = parts.at(-1)
@@ -27,7 +29,7 @@ export function mountInspector(root, model) {
 	const pitch = (event) => event.m?.map((m) => fromMidi(m)).join(' ') ?? 'Hit'
 	const [now, update] = createSignal(0)
 	const [peak, setPeak] = createSignal(0)
-	const [active, setActive] = createSignal(live[0])
+	const [active, setActive] = createSignal(model.initial)
 	const [notes, setNotes] = createSignal([])
 	const [gesture, setGesture] = createSignal(null)
 	const [wires, setWires] = createSignal(state.wires.slice())
@@ -117,7 +119,7 @@ export function mountInspector(root, model) {
 				<span class="k">
 					<button
 						aria-label={`Mute ${props.part.name}`}
-						aria-pressed={channel().muted}
+						aria-pressed={String(channel().muted)}
 						data-inspect="Mix"
 						title="Mute just this part without changing its level."
 						onClick={() => model.adjust(props.part, { muted: !channel().muted })}
@@ -148,6 +150,94 @@ export function mountInspector(root, model) {
 					</Link>
 				)}
 			</For>
+		)
+	}
+	function choose(voice) {
+		model.choose(voice)
+		setActive(voice)
+	}
+	function Preview(props) {
+		return (
+			<span class="k">
+				<button
+					data-inspect="Sound"
+					data-sound={props.voice.inst}
+					title="Hear one note without changing the part or starting the clock."
+					aria-label={`Preview ${soundName(props.voice)}`}
+					onClick={() => model.audition(props.voice)}
+				>
+					▶
+				</button>
+			</span>
+		)
+	}
+	function Picker() {
+		const [query, setQuery] = createSignal('')
+		const [group, setGroup] = createSignal('')
+		const matches = () => {
+			const words = query().trim().toLowerCase().split(/\s+/)
+			return sounds.filter((voice) => {
+				const { group: family, sound } = info(voice)
+				const blood = isPhysical(voice.inst) ? 'Blood' : ''
+				if (group() && group() !== family && group() !== blood) return false
+				const text = `${voice.inst} ${family} ${blood} ${sound}`.toLowerCase()
+				return words.every((word) => text.includes(word))
+			})
+		}
+		return (
+			<>
+				<div class="filters">
+					<input
+						type="search"
+						placeholder="Name or tone…"
+						aria-label="Find sounds"
+						data-inspect="Sound"
+						title="Search by name, family or description, like warm or pluck."
+						value={query()}
+						onInput={(e) => setQuery(e.currentTarget.value)}
+					/>
+					<select
+						aria-label="Sound family"
+						data-inspect="Sound"
+						title="Filter by family or choose Blood for physically modelled sounds."
+						value={group()}
+						onChange={(e) => setGroup(e.currentTarget.value)}
+					>
+						<option value="">All sounds</option>
+						<option>Blood</option>
+						<For each={GROUPS}>{([family]) => <option>{family}</option>}</For>
+					</select>
+				</div>
+				<div class="sound-list">
+					<For each={matches()} fallback={<p>No matches. Try a different family or tone.</p>}>
+						{(voice) => (
+							<div class="sound-row">
+								<Preview voice={voice} />
+								<button
+									data-inspect="Sound"
+									data-sound={voice.inst}
+									aria-pressed={voice.drum ? undefined : String(voice === active())}
+									title={
+										voice.drum
+											? 'Drums are preview only. Swarm plays pitched notes.'
+											: 'Use this sound for new crossings. Earlier notes keep their sound.'
+									}
+									onClick={() => (voice.drum ? model.audition(voice) : choose(voice))}
+								>
+									<strong>
+										{soundName(voice)}
+										{voice === active() ? ' ✓' : ''}
+									</strong>
+									<span>
+										{isPhysical(voice.inst) ? 'Blood · ' : ''}
+										{voice.drum ? 'Preview only' : info(voice).group}
+									</span>
+								</button>
+							</div>
+						)}
+					</For>
+				</div>
+			</>
 		)
 	}
 	const pages = {
@@ -385,58 +475,60 @@ export function mountInspector(root, model) {
 		Instrument: () => (
 			<>
 				<h2>Swarm + {soundName(active())}</h2>
-				<p>One surface, two sounds. Switch without moving the wires.</p>
+				<p>One surface, {live.length} pitched sounds. Switch without moving the wires.</p>
 				<Link to="Playing surface">Swarm</Link>
-				<For each={live}>
-					{(voice) => (
-						<Link to="Sound" item={voice} label={soundName(voice)}>
-							{active() === voice ? 'In use' : 'Available'}
-						</Link>
-					)}
-				</For>
+				<Link to="Sound">{soundName(active())}</Link>
 				<Link to="Player">You</Link>
 				<Link to="Part">Swarm</Link>
 			</>
 		),
 		Sound: (pinned) => {
 			const voice = () => pinned ?? active()
-			const info = () => INSTRUMENTS.find((i) => i.name === voice().inst)
-			const part = () => parts.find((p) => p.voice === voice()) ?? swarmPart
+			const part = pinned && parts.find((p) => p.voice === pinned)
 			return (
 				<>
-					<h2>
-						{live.includes(voice()) ? 'Blood · ' : ''}
-						{soundName(voice())}
-					</h2>
-					<p>
-						{info().group} · {info().sound}
+					<div class="sound-title">
+						<h2>
+							{isPhysical(voice().inst) ? 'Blood · ' : ''}
+							{soundName(voice())}
+						</h2>
+						<Preview voice={voice()} />
+					</div>
+					<p class="timbre">
+						{info(voice()).group} · {info(voice()).sound}
 					</p>
 					<Show
-						when={part() === swarmPart}
+						when={pinned}
 						fallback={
+							<>
+								<Range label="Note length" page="Sound" name="decay" hint="Set how long future Swarm notes last, in seconds." />
+								<Picker />
+								<Link to="Instrument">Swarm + {soundName(active())}</Link>
+							</>
+						}
+					>
+						<Show when={part}>
 							<p>
 								Pan {voice().pan} · Reverb send {percent(voice().rev)}
 							</p>
-						}
-					>
-						<Show
-							when={voice() !== active()}
-							fallback={<Range label="Note length" page="Sound" name="decay" hint="Set how long future Swarm notes last, in seconds." />}
-						>
+						</Show>
+						<Show when={!voice().drum && voice().inst !== active().inst}>
 							<span class="k">
 								<button
 									data-inspect="Instrument"
 									title="Switch the sound for future crossings."
-									onClick={() => model.choose(live.indexOf(voice()))}
+									onClick={() => choose(live.find((v) => v.inst === pinned.inst))}
 								>
 									Use on Swarm
 								</button>
 							</span>
 						</Show>
-						<Link to="Instrument">Swarm + {soundName(active())}</Link>
+						<Link to="Sound" label="Swarm sound">
+							{soundName(active())}
+						</Link>
 					</Show>
-					<Link to="Part" item={part()}>
-						{part().name}
+					<Link to="Part" item={part ?? swarmPart}>
+						{part?.name ?? swarmPart.name}
 					</Link>
 					<Link to="Mix">All levels</Link>
 				</>
@@ -496,7 +588,12 @@ export function mountInspector(root, model) {
 				e.preventDefault()
 				e.stopPropagation()
 				if (e.type === 'click' && el.id === 'swarm') return pickSwarm(e)
-				if (e.type === 'click' || e.type === 'keydown') go(el.dataset.inspect, live[el.dataset.sound], el.title)
+				if (e.type === 'click' || e.type === 'keydown')
+					go(
+						el.dataset.inspect,
+						sounds.find((v) => v.inst === el.dataset.sound),
+						el.title,
+					)
 			}
 			const types = ['pointerdown', 'mousedown', 'click', 'keydown']
 			for (const type of types) document.addEventListener(type, pick, true)
@@ -524,7 +621,12 @@ export function mountInspector(root, model) {
 						<For each={Object.keys(pages)}>{(page) => <option hidden={['Note', 'Fly', 'Wire'].includes(page)}>{page}</option>}</For>
 					</select>
 					<span class="k">
-						<button id="inspect" aria-pressed={picking()} title="Pick a control to see what it does" onClick={() => setPicking(!picking())}>
+						<button
+							id="inspect"
+							aria-pressed={String(picking())}
+							title="Pick a control to see what it does"
+							onClick={() => setPicking(!picking())}
+						>
 							{picking() ? 'Cancel' : 'Inspect'}
 						</button>
 					</span>
@@ -542,6 +644,18 @@ export function mountInspector(root, model) {
 			</>
 		)
 	}
+	render(
+		() => (
+			<button
+				data-inspect="Sound"
+				title="Choose a sound for future crossings or preview one without changing the part."
+				onClick={() => go('Sound')}
+			>
+				Sound · {soundName(active())} ›
+			</button>
+		),
+		model.soundButton,
+	)
 	render(() => <Inspector />, root)
 	return {
 		go,
@@ -552,7 +666,6 @@ export function mountInspector(root, model) {
 		mix() {
 			setMix(model.mixState())
 		},
-		sound: setActive,
 		notes() {
 			setNotes(recent.slice())
 		},

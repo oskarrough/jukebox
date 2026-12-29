@@ -247,6 +247,8 @@ const PHYSICAL_DRUMS = {
 	atom: { kind: 2, dur: 0.72 },
 }
 
+export const isPhysical = (name) => Object.hasOwn(PHYSICAL, name) || Object.hasOwn(PHYSICAL_DRUMS, name)
+
 function cachePut(S, key, buf) {
 	if (!S.dsp) S.dsp = new Map()
 	S.dsp.delete(key)
