@@ -319,6 +319,22 @@ export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next, tak
 			for (const m of e.m) g.fillRect(Math.round(x), Math.round(yOf(m)), 2, h)
 		}
 	}
+	// The step in hand (tools/take.js): an outline round what it sounded. Where it is now is the sheet's
+	// and the inspector's to say.
+	if (take?.picked)
+		for (const e of take.events) {
+			if (!take.picked.is(e.source)) continue
+			for (const t of takeTimes(song, take, e, windows)) {
+				if (t > z || t + (e.d || 0.05) < a) continue
+				const x = Math.round(x0 + (t - at) * pps)
+				const w = Math.round(Math.max(2, e.d * pps - 1))
+				const h = Math.max(2, Math.round(noteH) - (noteH > 4 ? 1 : 0))
+				g.globalAlpha = 1
+				g.lineWidth = 1.5
+				g.strokeStyle = '#fff'
+				for (const m of e.m) g.strokeRect(x - 1.5, Math.round(yOf(m)) - 1.5, w + 3, h + 3)
+			}
+		}
 	if (ghost) {
 		const lane = drums.indexOf(ghost.v)
 		const x = Math.round(x0 + (ghost.t - at) * pps) + 0.5

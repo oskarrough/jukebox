@@ -30,6 +30,7 @@ const TIPS = {
 	chord: 'Open the chord pad. Drag up or down to change the chord.',
 	broken: 'Fix this bar in the score to draw here',
 	yours: 'See what on your surface played this',
+	step: 'See what played this. Then ↑ and ↓ move its step on your sheet.',
 }
 
 export function Roll() {
@@ -60,7 +61,7 @@ export function Roll() {
 				ghost,
 				drag?.song,
 				bar,
-				yours.take,
+				shownTake(),
 			)
 			const next = song.voices.map((_, i) => (jb.live() && sounding.has(i) ? 1 : (levels[i] ?? 0) * 0.85))
 			const quiet = (l) => (l < 0.01 ? 0 : l)
@@ -89,6 +90,12 @@ export function Roll() {
 		}
 	})
 
+	// Your take, with the step in hand marked on it.
+	const shownTake = () => {
+		const take = yours.take
+		if (take) take.picked = yours.picked
+		return take
+	}
 	const perPixel = () => across(canvas.clientWidth) / canvas.clientWidth
 
 	// The song and its text, when what's written is what plays: only then can
@@ -163,7 +170,7 @@ export function Roll() {
 		if (!song) return say('default', '')
 		const hit = hitAt(e, song)
 		if (hit.tape) return say('grab', TIPS.tape)
-		if (hit.yours) return say('pointer', TIPS.yours)
+		if (hit.yours) return say('pointer', hit.yours.surface === 'steps' ? TIPS.step : TIPS.yours)
 		if (!cur) return say('pointer', hit.event ? 'Jump here and find the note in the score' : TIPS.jump)
 		if (hit.bar) return say('pointer', TIPS.chord)
 		const other = otherVoice(cur.song, hit)
@@ -216,7 +223,16 @@ export function Roll() {
 			canvas.setPointerCapture(e.pointerId)
 			return
 		}
-		if (hit.yours) return yours.pick?.(hit.yours)
+		// Anything else you press on the roll puts the step in hand down.
+		if (!hit.yours) yours.letGo?.()
+		if (hit.yours) {
+			// The inspector opens as it always has. A Steps note that is still what its sheet holds is
+			// in hand too: while the roll has the keyboard, ↑ and ↓ move its step.
+			yours.pick?.(hit.yours)
+			if (yours.hold?.(hit.yours)) canvas.focus({ preventScroll: true })
+			else yours.letGo?.()
+			return
+		}
 		if (hit.bar) {
 			const { section, b } = hit.bar
 			const box = canvas.getBoundingClientRect()
@@ -350,6 +366,17 @@ export function Roll() {
 		hover(e)
 	}
 
+	// With a played step in hand the arrows are its pitch. The roll only has the keyboard after a
+	// click on such a note, so every other shortcut is as it was.
+	function nudge(e) {
+		if (!yours.picked || e.altKey || e.ctrlKey || e.metaKey) return
+		if (e.key === 'Escape') return yours.letGo()
+		if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+		e.preventDefault()
+		e.stopPropagation()
+		yours.nudge(e.key === 'ArrowUp' ? 1 : -1)
+	}
+
 	// A double-click on a note deletes it.
 	function remove(e) {
 		const cur = current()
@@ -368,6 +395,10 @@ export function Roll() {
 				ref={canvas}
 				aria-label="Piano roll"
 				aria-description={TIPS.jump}
+				tabIndex={-1}
+				onKeyDown={nudge}
+				onFocus={() => yours.keys?.(true)}
+				onBlur={() => yours.keys?.(false)}
 				onPointerDown={press}
 				onPointerMove={move}
 				onPointerUp={release}

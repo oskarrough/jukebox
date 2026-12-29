@@ -104,6 +104,8 @@ export function mountInspector(root, model) {
 	}
 	const [notes, setNotes] = createSignal([])
 	const [gesture, setGesture] = createSignal(null)
+	// The step in hand on the roll while the arrows would move it, as { track, step }.
+	const [inHand, setInHand] = createSignal(null)
 	const { swarm, steps, drums, strum } = model.editing.surfaces
 	const [hand, setHand] = createSignal(strum.surface.state.hits.slice())
 	const surfaceName = () => surfaces()[on()].name
@@ -1387,7 +1389,10 @@ export function mountInspector(root, model) {
 					</Show>
 					<Show when={n.surface === 'steps'}>
 						<Link to="Step" item={n.step} label={`Step ${n.step + 1}`}>
-							As it is now
+							{/* What the step holds now, not what the next pass will sound: fog and the chords have a say. */}
+							{n.track === yourTrack() && cells()[n.step]
+								? `${stepLabel(cells()[n.step])}${inHand()?.track === n.track && inHand().step === n.step ? ' ↑↓' : ''}`
+								: 'As it is now'}
 						</Link>
 					</Show>
 					<Show when={n.surface}>
@@ -1612,6 +1617,7 @@ export function mountInspector(root, model) {
 			stillWaiting()
 		},
 		drawing: publish,
+		held: setInHand,
 		instrument: setSelection,
 		picking,
 	}

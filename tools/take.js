@@ -8,6 +8,15 @@
 let shown = null
 export const yours = {
 	pick: null,
+	// A played Steps note taken in hand from the roll, so the arrows can move the step that made it.
+	// `hold(note)` takes it, when the note is still what its sheet holds, and says whether it did;
+	// `nudge(by)` moves that step by scale degrees; `letGo()` puts it down. `keys(on)` hears whether the
+	// roll has the keyboard. `picked` is the step in hand, as { is(note) }: the notes it has sounded.
+	hold: null,
+	nudge: null,
+	letGo: null,
+	keys: null,
+	picked: null,
 	get take() {
 		// The roll can paint the next song before Surface sees the switch. The old lane numbers don't belong to it.
 		return shown?.current() ? shown.take : null

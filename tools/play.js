@@ -248,6 +248,57 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 		focus(note.track)
 		inspector.go(note.surface === 'strum' ? 'Strum' : 'Note', note.head ?? note)
 	}
+	// A played Steps note taken in hand on the roll, then moved a scale degree at a time. Only while the
+	// roll's note is still the drawing: the track under your hands, on the sheet and meter it played
+	// from, not erased or changed since, and not standing behind a kept loop.
+	const stepMidi = (track, p) => kit(audio).degree(p, track.surfaces.steps.params.octave + 1)
+	let inHand = null
+	let rollKeys = false
+	const cellOf = ({ track, step }) => track.surfaces.steps.surface.state.s[step]
+	// Asked again before every change.
+	const stillThere = ({ track, beats }) =>
+		track === editing && !on.why && beats === clock.beats && clock.fits('steps') && track.active.id === 'steps' && !keptPlayer.holds(track)
+	// The inspector shows ↑↓ beside the step only while the arrows would move it.
+	const tellHeld = () => inspector.held(inHand && rollKeys ? { track: inHand.track, step: inHand.step } : null)
+	roll.hold = (note) => {
+		const { track, step } = note
+		if (note.surface !== 'steps' || step == null || note.over !== on.song) return false
+		const next = { track, step, beats: note.beats }
+		// `pick` has just put this note's track under your hands, if it is still one of yours.
+		if (!stillThere(next) || !cellOf(next) || stepMidi(track, cellOf(next)[0]) !== note.midi) return false
+		inHand = next
+		roll.picked = { is: (n) => n.track === track && n.surface === 'steps' && n.step === step && n.beats === next.beats }
+		tellHeld()
+		return true
+	}
+	roll.letGo = () => {
+		inHand = roll.picked = null
+		tellHeld()
+	}
+	roll.keys = (has) => {
+		rollKeys = has
+		tellHeld()
+	}
+	// One scale degree up or down. The step keeps its place, length, loudness and fog, and the song
+	// plays on. What already sounded stays on the roll as it sounded.
+	roll.nudge = (by) => {
+		if (!inHand) return
+		const st = cellOf(inHand)
+		if (!st || !stillThere(inHand)) {
+			const { step } = inHand
+			roll.letGo()
+			return inspector.gesture(`Step ${step + 1} left alone`, 'It is no longer the drawing that played this note')
+		}
+		const to = clamp(st[0] + by, 0, 14)
+		if (to === st[0]) return
+		st[0] = to
+		rememberHere()
+		guide()
+		inspector.gesture(
+			`Moved step ${inHand.step + 1} from the roll`,
+			`Now ${fromMidi(stepMidi(inHand.track, to), prefersFlats(on.song.key))}`,
+		)
+	}
 	// Song or pattern, from the inspector: the page opens it.
 	function choose(name, passage) {
 		if (name !== jb.name()) jb.pick(name)
@@ -323,6 +374,8 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 		// What Keep needs to know later: whether you heard it, and over which timing.
 		note.silent = silent(track)
 		note.over = on.song
+		// Steps keeps a page per meter. Which one this came from.
+		note.beats = clock.beats
 		if (liveStrings && note.surface === 'strum' && note.inst === 'guitar' && (track.muted || !track.level)) return
 		const session = yours(track)
 		if (note.surface === 'scribble') {
@@ -597,6 +650,28 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 		active.surface.frame(g, w, h, fits ? clock : { ...clock, playing: false, pos: () => 0 }, 'sheet')
 		g.restore()
 		if (!fits) return
+		// The step in hand on the roll, ringed on its sheet.
+		if (inHand?.track === editing && active.id === 'steps' && inHand.beats === clock.beats) {
+			const cells = active.surface.state.s
+			const st = cells[inHand.step]
+			if (st) {
+				// Where Jam's sheet draws a step (drawSheet in jam/src/instruments/steps.js), repeated here.
+				const cw = w / cells.length
+				const top = h * 0.9
+				g.save()
+				g.fillStyle = SEAT_COLORS[4]
+				g.globalAlpha = 0.12
+				g.fillRect(inHand.step * cw, 0, cw, top)
+				g.globalAlpha = 1
+				g.strokeStyle = INK_THEME.fg
+				g.lineWidth = 2
+				g.setLineDash([4, 3])
+				g.beginPath()
+				g.arc((inHand.step + 0.5) * cw, (1 - st[0] / 14) * top * 0.86 + top * 0.07, Math.max(10, cw * 0.42), 0, Math.PI * 2)
+				g.stroke()
+				g.restore()
+			} else roll.letGo()
+		}
 		if (active.playhead !== false && active.id !== 'drums' && active.id !== 'strum') {
 			// The lines span the sheet; the other drawings inset each end by 3%.
 			const inset = ['contour', 'bloom', 'sweep'].includes(active.id) ? 0 : 0.03 * w
@@ -967,6 +1042,6 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 			track.grains.dispose()
 		}
 		take.reset()
-		roll.pick = null
+		roll.pick = roll.hold = roll.nudge = roll.letGo = roll.keys = roll.picked = null
 	}
 }
