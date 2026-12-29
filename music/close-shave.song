@@ -1,68 +1,102 @@
 title    Close Shave
-about    Bright, bouncy arcade pop for dodging things by a pixel: a square-wave hook hopping over octave bass, offbeat organ stabs and a kit that never sits still. Brass and glockenspiel join for the chorus; the break winds the arpeggio up like a clock before everything drops back in.
+about    Ekko, walking the Mirrors, where one little figure ducks just in time and its reflection does it a beat late. A late-night console menu learns to dodge: three marimba clicks, the last gone a sixteenth early, and the bass lands where it should have been. Dry technopop on top, half-time weight underneath. All physical instruments.
 game     dodgethis
-tags     dodgethis
-key      C
-tempo    140
+tags     dodgethis ekko physical
+key      Gm
+tempo    143
 beats    4
 steps    4
-swing    0.05
+swing    0.1
 reverb   0.2
 
-# C major, one idea: the hook is always a chord tone on the beat, so it can't clash with anything.
-voice lead  chip    vol=0.38 gate=0.75
-voice arp   chip    vol=0.2  pan=0.35 gate=0.4
-voice stab  organ   vol=0.3  pan=-0.3 gate=0.35
-voice horn  brass   vol=0.4  pan=0.25 gate=0.5 center=A4
-voice glass glock   vol=0.35 pan=-0.4
-voice bass  synbass vol=0.6  gate=0.6
-voice kick  kick    vol=0.9
-voice snare snare   vol=0.5
-voice hat   hat     vol=0.3  pan=0.2
-voice ohat  ohat    vol=0.25 pan=-0.2
-voice crash crash   vol=0.3
+# G dorian. The cursor clicks on one and two, then ducks on the sixteenth before three. Bass and snare land on three.
+# At this tempo a beat is 0.42 s, which is how far the reflection in the Mirrors runs behind.
+# The glass in the Mirrors talks from left and right in chimes and high blips, so there are no vibes or cymbal washes here.
+voice cursor marimba      vol=0.95 pan=-0.14 bright=1.2 rev=0.06
+voice mirror rhodes       vol=0.55 pan=0.16  bright=0.8 rev=0.3
+voice tune   piano        vol=0.66 pan=0.04  gate=0.6 rel=0.08 rev=0.12
+voice cut    guitar       vol=0.62 pan=-0.12 gate=0.35 rel=0.06 part=rootless center=C4 rev=0.08
+voice bass   upright      vol=1.9  glide=0.1 spot=0.35 rev=0.03
+# The plucked bass dies away in half a second, so the piano's low strings hold the floor under it.
+# They come in a sixteenth later, to leave the landing its punch.
+voice under  piano        vol=0.8  bright=0.6 rel=0.12 rev=0.02
+voice growl  bassclarinet vol=0.82 bright=0.8 rev=0.05
+voice bow    cello        vol=0.6  pan=0.08  rev=0.3
+voice kick   akick        vol=0.62 rev=0.02
+voice snare  asnare       vol=0.46 spot=0.1  rev=0.16
+voice ghost  asnare       vol=0.55 spot=0.8  rev=0.08
+voice hat    hat          vol=0.55 pan=0.12  rev=0.04
+voice tom    atom         vol=0.34 spot=0.2  rev=0.08
 
-# two bars to start the clock
+# three clicks, all on time. Then again, and it has learned something.
 pattern intro
-arp   | C4 E4 G4 C5 E4 G4 C5 E5 G4 C5 E5 G5 C5 E5 G5 C6 | G3 B3 D4 G4 B3 D4 G4 B4 D4 G4 B4 D5 G4 B4 D5 G5 |
-kick  | _ | x... x... x... x.x. |
-hat   | _ | x.x. x.x. x.x. xxxx |
-snare | _ | .... .... .... x.xx |
+cursor | A4!--- D5!--- G5!--- .... | A4!--- D5!-- Bb4 .... .... |
 
-# the hook, C G Am F then C G F G
+# the dodge. After some of them it looks over the rim.
 pattern A
-lead  | E5 . E5 G5 . E5 . C5 . . G4 . C5 E5- . | D5 . D5 G5 . D5 . B4 . . G4 . B4 D5- . | E5 . E5 A5 . E5 . C5 . . A4 . C5 E5- . | C5 . C5 F5 . C5 . A4 . . F4 . A4 C5 A4 G4 | E5 . E5 G5 . E5 . C6 . . G5 . E5 G5 C6- | D5 . D5 G5 . D5 . B5 . . G5 . D5 G5 B5- | C5 . C5 F5 . A5 . F5 . . C5 . F5 A5 C6- | D5 G5 B5 D6 . B5 G5 D5 B4- G4- D4 G4 B4 D5 |
-stab  | . . [C] . . . [C] . . . [C] . . . [C] . | . . [G] . . . [G] . . . [G] . . . [G] . | . . [Am] . . . [Am] . . . [Am] . . . [Am] . | . . [F] . . . [F] . . . [F] . . . [F] . | . . [C] . . . [C] . . . [C] . . . [C] . | . . [G] . . . [G] . . . [G] . . . [G] . | . . [F] . . . [F] . . . [F] . . . [F] . | . . [G] . . . [G] . . . [G] . . . [G] . |
-bass  | C2 . C3 . C2 . C3 . C2 . C3 . C2 . C3 . | G1 . G2 . G1 . G2 . G1 . G2 . G1 . G2 . | A1 . A2 . A1 . A2 . A1 . A2 . A1 . A2 . | F1 . F2 . F1 . F2 . F1 . F2 . F1 . F2 C3 | C2 . C3 . C2 . C3 . C2 . C3 . C2 . C3 . | G1 . G2 . G1 . G2 . G1 . G2 . G1 . G2 . | F1 . F2 . F1 . F2 . F1 . F2 . F1 . F2 . | G1 . G2 . G1 . G2 . G1 . G2 . G2 B2 D3 G3 |
-kick  | x... x..x x... x.x. | % | % | x... x..x x... x.xx | % | % | % | x... x..x x.x. xxxx |
-snare | .... x... .... x... | % | % | .... x... .... x..x | % | % | % | .... x... x.x. xxxx |
-hat   | x.x. x.x. x.x. x.xx | % | % | % | % | % | % | % |
-crash | x............... | _ | _ | _ | _ | _ | _ | _ |
+chords | Gm9 | F6/9 | Ebmaj7#11 | Bbmaj9 | Gm9 | F6/9 | Ebmaj7#11 | D7sus4 |
+cursor | A4!--- D5!-- Bb4 .... .... | G4!--- C5!-- A4 .... .. D5? . | A4!--- D5!-- F4 .... .... | C5!--- F5!-- D5 .... .... |
+cursor | A4!--- D5!-- Bb4 .... .... | G4!--- C5!-- A4 .... .. D5? F5? | D5!--- G5!-- F5 .... .... | C5!--- G5!-- A4 .... .... |
+cut    | .... .... ..x. .... | .... .... ..x. ...x | .... .... ..x. .... | .... .... ..x. .x.. | .... .... ..x. .... | .... .... ..x. ...x | .... .... ..x. .... | _ |
+bass   | .... .... G1!------- | .... .... F1!----- F1?- | .... .... Eb2!------- | .... .... Bb1!--- A1?- F1?- |
+bass   | .... .... G1!------- | .... .... F1!----- F1?- | .... .... Eb2!--- Eb2?- F2?- | .... .... D2!--- C2- A1- |
+growl  | .... .... G2!<>------- | .... .... F2>------- | .... .... Eb2!<>------- | .... .... Bb1>------- | .... .... G2!<>------- | .... .... F2>------- | .... .... Eb2!<>------- | .... .... D2!<>--- .... |
+under  | .... .... . G1!------ | .... .... . F1!------ | .... .... . Eb2!------ | .... .... . Bb1!------ | .... .... . G1!------ | .... .... . F1!------ | .... .... . Eb2!------ | .... .... . D2!-- .... |
+kick   | X... .... .... .... | X... .... ...x .... | X... .... .... ..x. | X... .... ...x .... | X... .... .... .... | X... .... ...x .... | X... .... .... ..x. | X... ..x. .... .... |
+snare  | .... .... X... .... | % | % | % | % | % | % | % |
+ghost  | .... .... .... ..o. | .... ..o. .... .... | .... .... .... ..o. | .... ..o. .... .... | .... .... .... ..o. | .... ..o. .... .... | .... .... .... ..o. | _ |
+hat    | ..x. ..x. ..o. ..x. | ..x. ..x. ..o. .xo. | % | % | ..x. ..x. ..o. ..x. | ..x. ..x. ..o. .xo. | % | ..x. ..x. .... .... |
+tom    | _ | _ | _ | _ | _ | _ | _ | .... .... .... x.xX |
 
-# same hook, with a sparkling arpeggio on top
+# the reflection turns up: the same shape upside down, a beat late
 pattern A2 from A
-arp   | C5 E5 G5 E5 C5 E5 G5 E5 C5 E5 G5 E5 C5 E5 G5 E5 | D5 G5 B5 G5 D5 G5 B5 G5 D5 G5 B5 G5 D5 G5 B5 G5 | C5 E5 A5 E5 C5 E5 A5 E5 C5 E5 A5 E5 C5 E5 A5 E5 | C5 F5 A5 F5 C5 F5 A5 F5 C5 F5 A5 F5 C5 F5 A5 F5 | C5 E5 G5 E5 C5 E5 G5 E5 C5 E5 G5 E5 C5 E5 G5 E5 | D5 G5 B5 G5 D5 G5 B5 G5 D5 G5 B5 G5 D5 G5 B5 G5 | C5 F5 A5 F5 C5 F5 A5 F5 C5 F5 A5 F5 C5 F5 A5 F5 | D5 G5 B5 G5 D5 G5 B5 G5 D5 G5 B5 G5 D5 G5 B5 G5 |
-ohat  | ..x. ..x. ..x. ..x. | % | % | % | % | % | % | % |
+mirror | .... D5?--- A4?-- Bb4? .... | .... C5?--- G4?-- A4? .... | .... D5?--- A4?-- C5? .... | .... F5?--- C5?-- D5? .... |
+mirror | .... D5?--- A4?-- Bb4? .... | .... C5?--- G4?-- A4? .... | .... G5?--- D5?-- F5? .... | _ |
 
-# chorus: F G Em Am, F G C G, higher and held, brass underneath, glass on top
+# the menu, on. Every phrase of the tune gets out of the way of three as well.
 pattern B
-lead  | A5- . A5 C6- . A5 F5- . F5 A5 C6-- | B5- . B5 D6- . B5 G5- . G5 B5 D6-- | G5- . G5 B5- . G5 E5- . E5 G5 B5-- | A5- . A5 C6- . E6 C6- . A5 C6 E6-- | A5- . A5 C6- . A5 F5- . F5 A5 C6-- | B5- . B5 D6- . B5 G5- . G5 B5 D6-- | E6- . E6 G6- . E6 C6- . C6 E6 G6-- | D6 B5 G5 B5 D6 B5 G5 B5 D6 . D6 . D6 D6 D6 . |
-horn  | [F]--- . . [F]- . [F]- [F]---- | [G]--- . . [G]- . [G]- [G]---- | [Em]--- . . [Em]- . [Em]- [Em]---- | [Am]--- . . [Am]- . [Am]- [Am]---- | [F]--- . . [F]- . [F]- [F]---- | [G]--- . . [G]- . [G]- [G]---- | [C]--- . . [C]- . [C]- [C]---- | [G]--------------- |
-glass | C6 . . . C6 . . . F6 . . . C6 . . . | D6 . . . D6 . . . G6 . . . D6 . . . | E6 . . . E6 . . . G6 . . . E6 . . . | E6 . . . E6 . . . A6 . . . E6 . . . | C6 . . . C6 . . . F6 . . . C6 . . . | D6 . . . D6 . . . G6 . . . D6 . . . | E6 . . . E6 . . . G6 . . . C7 . . . | D6 . . . B5 . . . G5 . . . D6 . . . |
-bass  | F1 . F2 . F1 . F2 . F1 . F2 . F1 . F2 . | G1 . G2 . G1 . G2 . G1 . G2 . G1 . G2 . | E1 . E2 . E1 . E2 . E1 . E2 . E1 . E2 . | A1 . A2 . A1 . A2 . A1 . A2 . A1 . A2 . | F1 . F2 . F1 . F2 . F1 . F2 . F1 . F2 . | G1 . G2 . G1 . G2 . G1 . G2 . G1 . G2 . | C2 . C3 . C2 . C3 . C2 . C3 . C2 . C3 . | G1 . G2 . G1 . G2 . G1 . G2 . G2 B2 D3 G3 |
-kick  | x... x..x x... x.x. | % | % | % | % | % | % | x... x..x x.x. xxxx |
-snare | .... x... .... x... | % | % | % | % | % | % | .... x... x.x. xxxx |
-hat   | xxxx xxxx xxxx xxxx | % | % | % | % | % | % | % |
-ohat  | ..x. ..x. ..x. ..x. | % | % | % | % | % | % | % |
-crash | x............... | _ | _ | _ | x............... | _ | _ | _ |
+chords | Ebmaj9 | F6/9 | Gm9 | Dm7 | Ebmaj9 | F6/9 | C9 | D7sus4 |
+tune   | D5! . F5 . G5!- . D5 .... Bb4- C5 . | C5! . D5 . F5!- . C5 .... A4- Bb4 . | Bb4! . D5 . G5!- . F5 .... D5- C5 . | A4!- . C5 D5!- . A4 .... .... |
+tune   | G5! . F5 . D5!- . Bb4 .... G4- Bb4 . | C5! . D5 . F5!- . A5 .... G5- F5 . | E5!- . G5 D5!- . C5 .... Bb4- C5 . | D5!- . C5 A4!- . G4 .... .... |
+cut    | .... .... ..x. ...x | .... .... ..x. .... | .... .... ..x. ...x | .... .... ..x. .x.. | .... .... ..x. ...x | .... .... ..x. .... | .... .... ..x. ...x | _ |
+bass   | .... .... Eb2!--- . Eb2- . | .... .... F1!--- . F1- . | .... .... G1!--- . G1- F1 | .... .... D2!--- . A1- . |
+bass   | .... .... Eb2!--- . Eb2- . | .... .... F1!--- . F1- . | .... .... C2!--- . C2- . | .... .... D2!--- C2- A1- |
+under  | .... .... . Eb2!------ | .... .... . F1!------ | .... .... . G1!------ | .... .... . D2!------ | .... .... . Eb2!------ | .... .... . F1!------ | .... .... . C2!------ | .... .... . D2!-- .... |
+kick   | X... .... ...x .... | X... ..x. .... .... | X... .... ...x .... | X... .... .... ..x. | X... .... ...x .... | X... ..x. .... .... | X... .... ...x .... | X... .... .... .... |
+snare  | .... .... X... .... | % | % | % | % | % | % | % |
+ghost  | .... ..o. .... ...o | % | % | % | % | % | % | .... ..o. .... .... |
+hat    | x.ox ..x. x.ox ..x. | % | % | x.ox ..x. x.ox .xo. | x.ox ..x. x.ox ..x. | % | % | x.ox ..x. .... .... |
+tom    | _ | _ | _ | _ | _ | _ | _ | .... .... .... .xxX |
 
-# the break: the arpeggio climbs, the kit thins out, then it all falls back in
-pattern C
-arp   | C4 E4 G4 C5 E4 G4 C5 E5 G4 C5 E5 G5 C5 E5 G5 C6 | A3 C4 E4 A4 C4 E4 A4 C5 E4 A4 C5 E5 A4 C5 E5 A5 | F3 A3 C4 F4 A3 C4 F4 A4 C4 F4 A4 C5 F4 A4 C5 F5 | G3 B3 D4 G4 B3 D4 G4 B4 D4 G4 B4 D5 G4 B4 D5 G5 |
-bass  | C2 . . . C2 . . . C2 . . . C2 . . . | A1 . . . A1 . . . A1 . . . A1 . . . | F1 . . . F1 . . . F1 . . . F1 . . . | G1 . . . G1 . . . G1 G1 G1 G1 G1 G1 G1 G1 |
-kick  | x... x... x... x... | % | % | x... x... x.x. xxxx |
-snare | _ | _ | .... .... x.x. x.x. | x.x. x.x. xxxx xxxx |
-hat   | xxxx xxxx xxxx xxxx | % | % | % |
+# stand still and look across. Nothing lands on three, until the reflection forgets itself and plays all three clicks on time.
+pattern still
+chords | Gm9 | % | Ebmaj7#11 | % |
+cursor | A4--- D5-- Bb4 .... .... | _ | A4?--- D5?-- F4? .... .... | _ |
+mirror | .... D5?--- A4?-- Bb4? .... | _ | .... .... .... .... | A4--- D5--- G5------- |
+bow    | G2<>--------------- | --------------- . | Eb2<>--------------- | --------------- . |
+hat    | ..o. .... .... .... | _ | ..o. .... .... .... | _ |
+
+# back under it: the bass clarinet leans in threes, three, three and two
+pattern drop from A2
+growl  | .... .... G2!<>-- G2<>-- G2<>- | .... .... F2!<>-- F2<>-- F2<>- | .... .... Eb2!<>-- Eb2<>-- Eb2<>- | .... .... Bb1!<>----- C2<>- |
+growl  | .... .... G2!<>-- G2<>-- G2<>- | .... .... F2!<>-- F2<>-- F2<>- | .... .... Eb2!<>-- Eb2<>-- F2<>- | .... .... D2!<>--- .... |
+hat    | x.ox ..x. x.ox ..x. | % | x.ox ..x. x.ox .xo. | x.ox ..x. x.ox ..x. | % | % | x.ox ..x. x.ox .xo. | ..x. ..x. .... .... |
+
+# the tune over the weight, with the cursor peeping over the rim
+pattern B2 from B
+growl  | .... .... Eb2!<>-- Eb2<>-- Eb2<>- | .... .... F2!<>-- F2<>-- F2<>- | .... .... G2!<>-- G2<>-- G2<>- | .... .... D2!<>----- .. |
+growl  | .... .... Eb2!<>-- Eb2<>-- Eb2<>- | .... .... F2!<>-- F2<>-- F2<>- | .... .... C2!<>-- C2<>-- C2<>- | .... .... D2!<>--- .... |
+cursor | _ | .... .... .... .. D5? F5? | _ | .... .... .... F5?- A5?- | _ | .... .... .... .. D5? F5? | _ | _ |
+
+# four bars of floor, so the first click is news again
+pattern floor
+chords | Gm9 | % | % | D7sus4 |
+bass   | .... .... G1!------- | .... .... G1!---- . F1?- | .... .... G1!------- | .... .... D2!--- .... |
+cut    | .... .... ..x. .... | .... .... ..x. ...x | .... .... ..x. .... | _ |
+under  | .... .... . G1!------ | .... .... . G1!------ | .... .... . G1!------ | .... .... . D2!-- .... |
+kick   | X... .... .... .... | X... .... ...x .... | X... .... .... ..x. | X... .... .... .... |
+snare  | .... .... X... .... | % | % | % |
+hat    | ..x. ..x. ..o. ..x. | ..x. ..x. ..o. .xo. | ..x. ..x. ..o. ..x. | ..x. .... .... .... |
 
 play intro
-loop A A2 B A2 B C
+loop A A2 B still drop B2 floor

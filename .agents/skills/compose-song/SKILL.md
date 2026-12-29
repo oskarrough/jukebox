@@ -67,7 +67,7 @@ low  | E2--------------- |
 | Maqam: Turkish, Arabic             | `maybachufer`, `karl-marx-strasse`            |
 | Jazz-funk, samba                   | `overthrow`, `flagfall`, `dodgethis-theme`    |
 | Spy jazz, woodwind articulation    | `the-fourth-tumbler`                          |
-| Arcade pop                         | `close-shave`                                 |
+| Technopop over half-time weight    | `close-shave`                                 |
 | Orchestral                         | `tempelhofer-feld`, `luftbruecke`             |
 | Folk, acoustic                     | `altamesa`, `buschkrugallee`                  |
 | Rock                               | `grenzallee`, `a100`                          |
