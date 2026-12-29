@@ -792,10 +792,12 @@ export const jb = createRoot(() => {
 		const wanted = names().includes(asked.get('song')) ? asked.get('song') : null
 		// After the page has settled: picking a song flushes, which can't happen
 		// while it settles. It only plays if the browser lets sound start
-		// before a click; otherwise it waits on the play button.
+		// before a click; otherwise it waits on the play button. The dev server
+		// never starts on its own, so a reload stays quiet.
 		if (wanted)
 			queueMicrotask(() => {
 				pick(wanted)
+				if (import.meta.env.DEV) return
 				context ??= new AudioContext()
 				if (context.state === 'running') play()
 			})
