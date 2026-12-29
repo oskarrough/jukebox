@@ -112,7 +112,7 @@ main.app.view-faceplate {
 	--face: var(--key-height);
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.6rem 1.6rem;
+	gap: 0.6rem 1.3rem;
 }
 .keys [popovertarget] {
 	grid-auto-flow: column;
