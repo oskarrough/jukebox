@@ -353,8 +353,19 @@ pub struct CelloBow {
 ///   seventh divided by what force already loses by following v / beta. On a real string force
 ///   leaves the level alone and sets the brightness (spectral centroid goes with force, hardly with
 ///   speed or position: Schoonderwaldt, Acta Acustica 95, 2009).
-/// Not reproduced: that brightening. This string's tone answers force weakly: over the stroke the
-///   share of sound above 1.5 kHz moves by -4 to +3 dB depending on the note, with no steady arc.
+/// Checked on this string, at the bridge before the body: bowed 0.3x to 2x as hard with speed and
+///   position held, its amplitude-weighted centroid runs from harmonic 4.7 to 8.8 on D3, close to a
+///   cube root of force, the dependence measured on a violin D (Schoonderwaldt 2009, Table I and
+///   Fig. 6: 1.35 -> 2.1 kHz for 0.10 -> 1.03 N); at 0.3x a lighter bow costs partials 11-20 about 4 dB and
+///   21-40 about 11 dB. Slower bowing at the same force brightens, as Guettler et al. measured
+///   (SMAC 2003). Over a written stroke that leaves the soft end 3-4 dB darker above the 10th
+///   partial than its loudness alone would, and 2-11 dB darker above 4 kHz in the sound.
+/// Differs from the measurements: here the tone follows force over speed, so a stroke that slows
+///   as it lightens darkens less than one that only lightens; in the violin data speed counted for
+///   about a quarter of that. The friction curve's speed scale is not calibrated in m/s.
+/// Tried and dropped: the measured loss of a cello string (Mansour, Woodhouse & Scavone, Acta
+///   Acustica 102, 2016, Table I) in place of this string's lighter one. It did not change how the
+///   tone answers force, and the C and G strings stopped sounding under the light end of a stroke.
 /// Tuned: the ease curve of the stroke, and BOW_SPEAK below.
 const BOW_SOFT_SPEED: f64 = 0.45
 const BOW_SOFT_BETA: f64 = 1.45
@@ -665,5 +676,31 @@ test "one cello bow stroke swells and tapers by what speed over bridge distance 
         let lag = (sr / f).round().to_u64()
         let soft_f = estimate_freq(swell, sr, 154350, lag * 8, (lag * 9) / 10, (lag * 11) / 10)
         assert (soft_f - f).abs() / f < 0.012
+    }
+}
+
+/// The share of a stretch of sound above 4 kHz, as an amplitude ratio.
+priv fn air_share(xs: Vec<f32>, from: u64, to: u64) -> f64 {
+    let hp1 = biquad_highpass(44100.0, 4000.0, 0.707)
+    let hp2 = biquad_highpass(44100.0, 4000.0, 0.707)
+    let high = 0.0
+    let all = 0.0
+    for i in (from - 4410)..to {
+        let x = xs[i].to_f64()
+        let y = biquad_tick(mut hp2, biquad_tick(mut hp1, x))
+        if i >= from {
+            high += y * y
+            all += x * x
+        }
+    }
+    (high / all).sqrt()
+}
+
+test "a cello stroke is darker where the bow is light: less of the sound above 4 kHz at the soft end, on every string" {
+    let notes: [f32; 4] = [65.41f32, 116.54f32, 146.83f32, 220.0f32]
+    for k in 0..4u64 {
+        let swell = bowed(notes[k], true)
+        // the full middle (1.8-2.2 s) against the soft end (3.4-3.8 s): at least 2 dB less air
+        assert air_share(swell, 149940, 167580) < 0.8 * air_share(swell, 79380, 97020)
     }
 }
