@@ -1,4 +1,5 @@
-/* The bare instrument: paper to the edges of the case, and one row of keys under it. */
+/* The bare instrument: paper to the edges of the case, one row of keys under it, and over it
+   whatever the surface and its sound let you shape. */
 main.app.bare {
 	--face: 3rem;
 	display: flex;
@@ -26,6 +27,61 @@ main.app.bare {
 /* Still there and still running, just not showing. */
 .bare .surface :is(.strip, .readout, .tools, aside) {
 	display: none;
+}
+/* Smaller keys than the row below: you set these now and then. They wrap, never scroll. */
+.controls {
+	--face: 2.2rem;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1.4rem;
+}
+.control {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	font: 600 0.8rem var(--sans);
+}
+.control > span:first-child {
+	color: var(--dim);
+}
+/* A key that slides along its well. */
+.slide {
+	--w: 3.4rem;
+	position: relative;
+	width: 12rem;
+	height: calc(var(--face) + 6px);
+	cursor: ew-resize;
+	touch-action: none;
+	user-select: none;
+}
+.slide input {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+.slide .face {
+	position: absolute;
+	top: 3px;
+	left: calc(3px + var(--v) * (100% - 6px - var(--w)));
+	display: grid;
+	place-items: center;
+	width: var(--w);
+	height: var(--face);
+	border-radius: 8px;
+	font-variant-numeric: tabular-nums;
+	background: var(--sheen), var(--key);
+	box-shadow:
+		var(--hi),
+		0 1px 0 var(--edge);
+}
+.slide:hover .face {
+	background: var(--sheen), color-mix(in lab, var(--key) 90%, var(--grey));
+}
+.slide input:focus-visible + .face {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
 }
 .faceplate {
 	display: flex;
@@ -118,6 +174,25 @@ main.app.bare {
 }
 /* Phones: what you play with on one row, the transport under the thumb on the next. */
 @media (max-width: 720px) {
+	.controls {
+		--face: 2.5rem;
+		column-gap: 0.9rem;
+	}
+	.control {
+		flex: 1 1 9rem;
+	}
+	.control > span:first-child {
+		min-width: 3rem;
+	}
+	.control > :is(.seg, .slide) {
+		flex: 1;
+		min-width: 0;
+	}
+	.control .seg > button {
+		flex: 1 1 auto;
+		min-width: 0;
+		padding-inline: 0.4rem;
+	}
 	.faceplate {
 		flex-wrap: wrap;
 	}
