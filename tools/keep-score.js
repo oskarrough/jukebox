@@ -1,6 +1,6 @@
 // A kept loop (tools/keep.js) as a .song of its own: its tracks, and one pattern to edit. The kept loop stays
 // the take. The score has fewer lengths and loudnesses, so what comes back lists every note it changes.
-import { isPhysical } from '../src/dsp.js'
+import { isHat, isPhysical, isRingingDrum } from '../src/dsp.js'
 import { compile, HAT_MARKS, OPTIONS, parse, RIDE_MARKS } from '../src/score.js'
 import { nameOf } from '../src/ui/draw.js'
 import { barText } from '../src/ui/record.js'
@@ -10,6 +10,7 @@ const HAIR = 1e-5
 
 // How loud each way of writing a note is. More marks come closer, but nobody could read them.
 const HITS = { x: 0.8, X: 1.05, o: 0.42 }
+const CONGA_TONES = { x: HITS.x, o: HITS.o }
 const HATS = Object.fromEntries(Object.entries(HAT_MARKS).map(([mark, how]) => [how, mark]))
 const MARKS = { '': 0.8, '!': 1, '?': 0.48, '!!': 1.25, '!?': 0.6, '??': 0.288 }
 const nearest = (table, vel) => Object.keys(table).reduce((a, b) => (Math.abs(table[b] - vel) < Math.abs(table[a] - vel) ? b : a))
@@ -67,7 +68,9 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 			if (!lane) lanes.push((lane = { events: [], cells: Array(total).fill('.') }))
 			lane.end = step + len
 			lane.events.push(event)
-			if (voice.drum) lane.cells[step] = HATS[event.hat] ?? nearest(event.ride === 'bell' ? RIDE_MARKS : HITS, event.vel)
+			// strikeConga changes the hand above 0.95. Round within the stroke, not across it.
+			if (voice.inst === 'conga') lane.cells[step] = event.vel > 0.95 ? 'X' : nearest(CONGA_TONES, event.vel)
+			else if (voice.drum) lane.cells[step] = HATS[event.hat] ?? nearest(event.ride === 'bell' ? RIDE_MARKS : HITS, event.vel)
 			else {
 				const name = event.m.length === 1 && nameOf('', event.m[0], key)
 				if (!name) return no('a pitch has no name in the score')
@@ -75,9 +78,9 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 			}
 			if (len > 1) lane.cells.fill('-', step + 1, step + len)
 		}
-		// A second lane would be another cymbal: neither the ringing ride nor the hat pedal could reach both.
-		if (lanes.length > 1 && voice.inst === 'ride') return no('two hits play the same ride on one step')
-		if (lanes.length > 1 && (voice.inst === 'hat' || voice.inst === 'ohat')) return no('two hits play the same hi-hat on one step')
+		// A second lane would start a new head or cymbal instead of striking the one still ringing.
+		if (lanes.length > 1 && isRingingDrum(voice.inst))
+			return no(`two hits play the same ${isHat(voice.inst) ? 'hi-hat' : voice.inst} on one step`)
 		for (const lane of lanes) tracks.push({ ...lane, voice: { ...voice, gate } })
 	}
 	// How much of its written steps a track's notes sound for: whatever fits them best together.

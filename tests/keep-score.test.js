@@ -107,6 +107,38 @@ test('a plain kit pattern comes back exactly', () => {
 	expect(music(out.text)[0]).toContain('| x... .... x... .... |')
 })
 
+test('the loudest Steps conga tone stays open, even though X is nearer', () => {
+	const take = kept('steps', (track, surface, params) => {
+		track.instrument = track.instrument.change({ sound: sound('conga') })
+		steps({ 0: [5, 1, 9, 9] })(track, surface, params)
+	})
+	expect(take.loop.events[0].vel).toBe(0.95)
+	const out = toScore(take)
+	expect(music(out.text)[0]).toContain('| x...')
+	expect(out.changes).toMatchObject([{ what: 'loudness', heard: 0.95, written: 0.8 }])
+})
+
+test('one conga rings under the slap; simultaneous hits cannot be written as two heads', () => {
+	const kit = (both) =>
+		kept('drums', (track, surface) => {
+			for (const row of [0, 1]) track.instrument = track.instrument.change({ row, sound: sound('conga') })
+			const hits = Array(64).fill(0)
+			hits[0] = hits[1] = 1
+			hits[2] = both ? 3 : 2
+			surface.setState({ hits, vel: hits.map((_, i) => [i ? 6 : 2, 9, 6]) })
+		})
+	const take = kit(false)
+	expect(take.voices).toHaveLength(1)
+	expect(take.loop.events.map((e) => e.vel)).toEqual([0.4, 0.8, 1.1])
+	const out = toScore(take)
+	expect(music(out.text)[0]).toContain('| oxX.')
+	expect(compile(out.text).voices).toHaveLength(1)
+	const together = kit(true)
+	expect(together.voices).toHaveLength(1)
+	expect(together.loop.events).toHaveLength(4)
+	expect(toScore(together)).toMatchObject({ text: null, why: 'two hits play the same conga on one step' })
+})
+
 test('a kit with a cello in it: notes that overlap get a track each', () => {
 	const take = kept('drums', (track, surface) => {
 		// The cello rings for two steps, and is struck again on the next.
