@@ -211,6 +211,25 @@ main.app.view-faceplate {
 	flex-direction: column;
 	gap: 0.7rem;
 }
+[popovertarget='sound-picker'] .sound-kind {
+	display: block;
+	margin-top: 0.15rem;
+	color: var(--dim);
+}
+[popovertarget='sound-picker'] [data-kind] + [data-kind] {
+	margin-left: 0.4rem;
+}
+#sound-picker .sound-options,
+#sound-picker .sound-legend {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 0.5rem 0.8rem;
+}
+#sound-picker .sounds button {
+	padding-inline: 0.5rem;
+}
 #sound-picker .rows {
 	flex: none;
 	align-self: start;

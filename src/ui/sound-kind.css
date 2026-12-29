@@ -1,0 +1,29 @@
+.sound-kind {
+	font: 550 0.72rem/1.2 var(--sans);
+	white-space: nowrap;
+}
+[data-kind]::before {
+	content: '';
+	display: inline-block;
+	box-sizing: border-box;
+	width: 0.45rem;
+	height: 0.45rem;
+	margin-right: 0.35rem;
+	vertical-align: 0.08em;
+	border: 1px solid currentColor;
+	border-radius: 50%;
+	opacity: 0.65;
+}
+[data-kind='Physical']::before {
+	background: var(--c-carmine);
+	border: none;
+	border-radius: 1px;
+	transform: rotate(45deg);
+	opacity: 1;
+}
+:is(.on, [aria-pressed='true']) [data-kind='Physical']::before {
+	background: var(--c-chrome-yellow);
+}
+.list .song .sound-kind {
+	margin-left: auto;
+}

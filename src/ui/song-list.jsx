@@ -2,6 +2,7 @@
 import { createEffect, For, Show } from 'solid-js'
 import { jb, load, store } from './state.js'
 import { PlusIcon } from './icons.jsx'
+import { SoundKind } from './sound-kind.jsx'
 
 // On a phone the list covers the page: choosing a song leaves it.
 const leave = () => {
@@ -127,6 +128,7 @@ export function SongList(props) {
 									>
 										<i />
 										<span>{s().song?.title || s().name}</span>
+										<Show when={folder().tag === 'demo' && s().song?.voices[0]?.inst}>{(inst) => <SoundKind inst={inst()} />}</Show>
 									</button>
 									<Show when={!props.onSong && jb.fateOf(s().name)}>
 										<button

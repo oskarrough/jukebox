@@ -9,6 +9,7 @@ import { GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
 import { InstrumentControls } from '../src/ui/instrument-controls.jsx'
+import { SoundKind, soundKind } from '../src/ui/sound-kind.jsx'
 import { Glyph, SurfacePicker } from '../src/ui/surface-picker.jsx'
 import { jamUrl } from '../src/ui/jam.js'
 import { slug } from '../src/ui/slug.js'
@@ -785,7 +786,7 @@ export function mountInspector(root, model) {
 				const { group, sound } = info(voice)
 				if (modelled() && !isPhysical(voice.inst)) return false
 				if (family() && family() !== group) return false
-				const text = `${soundName(voice)} ${voice.inst} ${group} ${isPhysical(voice.inst) ? 'physical' : ''} ${sound}`.toLowerCase()
+				const text = `${soundName(voice)} ${voice.inst} ${group} ${soundKind(voice.inst)} ${sound}`.toLowerCase()
 				return words.every((word) => text.includes(word))
 			})
 		}
@@ -833,8 +834,7 @@ export function mountInspector(root, model) {
 										{voice === sound() ? ' ✓' : ''}
 									</strong>
 									<span>
-										{isPhysical(voice.inst) ? 'Physical · ' : ''}
-										{info(voice).group}
+										{info(voice).group} · <SoundKind inst={voice.inst} />
 									</span>
 								</button>
 							</div>
@@ -1752,10 +1752,12 @@ export function mountInspector(root, model) {
 		() => (
 			<button
 				data-inspect="Sound"
-				aria-description={`${isPhysical(sound().inst) ? 'Physical. ' : ''}Choose from ${sounds.length} sounds, or hear one first.`}
+				aria-description={`${soundKind(sound().inst)}. Choose from ${sounds.length} sounds, or hear one first.`}
 				onClick={() => go('Sound')}
 			>
-				Sound · {soundLabel()} ›
+				<span>
+					Sound · <span data-kind={soundKind(sound().inst)}>{soundLabel()}</span> ›
+				</span>
 			</button>
 		),
 		model.soundButton,

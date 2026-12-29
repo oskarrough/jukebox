@@ -2,6 +2,7 @@
 import { For, Show } from 'solid-js'
 import { rowLayout, rowLabel } from '../../tools/surfaces.js'
 import { GROUPS } from '../instruments.js'
+import { SoundKind, soundKind } from './sound-kind.jsx'
 
 export function SoundPicker(props) {
 	let input
@@ -15,11 +16,35 @@ export function SoundPicker(props) {
 	// There's no instrument until the surface has loaded.
 	const sound = () => props.instrument?.sound().inst ?? 'guitar'
 	const layout = () => props.instrument && rowLayout(props.instrument.surface)
+	const description = () => {
+		if (props.instrument?.sample) return 'Change sound'
+		const kinds = layout() ? props.instrument.rows.map((v) => `${v.inst}: ${soundKind(v.inst)}`).join(', ') : soundKind(sound())
+		return `${kinds}. Change sound`
+	}
 	return (
 		<>
 			<span class="k">
-				<button type="button" popovertarget="sound-picker" aria-description="Change sound">
-					<Show when={props.instrument?.sample} fallback={layout() ? props.instrument.rows.map((v) => v.inst).join(' ') : sound()}>
+				<button type="button" popovertarget="sound-picker" aria-description={description()}>
+					<Show
+						when={props.instrument?.sample}
+						fallback={
+							<Show
+								when={layout()}
+								fallback={
+									<span>
+										{sound()}
+										<span aria-hidden="true">
+											<SoundKind inst={sound()} />
+										</span>
+									</span>
+								}
+							>
+								<span>
+									<For each={props.instrument.rows}>{(v) => <span data-kind={soundKind(v.inst)}>{v.inst}</span>}</For>
+								</span>
+							</Show>
+						}
+					>
 						{(clip) => (
 							<span title={clip().name} style={{ 'max-width': '12rem', overflow: 'hidden', 'text-overflow': 'ellipsis' }}>
 								Sample · {clip().name}
@@ -35,33 +60,41 @@ export function SoundPicker(props) {
 				popover
 				onToggle={(e) => e.currentTarget.querySelector('.sounds [aria-pressed="true"]')?.scrollIntoView({ block: 'center' })}
 			>
-				<Show when={props.instrument && !layout()}>
-					<div class="clip">
-						<input ref={input} hidden type="file" accept="audio/*" onChange={choose} />
-						<span class="k">
-							<button type="button" onClick={() => input.click()} aria-describedby="clip-limit">
-								Choose clip
-							</button>
-						</span>
-						<span id="clip-limit">Up to 5 seconds · 2 MB · stays on this device</span>
-					</div>
-				</Show>
-				<Show when={layout()}>
-					<div class="seg moulded rows">
-						<For each={[2, 1, 0]}>
-							{(row) => (
-								<button
-									type="button"
-									aria-pressed={String(props.instrument.row === row)}
-									aria-description={rowLabel(props.instrument.surface, row)}
-									onClick={() => props.select({ row })}
-								>
-									{props.instrument.surface === 'gears' ? layout()[row].name : layout()[row].mark} {props.instrument.rows[row].inst}
+				<div class="sound-options">
+					<Show when={props.instrument && !layout()}>
+						<div class="clip">
+							<input ref={input} hidden type="file" accept="audio/*" onChange={choose} />
+							<span class="k">
+								<button type="button" onClick={() => input.click()} aria-describedby="clip-limit">
+									Choose clip
 								</button>
-							)}
-						</For>
+							</span>
+							<span id="clip-limit">Up to 5 seconds · 2 MB · stays on this device</span>
+						</div>
+					</Show>
+					<Show when={layout()}>
+						<div class="seg moulded rows">
+							<For each={[2, 1, 0]}>
+								{(row) => (
+									<button
+										type="button"
+										aria-pressed={String(props.instrument.row === row)}
+										aria-description={`${soundKind(props.instrument.rows[row].inst)}. ${rowLabel(props.instrument.surface, row)}`}
+										onClick={() => props.select({ row })}
+									>
+										<span data-kind={soundKind(props.instrument.rows[row].inst)}>
+											{props.instrument.surface === 'gears' ? layout()[row].name : layout()[row].mark} {props.instrument.rows[row].inst}
+										</span>
+									</button>
+								)}
+							</For>
+						</div>
+					</Show>
+					<div class="sound-legend">
+						<SoundKind label="Physical" />
+						<SoundKind label="Synth" />
 					</div>
-				</Show>
+				</div>
 				<div class="sounds">
 					<For each={GROUPS}>
 						{([group, list]) => (
@@ -73,10 +106,10 @@ export function SoundPicker(props) {
 											<button
 												type="button"
 												aria-pressed={String(sound() === inst)}
-												aria-description={does}
+												aria-description={`${soundKind(inst)}. ${does}`}
 												onClick={() => props.select({ sound: { inst } })}
 											>
-												{inst}
+												<span data-kind={soundKind(inst)}>{inst}</span>
 											</button>
 										)}
 									</For>
