@@ -210,10 +210,47 @@ footer strong {
 		padding: 0.65rem 0.25rem;
 	}
 }
+#roll {
+	cursor: default;
+	touch-action: auto;
+	height: clamp(13rem, 32vh, 20rem);
+}
+#bars {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 0.24rem;
+	margin-top: 0.3rem;
+	font: 0.75rem var(--score);
+}
+#bars div {
+	display: flex;
+	flex-wrap: wrap;
+	align-content: flex-start;
+	padding: 0.4rem;
+	border-top: 3px solid var(--edge);
+	background: var(--panel);
+	max-height: 7rem;
+	overflow: auto;
+	min-height: 4.7rem;
+}
+#bars strong {
+	width: 100%;
+	font: 600 0.75rem var(--sans);
+	margin-bottom: 0.28rem;
+}
+#bars .here {
+	border-color: var(--orange);
+	background: var(--key);
+}
+#bars span {
+	background: color-mix(in lab, var(--key) 40%, var(--tone));
+	margin: 0 0.12rem 0.12rem 0;
+	padding: 0.1rem 0.22rem;
+	border-radius: 0.2rem;
+}
 @media (max-width: 510px) {
 	.clock {
-		width: 100%;
-		justify-content: space-between;
+		gap: 0.32rem;
 	}
 	.strip,
 	.tools,
@@ -234,10 +271,22 @@ footer strong {
 	.readout {
 		padding: 0.5rem;
 	}
-	#sounds {
-		flex: 1;
+	h1 {
+		font-size: clamp(0.95rem, 4.6vw, 1.35rem);
 	}
+	#views,
+	#views button,
+	#sounds,
 	#sounds button {
 		flex: 1;
+	}
+	#bars div {
+		padding: 0.2rem;
+	}
+	#bars strong {
+		font-size: 0.68rem;
+	}
+	#sounds {
+		min-width: 9rem;
 	}
 }

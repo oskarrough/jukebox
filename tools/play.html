@@ -1,29 +1,39 @@
 <!doctype html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Swarm · Jam + Jukebox</title>
+<title>Flip · Jam + Jukebox</title>
 <script type="module" src="/tools/play.js"></script>
 <main>
 	<header>
-		<h1>Swarm</h1>
+		<h1 id="title"></h1>
 		<span class="k"><a href="/jam">Jam ↗</a></span>
 		<span class="k"><a href="/jukebox">Jukebox ↗</a></span>
 	</header>
 	<div class="strip">
 		<span class="k"><button id="transport" class="go">▶ Play</button></span>
+		<span class="seg" id="views" role="group" aria-label="Flip">
+			<button aria-pressed="true" aria-controls="swarm edit">Swarm</button>
+			<button aria-pressed="false" aria-controls="roll take">Score</button>
+		</span>
+		<span class="k"><button id="backing" aria-pressed="true" title="Mute or restore the groove">Backing</button></span>
 		<span class="seg" id="sounds" role="group" aria-label="Sound"><button>Vibraphone</button><button>Cello</button></span>
-		<div class="clock"><span>A minor pentatonic · 96 bpm</span><output id="position"></output></div>
+		<div class="clock"><span id="tempo"></span><output id="position"></output></div>
 	</div>
 	<div class="instrument">
 		<section>
 			<div class="sheet">
 				<canvas id="swarm" aria-label="Swarm. Drag to draw a wire, tap a wire to cut it."></canvas>
+				<canvas id="roll" hidden aria-label="Midnight Octet and your Swarm notes, read only"></canvas>
 				<div class="readout">
 					<div id="notes">Play to hear the crossings</div>
 					<meter id="level" aria-label="Peak level" value="0"></meter>
 				</div>
 			</div>
-			<div class="tools">
+			<div id="take" hidden>
+				<div class="tools">Swarm · last four bars <span>Read only</span></div>
+				<div id="bars"></div>
+			</div>
+			<div class="tools" id="edit">
 				Drag to draw a wire. Tap a wire to cut it.<span class="k"><button id="clear">Clear wires</button></span>
 			</div>
 		</section>
@@ -60,12 +70,12 @@
 	<footer>
 		<h2>Roadmap</h2>
 		<ol>
-			<li><strong>Done</strong> Jam and Jukebox share a repository.</li>
-			<li><strong>Live inspection</strong> Swarm plays Jukebox sounds here. Change the part while it plays.</li>
+			<li><strong>Live inspection</strong> Change the wires, flight paths and sound while you play.</li>
 			<li>
-				<strong>Next: Flip</strong> Loop four bars of <a href="/?song=midnight-octet">Midnight Octet</a>, play in Swarm and return to the
-				score without stopping.
+				<strong>Flip</strong> Switch between Swarm and Score over four bars of <a href="/?song=midnight-octet">Midnight Octet</a>. The loop
+				keeps playing.
 			</li>
+			<li><strong>Not yet</strong> Edit or save a take. Pressing Play starts a fresh take with your wires.</li>
 		</ol>
 	</footer>
 </main>

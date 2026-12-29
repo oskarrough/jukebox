@@ -6,9 +6,12 @@ import './play.css'
 import swarm from '../jam/src/instruments/swarm.js'
 import { val, clamp } from '../jam/src/instruments/lib/util.js'
 import { INK_THEME } from '../jam/src/palette.js'
+import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { fromMidi } from '../src/key.js'
-import { parse } from '../src/score.js'
-import { createSynth } from '../src/synth.js'
+import { compile, parse } from '../src/score.js'
+import { AHEAD, cueAt, feed, synthFor } from '../src/player.js'
+import score from '../music/midnight-octet.song?raw'
+import { liveScore } from './take.js'
 import { INSTRUMENTS } from '../src/instruments.js'
 
 const $ = (id) => document.getElementById(id)
@@ -18,23 +21,34 @@ const audio = new AudioContext()
 const meter = audio.createAnalyser()
 meter.connect(audio.destination)
 const samples = new Float32Array(meter.fftSize)
-const voices = parse('voice bars vibes\nvoice bow cello').song.voices
+const song = compile(score, 'groove')
+const groove = song.loop.sections[0]
+const live = parse('voice bars vibes\nvoice bow cello').song.voices
+const voices = [...song.voices, ...live]
+const take = liveScore(song, voices, $('roll'), $('bars'))
+const muted = new Set()
+let backing = true
+const key = kit(audio).key
+key.root = Object.keys(ROOTS).find((name) => ROOTS[name] % 12 === song.key.pc)
+key.scale = song.key.minor ? 'minor pent' : 'major pent'
+$('title').textContent = song.title
+$('tempo').textContent = `${song.key.name} · ${groove.tempo} bpm`
 let sound = 0
-let synth, session, timer, frame
+let synth, band, timer, frame
+let stoppedAt = 0
 let next = 0
 const historySize = 6
 const pending = []
 const recent = []
 const clock = {
-	bpm: 96,
-	steps: 64,
-	get stepDur() {
-		return 60 / this.bpm / 4
-	},
+	bpm: groove.tempo,
+	steps: groove.bars * groove.beats * groove.steps,
+	stepDur: groove.barDur / (groove.beats * groove.steps),
 	startTime: 0,
 	playing: false,
 	now: () => audio.currentTime,
-	pos: () => (clock.playing ? (Math.max(0, audio.currentTime - clock.startTime) / clock.stepDur) % clock.steps : 0),
+	elapsed: () => (clock.playing ? Math.max(0, audio.currentTime - clock.startTime) : stoppedAt),
+	pos: () => (clock.elapsed() / clock.stepDur) % clock.steps,
 }
 const params = Object.fromEntries(Object.entries(swarm.params).map(([name, spec]) => [name, val(spec)]))
 Object.assign(params, { seed: 1, count: 6 })
@@ -45,8 +59,9 @@ const surface = swarm.create({
 	theme: INK_THEME,
 	playNote(note) {
 		if (note.time < audio.currentTime - 0.02) return
-		session.play({ v: sound, m: [note.midi], vel: note.velocity, d: note.duration }, note.time)
-		pending.push({ ...note, line: surface.state.wires[note.wire], pitch: fromMidi(note.midi), inst: voices[sound].inst })
+		const event = { v: song.voices.length + sound, t: note.time - clock.startTime, m: [note.midi], vel: note.velocity, d: note.duration }
+		band.session.play(event, note.time)
+		pending.push({ ...note, event, line: surface.state.wires[note.wire], pitch: fromMidi(note.midi), inst: live[sound].inst })
 	},
 })
 const { state } = surface
@@ -55,31 +70,55 @@ surface.setState({ wires: [[0.19, 0.67, 0.81, 0.39]] })
 // One monotonically increasing step, even at the seam. Never replay a hidden tab's backlog.
 function schedule() {
 	const now = audio.currentTime
+	feed(band, now + AHEAD, now)
 	next = Math.max(next, Math.floor((now - clock.startTime) / clock.stepDur))
 	while (clock.startTime + next * clock.stepDur < now + 0.06) {
 		surface.step(next % clock.steps, clock.startTime + next * clock.stepDur, clock.stepDur)
 		next++
 	}
 	pending.sort((a, b) => a.time - b.time)
-	// Animation frames pause in background tabs. Keep only the latest audible notes.
-	while (pending[historySize]?.time <= now) pending.shift()
+	// Drain here too: animation frames pause in background tabs.
+	crossings(now)
+}
+function mix() {
+	muted.clear()
+	song.voices.forEach((v, i) => {
+		if (!backing) muted.add(v.name)
+		if (clock.playing) {
+			const { input, def } = band.session.ch[i]
+			input.gain.setTargetAtTime(backing ? v.vol * def.level : 0, audio.currentTime, 0.01)
+		}
+	})
+}
+$('backing').onclick = () => {
+	backing = !backing
+	$('backing').setAttribute('aria-pressed', String(backing))
+	mix()
 }
 function start() {
 	audio.resume()
-	synth ??= createSynth(audio, meter, { strict: true })
-	session = synth.session({ voices })
+	synth ??= synthFor(audio, meter)
+	synth.warm(song)
+	take.reset()
+	recent.length = 0
+	$('notes').textContent = ''
+	$('event').textContent = 'No crossings yet'
 	next = 0
-	clock.startTime = audio.currentTime + 0.05
+	clock.startTime = audio.currentTime + 0.1
+	band = { song, session: synth.session({ voices, reverb: song.reverb }), start: clock.startTime, cue: cueAt(song, 0) }
 	clock.playing = true
+	mix()
 	schedule()
 	timer = setInterval(schedule, 25)
 	$('transport').textContent = '■ Stop'
 }
 function stop() {
 	if (!clock.playing) return
+	crossings(clock.now())
+	stoppedAt = clock.elapsed()
 	clock.playing = false
 	clearInterval(timer)
-	session.stop(0.005)
+	band.session.stop(0.005)
 	synth.cut()
 	pending.length = 0
 	$('level').value = 0
@@ -95,7 +134,11 @@ window.addEventListener('pagehide', (e) => {
 })
 
 // Show crossings when the ear reaches them, not when the scheduler finds them.
+function crossings(now) {
+	while (pending.length && pending[0].time <= now) showNote(pending.shift())
+}
 function showNote(note) {
+	take.add(note)
 	recent.unshift(note)
 	recent.length = Math.min(historySize, recent.length)
 	$('notes').replaceChildren(
@@ -111,7 +154,7 @@ function showNote(note) {
 	)
 	$('event').textContent = `Fly ${note.fly + 1} × wire ${note.wire + 1} → ${note.pitch} · ${note.inst}`
 }
-function paint() {
+function drawSurface(now) {
 	const w = canvas.clientWidth,
 		h = canvas.clientHeight,
 		r = devicePixelRatio
@@ -120,8 +163,6 @@ function paint() {
 		canvas.height = Math.round(h * r)
 		g.setTransform(r, 0, 0, r, 0, 0)
 	}
-	const now = clock.now()
-	while (pending.length && pending[0].time <= now) showNote(pending.shift())
 	g.clearRect(0, 0, w, h)
 	surface.frame(g, w, h, clock, 'sheet')
 	g.fillStyle = INK_THEME.fg
@@ -131,8 +172,13 @@ function paint() {
 		const text = `W${i + 1}${hit ? ' · ' + hit.pitch : ''}`
 		g.fillText(text, clamp(line[0] * w - 7, 4, w - g.measureText(text).width - 4), clamp(line[1] * h - 11, 14, h - 4))
 	})
-	const beat = Math.floor(clock.pos() / 4)
-	const pos = `${1 + Math.floor(beat / 4)}.${1 + (beat % 4)}`
+}
+function paint() {
+	crossings(clock.now())
+	take.draw(clock.elapsed(), muted)
+	if (!canvas.hidden) drawSurface(clock.now())
+	const beat = Math.floor(clock.pos() / groove.steps)
+	const pos = `${1 + Math.floor(beat / groove.beats)}.${1 + (beat % groove.beats)}`
 	if ($('position').textContent !== pos) $('position').textContent = pos
 	if (clock.playing) {
 		meter.getFloatTimeDomainData(samples)
@@ -190,7 +236,7 @@ const sounds = [...$('sounds').children]
 function choose(i) {
 	sound = i
 	for (const [index, button] of sounds.entries()) button.setAttribute('aria-pressed', String(i === index))
-	const { inst } = voices[sound]
+	const { inst } = live[sound]
 	$('voice').textContent = `Blood · ${inst}`
 	$('description').textContent = INSTRUMENTS.find((i) => i.name === inst).sound
 }
@@ -206,11 +252,14 @@ for (const input of document.querySelectorAll('input[type=range]')) {
 	input.oninput()
 }
 $('trails').onchange = (e) => (params.trails = e.target.checked)
-for (const button of $('inspect').children) {
-	button.onclick = () => {
-		for (const choice of $('inspect').children) {
-			choice.setAttribute('aria-pressed', String(button === choice))
-			$(choice.getAttribute('aria-controls')).hidden = button !== choice
+// A flip only changes what is visible. Neither view owns the transport.
+for (const group of [$('views'), $('inspect')]) {
+	for (const button of group.children) {
+		button.onclick = () => {
+			for (const choice of group.children) {
+				choice.setAttribute('aria-pressed', String(button === choice))
+				for (const id of choice.getAttribute('aria-controls').split(' ')) $(id).hidden = button !== choice
+			}
 		}
 	}
 }
