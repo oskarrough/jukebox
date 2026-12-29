@@ -28,12 +28,14 @@ export function mountSurface(root, jb, onReady) {
 	// The song you play over: the whole of it, or the one pattern the page loops, as its text stands now,
 	// drafts and all. Beside it what you last played over each, and why you can't play over it, if so.
 	const played = new Map()
-	const take = createTake()
 	const mixed = new Map()
 	let on = null
+	const current = (name, passage) => on?.name === name && on.passage === passage
+	const take = createTake(() => current(jb.name(), jb.only() ?? WHOLE))
 	function load() {
 		const [name, passage, text] = [jb.name(), jb.only() ?? WHOLE, jb.text()]
-		if (on?.name === name && on.passage === passage && on.text === text) return false
+		const same = current(name, passage)
+		if (same && on.text === text) return false
 		let loaded = loadBacking(text, passage)
 		const why = whyNotLoaded(loaded, passage)
 		// A song with nothing written yet: there is still a key and a clock to show, from any song that has them.
@@ -42,7 +44,6 @@ export function mountSurface(root, jb, onReady) {
 				Object.values(jb.texts()).find((t) => loadBacking(t, WHOLE).sections.length),
 				WHOLE,
 			)
-		const same = on?.name === name && on.passage === passage
 		// A score with a slip in it plays as it last did.
 		if (same && loaded.song.errors.length) {
 			on.text = text
@@ -682,6 +683,7 @@ export function mountSurface(root, jb, onReady) {
 			part.strings.dispose()
 			if (part.hand) end(part.hand, audio, 0.005)
 		}
-		roll.take = roll.pick = null
+		take.reset()
+		roll.pick = null
 	}
 }

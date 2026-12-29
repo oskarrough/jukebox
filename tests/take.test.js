@@ -31,6 +31,23 @@ test('a note you played is on the roll where you played it, and picking it finds
 	expect(over(song.intro.dur + song.loop.dur + 0.5, song.intro.dur + song.loop.dur + 1, 62).yours).toBeUndefined()
 })
 
+test('the roll drops stale lanes as soon as the song or passage changes, even before Surface resets the take', () => {
+	let page = { song: 'midnight-octet', passage: '', text: 'first draft' }
+	const take = createTake(() => page.song === 'midnight-octet' && page.passage === '')
+	const mine = note(1)
+	take.add(mine, vibes)
+	take.show(song.voices.length, false)
+	const captured = yours.take
+	page = { ...page, text: 'edited' }
+	expect(yours.take).toBe(captured)
+	page.passage = 'groove'
+	expect(yours.take).toBeNull()
+	page = { ...page, song: 'nocturne-in-g-minor', passage: '' }
+	expect(yours.take).toBeNull()
+	take.reset()
+	expect(captured.events[0].source).toBe(mine)
+})
+
 test('stopped, the take shows at its place in the loop wherever that is on screen', () => {
 	const take = createTake()
 	const mine = note(song.intro.dur + song.loop.dur + 1)

@@ -5,9 +5,16 @@
 // What the roll shows now: null, or { voices, events, live }. `voices` are your lanes, counted after
 // the song's; each event is { t, d, vel, m, v, source }, `t` in seconds from where the song began and
 // `source` the surface's own note. `pick(source)` is what a click on one does.
-export const yours = { take: null, pick: null }
+let shown = null
+export const yours = {
+	pick: null,
+	get take() {
+		// The roll can paint the next song before Surface sees the switch. The old lane numbers don't belong to it.
+		return shown?.current() ? shown.take : null
+	},
+}
 
-export function createTake() {
+export function createTake(current = () => true) {
 	let notes = []
 	let lanes = []
 	// Two parts can play the same sound, even the same row, without sharing a lane.
@@ -38,13 +45,14 @@ export function createTake() {
 			return went
 		},
 		reset() {
+			shown = null
 			byPart.clear()
 			notes = []
 			lanes = []
 		},
 		// Puts it on the roll of a song with `base` voices: `live` while the song plays.
 		show(base, live) {
-			yours.take = notes.length
+			const take = notes.length
 				? {
 						voices: lanes,
 						live,
@@ -58,6 +66,7 @@ export function createTake() {
 						})),
 					}
 				: null
+			shown = take && { take, current }
 		},
 	}
 }
