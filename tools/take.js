@@ -3,9 +3,13 @@ import { madeBy } from './surfaces.js'
 
 // A projection only: these notes never go back to the scheduler. Keep one lap
 // of your part on the page even when you flip just after a loop boundary.
-export function liveScore(song, voices, canvas, bars, inspect) {
+export function liveScore(song, channels, rows, canvas, bars, inspect) {
 	const { loop } = song
 	const section = loop.sections[0]
+	// Only three drum lanes, one per row, even if the sound changes mid-take.
+	// The original event keeps its actual synth channel for inspection.
+	const voices = channels.filter((v, i) => i < song.voices.length || !v.drum).concat(rows.toReversed())
+	const lane = (n) => (n.surface === 'drums' ? voices.length - 1 - n.row : voices.indexOf(channels[n.event.v]))
 	const colors = voiceColors({ voices })
 	const notes = []
 	const cells = Array.from({ length: section.bars }, (_, i) => {
@@ -29,8 +33,8 @@ export function liveScore(song, voices, canvas, bars, inspect) {
 		trim(event.t)
 		const el = document.createElement('button')
 		el.onclick = () => inspect('Note', n)
-		el.textContent = n.pitch
-		el.style.setProperty('--tone', colors[event.v])
+		el.textContent = n.label
+		el.style.setProperty('--tone', colors[lane(n)])
 		el.style.order = Math.round((event.t % loop.dur) * 1000)
 		el.title = `${n.inst} · ${madeBy(n).full} · ${(event.t % loop.dur).toFixed(2)} s`
 		cells[Math.floor((event.t % loop.dur) / section.barDur)].append(el)
@@ -51,7 +55,7 @@ export function liveScore(song, voices, canvas, bars, inspect) {
 				intro.sections.push({ ...section, start })
 				for (const e of loop.events) intro.events.push({ ...e, t: start + e.t, source: { event: e } })
 			}
-			for (const { note } of notes) intro.events.push({ ...note.event, source: note })
+			for (const { note } of notes) intro.events.push({ ...note.event, v: lane(note), source: note })
 			roll = { voices, intro, loop: song.intro }
 		}
 		drawnAt = at

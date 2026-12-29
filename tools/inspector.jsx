@@ -1,11 +1,12 @@
 import { render } from '@solidjs/web'
 import { createSignal, For, Show, onSettled } from 'solid-js'
+import { drumCell } from '../jam/src/instruments/drums.js'
 import { segDist } from '../jam/src/instruments/lib/util.js'
 import { fliesOf, flyPos } from '../jam/src/instruments/swarm.js'
 import { isPhysical } from '../src/dsp.js'
 import { GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi } from '../src/key.js'
-import { madeBy } from './surfaces.js'
+import { drumLevels, drumRows, madeBy } from './surfaces.js'
 import './inspector.css'
 
 const percent = (v) => `${Math.round(v * 100)}%`
@@ -18,7 +19,7 @@ const soundName = (voice) => (voice.inst === 'vibes' ? 'vibraphone' : voice.inst
 // The engine owns the clock, the parts and their sound. Only publish changes
 // here, never schedule music (or redraw the inspector on every canvas frame).
 export function mountInspector(root, model) {
-	const { song, original, key, clock, surfaces, degree, parts, live, sounds, recent } = model
+	const { song, original, key, clock, surfaces, degree, parts, sounds, recent } = model
 	const { loop } = song
 	const groove = loop.sections[0]
 	const yourPart = parts.at(-1)
@@ -27,20 +28,28 @@ export function mountInspector(root, model) {
 	const position = (beat) => `${Math.floor(beat / groove.beats) + 1}.${(beat % groove.beats) + 1}`
 	const beatAt = (time) => Math.floor(((time % loop.dur) / groove.barDur) * groove.beats)
 	const chordAt = (beat) => groove.chords.findLast((chord) => chord.step <= beat * groove.steps)
-	const pitch = (event) => event.m?.map((m) => fromMidi(m)).join(' ') ?? 'Hit'
+	const backingLabel = (event) => event.m?.map((m) => fromMidi(m)).join(' ') ?? song.voices[event.v].inst
 	const [now, update] = createSignal(0)
 	const [peak, setPeak] = createSignal(0)
-	const [active, setActive] = createSignal(model.initial)
+	const [on, setOn] = createSignal('swarm')
+	const [melody, setMelody] = createSignal(model.initial)
+	const [rows, setRows] = createSignal(model.rows.slice())
+	const [row, setRow] = createSignal(0)
+	const drumming = () => on() === 'drums'
+	const active = () => (drumming() ? rows()[row()] : melody())
+	const soundLabel = () => (drumming() ? `${drumRows[row()].mark} ${active().inst}` : soundName(active()))
+	const instrument = () => (drumming() ? 'Drums · three rows' : `${surfaceName()} + ${soundName(melody())}`)
 	const [notes, setNotes] = createSignal([])
 	const [gesture, setGesture] = createSignal(null)
-	const { swarm, steps } = surfaces
-	const [on, setOn] = createSignal('swarm')
+	const { swarm, steps, drums } = surfaces
 	const surfaceName = () => surfaces[on()].name
 	const [wires, setWires] = createSignal(swarm.surface.state.wires.slice())
+	const [hits, setHits] = createSignal(drumLevels(drums.surface.state))
 	const [cells, setCells] = createSignal(structuredClone(steps.surface.state.s))
 	const [settings, setSettings] = createSignal({ swarm: { ...swarm.params }, steps: { ...steps.params } })
-	// Both surfaces, since pages about the one you left stay open.
+	// Pages about surfaces you left stay open.
 	function publish() {
+		setHits(drumLevels(drums.surface.state))
 		setWires(swarm.surface.state.wires.slice())
 		setCells(structuredClone(steps.surface.state.s))
 		setSettings({ swarm: { ...swarm.params }, steps: { ...steps.params } })
@@ -61,6 +70,7 @@ export function mountInspector(root, model) {
 			offsetY: y,
 			target: { clientWidth: w, clientHeight: h },
 		} = e
+		if (drumming()) return go('Hit', drumCell(x / w, y / h, clock.steps))
 		if (on() === 'steps') {
 			if (y > h * 0.9) go('Playing surface', undefined, 'Drag the small ticks sideways to swing the offbeats.')
 			else go('Step', Math.min(cells().length - 1, Math.floor((x / w) * cells().length)))
@@ -75,10 +85,11 @@ export function mountInspector(root, model) {
 		else go('Playing surface', undefined, e.target.title)
 	}
 	const count = (n) => `${n} ${n === 1 ? 'note' : 'notes'}`
-	const counts = (id = on()) =>
-		id === 'steps'
-			? `${count(drawn().length)} · ${foggy().length} in fog`
-			: `${wires().length} / 8 wires · ${flies().length} / ${swarm.specs.count.max} flies`
+	const counts = (id = on()) => {
+		if (id === 'drums') return `${hits().flat().filter(Boolean).length} hits · ${groove.bars} bars`
+		if (id === 'steps') return `${count(drawn().length)} · ${foggy().length} in fog`
+		return `${wires().length} / 8 wires · ${flies().length} / ${swarm.specs.count.max} flies`
+	}
 	let panel
 	function go(page, item, hint) {
 		setPicking(false)
@@ -158,8 +169,9 @@ export function mountInspector(root, model) {
 		return (
 			<For each={props.filter ? notes().filter(props.filter) : notes()} fallback={<p>No recent notes.</p>}>
 				{(note) => (
-					<Link to="Note" item={note} label={`${note.pitch} · ${madeBy(note).short}`}>
-						{seconds(note.event.t)} · {note.inst}
+					<Link to="Note" item={note} label={`${note.label} · ${madeBy(note).short}`}>
+						{seconds(note.event.t)}
+						{note.surface === 'drums' ? '' : ` · ${note.inst}`}
 					</Link>
 				)}
 			</For>
@@ -170,15 +182,37 @@ export function mountInspector(root, model) {
 			<For each={props.parts}>
 				{(p) => (
 					<Link to="Part" item={p} label={p.name}>
-						{p === yourPart ? soundName(active()) : `${soundName(p.voice)} · ${events(p).length || 'rests'}`}
+						{p === yourPart ? instrument() : `${soundName(p.voice)} · ${events(p).length || 'rests'}`}
 					</Link>
 				)}
 			</For>
 		)
 	}
 	function choose(voice) {
-		model.choose(voice)
-		setActive(voice)
+		model.choose(voice, row())
+		if (voice.drum) setRows(model.rows.slice())
+		else setMelody(voice)
+	}
+	function RowSound(props) {
+		const r = () => props.row
+		return (
+			<button
+				class="follow"
+				onClick={() => {
+					if (!drumming()) return go('Sound', rows()[r()])
+					setRow(r())
+					go('Sound')
+				}}
+			>
+				<span>
+					{drumRows[r()].mark} {drumRows[r()].name} row
+				</span>
+				<span>{rows()[r()].inst}</span>
+			</button>
+		)
+	}
+	function RowSounds() {
+		return <For each={[2, 1, 0]}>{(r) => <RowSound row={r} />}</For>
 	}
 	function Preview(props) {
 		return (
@@ -201,6 +235,7 @@ export function mountInspector(root, model) {
 		const matches = () => {
 			const words = query().trim().toLowerCase().split(/\s+/)
 			return sounds.filter((voice) => {
+				if (voice.drum !== drumming()) return false
 				const { group: family, sound } = info(voice)
 				const blood = isPhysical(voice.inst) ? 'Blood' : ''
 				if (group() && group() !== family && group() !== blood) return false
@@ -227,9 +262,9 @@ export function mountInspector(root, model) {
 						value={group()}
 						onChange={(e) => setGroup(e.currentTarget.value)}
 					>
-						<option value="">All sounds</option>
+						<option value="">{drumming() ? 'All drums' : 'All pitched'}</option>
 						<option>Blood</option>
-						<For each={GROUPS}>{([family]) => <option>{family}</option>}</For>
+						<For each={GROUPS.filter(([name]) => !drumming() && name !== 'Drums')}>{([family]) => <option>{family}</option>}</For>
 					</select>
 				</div>
 				<div class="sound-list">
@@ -240,13 +275,13 @@ export function mountInspector(root, model) {
 								<button
 									data-inspect="Sound"
 									data-sound={voice.inst}
-									aria-pressed={voice.drum ? undefined : String(voice === active())}
+									aria-pressed={String(voice === active())}
 									title={
 										voice.drum
-											? 'Drums are preview only. Your part plays pitched notes.'
+											? `Use for future hits on the ${drumRows[row()].name.toLowerCase()} row.`
 											: 'Use this sound for new notes. Earlier notes keep their sound.'
 									}
-									onClick={() => (voice.drum ? model.audition(voice) : choose(voice))}
+									onClick={() => choose(voice)}
 								>
 									<strong>
 										{soundName(voice)}
@@ -254,7 +289,7 @@ export function mountInspector(root, model) {
 									</strong>
 									<span>
 										{isPhysical(voice.inst) ? 'Blood · ' : ''}
-										{voice.drum ? 'Preview only' : info(voice).group}
+										{info(voice).group}
 									</span>
 								</button>
 							</div>
@@ -421,9 +456,7 @@ export function mountInspector(root, model) {
 					}
 				>
 					<p>The part keeps what you drew on each surface, not just its notes.</p>
-					<Link to="Instrument">
-						{surfaceName()} + {soundName(active())}
-					</Link>
+					<Link to="Instrument">{instrument()}</Link>
 					<For each={Object.values(surfaces)}>
 						{({ id, name }) => (
 							<Link to="Playing surface" item={id} label={name}>
@@ -441,14 +474,20 @@ export function mountInspector(root, model) {
 					fallback={
 						<For each={events(part)} fallback={<p>This part rests throughout {groove.name}.</p>}>
 							{(event) => (
-								<Link to="Note" item={{ event }} label={pitch(event)}>
+								<Link to="Note" item={{ event }} label={backingLabel(event)}>
 									{seconds(event.t)}
 								</Link>
 							)}
 						</For>
 					}
 				>
-					<Show when={on() === 'swarm'} fallback={<StepLinks each={drawn()} />}>
+					<Show when={on() === 'steps'}>
+						<StepLinks each={drawn()} />
+					</Show>
+					<Show when={drumming()}>
+						<RowSounds />
+					</Show>
+					<Show when={on() === 'swarm'}>
 						<p>Coordinates run from 0 to 1 across and down.</p>
 						<For each={wires()}>
 							{(line, i) => (
@@ -519,7 +558,23 @@ export function mountInspector(root, model) {
 				<Link to="Playing surface" item="steps">
 					Steps
 				</Link>
-				<Recent filter={(note) => note.step === k} />
+				<Recent filter={(note) => note.surface === 'steps' && note.step === k} />
+			</>
+		),
+		Hit: (hit) => (
+			<>
+				<h2>
+					{drumRows[hit.row].mark} {drumRows[hit.row].name} row · Step {hit.step + 1}
+				</h2>
+				<p>
+					Bar.beat {position(Math.floor(hit.step / groove.steps))} · sixteenth {(hit.step % groove.steps) + 1}
+				</p>
+				<p>{hits()[hit.row][hit.step] ? `Loudness ${hits()[hit.row][hit.step]} of 9.` : 'No hit here.'}</p>
+				<RowSound row={hit.row} />
+				<Link to="Playing surface" item="drums">
+					Drums
+				</Link>
+				<Recent filter={(note) => note.row === hit.row && note.step === hit.step} />
 			</>
 		),
 		Fog: () => (
@@ -536,11 +591,9 @@ export function mountInspector(root, model) {
 		Player: () => (
 			<>
 				<h2>You</h2>
-				<p>You draw on Swarm or Steps. The clock plays the one you chose, even when you flip to Score.</p>
+				<p>The clock plays your chosen surface even when you flip to Score.</p>
 				<Link to="Gesture">{gesture()?.action ?? 'None yet'}</Link>
-				<Link to="Instrument">
-					{surfaceName()} + {soundName(active())}
-				</Link>
+				<Link to="Instrument">{instrument()}</Link>
 				<Link to="Part">{yourPart.name}</Link>
 			</>
 		),
@@ -564,7 +617,14 @@ export function mountInspector(root, model) {
 			return (
 				<>
 					<h2>{surfaces[id()].name}</h2>
-					<Show when={id() === 'swarm'} fallback={<StepsRules />}>
+					<Show when={id() === 'drums'}>
+						<p>Four bars, left to right. Higher hits harder. Pick a row to {drumming() ? 'change' : 'inspect'} its sound.</p>
+						<RowSounds />
+					</Show>
+					<Show when={id() === 'steps'}>
+						<StepsRules />
+					</Show>
+					<Show when={id() === 'swarm'}>
 						<p>A fly crossing a wire plays a note. Higher wires play higher notes.</p>
 						<Range surface="swarm" label="Pitch range" name="range" hint="Spread the wire heights across more or fewer scale steps." />
 						<Range surface="swarm" label="Seed" name="seed" hint="Choose a repeatable set of flight paths. Wires stay put." />
@@ -585,7 +645,11 @@ export function mountInspector(root, model) {
 							</button>
 						</span>
 					</Show>
-					<Link to="Sound">{soundName(active())}</Link>
+					<Show when={id() !== 'drums'}>
+						<Link to="Sound" item={drumming() ? melody() : undefined}>
+							{soundName(melody())}
+						</Link>
+					</Show>
 					<Link to="Part">{counts(id())}</Link>
 					<Link to="Gesture">{gesture()?.action ?? 'None yet'}</Link>
 					<Link to="Song">{song.title}</Link>
@@ -594,12 +658,12 @@ export function mountInspector(root, model) {
 		},
 		Instrument: () => (
 			<>
-				<h2>
-					{surfaceName()} + {soundName(active())}
-				</h2>
-				<p>Any surface plays any of {live.length} pitched sounds. Change either and your drawings stay.</p>
+				<h2>{instrument()}</h2>
+				<p>Swarm and Steps share a pitched sound. Each drum row has its own sound.</p>
 				<Link to="Playing surface">{surfaceName()}</Link>
-				<Link to="Sound">{soundName(active())}</Link>
+				<Show when={drumming()} fallback={<Link to="Sound">{soundName(melody())}</Link>}>
+					<RowSounds />
+				</Show>
 				<Link to="Player">You</Link>
 				<Link to="Part">{yourPart.name}</Link>
 			</>
@@ -623,7 +687,21 @@ export function mountInspector(root, model) {
 						when={pinned}
 						fallback={
 							<>
-								<Show when={on() === 'swarm'} fallback={<p>On Steps, pull a note’s knob to change its length.</p>}>
+								<Show when={drumming()}>
+									<span class="seg" role="group" aria-label="Drum row">
+										<For each={[2, 1, 0]}>
+											{(r) => (
+												<button aria-pressed={String(row() === r)} onClick={() => setRow(r)}>
+													{drumRows[r].mark} {drumRows[r].name}
+												</button>
+											)}
+										</For>
+									</span>
+								</Show>
+								<Show when={on() === 'steps'}>
+									<p>On Steps, pull a note’s knob to change its length.</p>
+								</Show>
+								<Show when={on() === 'swarm'}>
 									<Range
 										surface="swarm"
 										label="Note length"
@@ -632,10 +710,10 @@ export function mountInspector(root, model) {
 										hint="Set how long future Swarm notes last, in seconds."
 									/>
 								</Show>
-								<Picker />
-								<Link to="Instrument">
-									{surfaceName()} + {soundName(active())}
-								</Link>
+								<Show when={drumming() ? 'drums' : 'pitched'} keyed>
+									{() => <Picker />}
+								</Show>
+								<Link to="Instrument">{instrument()}</Link>
 							</>
 						}
 					>
@@ -644,19 +722,19 @@ export function mountInspector(root, model) {
 								Pan {voice().pan} · Reverb send {percent(voice().rev)}
 							</p>
 						</Show>
-						<Show when={!voice().drum && voice().inst !== active().inst}>
+						<Show when={voice().drum === drumming() && voice().inst !== active().inst}>
 							<span class="k">
 								<button
 									data-inspect="Instrument"
 									title="Switch the sound for future notes."
-									onClick={() => choose(live.find((v) => v.inst === pinned.inst))}
+									onClick={() => choose(sounds.find((v) => v.inst === pinned.inst))}
 								>
-									Use this sound
+									{drumming() ? `Use on ${drumRows[row()].name.toLowerCase()} row` : 'Use this sound'}
 								</button>
 							</span>
 						</Show>
 						<Link to="Sound" label="Your sound">
-							{soundName(active())}
+							{soundLabel()}
 						</Link>
 					</Show>
 					<Link to="Part" item={part ?? yourPart}>
@@ -676,15 +754,16 @@ export function mountInspector(root, model) {
 		Note: (n) => {
 			const { event } = n
 			const part = parts[event.v] ?? yourPart
-			const voice = part.voice ?? live[event.v - song.voices.length]
+			const voice = part.voice ?? sounds[event.v - song.voices.length]
 			const at = beatAt(event.t)
 			return (
 				<>
 					<h2>
-						{pitch(event)} · {seconds(event.t)}
+						{n.label ?? backingLabel(event)} · {seconds(event.t)}
 					</h2>
 					<p>
-						{part === yourPart ? 'From take start' : 'From pattern start'} · {seconds(event.d)} long · velocity {percent(event.vel)}
+						{part === yourPart ? 'From take start' : 'From pattern start'} · {voice.drum ? 'Hit' : `${seconds(event.d)} long`} · velocity{' '}
+						{percent(event.vel)}
 					</p>
 					<Show when={n.line}>
 						<Link to="Wire" item={n.line} label={`Wire ${n.wire + 1}`}>
@@ -692,6 +771,11 @@ export function mountInspector(root, model) {
 						</Link>
 						<Link to="Fly" item={n.fly} label={`Fly ${n.fly + 1}`}>
 							Flight path
+						</Link>
+					</Show>
+					<Show when={n.surface === 'drums'}>
+						<Link to="Hit" item={n} label={madeBy(n).full}>
+							Played at {n.level} of 9
 						</Link>
 					</Show>
 					<Show when={n.surface === 'steps'}>
@@ -756,7 +840,9 @@ export function mountInspector(root, model) {
 						</button>
 					</span>
 					<select aria-label="Inspect object" value={current().page} onChange={(e) => go(e.currentTarget.value)}>
-						<For each={Object.keys(pages)}>{(page) => <option hidden={['Note', 'Fly', 'Wire', 'Step'].includes(page)}>{page}</option>}</For>
+						<For each={Object.keys(pages)}>
+							{(page) => <option hidden={['Note', 'Fly', 'Wire', 'Step', 'Hit'].includes(page)}>{page}</option>}
+						</For>
 					</select>
 					<span class="k">
 						<button
@@ -789,7 +875,7 @@ export function mountInspector(root, model) {
 				title="Choose a sound for future notes or preview one without changing the part."
 				onClick={() => go('Sound')}
 			>
-				Sound · {soundName(active())} ›
+				Sound · {soundLabel()} ›
 			</button>
 		),
 		model.soundButton,

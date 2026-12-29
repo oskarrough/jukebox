@@ -1,17 +1,31 @@
 import { registry } from '../jam/src/instruments/index.js'
 import { val } from '../jam/src/instruments/lib/util.js'
 
+export const drumRows = [
+	{ mark: '●', name: 'Bottom', inst: 'kick' },
+	{ mark: '■', name: 'Middle', inst: 'snare' },
+	{ mark: '◆', name: 'Top', inst: 'hat' },
+]
+
+// A snapshot for the inspector and gesture readout. Zero means no hit.
+export function drumLevels({ hits, vel }) {
+	return drumRows.map((_, row) => hits.map((mask, step) => (mask & (1 << row) ? vel[step][row] : 0)))
+}
+
 // How each of Jam's surfaces starts in Flip. Steps sits an octave down, near Swarm's notes. Its one bar
 // (16 steps of [pitch, length, loudness, chance]) comes round four times a loop; the last note is in fog.
+const { hits, vel } = registry.get('drums').sample(64)
 const STARTS = {
 	swarm: { params: { seed: 1, count: 6 }, state: { wires: [[0.19, 0.67, 0.81, 0.39]] } },
 	steps: {
 		params: { octave: -1 },
 		state: { v: 2, len: 16, s: [[5, 3, 7, 9], 0, 0, 0, 0, 0, [7, 2, 5, 9], 0, 0, 0, [8, 2, 6, 9], 0, 0, [6, 1, 4, 4], 0, 0] },
 	},
+	// Jam's example rhythm without the 808 ink: each row has one shared sound.
+	drums: { state: { hits, vel } },
 }
 
-// Both surfaces at once, on one clock. Step and draw only the one in view: the other keeps its drawing.
+// Step and draw only the surface in view. The others keep their drawings.
 // ctx is what Jam gives an instrument, less params; swing is the song's, so Steps leans with the backing.
 // Each note says which surface made it, so it still can after you switch.
 export function createSurfaces({ swing = 0, playNote, ...ctx }) {
@@ -29,10 +43,14 @@ export function createSurfaces({ swing = 0, playNote, ...ctx }) {
 }
 
 // What on its surface made a note: short enough for a chip, or in full.
-export const madeBy = (n) =>
-	n.surface === 'steps'
-		? { short: `S${n.step + 1}`, full: `Step ${n.step + 1}` }
-		: { short: `W${n.wire + 1}`, full: `Wire ${n.wire + 1} · Fly ${n.fly + 1}` }
+export function madeBy(n) {
+	if (n.surface === 'drums') {
+		const { mark, name } = drumRows[n.row]
+		return { short: `${mark}${n.step + 1}`, full: `${name} row · Step ${n.step + 1}` }
+	}
+	if (n.surface === 'steps') return { short: `S${n.step + 1}`, full: `Step ${n.step + 1}` }
+	return { short: `W${n.wire + 1}`, full: `Wire ${n.wire + 1} · Fly ${n.fly + 1}` }
+}
 
 // What a gesture did, from Steps' notes before and after it; null if nothing.
 export function stepsGesture(before, after) {

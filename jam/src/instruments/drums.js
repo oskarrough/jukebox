@@ -11,6 +11,14 @@ import { tap, line } from './lib/demo.js'
 
 const ROWS = 3
 const LV = 6
+// Same cells for drawing and inspection. The kick is row zero, at the bottom.
+export const drumCell = (x, y, n) => ({
+	step: clamp(Math.floor(x * n), 0, n - 1),
+	row: clamp(Math.floor((1 - y) * ROWS), 0, ROWS - 1),
+})
+// A plain hit (6) is the score's x; accents (8 and 9) reach X.
+const velocity = (lv) => 0.2 + lv / 10
+
 // each row's hit has its own shape: kick a round, snare a square, hat a diamond
 function hitShape(gx, r, x, y, size) {
 	gx.beginPath()
@@ -259,8 +267,9 @@ export default {
 		const lvAt = (y, row) => clamp(Math.round((((1 - y) * ROWS - row - 0.1) / 0.68) * 9), 1, 9)
 		// play the hit you're placing, just for you, once per change of level
 		const hear = (row, lv) => {
-			if (g.heard === lv || ctx.audio.state !== 'running') return
+			if (g.heard === lv || (!ctx.playNote && ctx.audio.state !== 'running')) return
 			g.heard = lv
+			if (ctx.playNote) return ctx.previewHit?.(row, velocity(lv))
 			;(is808(g.s, row) ? hit808 : hitVoice)[1 << row](ctx, ctx.audio.currentTime + 0.005, lv)
 		}
 		// "soft" and "hard" at the bottom and top of the row you're pressing in, fading after you let go
@@ -293,9 +302,8 @@ export default {
 			},
 			pointer(e) {
 				ensure()
-				const n = hits.length,
-					s = Math.min(n - 1, Math.max(0, Math.floor(e.x * n)))
-				const row = clamp(Math.floor((1 - e.y) * ROWS), 0, ROWS - 1)
+				const n = hits.length
+				const { step: s, row } = drumCell(e.x, e.y, n)
 				if (e.type === 'down') {
 					if (e.alt || e.button === 2) {
 						put(s, row, false)
@@ -340,17 +348,21 @@ export default {
 						hear(g.row, lv)
 					}
 					g.s = s
-				} else if (e.type === 'up' && g) {
-					if (!g.mode && g.had) put(g.s, g.row, false)
+				} else if ((e.type === 'up' || e.type === 'cancel') && g) {
+					if (e.type === 'up' && !g.mode && g.had) put(g.s, g.row, false)
 					g = null
 					if (scale) scale.off = performance.now()
 				}
 			},
-			step(i, time) {
-				const k = i % hits.length,
-					m = hits[k]
-				for (let r = 0; r < ROWS; r++)
-					if (m & (1 << r)) (is808(k, r) ? hit808 : hitVoice)[1 << r](ctx, time, lvOf(k, r))
+			step(i, time, duration) {
+				const step = i % hits.length
+				for (let row = 0; row < ROWS; row++) {
+					if (!has(step, row)) continue
+					const level = lvOf(step, row)
+					if (ctx.playNote)
+						ctx.playNote({ row, step, time, duration, level, velocity: velocity(level) })
+					else (is808(step, row) ? hit808 : hitVoice)[1 << row](ctx, time, level)
+				}
 			},
 			frame(gx, w, h, clock, shape) {
 				ensure()

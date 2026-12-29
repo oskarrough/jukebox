@@ -7,17 +7,17 @@ import { createSurfaces, madeBy, stepsGesture } from '../tools/surfaces.js'
 const DUR = 0.15625 // a 16th at 96 bpm
 const START = 0.1
 
-function setup(swing = 0) {
+function setup(swing = 0, previewHit) {
 	const notes = []
 	const audio = new OfflineAudioContext(1, 1, 44100)
 	const clock = { bpm: 96, steps: 64, stepDur: DUR, startTime: START, playing: true, now: () => 0, pos: () => 0 }
-	const all = createSurfaces({ audio, clock, swing, playNote: (n) => notes.push(n) })
+	const all = createSurfaces({ audio, clock, swing, previewHit, playNote: (n) => notes.push(n) })
 	const play = ({ surface }, from = 0, to = 64) => {
 		notes.length = 0
 		for (let i = from; i < to; i++) surface.step(i % 64, START + i * DUR, DUR)
 		return notes.slice()
 	}
-	return { ...all, play }
+	return { ...all, play, notes }
 }
 const bar = (notes) => Array.from({ length: 16 }, (_, k) => notes[k] ?? 0)
 const draw = ({ surface }, notes) => surface.setState({ v: 2, len: 16, s: bar(notes) })
@@ -132,4 +132,55 @@ test('Steps still plays its own sound when nobody takes its notes', async () => 
 	}
 	expect(await peak()).toBeGreaterThan(0.02)
 	expect(await peak({ playNote() {} })).toBe(0)
+})
+
+test('Drums hands over simultaneous hits by row, step and loudness, across the seam', () => {
+	const { drums, play } = setup()
+	const { hits, vel } = drums.surface.state
+	hits[0] = 7
+	vel[0] = [9, 6, 2]
+	const notes = play(drums, 64, 65)
+	expect(notes.map((n) => [n.row, n.level, n.velocity])).toEqual([
+		[0, 9, 1.1],
+		[1, 6, 0.8],
+		[2, 2, 0.4],
+	])
+	expect(notes[0]).toMatchObject({ surface: 'drums', time: START + 64 * DUR, duration: DUR, step: 0 })
+	expect(madeBy(notes[1])).toEqual({ short: '■1', full: 'Middle row · Step 1' })
+})
+
+test('Painting a drum row previews changes without recording notes or touching the other drawings', () => {
+	const previews = []
+	const { drums, steps, swarm, play, notes } = setup(0, (...args) => previews.push(args))
+	const before = [play(steps), play(swarm)]
+	drums.surface.clear()
+	play(drums)
+	touch(drums, 'down', 0, 0.45)
+	touch(drums, 'move', 3 / 64, 0.6)
+	touch(drums, 'up', 3 / 64, 0.6)
+	expect(notes).toEqual([])
+	expect(previews.map(([row]) => row)).toEqual([1, 1])
+	expect(previews[0][1]).toBeGreaterThan(previews[1][1])
+	touch(drums, 'down', 0, 0.45, { alt: true })
+	touch(drums, 'up', 0, 0.45)
+	expect(play(drums).map((n) => [n.row, n.step])).toEqual([
+		[1, 1],
+		[1, 2],
+		[1, 3],
+	])
+	expect([play(steps), play(swarm)]).toEqual(before)
+})
+
+test('Jam keeps its kit and 808 sounds unless the host takes the hits', async () => {
+	const peak = async (ink, extra) => {
+		const audio = new OfflineAudioContext(1, 22050, 44100)
+		const drums = registry.get('drums').create({ audio, out: audio.destination, clock: { steps: 16 }, params: { decay: 0.045 }, ...extra })
+		drums.setState({ hits: bar({ 0: 7 }), k: bar({ 0: ink }) })
+		drums.step(0, 0, DUR)
+		return Math.max(...(await audio.startRendering()).getChannelData(0))
+	}
+	for (const ink of [0, 7]) {
+		expect(await peak(ink)).toBeGreaterThan(0.02)
+		expect(await peak(ink, { playNote() {} })).toBe(0)
+	}
 })
