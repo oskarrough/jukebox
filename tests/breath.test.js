@@ -133,7 +133,7 @@ test('breath marks parse on notes and split holds, validate tags, and reach only
 		{ at: 1, d: 1, shape: '', vib: 'vib', flutter: false, vel: 1 },
 	])
 
-	// unmarked flute notes and non-flute parts get no breath payload
+	// unmarked flute notes and non-flute tracks get no breath payload
 	expect(compile(song('G5---------------')).loop.events[0].breath).toBeUndefined()
 	const oboe = compile(song('G5<-------:novib --------:flutter', 'oboe'))
 	expect(oboe.errors).toEqual([])

@@ -2,7 +2,7 @@
 
 Everything a `.song` file can say. The page's Guide says the same for people; change both together. Sounds (instruments), with a line on each, are in `src/instruments.js`.
 
-A song is a head, some parts, some patterns and a `loop` line. Anything after `#` is a comment.
+A song is a head, some tracks, some patterns and a `loop` line. Anything after `#` is a comment.
 
 ## Head
 
@@ -20,11 +20,11 @@ One setting a line, before the first pattern.
 - `game dodgethis`: which game it's for; none means NK GTA.
 - `street Sonnenallee`, `at bar cafe`: where it plays in NK GTA (see the skill).
 
-## Parts
+## Tracks
 
-`voice <name> <sound> <options>` declares a part, for example `voice lead flute vol=0.6 pan=-0.3`.
+`voice <name> <sound> <options>` declares a track, for example `voice lead flute vol=0.6 pan=-0.3`.
 
-The file's words are older than the musical ones. In `voice bass upright part=root` the part is `bass`, its sound is `upright` and its chord role is `root`: `part=` never names the part. Say part, sound and chord role to people; write `voice` and `part=` in files.
+The file's words are older than the musical ones. In `voice bass upright part=root` the track is `bass`, its sound is `upright` and its chord role is `root`: `part=` never names the track. Say track, sound and chord role to people; write `voice` and `part=` in files.
 
 | Option   | Range, default   | What it does                                                                             |
 | -------- | ---------------- | ---------------------------------------------------------------------------------------- |
@@ -42,7 +42,7 @@ The file's words are older than the musical ones. In `voice bass upright part=ro
 | `drive`  | 0 to 4, 0        | dirt, only on `808`, `logdrum` and `drive`                                               |
 | `echo`   | 0 to 16, 0       | repeats the sound every so many steps, in time with the song                             |
 | `tail`   | 0 to 0.9, 0.5    | how much of each echo comes back; repeats get darker and bounce left and right           |
-| `pump`   | 0 to 1, 0        | ducks the part on every hit of a `kick` part and swells back over a beat; 1 is silent    |
+| `pump`   | 0 to 1, 0        | ducks the track on every hit of a `kick` track and swells back over a beat; 1 is silent  |
 | `motor`  | 0 to 12          | `vibes` only: one motor for the whole instrument, in pulses a second; 0 is the motor off |
 | `part`   | a word, `chord`  | chord role, what x steps play: `chord`, `root`, `rootless`, `top` or `up`                |
 
@@ -52,22 +52,22 @@ Drum sounds (the Drums group) take drum lanes; every other sound takes notes.
 
 - Each word is one step. `A4` is one step; each dash holds it one more (`A4-` two, `A4---` four). Each dot is a step of rest (`....` four). Bars are split by `|`, and every bar adds up to exactly beats × steps.
 - `[Am7]`, `[C/E]`, `[D5]` are chords; `C4+E4+G4` stacks notes yourself.
-- `~D4` slides into D4 from the part's last note. `D4!` is louder, `D4?` softer; marks stack.
-- On a `flute` part, `~` notes that touch the note before them are slurred: one breath, envelope and vibrato run on while the pitch moves. Write `glide=0.01` on the voice for a slur, a trill or a turn (longer glides slide). Single notes only; a rest, a chord or a new pattern or repeat starts a new breath, and `gate=` shortens only the phrase's last note. A trill: `C5 ~D5 ~C5 ~D5`.
-- On a `flute` part, breath marks shape a note or hold (`-`) on the same breath, including inside slurs: `<` swells (louder and brighter), `>` tapers (softer and darker), `<>` swells and fades; `:novib` plays straight tone, `:vib` widens vibrato, `:flutter` rolls a flutter-tongue without re-attacking. Split a hold to change mid-note: `G5<-------:novib --------:vib`, `C6---:flutter --------`. Marks go before or after the dashes.
-- On a `trumpet` part, `<`, `>` and `<>` are one breath's pressure: `<` swells from soft and round to full and brassy, `>` relaxes back, `<>` does both, and a split hold places them (`Eb5<--- ---- >---`). One rise and one fall per note; the top of a swell is as loud as an unmarked note and brassier, the soft end about 10 dB under it. Only the blowing pressure moves, so the brightening is modest and comes with the loudness. `:vib`, `:novib`, `:flutter` and the flute's slur do nothing on a trumpet.
-- On a `cello` part, `<`, `>` and `<>` are one bow stroke: at the soft end the bow is slow, light and out toward the fingerboard, and through a `<` it drifts to the bridge, speeds up and digs in, so the note grows 6 to 10 dB without a new attack, a little darker at the soft end and more open at the full one (`C3<--- ---- ---- >----`, or `G2<>---------------`). One rise and one fall per note; the full end is the unmarked note. `:vib`, `:novib` and `:flutter` do nothing on a cello, and these marks have no effect on other sounds.
+- `~D4` slides into D4 from the track's last note. `D4!` is louder, `D4?` softer; marks stack.
+- On a `flute` track, `~` notes that touch the note before them are slurred: one breath, envelope and vibrato run on while the pitch moves. Write `glide=0.01` on the voice for a slur, a trill or a turn (longer glides slide). Single notes only; a rest, a chord or a new pattern or repeat starts a new breath, and `gate=` shortens only the phrase's last note. A trill: `C5 ~D5 ~C5 ~D5`.
+- On a `flute` track, breath marks shape a note or hold (`-`) on the same breath, including inside slurs: `<` swells (louder and brighter), `>` tapers (softer and darker), `<>` swells and fades; `:novib` plays straight tone, `:vib` widens vibrato, `:flutter` rolls a flutter-tongue without re-attacking. Split a hold to change mid-note: `G5<-------:novib --------:vib`, `C6---:flutter --------`. Marks go before or after the dashes.
+- On a `trumpet` track, `<`, `>` and `<>` are one breath's pressure: `<` swells from soft and round to full and brassy, `>` relaxes back, `<>` does both, and a split hold places them (`Eb5<--- ---- >---`). One rise and one fall per note; the top of a swell is as loud as an unmarked note and brassier, the soft end about 10 dB under it. Only the blowing pressure moves, so the brightening is modest and comes with the loudness. `:vib`, `:novib`, `:flutter` and the flute's slur do nothing on a trumpet.
+- On a `cello` track, `<`, `>` and `<>` are one bow stroke: at the soft end the bow is slow, light and out toward the fingerboard, and through a `<` it drifts to the bridge, speeds up and digs in, so the note grows 6 to 10 dB without a new attack, a little darker at the soft end and more open at the full one (`C3<--- ---- ---- >----`, or `G2<>---------------`). One rise and one fall per note; the full end is the unmarked note. `:vib`, `:novib` and `:flutter` do nothing on a cello, and these marks have no effect on other sounds.
 - `Eq4` is a quarter tone flat (the E of maqam Rast and Bayati); `~` slides into quarter tones too.
 - Alone in a bar: `%` repeats the bar before, `_` is silence, `=` holds the last note through.
-- Two lines for the same part in one pattern run on: the second's bars follow the first's.
+- Two lines for the same track in one pattern run on: the second's bars follow the first's.
 
 ## The chord row
 
-`chords | Dm9 | % | Gm9 | Bbmaj9 C6/9 |` in a pattern gives the chords, a bar at a time; parts play them in their own rhythm. Chords in a bar share it evenly; `-` holds the one before a share longer (`Am - - G` is Am for three beats), `.` is a share with no chord. `%` and `_` work as in notes. The last chord rings on to the pattern's end. A `from` pattern inherits the row, `chords@3 | … |` patches it, and `+5` on the loop line and the key switch move it.
+`chords | Dm9 | % | Gm9 | Bbmaj9 C6/9 |` in a pattern gives the chords, a bar at a time; tracks play them in their own rhythm. Chords in a bar share it evenly; `-` holds the one before a share longer (`Am - - G` is Am for three beats), `.` is a share with no chord. `%` and `_` work as in notes. The last chord rings on to the pattern's end. A `from` pattern inherits the row, `chords@3 | … |` patches it, and `+5` on the loop line and the key switch move it.
 
 In the page, the chord pad writes chords into the row by tapping: the key's chords in the middle, 7, 9, sus and add9 on the side; click a chord on the tape to pick its bar.
 
-A part that takes notes follows the row when a bar is written in steps, like a drum lane: `pad | x--------------- |`, `bass | x... ..x. x... .... |`. `-` holds; a held chord is struck again where the row changes. `part=` sets its chord role: `chord` (the default) the whole chord, `rootless` without its root (when a bass has it), `root` the root (or the note after `/`), `top` the top note, `up` the next note up on each hit. Chords move to the nearest voicing around `center=`. Note bars and step bars mix freely, even on one line. Within one bar they can't: a bar is all steps or all notes, so a comping bar that ends in a fill writes its chord out, `| .. [Gm6/9]- .... D5 F5 A5 C6 Eb6--- |`.
+A track that takes notes follows the row when a bar is written in steps, like a drum lane: `pad | x--------------- |`, `bass | x... ..x. x... .... |`. `-` holds; a held chord is struck again where the row changes. `part=` sets its chord role: `chord` (the default) the whole chord, `rootless` without its root (when a bass has it), `root` the root (or the note after `/`), `top` the top note, `up` the next note up on each hit. Chords move to the nearest voicing around `center=`. Note bars and step bars mix freely, even on one line. Within one bar they can't: a bar is all steps or all notes, so a comping bar that ends in a fill writes its chord out, `| .. [Gm6/9]- .... D5 F5 A5 C6 Eb6--- |`.
 
 Chord kinds: none (major), `m`, `5`, `6`, `m6`, `7`, `m7`, `maj7`, `mmaj7`, `9`, `m9`, `maj9`, `add9`, `madd9`, `6/9`, `m6/9`, `11`, `m11`, `13`, `m13`, `maj13`, `sus2`, `sus4`, `7sus4`, `9sus4`, `dim`, `dim7`, `m7b5`, `aug`, `7b9`, `7#9`, `maj7#11`, and `/E` after any of them for another bass note. Their 9ths, 11ths and 13ths sit above the octave, as a pianist plays them.
 
@@ -77,15 +77,15 @@ One character a step: `x` a hit, `X` an accent, `o` a soft hit, `.` a rest. Spac
 
 ## Patterns and the loop
 
-- `pattern A` starts a pattern; its lines follow as `name | bar | bar |`. It lasts as long as its longest part. `pattern A tempo=90 beats=3` changes timing for that pattern alone; `tempo`, `beats`, `steps` and `swing` also work as lines inside it.
-- `pattern B from A` starts as a copy of A. A part's line in B replaces A's whole line; `lead@3 | … |` replaces bar 3 onwards, as many bars as you write, and keeps the rest. `mute hat snare` drops parts.
+- `pattern A` starts a pattern; its lines follow as `name | bar | bar |`. It lasts as long as its longest track. `pattern A tempo=90 beats=3` changes timing for that pattern alone; `tempo`, `beats`, `steps` and `swing` also work as lines inside it.
+- `pattern B from A` starts as a copy of A. A track's line in B replaces A's whole line; `lead@3 | … |` replaces bar 3 onwards, as many bars as you write, and keeps the rest. `mute hat snare` drops tracks.
 - `play intro` plays once. `loop A A2 B*2 C+5` repeats forever: `*2` twice, `+5` or `-2` transposes. With no `play` or `loop`, every pattern loops in order.
 
 ## Effects
 
-- One shared room reverb. `reverb` in the head sets how loud it is; each part's `rev=` sets how much it sends.
-- Per part: `bright=` darkens or opens the tone, `drive=` dirties `808`, `logdrum` and `drive`, `att=` and `rel=` shape each note, `gate=` shortens it.
+- One shared room reverb. `reverb` in the head sets how loud it is; each track's `rev=` sets how much it sends.
+- Per track: `bright=` darkens or opens the tone, `drive=` dirties `808`, `logdrum` and `drive`, `att=` and `rel=` shape each note, `gate=` shortens it.
 - The whole mix then runs through a gentle bass lift, a slight top cut, a compressor and a limiter. Nothing to set.
-- `echo=3` on a part repeats it every 3 steps, in time with the song; `tail=` sets how much of each repeat comes back. `music/hermannstrasse-um-drei.song` uses it on its stab.
-- `motor=4` on `vibes` turns the fans the way the instrument does: one shaft, so the notes of a chord swell and fade together and a note struck late joins the pulse already running. 1 to 5 is what a modern motor gives; `motor=0` switches it off and the bars ring plain, the dry sound of bebop vibes. Without `motor` each note has its own tremolo, as older songs expect. For both in one song, give it two vibes parts.
-- `pump=0.6` on pads, chords or bass makes the mix breathe with the kick, as in house; the song needs a part that plays `kick`. `0.3` is a nudge, `0.6` is house, `1` cuts the part on every hit.
+- `echo=3` on a track repeats it every 3 steps, in time with the song; `tail=` sets how much of each repeat comes back. `music/hermannstrasse-um-drei.song` uses it on its stab.
+- `motor=4` on `vibes` turns the fans the way the instrument does: one shaft, so the notes of a chord swell and fade together and a note struck late joins the pulse already running. 1 to 5 is what a modern motor gives; `motor=0` switches it off and the bars ring plain, the dry sound of bebop vibes. Without `motor` each note has its own tremolo, as older songs expect. For both in one song, give it two vibes tracks.
+- `pump=0.6` on pads, chords or bass makes the mix breathe with the kick, as in house; the song needs a track that plays `kick`. `0.3` is a nudge, `0.6` is house, `1` cuts the track on every hit.

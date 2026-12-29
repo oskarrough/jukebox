@@ -6,11 +6,11 @@ On Surface, press Try an example, then Play. Open Instruments to browse 15 surfa
 
 On Score, the song replays as you type. The bar you're writing lights up on the roll. Click to add a note, drag to move or stretch it, double-click to delete. Click a score note to put the caret on it. The loop button loops the pattern you're in.
 
-The editor shows what doesn't parse, suggests sounds, options, parts and patterns as you type, and nudges notes and numbers with ⌥↑/↓. There are step pads for drum lines and a computer-keyboard piano. Each part's name is its channel: it lights while the part plays, a click mutes it, ⌥-click or a long press solos it. Save in the menu writes into `music/` while the dev server runs; unsaved edits wait in the browser. Loop bricks (after Dance eJay) drop a bar of drums, bass, chords or melody into the song as a new part: drag one in or tap it. You can also hear a song the way a game would place it: as a Späti radio, a bar door, an open window, a passing car, a wedding convoy or your own car radio, at any distance.
+The editor shows what doesn't parse, suggests sounds, options, tracks and patterns as you type, and nudges notes and numbers with ⌥↑/↓. There are step pads for drum lines and a computer-keyboard piano. Each track's name is its channel: it lights while the track plays, a click mutes it, ⌥-click or a long press solos it. Save in the menu writes into `music/` while the dev server runs; unsaved edits wait in the browser. Loop bricks (after Dance eJay) drop a bar of drums, bass, chords or melody into the song as a new track: drag one in or tap it. You can also hear a song the way a game would place it: as a Späti radio, a bar door, an open window, a passing car, a wedding convoy or your own car radio, at any distance.
 
 It started as the jukebox in [NK GTA](https://github.com/oskarrough/nkgta), with its history carried over.
 
-Where it is heading, alongside [Jam](jam/README.md): [the shared music model](docs/music.md), which also says what the words mean. A part is written `voice` in a `.song` file.
+Where it is heading, alongside [Jam](jam/README.md): [the shared music model](docs/music.md), which also says what the words mean. A track is written `voice` in a `.song` file.
 
 ## Run it
 

@@ -128,7 +128,7 @@ describe('loop bricks', () => {
 		for (const brick of BRICKS) expect(compile(addBrick(text, brick).text).errors).toEqual([])
 	})
 
-	test('a brick for a part the song has replaces it instead of piling up', () => {
+	test('a brick for a track the song has replaces it instead of piling up', () => {
 		const pulse = BRICKS.find((b) => b.id === 'pulse')
 		const bass = addBrick('voice a sine\npattern A\na | C4 |\nloop A', pulse).text
 		const again = addBrick(bass, pulse)
@@ -559,13 +559,13 @@ describe('arranging sections', () => {
 		let t = 'key C\nvoice kick kick\npattern A\nkick | x... x... x... x... |\npattern A2 from A\npattern A3 from A2\nloop A A2 A3'
 		t = brickInto(t, brick('hats'), 'A2').text
 		expect(heard(t)).toEqual({ A: ['kick'], A2: ['hat', 'kick'], A3: ['kick'] })
-		// A pattern built on it keeps the part it had.
+		// A pattern built on it keeps the track it had.
 		t = brickInto(t, brick('break'), 'A').text
 		expect(compile(t).errors).toEqual([])
 		const kick = (name) => /\n(kick[^\n]*)/.exec(t.slice(t.indexOf(`pattern ${name}`)))?.[1]
 		expect(kick('A')).toContain('..x. .x..')
 		expect(kick('A2')).toContain('x... x... x... x...')
-		// Another instrument for the same part gets its own voice, in place of the old one there.
+		// Another instrument for the same track gets its own voice, in place of the old one there.
 		t = brickInto(t, brick('pulse'), 'A3').text
 		t = brickInto(t, brick('bounce'), 'A3').text
 		expect(heard(t).A3).toEqual(['bass2', 'chords', 'kick'])

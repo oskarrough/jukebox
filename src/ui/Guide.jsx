@@ -8,7 +8,7 @@ export function Guide() {
 		<div id="guide" class="pop guide" popover>
 			<p>
 				The format started as Simon Willison's <a href="https://tools.simonwillison.net/scrimshaw-jukebox">Scrimshaw</a>. A song is a head,
-				some parts, some patterns and a <code>loop</code> line. Anything after <code>#</code> is a comment.
+				some tracks, some patterns and a <code>loop</code> line. Anything after <code>#</code> is a comment.
 			</p>
 			<h3>Writing</h3>
 			<p>
@@ -16,9 +16,9 @@ export function Guide() {
 				number by its last digit, a drum step from <code>.</code> to <code>o</code> <code>x</code> <code>X</code>. On a drum line, the pads
 				under the score switch its steps. Drag the strip along the top of the roll, or scroll on the roll, to move through the song; the
 				line over the sections drags too. Click the roll to find a note in the score; the loop button loops the pattern you're in.{' '}
-				<kbd>⌘↩</kbd> plays and stops; save from the menu. Sounds, options, parts and patterns are suggested as you type, or wherever the
+				<kbd>⌘↩</kbd> plays and stops; save from the menu. Sounds, options, tracks and patterns are suggested as you type, or wherever the
 				caret is with <kbd>⌃Space</kbd>: <kbd>Tab</kbd> takes one. The piano button makes the keyboard a piano in the song's key: the row
-				from <kbd>A</kbd> plays its scale, the row above the notes between, <kbd>Z</kbd> <kbd>X</kbd> an octave down and up. On a part's
+				from <kbd>A</kbd> plays its scale, the row above the notes between, <kbd>Z</kbd> <kbd>X</kbd> an octave down and up. On a track's
 				line, while the song plays, what you play is recorded in time; stopped, each note is written at the caret.
 			</p>
 			<h3>Head</h3>
@@ -38,7 +38,7 @@ export function Guide() {
 			</p>
 			<p>
 				Chords: <code>[Am7]</code>, <code>[C/E]</code>, <code>[D5]</code>, or stack notes yourself with <code>C4+E4+G4</code>.
-				<code>~D4</code> slides into D4 from the part's previous note. <code>D4!</code> is louder, <code>D4?</code> softer; marks stack.
+				<code>~D4</code> slides into D4 from the track's previous note. <code>D4!</code> is louder, <code>D4?</code> softer; marks stack.
 				<code>q</code> is a half-flat, a quarter tone down: <code>Eq4</code> is the E of maqamat Rast and Bayati, <code>Bq3</code> the B of
 				Rast, and <code>~</code> slides into quarter tones too.
 			</p>
@@ -56,13 +56,13 @@ export function Guide() {
 			</p>
 			<p>
 				Alone in a bar, <code>%</code> repeats the previous bar, <code>_</code> leaves it silent and <code>=</code> holds the last note
-				through it. Two lines for the same part in one pattern run on: the second line's bars follow the first's.
+				through it. Two lines for the same track in one pattern run on: the second line's bars follow the first's.
 			</p>
 			<h3>Chords</h3>
 			<p>
 				<code>chords | Dm9 | % | Gm9 | Bbmaj9 C6/9 |</code> in a pattern gives the chords, a bar at a time. Chords in a bar share it evenly,{' '}
-				<code>-</code> holds one a share longer and <code>.</code> is a share with none; the last chord rings on. A part plays them when its
-				bar is written in steps like a drum lane, <code>x--- ..x. x... ....</code>, and moves to the nearest voicing as they change.{' '}
+				<code>-</code> holds one a share longer and <code>.</code> is a share with none; the last chord rings on. A track plays them when
+				its bar is written in steps like a drum lane, <code>x--- ..x. x... ....</code>, and moves to the nearest voicing as they change.{' '}
 				<code>part=</code> sets its chord role, the notes it takes: <code>chord</code>, <code>rootless</code> (when a bass has the root),{' '}
 				<code>root</code>, <code>top</code>, or <code>up</code> the next note up on each hit. Kinds: <code>m</code> <code>7</code>{' '}
 				<code>m7</code> <code>maj7</code> <code>9</code> <code>m9</code> <code>maj9</code> <code>add9</code> <code>6/9</code>{' '}
@@ -74,9 +74,9 @@ export function Guide() {
 				Drum lanes are one character a step: <code>x</code> a hit, <code>X</code> an accent, <code>o</code> a soft hit, <code>.</code> a
 				rest. Spaces don't count, so <code>x... x... x... x...</code> is a bar of four on the floor.
 			</p>
-			<h3>Parts</h3>
+			<h3>Tracks</h3>
 			<p>
-				<code>voice bass upright part=root</code>: <code>voice</code> starts a part, here named <code>bass</code>, with the sound{' '}
+				<code>voice bass upright part=root</code>: <code>voice</code> starts a track, here named <code>bass</code>, with the sound{' '}
 				<code>upright</code>, then options; <code>part=root</code> is its chord role, the root. <code>vol</code> 0 to 2 (0.8);
 				<code>pan</code> -1 left to 1 right; <code>rev</code> reverb send 0 to 1 (each sound has its own); <code>oct=1</code> shifts
 				octaves, <code>trans=-2</code> semitones; <code>gate</code> how much of each note sounds, 0.05 to 1 (0.5 is staccato);
@@ -85,19 +85,19 @@ export function Guide() {
 				<code>drive</code> 0 to 4, dirt for
 				<code>808</code>, <code>logdrum</code> and <code>drive</code>. <code>echo=3</code> repeats the sound every 3 steps, in time with the
 				song; <code>tail</code> 0 to 0.9 (0.5) is how much of each repeat comes back.
-				<code>pump=0.6</code> ducks the part on every kick and lets it swell back over a beat, 0 to 1 (off).
+				<code>pump=0.6</code> ducks the track on every kick and lets it swell back over a beat, 0 to 1 (off).
 				<code>motor=4</code> gives <code>vibes</code> one motor, so every bar pulses together, 0 (off) to 12 pulses a second.
 			</p>
 			<h3>Patterns and the loop</h3>
 			<p>
 				<code>pattern A</code> starts a pattern; its music lines follow, <code>name | bar | bar |</code>. A pattern lasts as long as its
-				longest part. <code>pattern A tempo=90 beats=3</code> changes timing for that pattern alone.
+				longest track. <code>pattern A tempo=90 beats=3</code> changes timing for that pattern alone.
 			</p>
 			<p>
-				<code>pattern B from A</code> starts as a copy of A. A part you write in B replaces A's whole line for that part;
+				<code>pattern B from A</code> starts as a copy of A. A track you write in B replaces A's whole line for that track;
 				<code>lead@3 | … |</code> replaces only bar 3 onwards, as many bars as you write, and keeps the rest.
 				<code>mute hat snare</code>
-				drops parts.
+				drops tracks.
 			</p>
 			<p>
 				<code>loop A A2 B*2 C+5</code> repeats forever: <code>*2</code> plays a pattern twice, <code>+5</code> or <code>-2</code> transposes
