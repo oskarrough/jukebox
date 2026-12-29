@@ -330,3 +330,28 @@ test("a link's surface and sound show without replacing what the faceplate was l
 	expect(after.instrument.sound().inst).toBe('flute')
 	expect(after.surfaces.steps.count()).toBe(first.editing.surfaces.steps.count())
 })
+
+test('leaving a link goes back to the surface and sounds kept, and a sound never picked stays unpicked', () => {
+	const here = browser()
+	const first = recoverBare(newTrack, here)
+	first.editing.instrument = first.editing.instrument.change({ surface: 'steps' })
+	first.remember(true, first.editing)
+
+	const linked = recoverBare(newTrack, here)
+	const track = linked.editing
+	track.instrument = track.instrument.change({ surface: 'contour', sound: sound('cello') })
+	linked.opened(track)
+	const home = linked.home(track)
+	expect(home.surface).toBe('steps')
+	expect(home.chosen).toBe(null)
+	// The next surface takes its own sound, as it would have before the link.
+	expect(home.change({ surface: 'strum' }).sound().inst).toBe('guitar')
+	expect(track.instrument.change({ surface: 'strum' }).sound().inst).toBe('cello')
+
+	// One you did pick comes back picked, and nothing kept is a fresh faceplate.
+	track.instrument = home.change({ sound: sound('trumpet') })
+	linked.remember(true, track)
+	expect(linked.home(track).chosen).toBe(sound('trumpet'))
+	const empty = recoverBare(newTrack, browser())
+	expect(empty.home(empty.editing)).toMatchObject({ surface: 'strum', chosen: null })
+})

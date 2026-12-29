@@ -678,7 +678,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 			letGo()
 			pauseDrawing(editing)
 		}
-		const selected = editing.instrument.change(changes)
+		const selected = changes.instrument ?? editing.instrument.change(changes)
 		const reinterpret =
 			clock.playing && editing.active.id === 'contour' && selected.surface === 'contour' && editing.instrument.sound() !== selected.sound()
 		if (reinterpret) pauseDrawing(editing)
@@ -697,6 +697,18 @@ export function mountSurface(root, jb, onReady, two = false) {
 		inspector.instrument(selected)
 		level(editing)
 		warm(editing)
+	}
+
+	// A link is left with nothing changed: back to what the browser keeps, a sound never picked still unpicked.
+	function home() {
+		const kept = bare?.home(editing)
+		const now = editing.instrument
+		if (
+			!kept ||
+			(kept.surface === now.surface && kept.row === now.row && kept.chosen === now.chosen && kept.rows.every((v, i) => v === now.rows[i]))
+		)
+			return
+		select({ surface: kept.surface, instrument: kept }, true)
 	}
 
 	// What the drawing was when the press began, to say what the gesture did.
@@ -816,6 +828,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 	onReady?.({
 		select: (changes) => select(changes),
 		open: (changes) => select(changes, true),
+		home,
 		audition,
 		controls,
 		setControl,

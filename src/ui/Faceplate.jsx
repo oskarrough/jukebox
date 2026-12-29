@@ -2,12 +2,11 @@
 // Everything else the page has is still there at /jukebox. It's the same Surface, clock and synth, with less showing.
 import { For, Show, createEffect, createSignal } from 'solid-js'
 import { registry } from '../../jam/src/instruments/index.js'
-import { defaultSound, playable, rowLayout } from '../../tools/surfaces.js'
+import { playable, rowLayout } from '../../tools/surfaces.js'
 import { INSTRUMENTS } from '../instruments.js'
 import { InstrumentControls } from './InstrumentControls.jsx'
 import { SoundPicker } from './SoundPicker.jsx'
 import { Surface } from './Surface.jsx'
-import { bareDraft } from './surfaceDraft.js'
 import { Glyph, SurfacePicker } from './SurfacePicker.jsx'
 import { Transport } from './Transport.jsx'
 import './faceplate.css'
@@ -39,22 +38,13 @@ export function Faceplate(props) {
 	}
 	// A link's surface and sound: shown without a sound, and not kept until you change something yourself.
 	// Names the faceplate doesn't have leave it as you left it. What's showing already is left alone.
-	function open({ surface, sound, row }) {
+	function open({ surface, sound }) {
 		if (!hands) return
 		if (!playable.some((it) => it.id === surface) || !INSTRUMENTS.some((it) => it.name === sound)) return
 		const now = hands.instrument()
-		if (now.surface === surface && now.sound().inst === sound && (row ?? now.row) === now.row) return
-		hands.open({ surface, row, sound: { inst: sound } })
+		if (now.surface === surface && now.sound().inst === sound) return
+		hands.open({ surface, sound: { inst: sound } })
 		show()
-	}
-	// What this browser keeps for the faceplate: where to go back to when a link is left without a
-	// change. After a change of your own it's what is showing, and nothing moves.
-	function home() {
-		const draft = bareDraft().draft
-		const kept = draft?.tracks[draft.editing] ?? draft?.tracks[0]
-		if (!kept) return { surface: 'strum', sound: defaultSound('strum') }
-		const { surface, row, rows } = kept
-		return { surface, row, sound: rowLayout(surface) ? rows[row] : (kept.sound ?? defaultSound(surface)) }
 	}
 	let asked = null
 	createEffect(
@@ -63,7 +53,12 @@ export function Faceplate(props) {
 			const was = asked
 			asked = pair
 			if (pair) open(pair)
-			else if (was) open(home())
+			// A link left without a change goes back to what this browser keeps. After a change of your
+			// own that's what is showing, and nothing moves.
+			else if (was && hands) {
+				hands.home()
+				show()
+			}
 		},
 	)
 	// Each control sits beside what it belongs to: `owner` is 'surface' or 'sound'.

@@ -170,5 +170,16 @@ export function recoverBare(newTrack, tab, two = false) {
 		remember: (edited, track) => store.save(mine.map(snapshot), at(track), edited),
 		// A link chose the surface and sound, not the player: as with opening the page, nothing to keep yet.
 		opened: (track) => store.opened(mine.map(snapshot), at(track)),
+		// What the browser keeps for this track now, to go back to when a link is left: its surface, its
+		// row and sounds, and whether its sound was ever picked. The drawings stay as they are.
+		home(track) {
+			const kept = bareDraft(tab, two).draft?.tracks[at(track)]
+			const fresh = createInstrument(two ? 'drums' : 'strum')
+			if (!kept) return fresh
+			const { surface, row, rows } = kept
+			const chosen = kept.sound === null ? null : sound(kept.sound)
+			const fits = Object.hasOwn(track.surfaces, surface) && int(row, 0, 2) && tuple(rows, 3) && rows.every(sound) && chosen !== undefined
+			return fits ? createInstrument(surface, row, rows.map(sound), chosen) : fresh
+		},
 	}
 }
