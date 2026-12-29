@@ -1,0 +1,566 @@
+import { render } from '@solidjs/web'
+import { createSignal, For, Show, onSettled } from 'solid-js'
+import { segDist } from '../jam/src/instruments/lib/util.js'
+import swarm, { fliesOf, flyPos } from '../jam/src/instruments/swarm.js'
+import { INSTRUMENTS } from '../src/instruments.js'
+import { fromMidi } from '../src/key.js'
+import './inspector.css'
+
+const percent = (v) => `${Math.round(v * 100)}%`
+const seconds = (v) => `${+v.toFixed(3)} s`
+const coords = (line) => line.map((v) => v.toFixed(2)).join(', ')
+const wire = (line) => `${coords(line.slice(0, 2))} → ${coords(line.slice(2))}`
+const soundName = (voice) => (voice.inst === 'vibes' ? 'vibraphone' : voice.inst)
+
+// The engine owns the clock, the parts and their sound. Only publish changes
+// here, never schedule music (or redraw the inspector on every canvas frame).
+export function mountInspector(root, model) {
+	const { song, original, key, clock, params, state, parts, live, recent } = model
+	const { loop } = song
+	const groove = loop.sections[0]
+	const swarmPart = parts.at(-1)
+	const events = (part) => loop.events.filter((e) => parts[e.v] === part)
+	const backing = parts.filter((p) => events(p).length)
+	const position = (beat) => `${Math.floor(beat / groove.beats) + 1}.${(beat % groove.beats) + 1}`
+	const beatAt = (time) => Math.floor(((time % loop.dur) / groove.barDur) * groove.beats)
+	const chordAt = (beat) => groove.chords.findLast((chord) => chord.step <= beat * groove.steps)
+	const pitch = (event) => event.m?.map((m) => fromMidi(m)).join(' ') ?? 'Hit'
+	const [now, update] = createSignal(0)
+	const [peak, setPeak] = createSignal(0)
+	const [active, setActive] = createSignal(live[0])
+	const [notes, setNotes] = createSignal([])
+	const [gesture, setGesture] = createSignal(null)
+	const [wires, setWires] = createSignal(state.wires.slice())
+	const [settings, setSettings] = createSignal({ ...params })
+	const [mix, setMix] = createSignal(model.mixState())
+	const [picking, setPicking] = createSignal(false)
+	const [trail, setTrail] = createSignal([{ page: 'Playing surface' }])
+	const current = () => trail().at(-1)
+	const beat = () => beatAt(now())
+	const flies = () => fliesOf(state, settings().seed, settings().count)
+	function pickSwarm(e) {
+		const {
+			offsetX: x,
+			offsetY: y,
+			target: { clientWidth: w, clientHeight: h },
+		} = e
+		for (const fly of flies()) {
+			const [a, b] = flyPos(fly, clock.pos() / clock.steps)
+			if (Math.hypot(x - a * w, y - b * h) < 18) return go('Fly', fly.k)
+		}
+		const hit = wires().find(([a, b, c, d]) => segDist(x, y, a * w, b * h, c * w, d * h) < 12)
+		if (hit) go('Wire', hit)
+		else go('Playing surface', undefined, e.target.title)
+	}
+	const counts = () => `${wires().length} / 8 wires · ${flies().length} / ${swarm.params.count.max} flies`
+	let panel
+	function go(page, item, hint) {
+		setPicking(false)
+		setTrail((path) => [...path.slice(-30), { page, item, hint }])
+		panel.scrollTop = 0
+		onSettled(() => {
+			const { top } = root.getBoundingClientRect()
+			if (top < 0 || top > innerHeight / 2) root.scrollIntoView({ block: 'start' })
+		})
+	}
+	function change(name, value) {
+		params[name] = value
+		setSettings({ ...params })
+	}
+	function Range(props) {
+		const spec = () => swarm.params[props.name]
+		return (
+			<label data-inspect={props.page ?? 'Playing surface'} title={props.hint}>
+				{props.label}
+				<input
+					type="range"
+					id={props.name}
+					min={spec().min}
+					max={spec().max}
+					step={spec().step}
+					value={settings()[props.name]}
+					onInput={(e) => change(props.name, e.currentTarget.valueAsNumber)}
+				/>
+				<output>
+					{settings()[props.name]}
+					{props.name === 'decay' ? ' s' : ''}
+				</output>
+			</label>
+		)
+	}
+	function Link(props) {
+		return (
+			<button class="follow" onClick={() => go(props.to, props.item)}>
+				<span>{props.label ?? props.to}</span>
+				<span>{props.children}</span>
+			</button>
+		)
+	}
+	function Fader(props) {
+		const channel = () => mix().channels[parts.indexOf(props.part)]
+		return (
+			<div class="fader">
+				<Show when={props.link} fallback="Level">
+					<Link to="Part" item={props.part} label={props.part.name} />
+				</Show>
+				<input
+					type="range"
+					min="0"
+					max="100"
+					aria-label={`${props.part.name} level`}
+					data-inspect="Mix"
+					title="Set the part’s level, even while muted."
+					value={Math.round(channel().level * 100)}
+					onInput={(e) => model.adjust(props.part, { level: e.currentTarget.valueAsNumber / 100 })}
+				/>
+				<output>{percent(channel().level)}</output>
+				<span class="k">
+					<button
+						aria-label={`Mute ${props.part.name}`}
+						aria-pressed={channel().muted}
+						data-inspect="Mix"
+						title="Mute just this part without changing its level."
+						onClick={() => model.adjust(props.part, { muted: !channel().muted })}
+					>
+						Mute
+					</button>
+				</span>
+			</div>
+		)
+	}
+	function Recent(props) {
+		return (
+			<For each={props.filter ? notes().filter(props.filter) : notes()} fallback={<p>No recent crossings.</p>}>
+				{(note) => (
+					<Link to="Note" item={note} label={`${note.pitch} · W${note.wire + 1}`}>
+						{seconds(note.event.t)} · {note.inst}
+					</Link>
+				)}
+			</For>
+		)
+	}
+	function PartList(props) {
+		return (
+			<For each={props.parts}>
+				{(p) => (
+					<Link to="Part" item={p} label={p.name}>
+						{p === swarmPart ? soundName(active()) : `${soundName(p.voice)} · ${events(p).length || 'rests'}`}
+					</Link>
+				)}
+			</For>
+		)
+	}
+	const pages = {
+		Song: () => (
+			<>
+				<h2>{song.title}</h2>
+				<Link to="Arrangement">Loop {groove.name}</Link>
+				<Link to="Pattern">
+					{groove.name} · {groove.bars} bars
+				</Link>
+				<Link to="Harmony">
+					{song.key.name} · {chordAt(beat()).sym}
+				</Link>
+				<Link to="Clock & beat">
+					{clock.bpm} bpm · {position(beat())}
+				</Link>
+				<Link to="Parts">{backing.length} backing + Swarm</Link>
+				<Link to="Mix">Backing {mix().backing ? 'on' : 'off'}</Link>
+				<Link to="Player">You</Link>
+				<Link to="Score">Live take</Link>
+			</>
+		),
+		Arrangement: () => (
+			<>
+				<h2>{song.title}</h2>
+				<p>
+					Here only {groove.name} repeats, every {seconds(loop.dur)}.
+				</p>
+				<Link to="Pattern">{groove.name} ↻</Link>
+				<Link to="Clock & beat">Pass {1 + Math.floor(now() / loop.dur)}</Link>
+				<p>
+					In the full song: {original.play.map((p) => p.name).join(' → ')}, then repeat {original.loop.map((p) => p.name).join(' → ')}.
+				</p>
+				<a href="/?song=midnight-octet" data-inspect="Song" title="Open the full score in Jukebox.">
+					Full score ↗
+				</a>
+			</>
+		),
+		Pattern: () => (
+			<>
+				<h2>
+					{groove.name} · {groove.bars} bars
+				</h2>
+				<p>
+					{loop.events.length} events shared across {backing.length} parts. Swarm plays over them.
+				</p>
+				<Link to="Arrangement">{song.title}</Link>
+				<Link to="Harmony">{chordAt(beat()).sym}</Link>
+				<PartList parts={backing} />
+			</>
+		),
+		Harmony: () => (
+			<>
+				<h2>
+					{song.key.name} · {chordAt(beat()).sym}
+				</h2>
+				<p>
+					The backing follows these chords. Swarm stays in {key.root} {key.scale.replace('pent', 'pentatonic')}.
+				</p>
+				<For each={groove.chords}>
+					{(chord) => (
+						<div class="chord-step" aria-current={chordAt(beat()) === chord ? 'true' : undefined}>
+							{position(chord.step / groove.steps)} · {chord.sym} · {chord.len / groove.steps} beats
+						</div>
+					)}
+				</For>
+				<Link to="Pattern">{groove.name}</Link>
+				<Link to="Playing surface">Swarm</Link>
+			</>
+		),
+		'Clock & beat': () => (
+			<>
+				<h2>
+					{clock.bpm} bpm · {position(beat())}
+				</h2>
+				<p>
+					Bar {Math.floor(beat() / groove.beats) + 1} of {groove.bars}, beat {(beat() % groove.beats) + 1} of {groove.beats}. Swarm and
+					Score share this clock.
+				</p>
+				<p>
+					{seconds(groove.barDur / groove.beats)} per beat · {groove.steps} steps per beat · {percent(original.swing)} swing in the backing.
+				</p>
+				<Link to="Arrangement">Pass {1 + Math.floor(now() / loop.dur)}</Link>
+				<Link to="Harmony">{chordAt(beat()).sym}</Link>
+				<Link to="Song">{song.title}</Link>
+			</>
+		),
+		Mix: () => (
+			<>
+				<h2>
+					Peak {percent(peak())} · Reverb {percent(song.reverb)}
+				</h2>
+				<p>Backing {mix().backing ? 'on' : 'off'}. Pick a part to inspect its sound.</p>
+				<For each={[swarmPart, ...backing]}>{(p) => <Fader part={p} link />}</For>
+				<Link to="Parts">All parts</Link>
+			</>
+		),
+		Score: () => (
+			<>
+				<h2>Swarm · last {groove.bars} bars</h2>
+				<p>Pick a note on the roll or in the bars below. Play starts a fresh take with the same wires.</p>
+				<Link to="Pattern">{groove.name}</Link>
+				<Link to="Part">Swarm</Link>
+				<Recent />
+			</>
+		),
+		Parts: () => (
+			<>
+				<h2>{song.title}</h2>
+				<p>Events per part in {groove.name}.</p>
+				<PartList parts={[swarmPart, ...parts.slice(0, -1)]} />
+			</>
+		),
+		Part: (part = swarmPart) => (
+			<>
+				<h2>{part.name}</h2>
+				<Show
+					when={part === swarmPart}
+					fallback={
+						<>
+							<Link to="Sound" item={part.voice}>
+								{soundName(part.voice)}
+							</Link>
+							<Link to="Pattern">
+								{groove.name} · {events(part).length} events
+							</Link>
+						</>
+					}
+				>
+					<p>The part keeps wires and flight paths, not just notes.</p>
+					<Link to="Instrument">Swarm + {soundName(active())}</Link>
+					<Link to="Playing surface">Seed {settings().seed}</Link>
+				</Show>
+				<Show when={part === swarmPart || events(part).length}>
+					<Fader part={part} />
+				</Show>
+				<Link to="Mix">{part !== swarmPart && !mix().backing ? 'Backing off' : 'All levels'}</Link>
+				<Show
+					when={part === swarmPart}
+					fallback={
+						<For each={events(part)} fallback={<p>This part rests throughout {groove.name}.</p>}>
+							{(event) => (
+								<Link to="Note" item={{ event }} label={pitch(event)}>
+									{seconds(event.t)}
+								</Link>
+							)}
+						</For>
+					}
+				>
+					<p>{counts()}. Coordinates run from 0 to 1 across and down.</p>
+					<For each={wires()}>
+						{(line, i) => (
+							<Link to="Wire" item={line} label={`W${i() + 1}`}>
+								{wire(line)}
+							</Link>
+						)}
+					</For>
+					<For each={flies()}>
+						{(fly) => (
+							<Link to="Fly" item={fly.k} label={`Fly ${fly.k + 1}`}>
+								{fly.a} × {fly.b} cycles
+							</Link>
+						)}
+					</For>
+					<Link to="Notes">Recent crossings</Link>
+				</Show>
+			</>
+		),
+		Wire: (line) => (
+			<>
+				<h2>{wires().includes(line) ? `Wire ${wires().indexOf(line) + 1}` : 'Removed wire'}</h2>
+				<p>
+					{wire(line)}. The midpoint sets the base pitch, {percent(1 - (line[1] + line[3]) / 2)} up the surface.
+				</p>
+				<Link to="Part">Swarm</Link>
+				<Recent filter={(note) => note.line === line} />
+			</>
+		),
+		Fly: (k) => (
+			<>
+				<h2>Fly {k + 1}</h2>
+				<Show when={flies().find((fly) => fly.k === k)} fallback={<p>Caught.</p>}>
+					{(fly) => (
+						<p>
+							{fly().a} horizontal and {fly().b} vertical cycles per loop. Position: {coords(flyPos(fly(), now() / loop.dur))}
+						</p>
+					)}
+				</Show>
+				<Link to="Part">Swarm</Link>
+				<Recent filter={(note) => note.fly === k} />
+			</>
+		),
+		Player: () => (
+			<>
+				<h2>You</h2>
+				<p>You draw wires and release or catch flies. The clock moves them, even when you flip to Score.</p>
+				<Link to="Gesture">{gesture()?.action ?? 'None yet'}</Link>
+				<Link to="Instrument">Swarm + {soundName(active())}</Link>
+				<Link to="Part">Swarm</Link>
+			</>
+		),
+		Gesture: () => (
+			<>
+				<h2>{gesture()?.action ?? 'No gesture yet'}</h2>
+				<Show when={gesture()} fallback={<p>Draw a wire or tap the surface to see your last action here.</p>}>
+					{(g) => (
+						<p>
+							{g().detail} · bar.beat {position(beatAt(g().time))}
+						</p>
+					)}
+				</Show>
+				<Link to="Player">You</Link>
+				<Link to="Playing surface">Swarm</Link>
+				<Link to="Part">{counts()}</Link>
+			</>
+		),
+		'Playing surface': () => (
+			<>
+				<h2>Swarm</h2>
+				<p>A fly crossing a wire plays a note. Higher wires play higher notes.</p>
+				<Range label="Pitch range" name="range" hint="Spread the wire heights across more or fewer scale steps." />
+				<Range label="Seed" name="seed" hint="Choose a repeatable set of flight paths. Wires stay put." />
+				<label data-inspect="Playing surface" title="Show or hide the trails without changing what plays.">
+					<input type="checkbox" id="trails" checked={settings().trails} onChange={(e) => change('trails', e.currentTarget.checked)} />
+					Show flight paths
+				</label>
+				<Link to="Sound">
+					{soundName(active())} · {seconds(settings().decay)}
+				</Link>
+				<Link to="Part">{counts()}</Link>
+				<Link to="Gesture">{gesture()?.action ?? 'None yet'}</Link>
+				<Link to="Song">{song.title}</Link>
+			</>
+		),
+		Instrument: () => (
+			<>
+				<h2>Swarm + {soundName(active())}</h2>
+				<p>One surface, two sounds. Switch without moving the wires.</p>
+				<Link to="Playing surface">Swarm</Link>
+				<For each={live}>
+					{(voice) => (
+						<Link to="Sound" item={voice} label={soundName(voice)}>
+							{active() === voice ? 'In use' : 'Available'}
+						</Link>
+					)}
+				</For>
+				<Link to="Player">You</Link>
+				<Link to="Part">Swarm</Link>
+			</>
+		),
+		Sound: (pinned) => {
+			const voice = () => pinned ?? active()
+			const info = () => INSTRUMENTS.find((i) => i.name === voice().inst)
+			const part = () => parts.find((p) => p.voice === voice()) ?? swarmPart
+			return (
+				<>
+					<h2>
+						{live.includes(voice()) ? 'Blood · ' : ''}
+						{soundName(voice())}
+					</h2>
+					<p>
+						{info().group} · {info().sound}
+					</p>
+					<Show
+						when={part() === swarmPart}
+						fallback={
+							<p>
+								Pan {voice().pan} · Reverb send {percent(voice().rev)}
+							</p>
+						}
+					>
+						<Show
+							when={voice() !== active()}
+							fallback={<Range label="Note length" page="Sound" name="decay" hint="Set how long future Swarm notes last, in seconds." />}
+						>
+							<span class="k">
+								<button
+									data-inspect="Instrument"
+									title="Switch the sound for future crossings."
+									onClick={() => model.choose(live.indexOf(voice()))}
+								>
+									Use on Swarm
+								</button>
+							</span>
+						</Show>
+						<Link to="Instrument">Swarm + {soundName(active())}</Link>
+					</Show>
+					<Link to="Part" item={part()}>
+						{part().name}
+					</Link>
+					<Link to="Mix">All levels</Link>
+				</>
+			)
+		},
+		Notes: () => (
+			<>
+				<h2>Recent crossings</h2>
+				<Recent />
+				<Link to="Parts">Backing notes</Link>
+			</>
+		),
+		Note: (n) => {
+			const { event } = n
+			const part = parts[event.v] ?? swarmPart
+			const voice = part.voice ?? live[event.v - song.voices.length]
+			const at = beatAt(event.t)
+			return (
+				<>
+					<h2>
+						{pitch(event)} · {seconds(event.t)}
+					</h2>
+					<p>
+						{part === swarmPart ? 'From take start' : 'From pattern start'} · {seconds(event.d)} long · velocity {percent(event.vel)}
+					</p>
+					<Show when={n.line}>
+						<Link to="Wire" item={n.line} label={`Wire ${n.wire + 1}`}>
+							{wire(n.line)}
+						</Link>
+						<Link to="Fly" item={n.fly} label={`Fly ${n.fly + 1}`}>
+							Flight path
+						</Link>
+					</Show>
+					<Link to="Part" item={part}>
+						{part.name}
+					</Link>
+					<Link to="Sound" item={voice}>
+						{soundName(voice)}
+					</Link>
+					<Link to="Harmony">
+						{chordAt(at).sym} at {position(at)}
+					</Link>
+					<Link to="Clock & beat">Now {position(beat())}</Link>
+					<Link to="Notes">Recent crossings</Link>
+				</>
+			)
+		},
+	}
+	function Inspector() {
+		onSettled(() => {
+			function pick(e) {
+				if (!picking()) return
+				if (e.key === 'Escape') return setPicking(false)
+				const el = e.target.closest('[data-inspect]')
+				if (!el) return
+				if (e.type === 'keydown' && !['Enter', ' '].includes(e.key) && !(e.target.type === 'range' && e.key.startsWith('Arrow'))) return
+				e.preventDefault()
+				e.stopPropagation()
+				if (e.type === 'click' && el.id === 'swarm') return pickSwarm(e)
+				if (e.type === 'click' || e.type === 'keydown') go(el.dataset.inspect, live[el.dataset.sound], el.title)
+			}
+			const types = ['pointerdown', 'mousedown', 'click', 'keydown']
+			for (const type of types) document.addEventListener(type, pick, true)
+			return () => {
+				for (const type of types) document.removeEventListener(type, pick, true)
+			}
+		})
+		return (
+			<>
+				<nav aria-label="Inspector">
+					<span class="k">
+						<button
+							aria-label="Back"
+							disabled={trail().length === 1}
+							onClick={() => {
+								setPicking(false)
+								setTrail((path) => path.slice(0, -1))
+								panel.scrollTop = 0
+							}}
+						>
+							←
+						</button>
+					</span>
+					<select aria-label="Inspect object" value={current().page} onChange={(e) => go(e.currentTarget.value)}>
+						<For each={Object.keys(pages)}>{(page) => <option hidden={['Note', 'Fly', 'Wire'].includes(page)}>{page}</option>}</For>
+					</select>
+					<span class="k">
+						<button id="inspect" aria-pressed={picking()} title="Pick a control to see what it does" onClick={() => setPicking(!picking())}>
+							{picking() ? 'Cancel' : 'Inspect'}
+						</button>
+					</span>
+				</nav>
+				<section ref={panel}>
+					<Show when={picking() || current().hint}>
+						<p class="hint" role="status">
+							{picking() ? 'Pick a control to inspect it. Esc cancels.' : current().hint}
+						</p>
+					</Show>
+					<Show when={current()} keyed>
+						{(route) => pages[route.page](route.item)}
+					</Show>
+				</section>
+			</>
+		)
+	}
+	render(() => <Inspector />, root)
+	return {
+		go,
+		tick(time, level) {
+			update(time)
+			setPeak(level)
+		},
+		mix() {
+			setMix(model.mixState())
+		},
+		sound: setActive,
+		notes() {
+			setNotes(recent.slice())
+		},
+		gesture(action, detail) {
+			setGesture({ action, detail, time: clock.elapsed() })
+			setWires(state.wires.slice())
+			setSettings({ ...params })
+		},
+		picking,
+	}
+}

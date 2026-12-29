@@ -10,75 +10,85 @@
 	<script type="module" src="/tools/play.js"></script>
 	<main>
 		<header>
-			<h1 id="title"></h1>
-			<span class="k"><a href="/jam">Jam ↗</a></span>
-			<span class="k"><a href="/jukebox">Jukebox ↗</a></span>
+			<h1 id="title" data-inspect="Song" title="The song playing here is a loop from this score."></h1>
+			<span class="k"><a href="/jam" data-inspect="Instrument" title="Open Jam to play with others.">Jam ↗</a></span>
+			<span class="k"><a href="/jukebox" data-inspect="Song" title="Open the Jukebox score editor.">Jukebox ↗</a></span>
 		</header>
 		<div class="strip">
-			<span class="k"><button id="transport" class="go" title="Play or stop (Space)">▶ Play</button></span>
+			<span class="k"
+				><button data-inspect="Clock & beat" id="transport" class="go" title="Play a fresh take or stop the clock (Space).">
+					▶ Play
+				</button></span
+			>
 			<span class="seg" id="views" role="group" aria-label="Flip">
-				<button aria-pressed="true" aria-controls="swarm edit">Swarm</button>
-				<button aria-pressed="false" aria-controls="roll take">Score</button>
+				<button
+					aria-pressed="true"
+					aria-controls="swarm edit"
+					data-inspect="Playing surface"
+					title="Return to the wires without stopping the clock."
+				>
+					Swarm
+				</button>
+				<button
+					aria-pressed="false"
+					aria-controls="roll take"
+					data-inspect="Score"
+					title="Read your take over the backing without stopping the clock."
+				>
+					Score
+				</button>
 			</span>
-			<span class="k"><button id="backing" aria-pressed="true" title="Mute or restore the groove">Backing</button></span>
-			<span class="seg" id="sounds" role="group" aria-label="Sound"><button>Vibraphone</button><button>Cello</button></span>
-			<div class="clock"><span id="tempo"></span><output id="position" aria-live="off"></output></div>
+			<span class="k"><button id="backing" data-inspect="Mix" aria-pressed="true" title="Mute or restore the groove">Backing</button></span>
+			<span class="seg" id="sounds" role="group" aria-label="Sound"
+				><button data-inspect="Sound" data-sound="0" title="Use vibraphone for new crossings.">Vibraphone</button
+				><button data-inspect="Sound" data-sound="1" title="Use cello for new crossings.">Cello</button></span
+			>
+			<div class="clock" data-inspect="Clock & beat" title="The display counts bars and beats in the loop.">
+				<span id="tempo"></span><output id="position" aria-live="off"></output>
+			</div>
 		</div>
 		<div class="instrument">
 			<section>
 				<div class="sheet">
-					<canvas id="swarm" aria-label="Swarm. Drag to draw a wire, tap a wire to cut it."></canvas>
-					<canvas id="roll" hidden aria-label="Midnight Octet and your Swarm notes, read only"></canvas>
+					<canvas
+						id="swarm"
+						data-inspect="Playing surface"
+						title="Drag to draw. Tap a wire to cut it, a fly to catch it or empty space to release one."
+						aria-label="Swarm. Drag to draw a wire, tap a wire to cut it."
+					></canvas>
+					<canvas
+						id="roll"
+						title="Pick a note, chord row or pattern to inspect it."
+						hidden
+						aria-label="Midnight Octet and your Swarm notes, read only"
+					></canvas>
 					<div class="readout">
 						<div id="notes">Play to hear the crossings</div>
-						<meter id="level" aria-label="Peak level" value="0"></meter>
+						<meter id="level" data-inspect="Mix" title="Peak of the combined output." aria-label="Peak level" value="0"></meter>
 					</div>
 				</div>
 				<div id="take" hidden>
-					<div class="tools">Swarm · last four bars <span>Read only</span></div>
+					<div class="tools" data-inspect="Score" title="Crossings stay on the page for one turn of the loop.">
+						Swarm · last four bars <span>Read only</span>
+					</div>
 					<div id="bars"></div>
 				</div>
 				<div class="tools" id="edit">
 					Drag to draw a wire, tap one to cut it. Tap empty space to release a fly, tap a fly to catch it.<span class="k"
-						><button id="clear">Clear wires</button></span
+						><button id="clear" data-inspect="Part" title="Remove all wires. The flies keep their paths.">Clear wires</button></span
 					>
 				</div>
 			</section>
-			<aside aria-label="Live inspection">
-				<div class="seg" id="inspect">
-					<button aria-controls="surface" aria-pressed="true">Playing surface</button>
-					<button aria-controls="sound" aria-pressed="false">Sound</button>
-					<button aria-controls="part" aria-pressed="false">Part</button>
-				</div>
-				<section id="surface">
-					<h2>Swarm</h2>
-					<p>A firefly crossing a wire plays a note. Higher wires play higher notes.</p>
-					<label>Pitch range<input type="range" id="range" /><output></output></label>
-					<label>Seed<input type="range" id="seed" /><output></output></label>
-					<label><input type="checkbox" id="trails" checked />Show flight paths</label>
-				</section>
-				<section id="sound" hidden>
-					<h2 id="voice"></h2>
-					<p id="description"></p>
-					<label>Note length<input type="range" id="decay" /><output></output></label>
-					<p>Switch sounds without moving the wires.</p>
-				</section>
-				<section id="part" hidden>
-					<h2>Four-bar loop</h2>
-					<p>The part keeps the wires and flight paths, not just the notes. Wire endpoints run from 0 to 1 across and down the surface.</p>
-					<output id="counts"></output>
-					<div id="wires"></div>
-				</section>
-				<output id="event" aria-live="off">No crossings yet</output>
-			</aside>
+			<aside id="inspector" aria-label="Live inspection"></aside>
 		</div>
 		<footer>
 			<h2>Roadmap</h2>
 			<ol>
-				<li><strong>Live inspection</strong> Change the wires, flight paths and sound while you play.</li>
+				<li><strong>Live inspection</strong> Pick a note, or press Inspect and tap a control to see what it does.</li>
 				<li>
-					<strong>Flip</strong> Switch between Swarm and Score over four bars of <a href="/?song=midnight-octet">Midnight Octet</a>. The
-					loop keeps playing.
+					<strong>Flip</strong> Switch between Swarm and Score over four bars of
+					<a href="/?song=midnight-octet" data-inspect="Song" title="Open the full score in Jukebox.">Midnight Octet</a>. The loop keeps
+					playing.
 				</li>
 				<li><strong>Not yet</strong> Edit or save a take. Pressing Play starts a fresh take with your wires.</li>
 			</ol>

@@ -14,7 +14,7 @@ import { compile, parse } from '../src/score.js'
 import { AHEAD, cueAt, feed, synthFor } from '../src/player.js'
 import score from '../music/midnight-octet.song?raw'
 import { liveScore } from './take.js'
-import { INSTRUMENTS } from '../src/instruments.js'
+import { mountInspector } from './inspector.jsx'
 
 const $ = (id) => document.getElementById(id)
 const canvas = $('swarm')
@@ -27,7 +27,10 @@ const song = compile(score, 'groove')
 const groove = song.loop.sections[0]
 const live = parse('voice bars vibes\nvoice bow cello').song.voices
 const voices = [...song.voices, ...live]
-const take = liveScore(song, voices, $('roll'), $('bars'))
+// Both Swarm sounds share one part. Keep individual levels when Backing is off.
+const parts = song.voices.map((voice) => ({ name: voice.name, voice, level: voice.vol, muted: false }))
+const swarmPart = { name: 'Swarm', level: live[0].vol, muted: false }
+parts.push(swarmPart)
 const muted = new Set()
 let backing = true
 const key = kit(audio).key
@@ -69,6 +72,26 @@ const surface = swarm.create({
 const { state } = surface
 surface.setState({ wires: [[0.19, 0.67, 0.81, 0.39]] })
 
+const inspector = mountInspector($('inspector'), {
+	song,
+	original: parse(score).song,
+	live,
+	key,
+	clock,
+	params,
+	state,
+	parts,
+	recent,
+	choose,
+	mixState: () => ({ backing, channels: parts.map(({ level, muted }) => ({ level, muted })) }),
+	adjust(part, changes) {
+		Object.assign(part, changes)
+		mix()
+	},
+})
+
+const take = liveScore(song, voices, $('roll'), $('bars'), inspector.go)
+
 // One monotonically increasing step, even at the seam. Never replay a hidden tab's backlog.
 function schedule() {
 	const now = audio.currentTime
@@ -84,13 +107,16 @@ function schedule() {
 }
 function mix() {
 	muted.clear()
-	song.voices.forEach((v, i) => {
-		if (!backing) muted.add(v.name)
+	voices.forEach((v, i) => {
+		const part = parts[i] ?? swarmPart
+		const off = part.muted || (part !== swarmPart && !backing)
+		if (off || !part.level) muted.add(v.name)
 		if (clock.playing) {
 			const { input, def } = band.session.ch[i]
-			input.gain.setTargetAtTime(backing ? v.vol * def.level : 0, audio.currentTime, 0.01)
+			input.gain.setTargetAtTime(off ? 0 : part.level * def.level, audio.currentTime, 0.01)
 		}
 	})
+	inspector.mix()
 }
 $('backing').onclick = () => {
 	backing = !backing
@@ -104,7 +130,7 @@ function start() {
 	take.reset()
 	recent.length = 0
 	$('notes').textContent = ''
-	$('event').textContent = 'No crossings yet'
+	inspector.notes()
 	next = 0
 	clock.startTime = audio.currentTime + 0.1
 	band = { song, session: synth.session({ voices, reverb: song.reverb }), start: clock.startTime, cue: cueAt(song, 0) }
@@ -124,12 +150,13 @@ function stop() {
 	synth.cut()
 	pending.length = 0
 	$('level').value = 0
+	inspector.tick(stoppedAt, 0)
 	$('transport').textContent = '▶ Play'
 }
 const toggle = () => (clock.playing ? stop() : start())
 $('transport').onclick = toggle
 document.addEventListener('keydown', (e) => {
-	if (!e.repeat) pageKeydown(e, toggle)
+	if (!e.repeat && !inspector.picking()) pageKeydown(e, toggle)
 })
 window.addEventListener('pagehide', (e) => {
 	stop()
@@ -147,18 +174,16 @@ function showNote(note) {
 	take.add(note)
 	recent.unshift(note)
 	recent.length = Math.min(historySize, recent.length)
-	$('notes').replaceChildren(
-		...recent.map((n) => {
-			const el = document.createElement('span')
-			el.textContent = n.pitch
-			const wire = document.createElement('small')
-			wire.textContent = `W${n.wire + 1}`
-			el.append(wire)
-			el.title = `Fly ${n.fly + 1} · Wire ${n.wire + 1} · ${n.inst}`
-			return el
-		}),
-	)
-	$('event').textContent = `Fly ${note.fly + 1} × wire ${note.wire + 1} → ${note.pitch} · ${note.inst}`
+	inspector.notes()
+	const el = document.createElement('button')
+	el.textContent = note.pitch
+	const wire = document.createElement('small')
+	wire.textContent = `W${note.wire + 1}`
+	el.append(wire)
+	el.title = `Fly ${note.fly + 1} · Wire ${note.wire + 1} · ${note.inst}`
+	el.onclick = () => inspector.go('Note', note)
+	$('notes').prepend(el)
+	if ($('notes').childElementCount > historySize) $('notes').lastElementChild.remove()
 }
 function drawSurface(now) {
 	const w = canvas.clientWidth,
@@ -179,29 +204,30 @@ function drawSurface(now) {
 		g.fillText(text, clamp(line[0] * w - 7, 4, w - g.measureText(text).width - 4), clamp(line[1] * h - 11, 14, h - 4))
 	})
 }
+let lastTick = -1
 function paint() {
 	crossings(clock.now())
 	take.draw(clock.elapsed(), muted)
 	if (!canvas.hidden) drawSurface(clock.now())
 	const beat = Math.floor(clock.pos() / groove.steps)
 	const pos = `${1 + Math.floor(beat / groove.beats)}.${1 + (beat % groove.beats)}`
-	if ($('position').textContent !== pos) $('position').textContent = pos
+	const changed = $('position').textContent !== pos
+	if (changed) $('position').textContent = pos
 	if (clock.playing) {
 		meter.getFloatTimeDomainData(samples)
 		let peak = 0
 		for (const n of samples) peak = Math.max(peak, Math.abs(n))
 		$('level').value = peak
 	}
+	const elapsed = clock.elapsed()
+	const tick = Math.floor(elapsed * 10)
+	if (changed || tick !== lastTick) {
+		inspector.tick(elapsed, $('level').value)
+		lastTick = tick
+	}
 	frame = requestAnimationFrame(paint)
 }
 
-function part() {
-	const flies = state.flies?.length ?? params.count
-	$('counts').textContent = `${state.wires.length} / 8 wires · ${flies} / 24 flies`
-	$('wires').textContent = state.wires
-		.map(([x, y, a, b], i) => `W${i + 1}  ${x.toFixed(2)}, ${y.toFixed(2)} → ${a.toFixed(2)}, ${b.toFixed(2)}`)
-		.join('\n')
-}
 let pointer = null
 function point(e, type) {
 	const box = canvas.getBoundingClientRect()
@@ -224,9 +250,15 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = (e) => {
 	if (pointer !== e.pointerId) return
 	point(e, 'move')
+	const before = state.wires.slice()
+	const flies = state.flies?.length ?? params.count
 	point(e, 'up')
 	pointer = null
-	part()
+	const after = state.flies?.length ?? params.count
+	if (after !== flies) inspector.gesture(after > flies ? 'Released a fly' : 'Caught a fly', `${after} flies`)
+	else if (before.length > state.wires.length)
+		inspector.gesture('Cut a wire', `W${1 + before.findIndex((line) => !state.wires.includes(line))}`)
+	else if (before.at(-1) !== state.wires.at(-1)) inspector.gesture('Drew a wire', `W${state.wires.length}`)
 }
 canvas.onlostpointercapture = (e) => {
 	if (pointer !== e.pointerId) return
@@ -234,41 +266,26 @@ canvas.onlostpointercapture = (e) => {
 	pointer = null
 }
 $('clear').onclick = () => {
+	const count = state.wires.length
 	state.wires.length = 0
-	part()
+	inspector.gesture('Cleared wires', `${count} removed`)
 }
 
 const sounds = [...$('sounds').children]
 function choose(i) {
 	sound = i
 	for (const [index, button] of sounds.entries()) button.setAttribute('aria-pressed', String(i === index))
-	const { inst } = live[sound]
-	$('voice').textContent = `Blood · ${inst}`
-	$('description').textContent = INSTRUMENTS.find((i) => i.name === inst).sound
+	inspector.sound(live[sound])
 }
 for (const [i, button] of sounds.entries()) button.onclick = () => choose(i)
-for (const input of document.querySelectorAll('input[type=range]')) {
-	const name = input.id
-	const { min, max, step } = swarm.params[name]
-	Object.assign(input, { min, max, step, value: params[name] })
-	input.oninput = () => {
-		params[name] = input.valueAsNumber
-		input.nextElementSibling.textContent = input.value + (name === 'decay' ? ' s' : '')
-	}
-	input.oninput()
-}
-$('trails').onchange = (e) => (params.trails = e.target.checked)
 // A flip only changes what is visible. Neither view owns the transport.
-for (const group of [$('views'), $('inspect')]) {
-	for (const button of group.children) {
-		button.onclick = () => {
-			for (const choice of group.children) {
-				choice.setAttribute('aria-pressed', String(button === choice))
-				for (const id of choice.getAttribute('aria-controls').split(' ')) $(id).hidden = button !== choice
-			}
+for (const button of $('views').children) {
+	button.onclick = () => {
+		for (const choice of $('views').children) {
+			choice.setAttribute('aria-pressed', String(button === choice))
+			for (const id of choice.getAttribute('aria-controls').split(' ')) $(id).hidden = button !== choice
 		}
 	}
 }
 choose(sound)
-part()
 paint()

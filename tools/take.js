@@ -1,8 +1,8 @@
-import { drawRoll, voiceColors } from '../src/roll.js'
+import { drawRoll, hitRoll, voiceColors } from '../src/roll.js'
 
 // A projection only: these notes never go back to the scheduler. Keep one lap
 // of Swarm on the page even when you flip just after a loop boundary.
-export function liveScore(song, voices, canvas, bars) {
+export function liveScore(song, voices, canvas, bars, inspect) {
 	const { loop } = song
 	const section = loop.sections[0]
 	const colors = voiceColors({ voices })
@@ -16,9 +16,9 @@ export function liveScore(song, voices, canvas, bars) {
 		bars.append(bar)
 		return bar
 	})
-	let roll, lap
+	let roll, lap, drawnAt
 	function trim(at) {
-		while (notes.length && notes[0].event.t <= at - loop.dur) {
+		while (notes.length && notes[0].note.event.t <= at - loop.dur) {
 			notes.shift().el.remove()
 			roll = null
 		}
@@ -26,13 +26,14 @@ export function liveScore(song, voices, canvas, bars) {
 	function add(n) {
 		const { event } = n
 		trim(event.t)
-		const el = document.createElement('span')
+		const el = document.createElement('button')
+		el.onclick = () => inspect('Note', n)
 		el.textContent = n.pitch
 		el.style.setProperty('--tone', colors[event.v])
 		el.style.order = Math.round((event.t % loop.dur) * 1000)
 		el.title = `${n.inst} · wire ${n.wire + 1} · ${(event.t % loop.dur).toFixed(2)} s`
 		cells[Math.floor((event.t % loop.dur) / section.barDur)].append(el)
-		notes.push({ event, el })
+		notes.push({ el, note: n })
 		roll = null
 	}
 	function draw(at, muted) {
@@ -47,14 +48,21 @@ export function liveScore(song, voices, canvas, bars) {
 			for (let i = Math.max(0, lap - 1); i <= lap + 1; i++) {
 				const start = i * loop.dur
 				intro.sections.push({ ...section, start })
-				for (const e of loop.events) intro.events.push({ ...e, t: start + e.t })
+				for (const e of loop.events) intro.events.push({ ...e, t: start + e.t, source: { event: e } })
 			}
-			for (const n of notes) intro.events.push(n.event)
+			for (const { note } of notes) intro.events.push({ ...note.event, source: note })
 			roll = { voices, intro, loop: song.intro }
 		}
+		drawnAt = at
 		drawRoll(canvas, roll, at, muted)
 		const bar = Math.floor((at % loop.dur) / section.barDur)
 		cells.forEach((cell, i) => cell.classList.toggle('here', i === bar))
+	}
+	canvas.onclick = (e) => {
+		if (!roll) return
+		const { event, bar, tape } = hitRoll(canvas, roll, drawnAt, e.offsetX, e.offsetY)
+		if (event) inspect('Note', event.source)
+		else inspect(bar ? 'Harmony' : tape ? 'Pattern' : 'Score')
 	}
 	return { add, reset: () => trim(Infinity), draw }
 }
