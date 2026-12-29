@@ -33,7 +33,9 @@ The Guide and the editor's hints use the words above. `.song` files and saved Ja
 
 The jukebox opens on Surface with Midnight Octet. Switch to Score under the same roll to edit the song while it plays. Both views share the clock and mix. Unsaved score edits are heard too. Muting a part in one view mutes it in the other; the inspector’s faders don’t write to the score.
 
-Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four beats per bar, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay when you change songs.
+Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, one meter, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay when you change songs.
+
+Every surface plays in 4/4. In 3/4, try Swarm over Nocturne in G Minor. A flight takes twelve beats instead of sixteen. Its 64 slices track the flies’ paths, not the score’s 48 sixteenths. Other surfaces sit out until you return to 4/4.
 
 ### Instruments
 
@@ -70,7 +72,7 @@ Musical moments a player can't have yet, most wanted first. Placeholders so noth
 
 - [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today only the drawing plays.
 - [ ] Play the 11 surfaces that still only open in Jam.
-- [ ] Play over songs outside the four-bar grid of 4/4 in sixteenths, such as Nocturne in G minor in 3/4. Today such a song plays alone.
+- [ ] Give rhythm drawings the song’s meter. Steps needs twelve cells per bar in 3/4, with a way back to all sixteen in 4/4 without losing notes.
 - [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.
 - [ ] Share one song and one dial with other players, humans and robots, by sending gestures rather than sound. Today the sites keep separate clocks. The one exception is an experiment on the dev server: a score in a `test-…` Jam room follows that room's bar lines and sets its chords, between tabs of one browser, and nothing else travels.
 - [ ] Record everyday sounds and play them as a sound. An idea only.

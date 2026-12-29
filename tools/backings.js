@@ -2,13 +2,18 @@ import { DRY } from '../src/effects.js'
 import { begin } from '../src/player.js'
 import { compile, parse } from '../src/score.js'
 
-// What Flip can play over: sixteen steps a bar, in fours, since every drawing is four bars long and
-// comes round again under a longer passage. The song has to say its key, as Swarm and Steps are tuned
-// to it. Null if it fits, else what's in the way.
+// Jam's clock divides a four-bar drawing into 64 slices. Only in 4/4 are these also score steps.
+// Swarm needs just the fraction of the flight elapsed. Never resize a saved grid to fit a waltz.
+export function drawingTime({ tempo, beats, barDur }) {
+	const steps = 64
+	return { bpm: tempo, steps, stepDur: (4 * barDur) / steps, fits: (id) => beats === 4 || (beats === 3 && id === 'swarm') }
+}
+
+// A passage a drawing can play over. Every section starts on a drawing boundary.
 function whyNot(song, { bars, beats, steps }) {
 	if (song.errors.length) return 'has mistakes'
 	if (!song.key) return 'no key set'
-	if (beats !== 4) return `${beats} beats a bar`
+	if (beats !== 4 && beats !== 3) return `${beats} beats a bar`
 	if (steps !== 4) return `${steps} steps a beat`
 	if (bars % 4) return `${bars} bars`
 	return null
@@ -24,6 +29,7 @@ function whyNotWhole(song, sections) {
 	const odd = sections.find((s) => whyNot(song, s))
 	if (odd) return `${odd.name}: ${whyNot(song, odd)}`
 	if (sections.some((s) => s.tempo !== sections[0].tempo)) return 'changes tempo'
+	if (sections.some((s) => s.beats !== sections[0].beats)) return 'changes meter'
 	if (sections.some((s) => s.trans)) return 'changes key'
 	if (!song.loop.dur) return 'never repeats'
 	return null

@@ -5,7 +5,7 @@ import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { end } from '../src/player.js'
-import { backings, loadBacking, placeAt, playDry, WHOLE, whyNotLoaded } from './backings.js'
+import { backings, drawingTime, loadBacking, placeAt, playDry, WHOLE, whyNotLoaded } from './backings.js'
 import { createPart, rowPitch, sounds } from './instrument.js'
 import { recover, remember } from './recovery.js'
 import { strumStrings } from './strum.js'
@@ -61,7 +61,6 @@ export function mountSurface(root, jb, onReady) {
 		})
 		on = { ...loaded, name, passage, text, why, parts, recent: played.get(id) }
 		on.stoppedAt = Math.max(0, jb.elapsed())
-		on.strings = why ? () => null : strumStrings(loaded.sections, loaded.loopAt)
 		return true
 	}
 	load()
@@ -72,10 +71,6 @@ export function mountSurface(root, jb, onReady) {
 	const historySize = 6
 	const pending = []
 	const clock = {
-		// A drawing's four bars. A longer backing plays them again; its tempo sets the rest.
-		steps: 64,
-		bpm: 120,
-		stepDur: 0.125,
 		startTime: 0,
 		playing: false,
 		now: () => audio.currentTime,
@@ -143,10 +138,9 @@ export function mountSurface(root, jb, onReady) {
 	// The clock and the surfaces' notes follow the song.
 	function tune() {
 		const { song, sections } = on
+		Object.assign(clock, drawingTime(on.why ? { tempo: 120, beats: 4, barDur: 2 } : sections[0]))
+		on.strings = on.why || !clock.fits('strum') ? () => null : strumStrings(sections, on.loopAt)
 		if (on.why) return
-		const { tempo, barDur, beats, steps } = sections[0]
-		clock.bpm = tempo
-		clock.stepDur = barDur / (beats * steps)
 		key.root = Object.keys(ROOTS).find((name) => ROOTS[name] % 12 === song.key.pc)
 		key.scale = song.key.minor ? 'minor pent' : 'major pent'
 	}
@@ -154,7 +148,13 @@ export function mountSurface(root, jb, onReady) {
 	function follow() {
 		const was = on
 		if (!load()) return
+		const previous = clock.stepDur
 		tune()
+		// An edit can keep the transport but change the duration of a drawing.
+		if (clock.stepDur !== previous || was.sections[0].beats !== on.sections[0].beats) {
+			next = 0
+			pending.length = 0
+		}
 		for (const part of mine) {
 			part.strings.stop()
 			// Steps leans with the song, unless you've swung it yourself.
@@ -219,12 +219,12 @@ export function mountSurface(root, jb, onReady) {
 		else session.play(note.event, at)
 	}
 	function warm(part) {
-		if (part.active.id !== 'strum' || part.instrument.sound().inst !== 'guitar' || on.why) return
+		if (part.active.id !== 'strum' || part.instrument.sound().inst !== 'guitar' || on.why || !clock.fits('strum')) return
 		const pitches = on.sections.flatMap((s) => s.chords.flatMap((c) => on.strings(s.step + c.step).midi))
 		part.strings.warm([...new Set(pitches)], part.steel)
 	}
 	function preview(part, gesture) {
-		if (part.muted || !part.level) return
+		if (part.muted || !part.level || !clock.fits(gesture.surface)) return
 		play(part, part.note(gesture, on.song.key), clock.now() + 0.005)
 	}
 	function audition(sound) {
@@ -324,7 +324,9 @@ export function mountSurface(root, jb, onReady) {
 		const now = audio.currentTime
 		next = Math.max(next, Math.floor((now - clock.startTime) / clock.stepDur))
 		while (clock.startTime + next * clock.stepDur < now + 0.06) {
-			for (const part of mine) part.active.surface.step(next % clock.steps, clock.startTime + next * clock.stepDur, clock.stepDur)
+			for (const { active } of mine) {
+				if (clock.fits(active.id)) active.surface.step(next % clock.steps, clock.startTime + next * clock.stepDur, clock.stepDur)
+			}
 			next++
 		}
 		pending.sort((a, b) => a.time - b.time)
@@ -411,8 +413,10 @@ export function mountSurface(root, jb, onReady) {
 		}
 		g.clearRect(0, 0, w, h)
 		g.save()
-		active.surface.frame(g, w, h, clock, 'sheet')
+		const fits = clock.fits(active.id)
+		active.surface.frame(g, w, h, fits ? clock : { ...clock, playing: false, pos: () => 0 }, 'sheet')
 		g.restore()
+		if (!fits) return
 		if (active.playhead !== false && active.id !== 'drums' && active.id !== 'strum') {
 			// These sheets inset the first and last step by 3%.
 			g.save()
@@ -509,8 +513,9 @@ export function mountSurface(root, jb, onReady) {
 		const fog = active.id === 'steps' && active.surface.ink === 'fog'
 		const rub = active.id === 'steps' && erase
 		const untuned = (active.id === 'strum' || active.id === 'tide') && !on.sections.some((s) => s.chords.length)
-		// Drawings are four bars of sixteen steps in the song's key.
-		const unfit = on.why && `Your drawings can’t play over this ${what}: ${on.why}.`
+		const unfit = on.why
+			? `Your drawings can’t play over this ${what}: ${on.why}.`
+			: !clock.fits(active.id) && `Only Swarm can play in 3/4. Your ${active.name} drawing stays here.`
 		const rubbing = active.id === 'strum' && erase
 		canvas.setAttribute('aria-label', `${active.name}. ${help}`)
 		$('help').textContent = unfit

@@ -5,7 +5,8 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { DRY } from '../src/effects.js'
 import { AHEAD, cueAt, feed, synthFor } from '../src/player.js'
 import { compile } from '../src/score.js'
-import { backings, chordAtStep, loadBacking, nthSection, placeAt, playDry, WHOLE } from '../tools/backings.js'
+import { backings, chordAtStep, drawingTime, loadBacking, nthSection, placeAt, playDry, WHOLE } from '../tools/backings.js'
+import { createPart } from '../tools/instrument.js'
 import { stringsFor, strumStrings } from '../tools/strum.js'
 
 const dir = new URL('../music/', import.meta.url)
@@ -30,20 +31,21 @@ test('every song is listed, and one that does not fit says why', () => {
 	expect(why('midnight-octet', 'groove')).toBeNull()
 	expect(why('close-shave', 'intro')).toBe('2 bars')
 	expect(why('flagfall', 'A')).toBeNull()
-	expect(why('nocturne-in-g-minor', 'A')).toBe('3 beats a bar')
+	expect(why('nocturne-in-g-minor', 'A')).toBeNull()
+	expect(why('altamesa', 'intro')).toBe('2 steps a beat')
 	expect(why('konvoi', 'A')).toBe('no key set')
 	expect(why('doble-fila', 'debajo')).toBeNull()
 })
 
 // Worked out from the scores alone, so a new song is checked as soon as it's in music/.
 test('every song and passage that fits is on offer, and nothing else', () => {
-	const fits = (song, s) => !song.errors.length && !!song.key && s.beats === 4 && s.steps === 4 && s.bars % 4 === 0
+	const fits = (song, s) => !song.errors.length && !!song.key && [3, 4].includes(s.beats) && s.steps === 4 && s.bars % 4 === 0
 	for (const { name, passages } of all) {
 		const song = compile(texts[name])
 		const sections = [...song.intro.sections, ...song.loop.sections]
 		const offered = passages.filter((p) => !p.why).map((p) => p.name)
 		const expected = [...new Set(sections.filter((s) => fits(song, s)).map((s) => s.name))]
-		const steady = sections.every((s) => fits(song, s) && s.tempo === sections[0].tempo && !s.trans)
+		const steady = sections.every((s) => fits(song, s) && s.tempo === sections[0].tempo && s.beats === sections[0].beats && !s.trans)
 		if (sections.length && steady && song.loop.dur) expected.unshift(WHOLE)
 		expect([name, ...offered]).toEqual([name, ...expected])
 	}
@@ -57,7 +59,7 @@ test('every passage on offer is a whole number of drawings long, at its own temp
 		expect(song.errors).toEqual([])
 		expect(groove.name).toBe(passage)
 		const steps = groove.bars * groove.beats * groove.steps
-		expect(steps % 64).toBe(0)
+		expect(steps % (4 * groove.beats * groove.steps)).toBe(0)
 		expect(song.loop.dur).toBeCloseTo((steps * 60) / groove.tempo / 4)
 		expect(song.loop.events.every((e) => e.t < song.loop.dur)).toBe(true)
 	}
@@ -88,6 +90,7 @@ test('a song opens whole if it fits, and says why if not', () => {
 	const odd = (lines) =>
 		backings({ t: `title T\nkey C\nvoice k kick\npattern A\nk | x... x... x... x... |${' % |'.repeat(3)}\n${lines}` })[0].passages[0].why
 	expect(odd('pattern B from A tempo=90\nloop A B')).toBe('changes tempo')
+	expect(odd('pattern B beats=3\nk | x... x... x... | % | % | % |\nloop A B')).toBe('changes meter')
 	expect(odd('loop A A+5')).toBe('changes key')
 	expect(odd('play A')).toBe('never repeats')
 	expect(odd('loop A')).toBeNull()
@@ -120,7 +123,7 @@ test('every bar of a whole song has its place, on each turn', () => {
 		for (let n = 0; n < on.sections.length * 3; n++) {
 			const { section, start } = nthSection(on, n)
 			// A drawing is four bars and starts with every section.
-			expect((bar * 16) % 64).toBe(0)
+			expect(bar % 4).toBe(0)
 			for (let b = 0; b < section.bars; b++) {
 				const t = start + b * section.barDur
 				expect(t).toBeCloseTo(bar++ * section.barDur, 6)
@@ -129,6 +132,47 @@ test('every bar of a whole song has its place, on each turn', () => {
 			}
 		}
 	}
+})
+
+test('Swarm flies the same wire every twelve beats through the Nocturne intro, A, B and back to A', () => {
+	const on = whole('nocturne-in-g-minor')
+	expect(why('nocturne-in-g-minor', WHOLE)).toBeNull()
+	expect(on.sections.map((s) => s.step)).toEqual([0, 48, 96])
+	const clock = drawingTime(on.sections[0])
+	const beat = 60 / 68
+	const flight = 12 * beat
+	expect(clock.steps * clock.stepDur).toBeCloseTo(flight, 8)
+	const heard = []
+	const part = createPart('Your part', 'swarm', { audio: new OfflineAudioContext(1, 1, 22050), clock, playNote: (n) => heard.push(n) })
+	part.active.example()
+	const [wire] = part.active.surface.state.wires
+	expect(Object.keys(part.surfaces).filter(clock.fits)).toEqual(['swarm'])
+	let first
+	for (const [lap, name] of ['intro', 'A', 'B', 'A'].entries()) {
+		const start = lap * flight
+		for (let bar = 0; bar < 4; bar++) {
+			const { section, at } = placeAt(on, start + bar * 3 * beat)
+			expect(section.name).toBe(name)
+			expect(at / section.barDur).toBeCloseTo(bar, 5)
+		}
+		heard.length = 0
+		for (let i = 0; i < clock.steps; i++) part.active.surface.step(i, (lap * clock.steps + i) * clock.stepDur, clock.stepDur)
+		expect(heard.length).toBeGreaterThan(0)
+		const crossings = heard.map((n) => {
+			expect(n.part).toBe(part)
+			expect(n.line).toBe(wire)
+			const { event } = part.note(n, on.song.key, 0)
+			expect(placeAt(on, event.t).n).toBe(lap)
+			return [n.fly, (event.t - start).toFixed(7)]
+		})
+		first ??= crossings
+		expect(crossings).toEqual(first)
+	}
+	Object.assign(clock, drawingTime(whole('midnight-octet').sections[0]))
+	expect(clock.stepDur).toBe(60 / 96 / 4)
+	expect(Object.keys(part.surfaces).every(clock.fits)).toBe(true)
+	expect(part.surfaces.drums.surface.state.hits).toHaveLength(64)
+	expect(part.surfaces.steps.surface.state.s).toHaveLength(16)
 })
 
 test('Strum follows the chords from section to section and back to the loop', () => {
@@ -140,7 +184,7 @@ test('Strum follows the chords from section to section and back to the loop', ()
 		let step = 0
 		for (let n = 0; n < on.sections.length * 2; n++) {
 			const { section } = nthSection(on, n)
-			for (let s = 0; s < section.bars * 16; s++, step++) {
+			for (let s = 0; s < section.bars * section.beats * section.steps; s++, step++) {
 				const sym = chordAtStep(section, s)?.sym
 				expect(strings(step)?.chord).toBe(sym)
 				if (sym) expect(strings(step).midi).toEqual(stringsFor(sym))
