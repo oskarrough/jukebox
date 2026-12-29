@@ -238,7 +238,13 @@ export const jb = createRoot(() => {
 			)
 	}
 
+	// A Jam room the score sits in, on the dev server and only when the address asks (src/ui/room.js).
+	let room = null
+	let roomAsked = null
 	function start(s) {
+		// In a room the pattern plays on the room's bar lines, wherever Play or a seek would have put it.
+		const at = room?.anchor(context)
+		if (at != null) since = -at
 		if (playing) end(playing, context)
 		playing = begin(synth, context, { kind: untrack(srcKind), since }, s)
 		hush()
@@ -304,6 +310,7 @@ export const jb = createRoot(() => {
 		if (!playing) return
 		const now = context.currentTime
 		if (playing.src.kind !== srcKind()) start(playing.song)
+		keepTime()
 		tune(playing, runChain(inGame() ? fx : DRY), 0, now)
 		feed(playing, now + AHEAD, now)
 		setClock(folded(playing.song, Math.max(0, now - playing.start)))
@@ -326,6 +333,38 @@ export const jb = createRoot(() => {
 			if (playing) hush()
 		},
 	)
+
+	// In a room, the looped pattern's chord row is offered as the room's harmony.
+	createEffect(
+		() => [song(), only()],
+		([s, pattern]) => room?.offer(pattern ? s : null),
+	)
+	// How far what's playing has slipped from the room's bar lines, in seconds: the audio clock and the
+	// room's don't run at quite the same rate. Null out of a room, or when the score doesn't fit it.
+	function adrift() {
+		const at = playing && room?.anchor(context)
+		const round = playing?.song.loop.dur
+		if (at == null || !round) return null
+		const off = (at - playing.start) % round
+		return off > round / 2 ? off - round : off < -round / 2 ? off + round : off
+	}
+	// A few milliseconds are taken up between notes; more than that is another place in the bar.
+	function keepTime() {
+		const off = adrift()
+		if (off === null || Math.abs(off) < 0.005) return
+		if (Math.abs(off) > 0.02) return start(playing.song)
+		playing.start += off
+		since = -playing.start
+	}
+	async function sit(name) {
+		const { joinRoom } = await import('./room.js')
+		room = await joinRoom(name, {
+			resync: keepTime,
+		})
+		if (!room) return
+		window.jukeboxRoom = room
+		room.offer(untrack(only) ? untrack(song) : null)
+	}
 
 	// The caret moved to `at`. Playing stays where it is: only Play, a
 	// section or the tape moves it.
@@ -796,6 +835,7 @@ export const jb = createRoot(() => {
 			if (!ready) return
 			const q = new URLSearchParams({ song: n })
 			if (v === 'surface') q.set('view', v)
+			if (roomAsked) q.set('room', roomAsked)
 			if (game) {
 				q.set('kind', kind)
 				if (String(d) !== '4') q.set('d', String(d))
@@ -835,10 +875,12 @@ export const jb = createRoot(() => {
 				context ??= new AudioContext()
 				if (context.state === 'running') play()
 			})
+		if (import.meta.env.DEV && asked.has('room')) sit((roomAsked = asked.get('room')))
 		setBooted(true)
 		const timer = setInterval(tick, 50)
 		return () => {
 			clearInterval(timer)
+			room?.close()
 			narrow.removeEventListener('change', fit)
 			if (playing) stop()
 		}
