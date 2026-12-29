@@ -31,6 +31,11 @@ export const strumsOf = (hits) => [...new Map(hits.map(([slot, , , steel]) => [`
 const { hits, vel } = registry.get('drums').sample(64)
 const { riff } = registry.get('bass').sample(64)
 const marbles = parseMarbles(registry.get('bell').sample(64).marbles)
+// Two hills, then a rising line. Two breaths, many pitches, three landings.
+const hills = Array.from({ length: 64 }, (_, s) => {
+	if (s < 40) return +(0.5 + 0.3 * Math.cos((s / 10) * Math.PI)).toFixed(3)
+	return s < 46 || s > 61 ? null : +(0.75 - (s - 46) * 0.03).toFixed(3)
+})
 const sheets = {
 	swarm: {
 		params: { seed: 1, count: 6 },
@@ -145,6 +150,24 @@ const sheets = {
 			short: `E${n.ember}`,
 			full: `Spark ${n.ember} · Step ${n.step + 1} · ${Math.round(n.x * 100)}% across, ${Math.round((1 - n.y) * 100)}% up`,
 		}),
+	},
+	contour: {
+		sound: 'flute',
+		params: { octave: 1 },
+		empty: { ys: Array(64).fill(null) },
+		example: { ys: hills },
+		help: 'Draw left to right over four bars. Leave gaps for rests. Shift-drag to erase.',
+		how: 'Flute takes one breath per line. Other pitched sounds strike each new pitch. Drums hit at the start and at the bottom of each hill.',
+		what: 'lines',
+		trigger: 'line start or landing',
+		count: ({ ys }) => ys.filter((y, s) => y !== null && ys.at(s - 1) === null).length || Number(ys[0] !== null),
+		controls: ['octave', 'range'],
+		source(n) {
+			const step = `Step ${n.slot + 1}`
+			let from = n.interpretation === 'landings' ? 'Landing' : 'Note'
+			if (n.interpretation === 'breath') from = n.notes[0].slot === n.slot ? 'Breath starts' : `Breath from step ${n.notes[0].slot + 1}`
+			return { short: `L${n.slot + 1}`, full: `${from} · ${step} · ${Math.round((1 - n.y) * 100)}% up` }
+		},
 	},
 }
 

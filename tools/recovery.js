@@ -37,6 +37,7 @@ const sound = (name) => sounds.find((v) => v.inst === name)
 
 // setState accepts Jam's older formats too. Only feed it the shapes our sheets actually write.
 const valid = {
+	contour: ({ ys, w }) => w === undefined && tuple(ys, 64) && ys.every((y) => y === null || unit(y)),
 	embers: ({ sparks }) =>
 		Array.isArray(sparks) &&
 		sparks.length <= 48 &&

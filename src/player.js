@@ -109,9 +109,10 @@ export function handoff(p, synth, context, song, chain) {
 
 // Fades a source out and lets go of its nodes. `fade` is the fade's time
 // constant in seconds: 0.3 lets a radio die away, 0.005 just avoids a click.
-export function end(p, context, fade = 0.3) {
-	p.level.gain.setTargetAtTime(0, context.currentTime, fade)
-	p.wet.gain.setTargetAtTime(0, context.currentTime, fade)
+// An edit inside the scheduler’s lookahead can replace a held note on the next step.
+export function end(p, context, fade = 0.3, at = context.currentTime) {
+	p.level.gain.setTargetAtTime(0, at, fade)
+	p.wet.gain.setTargetAtTime(0, at, fade)
 	setTimeout(() => {
 		p.session.stop(0.01)
 		for (const node of [p.level, p.tone, p.pan, p.wet]) node.disconnect()

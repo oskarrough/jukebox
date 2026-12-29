@@ -1,3 +1,4 @@
+import { breathEvents, interpretationOf } from '../jam/src/instruments/lib/contour-interpretation.js'
 import { fireSound } from '../jam/src/instruments/embers.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { INSTRUMENTS } from '../src/instruments.js'
@@ -44,8 +45,9 @@ export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map
 		note(gesture, key, startTime = 0) {
 			const { surface: id = surface, row: r = row, time = startTime, velocity = 0.6, duration = 0.125 } = gesture
 			const voice = sound(id, r)
-			const event = { v: sounds.indexOf(voice), t: time - startTime, vel: velocity, d: duration }
-			if (voice.drum) {
+			let event = { v: sounds.indexOf(voice), t: time - startTime, vel: velocity, d: duration }
+			if (gesture.interpretation === 'breath' && voice.inst === 'flute') event = breathEvents(gesture, event)[0]
+			else if (voice.drum) {
 				// A long wire or string makes a single hit, not a held note.
 				if (!rowLayout(id)) event.d = 0.1
 			} else {
@@ -86,6 +88,7 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 		erase: false,
 		surfaces: createSurfaces({
 			...ctx,
+			interpretation: () => interpretationOf(part.instrument.sound('contour')),
 			playFire(noise) {
 				if (part.surfaces.embers.params.crackle) ctx.playFire?.(noise)
 			},
@@ -143,7 +146,9 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 		note(gesture, key, startTime, source = part.instrument) {
 			const note = source.note(gesture, key, startTime)
 			const shape = breath[tone[note.inst]?.breath]
-			if (shape) note.event.breath = [{ at: 0, d: note.event.d, shape, vel: 1, vib: null, flutter: false }]
+			if (shape)
+				for (const event of note.event.slur?.run ?? [note.event])
+					event.breath = [{ at: 0, d: event.d, shape, vel: 1, vib: null, flutter: false }]
 			if (note.inst === 'guitar' && part.steel) note.steel = true
 			if (gesture.surface) note.octave = part.surfaces[gesture.surface].params.octave
 			return note

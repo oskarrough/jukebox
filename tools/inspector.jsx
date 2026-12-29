@@ -641,8 +641,8 @@ export function mountInspector(root, model) {
 					{groove().chords.length
 						? 'These chords tune Strum’s strings and Tide’s threads.'
 						: `${groove().name} has no chords written down, so Strum and Tide stay quiet.`}{' '}
-					Swarm, Steps, Bass, Bell, Embers and Orbits use {song().key.letter + song().key.acc} {song().key.minor ? 'minor' : 'major'}{' '}
-					pentatonic.
+					Swarm, Steps, Bass, Bell, Contour, Embers and Orbits use {song().key.letter + song().key.acc}{' '}
+					{song().key.minor ? 'minor' : 'major'} pentatonic.
 				</p>
 				<For each={groove().chords}>
 					{(chord) => (

@@ -6,6 +6,7 @@ import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { end } from '../src/player.js'
 import { backings, drawingTime, loadBacking, placeAt, playDry, WHOLE, whyNotLoaded } from './backings.js'
+import { cutContour, playContour } from './contour.js'
 import { createPart, rowPitch, sounds } from './instrument.js'
 import { recover, remember } from './recovery.js'
 import { strumStrings } from './strum.js'
@@ -87,7 +88,13 @@ export function mountSurface(root, jb, onReady) {
 			color: SEAT_COLORS[4],
 			swing: on.swing,
 			playNote(note) {
-				if (!on.why && clock.fits(note.surface)) pending.push(note)
+				if (on.why || !clock.fits(note.surface)) return
+				// Contour's sound determines the rhythm itself. Bind it as the surface steps.
+				if (note.surface === 'contour') playContour(note, on.song.key, clock.startTime, pending, play)
+				else pending.push(note)
+			},
+			stopNote({ time }) {
+				stopContour(part, time)
 			},
 			playFire(noise) {
 				if (on.why || !clock.fits('embers')) return
@@ -167,7 +174,7 @@ export function mountSurface(root, jb, onReady) {
 		}
 		for (const part of mine) {
 			part.strings.stop()
-			if (resized || was.name !== on.name || was.passage !== on.passage || was.why !== on.why) pauseFire(part)
+			if (resized || was.name !== on.name || was.passage !== on.passage || was.why !== on.why) pauseDrawing(part)
 			// Steps leans with the song, unless you've swung it yourself.
 			const { params, specs } = part.surfaces.steps
 			if (params.swing === Math.min(was.swing, specs.swing.max)) params.swing = Math.min(on.swing, specs.swing.max)
@@ -229,15 +236,21 @@ export function mountSurface(root, jb, onReady) {
 		const v = sounds.indexOf(part.instrument.sound())
 		part.fire(yours(part).ch[v].input, noise)
 	}
-	function stopHand(part) {
+	function stopHand(part, at) {
 		part.cutFire()
-		if (part.hand) end(part.hand, audio, 0.005)
+		if (part.hand) end(part.hand, audio, 0.005, at)
 		part.hand = null
 	}
-	function pauseFire(part) {
-		if (part.active.id !== 'embers') return
-		part.active.surface.pause()
-		for (let i = pending.length - 1; i >= 0; i--) if (pending[i].part === part && pending[i].surface === 'embers') pending.splice(i, 1)
+	function stopContour(part, time) {
+		if (cutContour(part, time, pending, on.recent)) onRoll()
+		stopHand(part, time)
+	}
+	function pauseDrawing(part) {
+		const { id, surface } = part.active
+		if (!surface.pause) return
+		surface.pause()
+		if (id === 'contour') return stopContour(part, clock.now())
+		for (let i = pending.length - 1; i >= 0; i--) if (pending[i].part === part && pending[i].surface === id) pending.splice(i, 1)
 		// Already scheduled audio belongs to the old session, never to the next drawing.
 		stopHand(part)
 	}
@@ -253,10 +266,13 @@ export function mountSurface(root, jb, onReady) {
 		part.strings.warm([...new Set(pitches)], part.steel)
 	}
 	function preview(part, gesture) {
+		if (gesture.surface === 'contour' && (clock.playing || on.why)) return
 		if (part.muted || !part.level || !clock.fits(gesture.surface) || (on.why && gesture.surface === 'embers')) return
 		play(part, part.note(gesture, on.song.key), clock.now() + 0.005)
 	}
 	function audition(sound) {
+		// On the faceplate choosing a sound also auditions it. A running line already does that.
+		if (jb.faceplate() && clock.playing && editing.active.id === 'contour' && editing.active.count()) return
 		if (editing.muted || !editing.level) return
 		const recent = on.recent.find((n) => n.part === editing && n.surface === editing.active.id)
 		play(editing, editing.audition(on.song.key, sound, recent), clock.now() + 0.005)
@@ -327,8 +343,8 @@ export function mountSurface(root, jb, onReady) {
 			crossings(clock.now())
 			for (const part of mine) {
 				part.strings.stop()
-				part.active.surface.pause?.()
-				stopHand(part)
+				if (part.active.surface.pause) pauseDrawing(part)
+				else stopHand(part)
 			}
 			pending.length = 0
 			$('level').value = 0
@@ -343,7 +359,7 @@ export function mountSurface(root, jb, onReady) {
 		pending.length = 0
 		for (const part of mine) {
 			part.strings.stop()
-			if (was) pauseFire(part)
+			if (was || part.active.id === 'contour') pauseDrawing(part)
 		}
 		if (was) return
 		// Each Play is a new take.
@@ -475,10 +491,11 @@ export function mountSurface(root, jb, onReady) {
 		g.restore()
 		if (!fits) return
 		if (active.playhead !== false && active.id !== 'drums' && active.id !== 'strum') {
-			// These sheets inset the first and last step by 3%.
+			// Contour spans the sheet; the other drawings inset each end by 3%.
+			const inset = active.id === 'contour' ? 0 : 0.03 * w
 			g.save()
-			g.translate(0.03 * w, 0)
-			playhead.over(g, 0.94 * w, h, clock, { color: SEAT_COLORS[4], ink: INK_THEME.fg })
+			g.translate(inset, 0)
+			playhead.over(g, w - 2 * inset, h, clock, { color: SEAT_COLORS[4], ink: INK_THEME.fg })
 			g.restore()
 		}
 		if (active.id === 'drums') {
@@ -610,14 +627,23 @@ export function mountSurface(root, jb, onReady) {
 	function select(changes) {
 		if (changes.surface && changes.surface !== editing.active.id) {
 			letGo()
-			pauseFire(editing)
+			pauseDrawing(editing)
 		}
-		const next = editing.instrument.change(changes)
-		if (editing.instrument.sound('strum') !== next.sound('strum')) editing.strings.stop()
-		editing.instrument = next
+		const selected = editing.instrument.change(changes)
+		const reinterpret =
+			clock.playing && editing.active.id === 'contour' && selected.surface === 'contour' && editing.instrument.sound() !== selected.sound()
+		if (reinterpret) pauseDrawing(editing)
+		if (editing.instrument.sound('strum') !== selected.sound('strum')) editing.strings.stop()
+		editing.instrument = selected
+		if (reinterpret && !on.why && clock.fits('contour')) {
+			// Re-read only this part's unsounded steps inside the scheduler's lookahead, not the clock.
+			const from = Math.max(0, Math.ceil((clock.now() - clock.startTime) / clock.stepDur))
+			for (let i = from; i < next; i++) editing.active.surface.step(i % clock.steps, clock.startTime + i * clock.stepDur, clock.stepDur)
+			pending.sort((a, b) => a.time - b.time)
+		}
 		rememberHere()
 		guide()
-		inspector.instrument(next)
+		inspector.instrument(selected)
 		level(editing)
 		warm(editing)
 	}
@@ -658,7 +684,10 @@ export function mountSurface(root, jb, onReady) {
 			if (JSON.stringify(before.state) === JSON.stringify(after.state)) return
 			const added = after.count > before.count,
 				erased = after.count < before.count
-			if (active.id === 'bass' && before.state.len !== after.state.len) {
+			if (active.id === 'contour') {
+				const rubbed = after.state.ys.some((y, i) => y === null && before.state.ys[i] !== null)
+				inspector.gesture(rubbed ? 'Erased part of the line' : 'Drew a line', `${after.count} ${after.count === 1 ? 'line' : 'lines'}`)
+			} else if (active.id === 'bass' && before.state.len !== after.state.len) {
 				inspector.gesture('Stretched the riff', `${after.state.len ?? clock.steps} steps`)
 			} else {
 				const action = erased ? 'Erased' : added ? 'Drew' : 'Changed'
@@ -684,7 +713,7 @@ export function mountSurface(root, jb, onReady) {
 			h: box.height,
 			alt: press.alt,
 		})
-		if (active.id === 'embers' && press.alt && !active.count()) pauseFire(editing)
+		if (active.id === 'embers' && press.alt && !active.count()) pauseDrawing(editing)
 		if (active.params.swing !== swing) controlsChanged()
 	}
 	canvas.onpointerdown = (e) => {
@@ -724,7 +753,7 @@ export function mountSurface(root, jb, onReady) {
 		const { state } = active.surface
 		const count = active.count()
 		if (active.id === 'strum') editing.strings.stop()
-		pauseFire(editing)
+		pauseDrawing(editing)
 		if (active.id === 'swarm') state.wires.length = 0
 		else active.surface.clear()
 		rememberHere()
