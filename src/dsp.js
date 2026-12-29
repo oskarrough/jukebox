@@ -6,6 +6,7 @@ import { DSP_WASM_B64 } from './dsp-wasm.js'
 
 const MAX_CACHE = 240
 const MAX_NOTE_SEC = 18
+const MOTOR_STEPS = 12
 
 function decodeBase64(b64) {
 	const bin = atob(b64)
@@ -254,13 +255,22 @@ const PHYSICAL = {
 				quant(v, 0.05),
 				quant(p.bright || 1, 0.05),
 				quant(p.rel || 0.45, 0.03),
+				p.motor == null ? '' : `${quant(p.motor, 0.05)}@${quant(p.disc || 0, 1 / MOTOR_STEPS)}`,
 			].join(':')
 		},
 		tail(f, p) {
 			return Math.min(3.0, Math.max(0.4, (p.rel || 0.45) * 2.8))
 		},
+		// With motor= the discs turn on one shaft whether or not a bar sounds, so where they stand at an
+		// attack comes from when it falls: `disc` in half-turns, 0 the tube open. Snapped to a few angles
+		// so notes struck together share one render and a repeated figure finds its notes cached.
+		at(p, t) {
+			if (p.motor == null) return p
+			const turn = p.motor * t
+			return { ...p, disc: (Math.round((turn - Math.floor(turn)) * MOTOR_STEPS) % MOTOR_STEPS) / MOTOR_STEPS }
+		},
 		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
-			return e.dsp_vibes_note(ptr, maxFrames, sr, f, dur, v, p.bright || 1, p.rel || 0.45, seed) >>> 0
+			return e.dsp_vibes_note(ptr, maxFrames, sr, f, dur, v, p.bright || 1, p.rel || 0.45, seed, p.motor ?? -1, p.disc || 0) >>> 0
 		},
 	},
 }
@@ -356,8 +366,9 @@ function synthesizeDrum(S, name, v) {
 }
 
 export function physicalVoice(name) {
+	const at = PHYSICAL[name].at
 	return (S, out, t, d, f, v, p) => {
-		const buf = synthesize(S, name, f, d, v, p)
+		const buf = synthesize(S, name, f, d, v, at ? at(p, t) : p)
 		const src = S.ctx.createBufferSource()
 		src.buffer = buf
 		src.connect(out)
@@ -396,7 +407,17 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 		const vs = ev.vel / Math.sqrt(n)
 		ev.m.forEach((m, i) => {
 			const from = ev.g != null && i === n - 1 ? mtof(ev.g) : 0
-			const p = { bright: voice.bright, att: voice.att, rel: voice.rel, glide: voice.glide, from, breath: ev.breath || null }
+			// A turning motor's disc angle depends on when the note lands, which nobody knows yet.
+			if (voice.motor) return
+			const p = {
+				bright: voice.bright,
+				att: voice.att,
+				rel: voice.rel,
+				glide: voice.glide,
+				motor: voice.motor,
+				from,
+				breath: ev.breath || null,
+			}
 			const f = mtof(m)
 			const baseKey = spec.key(S.ctx.sampleRate, f, ev.d, vs, p)
 			const slots = spec.variants > 1 ? spec.variants : 1

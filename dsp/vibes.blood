@@ -76,6 +76,9 @@ priv fn bar_mode_tick(mut m: BarMode, force: f64, damp_blend: f64, r_mod: f64) -
     (nu, nv)
 }
 
+/// Fastest tremolo the motor gives, in pulses per second: a limit chosen between the makers' 5 and Moore's 18.
+priv const MOTOR_MAX: f64 = 12.0
+
 /// Render a physical vibraphone note into `out`, returning frames written.
 pub fn render_vibes_into(
     mut out: [f32],
@@ -86,6 +89,8 @@ pub fn render_vibes_into(
     bright: f32,
     rel: f32,
     seed: u32,
+    motor: f32,
+    disc: f32,
 ) -> u32 {
     let max_frames = out.len()
     if max_frames == 0 { return 0 }
@@ -130,8 +135,23 @@ pub fn render_vibes_into(
 
     // Time-varying quarter-wave resonator tube (Cytomic SVF) + rotating butterfly fan (~5.0 Hz).
     let mut_tube = svf_new()
-    let j_phase = ((seed & 255u32).to_f64() / 255.0) * std.f64.TAU
-    let motor_rate = 5.05
+    // The motor. One belt turns the discs under both rows at one angle, so a real instrument has ONE
+    // tremolo, running whether or not a bar sounds, and a chord throbs together.
+    // Evidence: Premier's orchestral brochure 2012, PDF p.17, discs "constantly rotate at the same
+    //   angle" (maker's claim, not a measurement; no source found for deliberate offsets). Rossing,
+    //   "Acoustics of Bar Percussion" (Percussive Notes 1982) Fig. 5: an A bar's level swings ~6 dB in one
+    //   smooth hump per pulse at ~4 pulses/s (measured); this tube model swings ~7 dB, tuned before that
+    //   figure was read and left alone. Makers' speeds are 25-150 rpm (Adams, Yamaha YVD-10 specs),
+    //   0.8-5 pulses/s since a disc opens its tube twice a turn (geometry, no source); Moore's 1970 thesis
+    //   p.27 gives older drives 1-9 rev/s. Stopped, Yamaha parks the discs vertical (tube open).
+    // Assumed: the motor holds its speed and every disc sits at exactly the shaft's angle.
+    // `motor < 0` keeps the older behaviour (each note its own random disc angle, 5.05 pulses/s).
+    // `motor >= 0` is the shared motor: `motor` pulses per second (0 = switched off, discs parked) and
+    // `disc` the angle of the discs at the attack in half-turns (0 = tube fully open, 0.5 = shut),
+    // which the host works out from when the attack falls.
+    let shared = motor >= 0.0
+    let j_phase = if shared { (disc.to_f64() - disc.to_f64().floor()) * std.f64.PI } else { ((seed & 255u32).to_f64() / 255.0) * std.f64.TAU }
+    let motor_rate = if shared { motor.to_f64().min(MOTOR_MAX) } else { 5.05 }
     let mut_rng = if seed == 0 { 0x0bad_f00du32 } else { seed }
     let mut_knock_bp = biquad_bandpass(sr64, (f0 * 2.8).clamp(420.0, 5200.0), 1.3, 1.0)
 
@@ -224,6 +244,8 @@ test "vibes A4 and C5 ring cleanly with accurate pitch, tremolo, and damper deca
             1.0f32,
             0.25f32,
             (k + 61).to_u32(),
+            -1.0f32,
+            0.0f32,
         )
         assert n > 28000
         for i in 0..n.to_u64() {
@@ -237,4 +259,37 @@ test "vibes A4 and C5 ring cleanly with accurate pitch, tremolo, and damper deca
         let est = estimate_freq(buf, sr, 2000, 2000, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
         assert (est - target).abs() / target < 0.008
     }
+}
+
+/// One second of A4 with the shared motor, for the motor tests.
+priv fn motor_note(motor: f32, disc: f32) -> Vec<f32> {
+    let buf: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let _ = render_vibes_into(mut buf.slice_mut(0, 44100), 44100.0f32, 440.0f32, 0.9f32, 0.85f32, 1.0f32, 0.25f32, 7u32, motor, disc)
+    buf
+}
+
+test "vibes struck at different moments share one motor: the tremolo keeps the shaft's time, not the attack's" {
+    // 4 pulses/s: the tubes are shut at 0.125 s and 0.375 s on the shaft's clock, open at 0.25 s and 0.5 s.
+    // The first bar is struck at 0 s (discs open), the second 0.1 s later, the discs 0.4 of a half-turn on.
+    let first = motor_note(4.0f32, 0.0f32)
+    let second = motor_note(4.0f32, 0.4f32)
+    let w: u64 = 441 // 10 ms either side
+    let at = 4410 // 0.1 s
+    // Each bar is quieter with its tube shut than at the opening that follows, though it has decayed since.
+    assert rms_slice(first, 16537 - w, 16537 + w) < 0.75 * rms_slice(first, 22050 - w, 22050 + w)
+    assert rms_slice(second, 16537 - at - w, 16537 - at + w) < 0.75 * rms_slice(second, 22050 - at - w, 22050 - at + w)
+    // Had the second bar restarted the motor, its tube would be open where the shaft has it shut.
+    let restarted = motor_note(4.0f32, 0.0f32)
+    assert rms_slice(second, 16537 - at - w, 16537 - at + w) < 0.75 * rms_slice(restarted, 16537 - at - w, 16537 - at + w)
+}
+
+test "vibes with the motor off ring without a tremolo, louder parked open than parked shut" {
+    let open = motor_note(0.0f32, 0.0f32)
+    let shut = motor_note(0.0f32, 0.5f32)
+    // No pulse: every 50 ms is quieter than the 50 ms before it.
+    for k in 2..17u64 {
+        assert rms_slice(open, k * 2205, (k + 1) * 2205) < rms_slice(open, (k - 1) * 2205, k * 2205)
+        assert rms_slice(shut, k * 2205, (k + 1) * 2205) < rms_slice(shut, (k - 1) * 2205, k * 2205)
+    }
+    assert rms_slice(shut, 4410, 22050) < 0.8 * rms_slice(open, 4410, 22050)
 }

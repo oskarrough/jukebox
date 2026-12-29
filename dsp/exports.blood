@@ -125,8 +125,10 @@ pub fn dsp_vibes_note(
     bright: f32,
     rel: f32,
     seed: u32,
+    motor: f32,
+    disc: f32,
 ) -> u32 {
-    render_vibes_into(mut out, sr, freq, dur, vel, bright, rel, seed)
+    render_vibes_into(mut out, sr, freq, dur, vel, bright, rel, seed, motor, disc)
 }
 
 /// Live guitar string (`dsp/live.blood`): one persistent voice the host renders block by block.
@@ -190,7 +192,7 @@ pub fn root(flag: u32) -> u32 {
         let _ = dsp_trumpet_note(mut mut_one, 44100.0f32, 293.66f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.02f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
         let _ = dsp_sax_note(mut mut_one, 44100.0f32, 220.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.03f32, 0.1f32, 1u32)
         let _ = dsp_drum_hit(mut mut_one, 44100.0f32, 0.8f32, 0u32, 1u32)
-        let _ = dsp_vibes_note(mut mut_one, 44100.0f32, 440.0f32, 0.05f32, 0.8f32, 1.0f32, 0.2f32, 1u32)
+        let _ = dsp_vibes_note(mut mut_one, 44100.0f32, 440.0f32, 0.05f32, 0.8f32, 1.0f32, 0.2f32, 1u32, -1.0f32, 0.0f32)
         let live = dsp_live_guitar_new(44100.0f32, 1u32)
         dsp_live_guitar_set(live, 0u32, 146.83f32)
         dsp_live_guitar_pluck(live, 0.8f32, 0.175f32, 1.0f32)

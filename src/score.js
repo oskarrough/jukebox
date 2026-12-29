@@ -129,6 +129,7 @@ const OPTIONS = [
 	'echo',
 	'tail',
 	'pump',
+	'motor',
 	'part',
 ]
 
@@ -535,6 +536,7 @@ function parse(text) {
 			echo: 0,
 			tail: 0.5,
 			pump: 0,
+			motor: null,
 			ln,
 		}
 		for (let i = 2; i < w.length; i++) {
@@ -591,6 +593,10 @@ function parse(text) {
 					break
 				case 'pump':
 					v.pump = inRange(ln, k, val, 0, 1, 0, '0 to 1, how far the kick ducks it')
+					break
+				case 'motor':
+					if (instL !== 'vibes') err(ln, 'motor is the vibraphone’s: only vibes has one', { kind: 'opt', word: 'motor' })
+					else v.motor = inRange(ln, k, val, 0, 12, 0, '0 to 12 pulses a second, 0 for the motor off')
 					break
 				case 'part':
 					if (PARTS.includes(val.toLowerCase())) v.part = val.toLowerCase()

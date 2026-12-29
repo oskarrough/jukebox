@@ -1935,7 +1935,7 @@ function createSynth(ctx, dest, opts = {}) {
 						let d = ev.d
 						const n = ev.m.length,
 							vs = ev.vel / Math.sqrt(n)
-						const p = { bright: c.v.bright, att: c.v.att, rel: c.v.rel, glide: c.v.glide, drive: c.v.drive, from: null }
+						const p = { bright: c.v.bright, att: c.v.att, rel: c.v.rel, glide: c.v.glide, drive: c.v.drive, motor: c.v.motor, from: null }
 						p.slur = null
 						p.breath = ev.breath || null
 						// Played from any note of a slur, the rest of the phrase follows on one breath.
