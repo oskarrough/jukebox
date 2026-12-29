@@ -1,5 +1,5 @@
 import { render } from '@solidjs/web'
-import { createMemo, createSignal, For, Show, onSettled } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, Show, onSettled, untrack } from 'solid-js'
 import { drumCell } from '../jam/src/instruments/drums.js'
 import { segDist } from '../jam/src/instruments/lib/util.js'
 import { instruments } from '../jam/src/instruments/index.js'
@@ -10,6 +10,7 @@ import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
 import { Glyph, SurfacePicker } from '../src/ui/SurfacePicker.jsx'
 import { jamUrl } from '../src/ui/jam.js'
+import { slug } from '../src/ui/slug.js'
 import { jb } from '../src/ui/state.js'
 import { chordAtStep, placeAt, WHOLE } from './backings.js'
 import { rowPitch } from './instrument.js'
@@ -217,7 +218,14 @@ export function mountInspector(root, model) {
 	const placeOf = ({ name, passage }) => [songs().find((s) => s.name === name)?.title, passage].filter(Boolean).join(' · ')
 
 	const [picking, setPicking] = createSignal(false)
-	const [trail, setTrail] = createSignal([{ page: 'Playing surface' }])
+	// A page about one thing on the surface (a note, a step) has no name to open it by.
+	const ABOUT_ONE = ['Note', 'Fly', 'Wire', 'Step', 'Hit', 'Strum']
+	const HOME = 'Playing surface'
+	// The pages an address can open, ?panel=notes: each by its own name in small letters.
+	const pageNamed = (panel) => Object.keys(pages).find((page) => !ABOUT_ONE.includes(page) && slug(page) === panel) ?? HOME
+	const panelOf = (page) => (page === HOME || ABOUT_ONE.includes(page) ? null : slug(page))
+	const opened = (page) => ({ page, item: page === 'Track' ? yourTrack() : undefined })
+	const [trail, setTrail] = createSignal([{ page: HOME }])
 	const current = () => trail().at(-1)
 	const beat = () => beatAt(now())
 	const flies = () => fliesOf(surfaces().swarm.surface.state, settings().swarm.seed, settings().swarm.count)
@@ -1405,7 +1413,27 @@ export function mountInspector(root, model) {
 			)
 		},
 	}
+	// The address opens a page, and names the page you turn to, so the link you copy opens what you see.
+	// `told` is what the inspector last said itself: anything else in the address is someone asking.
+	let told = panelOf(HOME)
+	if (untrack(jb.panel)) setTrail([opened(pageNamed(untrack(jb.panel)))])
 	function Inspector() {
+		createEffect(
+			() => panelOf(current().page),
+			(panel) => {
+				told = panel
+				jb.setPanel(panel)
+			},
+		)
+		createEffect(
+			() => jb.panel(),
+			(panel) => {
+				if (panel === told) return
+				told = panel
+				setTrail([opened(pageNamed(panel))])
+			},
+			{ defer: true },
+		)
 		onSettled(() => {
 			function pick(e) {
 				if (!picking()) return
@@ -1442,9 +1470,7 @@ export function mountInspector(root, model) {
 						</button>
 					</span>
 					<select aria-label="Inspect object" value={current().page} onChange={(e) => go(e.currentTarget.value)}>
-						<For each={Object.keys(pages)}>
-							{(page) => <option hidden={['Note', 'Fly', 'Wire', 'Step', 'Hit', 'Strum'].includes(page)}>{page}</option>}
-						</For>
+						<For each={Object.keys(pages)}>{(page) => <option hidden={ABOUT_ONE.includes(page)}>{page}</option>}</For>
 					</select>
 					<span class="k">
 						<button

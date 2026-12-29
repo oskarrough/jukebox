@@ -66,3 +66,15 @@ test('/play/contour/flute is the faceplate with that pairing, on the dev server 
 	expect(read('/play/contour/flute', '?song=konvoi', true)).toMatchObject({ faceplate: false, pair: null, song: 'konvoi' })
 	expect(read('/play/contour/flute', '')).toMatchObject({ faceplate: false, pair: null })
 })
+
+test("the inspector's page rides along on the surface", () => {
+	expect(read('/song/midnight-octet', '?view=surface&panel=notes')).toMatchObject({ view: 'surface', panel: 'notes' })
+	expect(canon('/song/midnight-octet', '?view=surface&panel=notes')).toBe('/song/midnight-octet?view=surface&panel=notes')
+	expect(canon('/', '?song=midnight-octet&view=surface&panel=clock-beat', false)).toBe(
+		'/?song=midnight-octet&view=surface&panel=clock-beat',
+	)
+	// The score has no inspector to show.
+	expect(canon('/song/midnight-octet', '?panel=notes')).toBe('/song/midnight-octet')
+	expect(read('/song/midnight-octet', '?view=surface').panel).toBe(null)
+	expect(read('/song/midnight-octet', '?view=surface&panel=No%20Such!').panel).toBe(null)
+})

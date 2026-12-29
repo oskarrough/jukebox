@@ -928,11 +928,15 @@ export const jb = createRoot(() => {
 
 	// What the address bar should link to: what's playing (ui/address.js spells it). The
 	// faceplate has no song behind it, so nothing to link to.
+	// The inspector's page beside the surface, as the address spells it: 'notes', or null for the one it
+	// opens on. The address sets it, and the inspector does when you turn its page.
+	const [panel, setPanel] = createSignal(null)
 	const link = createMemo(() =>
 		booted() && !faceplate()
 			? {
 					song: name(),
 					view: view(),
+					panel: panel(),
 					room: roomAsked,
 					game: inGame(),
 					kind: fx.source.kind,
@@ -956,6 +960,7 @@ export const jb = createRoot(() => {
 		})
 		setInGame(asked.game)
 		setView(asked.view)
+		setPanel(asked.panel)
 		return alone ? FACEPLATE : untrack(names).includes(asked.song) ? asked.song : null
 	}
 
@@ -1114,6 +1119,8 @@ export const jb = createRoot(() => {
 		boot,
 		go,
 		link,
+		panel,
+		setPanel,
 		faceplate,
 	}
 })
