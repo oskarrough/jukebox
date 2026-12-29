@@ -1,0 +1,46 @@
+import { expect, test } from 'bun:test'
+import { FIRST, read, write } from '../src/ui/address.js'
+
+// What the session would write back for an address, as the page does once it has opened it.
+const canon = (pathname, search, deep = true) => {
+	const a = read(pathname, search)
+	return write({ ...a, kind: a.kind ?? 'radio', d: a.d ?? 4 }, deep)
+}
+
+test('a song has its own address', () => {
+	expect(read('/song/konvoi', '')).toMatchObject({ song: 'konvoi', linked: true, view: 'score', game: false, faceplate: false })
+	expect(canon('/song/konvoi', '')).toBe('/song/konvoi')
+})
+
+test('how the game places it rides along', () => {
+	expect(read('/song/konvoi', '?kind=convoy&d=20&car=1')).toMatchObject({ game: true, kind: 'convoy', d: 20, car: true })
+	expect(canon('/song/konvoi', '?kind=convoy&d=20&car=1')).toBe('/song/konvoi?kind=convoy&d=20&car=1')
+	expect(canon('/song/sonnenallee', '?kind=bar&d=4&view=surface')).toBe('/song/sonnenallee?view=surface&kind=bar')
+})
+
+test('old ?song= links open the same song and become its address', () => {
+	expect(canon('/', '?song=konvoi&kind=convoy&d=20&car=1')).toBe('/song/konvoi?kind=convoy&d=20&car=1')
+	// The guide's links are relative, so on a song's address they land on top of it: the query wins.
+	expect(canon('/song/konvoi', '?song=the-fourth-tumbler')).toBe('/song/the-fourth-tumbler')
+})
+
+test('a host that only serves / keeps the song in the query', () => {
+	expect(canon('/', '?song=konvoi&kind=convoy&d=20&car=1', false)).toBe('/?song=konvoi&kind=convoy&d=20&car=1')
+	expect(canon('/song/konvoi', '', false)).toBe('/?song=konvoi')
+})
+
+test('/jukebox is the whole page on the first song, not a place of its own', () => {
+	expect(read('/jukebox', '', true)).toMatchObject({ faceplate: false, song: FIRST, linked: false, view: 'surface' })
+	expect(canon('/jukebox', '?view=score')).toBe(`/song/${FIRST}`)
+})
+
+test('the plain address is the faceplate alone on the dev server only', () => {
+	expect(read('/', '', true).faceplate).toBe(true)
+	expect(read('/', '?view=score', true).faceplate).toBe(false)
+	expect(read('/song/konvoi', '', true).faceplate).toBe(false)
+	expect(read('/', '')).toMatchObject({ faceplate: false, song: FIRST, linked: false, view: 'surface' })
+})
+
+test('a room stays in the address', () => {
+	expect(canon('/song/konvoi', '?room=den')).toBe('/song/konvoi?room=den')
+})

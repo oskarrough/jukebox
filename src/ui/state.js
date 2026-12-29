@@ -54,10 +54,10 @@ export function store(key, value) {
 let editor = null
 export const useEditor = (e) => (editor = e)
 
-// What the bare instrument plays over: chords for the strings and a clock, and no voices, so there's
+// What the faceplate plays over: chords for the strings and a clock, and no voices, so there's
 // nothing to hear but you. It isn't in the song list, and drafts never include it.
-const BARE = 'bare-instrument'
-const BARE_SONG = `title Bare instrument
+const FACEPLATE = 'bare-instrument'
+const FACEPLATE_SONG = `title Bare instrument
 key Dm
 tempo 96
 reverb 0.38
@@ -864,50 +864,58 @@ export const jb = createRoot(() => {
 			keepDrafts()
 		})
 
-	// Whether the page has read its address yet; until then it mustn't write it.
+	// Whether the session has read its address yet; until then it has none to give.
 	const [booted, setBooted] = createSignal(false)
 	const [recovery, setRecovery] = createSignal(null)
+	const [faceplate, setFaceplate] = createSignal(false)
 
-	// The address bar links to what's playing: ?song=konvoi&kind=convoy&d=20&car=1.
-	createEffect(
-		() => [booted(), name(), inGame(), fx.source.kind, fx.distance.d, fx.inferno.inCar, view()],
-		([ready, n, game, kind, d, car, v]) => {
-			if (!ready) return
-			const q = new URLSearchParams({ song: n })
-			if (v === 'surface') q.set('view', v)
-			if (roomAsked) q.set('room', roomAsked)
-			if (game) {
-				q.set('kind', kind)
-				if (String(d) !== '4') q.set('d', String(d))
-				if (car) q.set('car', '1')
-			}
-			history.replaceState(null, '', `?${q}`)
-		},
+	// What the address bar should link to: what's playing (ui/address.js spells it). The
+	// faceplate has no song behind it, so nothing to link to.
+	const link = createMemo(() =>
+		booted() && !faceplate()
+			? {
+					song: name(),
+					view: view(),
+					room: roomAsked,
+					game: inGame(),
+					kind: fx.source.kind,
+					d: fx.distance.d,
+					car: fx.inferno.inCar,
+				}
+			: null,
 	)
 
-	// Starts the page: reads the address, plays what it asks for, and keeps
-	// the audio fed. Returns the cleanup. `alone` is the bare instrument: no
-	// song behind it, and nothing written to the address or the browser.
-	const [bare, setBare] = createSignal(false)
-	function boot(alone = false) {
-		setBare(alone)
-		if (alone) setTexts((s) => void (s[BARE] = BARE_SONG))
-		const asked = new URLSearchParams(location.search)
+	// Shows what an address asks for (ui/address.js reads it): the song, the view, and where the game
+	// places it. The session carries on: whatever is playing keeps playing, on the new song if there
+	// is one. `alone` is the faceplate: no song behind it, and nothing kept in the browser.
+	function open(asked) {
+		const alone = asked.faceplate
+		setFaceplate(alone)
+		if (alone) setTexts((s) => void (s[FACEPLATE] = FACEPLATE_SONG))
 		setFx((s) => {
-			if (SOURCES.some((src) => src.id === asked.get('kind'))) s.source.kind = asked.get('kind')
-			if (asked.has('d')) s.distance.d = Number(asked.get('d'))
-			s.inferno.inCar = asked.get('car') === '1'
+			if (SOURCES.some((src) => src.id === asked.kind)) s.source.kind = asked.kind
+			if (asked.d !== null) s.distance.d = asked.d
+			s.inferno.inCar = asked.car
 		})
-		setInGame(asked.has('kind') || asked.has('d') || asked.has('car'))
-		// A link to a song opens its score, as it always has.
-		if (asked.get('view') === 'surface' || (!asked.has('song') && !asked.has('view'))) setView('surface')
+		setInGame(asked.game)
+		setView(asked.view)
+		return alone ? FACEPLATE : untrack(names).includes(asked.song) ? asked.song : null
+	}
+
+	// Another address in the same session, from Back or a link: no reload, and the music doesn't stop.
+	function go(asked) {
+		const wanted = open(asked)
+		if (wanted && wanted !== untrack(name)) queueMicrotask(() => pick(wanted))
+	}
+
+	// Starts the session at the address the page opened on: plays what it asks for, and keeps
+	// the audio fed. Returns the cleanup.
+	function boot(asked) {
+		const wanted = open(asked)
 		const narrow = window.matchMedia('(max-width: 720px)')
 		const fit = () => setSongsOpen(!narrow.matches)
 		fit()
 		narrow.addEventListener('change', fit)
-		// The bare address opens a song to play over.
-		const first = asked.has('song') ? asked.get('song') : 'midnight-octet'
-		const wanted = alone ? BARE : names().includes(first) ? first : null
 		// A reload can reopen the player's drawings even on Score. Wait for Play in that case.
 		const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
 		setRecovery(reload && wanted ? surfaceDraft(wanted) : null)
@@ -918,12 +926,12 @@ export const jb = createRoot(() => {
 		if (wanted)
 			queueMicrotask(() => {
 				pick(wanted)
-				if (reload || import.meta.env.DEV || !asked.has('song')) return
+				if (reload || import.meta.env.DEV || !asked.linked) return
 				context ??= new AudioContext()
 				if (context.state === 'running') play()
 			})
-		if (import.meta.env.DEV && asked.has('room')) sit((roomAsked = asked.get('room')))
-		setBooted(!alone)
+		if (import.meta.env.DEV && asked.room) sit((roomAsked = asked.room))
+		setBooted(true)
 		const timer = setInterval(tick, 50)
 		return () => {
 			clearInterval(timer)
@@ -1036,6 +1044,10 @@ export const jb = createRoot(() => {
 		undo,
 		gone,
 		boot,
-		bare,
+		go,
+		link,
+		faceplate,
+		// tools/play.js still asks by the old name.
+		bare: faceplate,
 	}
 })

@@ -1,0 +1,49 @@
+// The page's addresses: what one asks the session for, and the one that links to what's playing.
+// A song has its own, /song/konvoi; how the game places it rides along as ?kind=convoy&d=20&car=1.
+// Older links, /?song=konvoi and /jukebox, still open the same things.
+
+// The song behind an address that names none.
+export const FIRST = 'midnight-octet'
+
+// What an address asks for. `dev` is the dev server, where the plain address opens the faceplate alone.
+export function read(pathname, search, dev = false) {
+	const q = new URLSearchParams(search)
+	const path = /^\/song\/([^/]+)\/?$/.exec(pathname)?.[1]
+	let named = q.get('song')
+	if (named === null && path) {
+		try {
+			named = decodeURIComponent(path)
+		} catch {
+			named = path
+		}
+	}
+	return {
+		faceplate: dev && pathname === '/' && !q.size,
+		song: named ?? FIRST,
+		// Without a song the address isn't a link to one, so nothing starts playing by itself.
+		linked: named !== null,
+		// A link to a song opens its score, as it always has.
+		view: q.get('view') === 'surface' || (named === null && !q.has('view')) ? 'surface' : 'score',
+		game: q.has('kind') || q.has('d') || q.has('car'),
+		kind: q.get('kind'),
+		d: q.has('d') ? Number(q.get('d')) : null,
+		car: q.get('car') === '1',
+		room: q.get('room'),
+	}
+}
+
+// The address for what's playing. `deep` gives the song its own path; without it the song stays in
+// the query, for a host that only serves the page at /.
+export function write(now, deep = true) {
+	const q = new URLSearchParams()
+	if (!deep) q.set('song', now.song)
+	if (now.view === 'surface') q.set('view', now.view)
+	if (now.room) q.set('room', now.room)
+	if (now.game) {
+		q.set('kind', now.kind)
+		if (String(now.d) !== '4') q.set('d', String(now.d))
+		if (now.car) q.set('car', '1')
+	}
+	const path = deep ? `/song/${encodeURIComponent(now.song)}` : '/'
+	return q.size ? `${path}?${q}` : path
+}

@@ -1,5 +1,5 @@
 /* The faceplate: paper to the edges of the case, and one panel of keys under it. */
-main.app.bare {
+main.app.view-faceplate {
 	display: block;
 	height: calc(100dvh - 2 * var(--gutter));
 	min-height: 0;

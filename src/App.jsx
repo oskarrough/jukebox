@@ -1,8 +1,10 @@
 // The jukebox page: every song in music/, to play over, write, edit and replay,
 // and to hear the way the game places it. The address bar always links to what's
-// playing: ?song=sonnenallee&kind=bar&d=6. State and actions live in
-// ui/state.js; each part of the page is a component in ui/.
-import { onSettled } from 'solid-js'
+// playing: /song/sonnenallee?kind=bar&d=6. State and actions live in ui/state.js;
+// each part of the page is a component in ui/.
+import { Show, createEffect, createMemo, onSettled } from 'solid-js'
+import { createRouter, useLocation, useNavigate } from '@solidjs/router'
+import { read, write } from './ui/address.js'
 import { jb } from './ui/state.js'
 import { pageKeydown } from './ui/shortcuts.js'
 import { TopBar } from './ui/TopBar.jsx'
@@ -23,12 +25,81 @@ import './App.css'
 import './ui/kit.css'
 import './ui/corners.css'
 
-export default function App() {
-	// An experiment, in dev only: the bare address opens just the instrument. /jukebox and every ?link open the whole page.
-	const bare = import.meta.env.DEV && !location.search
+// A song's own address, /song/konvoi, needs a host that serves the page at every path. The dev server
+// does; the production host answers 404 there, so until it's told otherwise the song stays in ?song=.
+const DEEP = import.meta.env.DEV
+
+// What the address asks for (ui/address.js). An experiment, in dev only: the plain address opens just
+// the faceplate. A song's address and every ?link open the whole page.
+function useAsked() {
+	const location = useLocation()
+	return createMemo(() => read(location.pathname, location.search, import.meta.env.DEV))
+}
+
+// The whole page, or the faceplate alone. One route with every address the page answers to, so
+// it stays as it is from one song's address to the next.
+function Machine() {
+	const asked = useAsked()
+	const faceplate = createMemo(() => asked().faceplate)
+	return (
+		<Show when={!faceplate()} fallback={<Faceplate />}>
+			<TopBar />
+			<SongList />
+			<Roll />
+			<Editor />
+			<Surface />
+			<GamePanel />
+			<Guide />
+			<Feedback />
+		</Show>
+	)
+}
+
+// Only links that ask for it are the router's: the ones to Jam, the tools and the guide's songs load
+// their own pages, as they always have.
+const Router = createRouter({
+	routes: [{ path: ['/', '/song/:slug', '/jukebox', '*other'], component: Machine }],
+	explicitLinks: true,
+})
+
+// One session of music above every view: it starts once, and a change of address changes what shows
+// and which song is open without stopping what plays.
+function Session(props) {
+	const location = useLocation()
+	const navigate = useNavigate()
+	const asked = useAsked()
+	// The addresses the session wrote itself and hasn't seen arrive: those aren't asking for anything.
+	const wrote = new Set()
+	let latest = null
+	createEffect(
+		() => [asked(), location.pathname + location.search],
+		([a, here]) => {
+			if (wrote.has(here)) {
+				if (here === latest) {
+					wrote.clear()
+					latest = null
+				}
+				return
+			}
+			jb.go(a)
+		},
+		{ defer: true },
+	)
+	// The address bar links to what's playing: /song/konvoi?kind=convoy&d=20&car=1.
+	createEffect(
+		() => jb.link(),
+		(now) => {
+			if (!now) return
+			const to = write(now, DEEP)
+			// Against the last one written if it's still on its way, else the one in the address bar.
+			if (to === (latest ?? window.location.pathname + window.location.search)) return
+			wrote.add((latest = to))
+			navigate(to, { replace: true, scroll: false, resolve: false })
+		},
+	)
 	onSettled(tooltips)
 	onSettled(() => {
-		const stopBoot = jb.boot(bare)
+		const stopBoot = jb.boot(asked())
 		// Space plays outside inputs; ⌘↩ plays anywhere.
 		const keys = (e) => pageKeydown(e, jb.toggle)
 		// A brick dropped anywhere on the machine goes into the song.
@@ -57,27 +128,18 @@ export default function App() {
 		<main
 			class={{
 				app: true,
-				bare,
+				'view-faceplate': asked().faceplate,
 				'songs-open': jb.songsOpen(),
 				live: jb.live(),
 				'view-surface': jb.view() === 'surface',
 				dragging: jb.dragging(),
 			}}
 		>
-			{bare ? (
-				<Faceplate />
-			) : (
-				<>
-					<TopBar />
-					<SongList />
-					<Roll />
-					<Editor />
-					<Surface />
-					<GamePanel />
-					<Guide />
-					<Feedback />
-				</>
-			)}
+			{props.children}
 		</main>
 	)
+}
+
+export default function App() {
+	return <Router>{(props) => <Session>{props.children}</Session>}</Router>
 }

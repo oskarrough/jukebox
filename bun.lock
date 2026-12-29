@@ -12,6 +12,7 @@
         "@codemirror/view": "^6.44.5",
         "@fontsource-variable/inter": "^6.0.1",
         "@fontsource/ia-writer-mono": "^6.0.0",
+        "@solidjs/router": "2.0.1",
         "@solidjs/web": "2.0.6",
         "solid-js": "2.0.6",
       },
@@ -281,6 +282,8 @@
     "@solidjs/compiler-win32-x64-msvc": ["@solidjs/compiler-win32-x64-msvc@2.0.5", "", { "os": "win32", "cpu": "x64" }, "sha512-E4YFGvCf62gy2l9N918RKFbOZKxIFU567gByGzNn5cxbj1trASiQXB7m6QL9LMhbO2rBANrTCvwi+FUTzfawOw=="],
 
     "@solidjs/diagnostics": ["@solidjs/diagnostics@2.0.6", "", { "dependencies": { "@solidjs/signals": "^2.0.6" }, "peerDependencies": { "@solidjs/web": "^2.0.6", "solid-js": "^2.0.6", "vitest": ">=2.0.0" }, "optionalPeers": ["vitest"] }, "sha512-OeQ+Jx7i5VzkDOBk2aF7BUSwpqMY1Xi68pzWhIUy3VNJz02aGv0h1CcXpu99jt28wE4f+udtsvTeYjy3Ge1fzg=="],
+
+    "@solidjs/router": ["@solidjs/router@2.0.1", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "filesystem-routing": ">=0.4.0", "solid-js": "^2.0.0" }, "optionalPeers": ["filesystem-routing"] }, "sha512-XFmb2A08mcvSnhKoM4x16Kt6olZMlnDUlzHA3w8nX3gpxPxOs40YP07rH2uNuTliTU7lavkcKIlpQzWzRi4yDw=="],
 
     "@solidjs/signals": ["@solidjs/signals@2.0.6", "", {}, "sha512-AY8ZIcCPLAuS0MBX0QhDUtZmrah6rvfqIoUYoepDhugQG2IcCJ/qLpmwl+6uilF9K6Rn4ZT1OMqtq1ucgqJ2Dg=="],
 
