@@ -609,6 +609,12 @@ input[type='range']::-moz-range-thumb {
 .list .entry:has(.on) .drop:hover {
 	color: var(--c-white);
 }
+.songs > .kept {
+	margin: 0;
+	padding: 0 0.5rem;
+	color: var(--dim);
+	font: 500 0.8rem var(--sans);
+}
 .songs > .k {
 	display: flex;
 }
