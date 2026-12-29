@@ -126,7 +126,7 @@ export function createHeart({ engine, geom, after = document.getElementById('c')
 		nCore: 260,
 		nMotes: Math.round(1400 * lite),
 	}
-	const stats = { splats: 0, ms: 0 }
+	const stats = { splats: 0, ms: 0, still: false }
 
 	let ground = ''
 	function setGround(h, { ink = '#211a2e', pale = '#f3e8cf' } = {}) {
@@ -488,6 +488,29 @@ export function createHeart({ engine, geom, after = document.getElementById('c')
 		P[8] = M[6] * wx + M[7] * wy + M[8] * wz
 	}
 
+	// Holding still. Where every frame the heart draws holds the page up (a browser that draws it without a
+	// graphics card takes a tenth of a second and more over each), the engine can't schedule in time and notes
+	// go missing. The music comes first: after a second or two of that, with the page in front, the heart keeps
+	// the frame it has and draws again only when it must. It stays so until the page is loaded again, never
+	// wavering between the two. One slow frame, the page's first seconds and a tab coming back don't count.
+	const SLOW = 60, // ms from one drawn frame to the next: under fifteen a second, and between two frame times
+		PATIENCE = 16, // slow frames, less two for each good one, before it holds still
+		SETTLING = 3000 // ms after its first frame, while the page is still arriving
+	let still = false,
+		slow = 0,
+		drew = 0, // when it last drew, if the frame before this one drew too
+		first = 0,
+		shown = ''
+	function watch(now) {
+		first ||= now
+		const gap = drew ? now - drew : 0
+		drew = now
+		// a gap of a second or more is a tab that was away, not a slow device
+		if (!gap || gap > 1000 || now - first < SETTLING || document.visibilityState !== 'visible') return
+		slow = gap >= SLOW ? slow + 1 : Math.max(0, slow - 2)
+		if (slow >= PATIENCE) still = stats.still = true
+	}
+
 	function frame(now) {
 		raf = requestAnimationFrame(frame)
 		const G = opts.on ? geom() : null
@@ -495,6 +518,7 @@ export function createHeart({ engine, geom, after = document.getElementById('c')
 		if (!G || !(G.r > 4)) {
 			canvas.style.display = well.style.display = 'none'
 			last = now
+			drew = 0
 			return
 		}
 		canvas.style.display = ''
@@ -502,6 +526,7 @@ export function createHeart({ engine, geom, after = document.getElementById('c')
 		if (G.moving) {
 			follow(G)
 			last = now
+			drew = 0
 			return
 		}
 		well.style.display = opts.chamber ? '' : 'none'
@@ -510,6 +535,19 @@ export function createHeart({ engine, geom, after = document.getElementById('c')
 			paintWell()
 			setGround(opts.well)
 		} else if (G.ground) setGround(G.ground)
+		// held still, it draws only what it has to: another size, another ground
+		const shows = side + ground
+		if (still && shows === shown) {
+			last = now
+			return
+		}
+		if (!still) watch(now)
+		if (still) {
+			// the frame it keeps is the heart at rest: no sparks caught in mid-air, nothing flaring
+			motes.life.fill(0)
+			level = thump = 0
+		}
+		shown = shows
 		const t0 = performance.now()
 		const dt = Math.min(0.05, (now - last) / 1000)
 		last = now
@@ -522,7 +560,7 @@ export function createHeart({ engine, geom, after = document.getElementById('c')
 		const beatEnv = Math.exp(-mod(beats, 1) * 5),
 			barEnv = Math.exp(-mod(beats, bpb) * 2.2)
 		const phi = mod(beats / total, 2) * TAU // two loops per lap
-		listen(dt, now)
+		if (!still) listen(dt, now)
 
 		const slow = reduce ? 0.25 : 1
 		const sp = T * opts.spin * slow,
