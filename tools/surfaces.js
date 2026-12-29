@@ -1,5 +1,6 @@
 import { registry } from '../jam/src/instruments/index.js'
 import { marblesOf, parseMarbles } from '../jam/src/instruments/bell.js'
+import { W } from '../jam/src/instruments/tide.js'
 import { val } from '../jam/src/instruments/lib/util.js'
 
 export const drumRows = [
@@ -7,6 +8,10 @@ export const drumRows = [
 	{ mark: '■', name: 'Middle', inst: 'snare' },
 	{ mark: '◆', name: 'Top', inst: 'hat' },
 ]
+
+// Inside out on Gears is bottom to top on Drums: one kit per part.
+const gearSizes = ['outer', 'middle', 'inner']
+const gearRows = drumRows.map((row, i) => ({ ...row, name: ['Inner', 'Middle', 'Outer'][i] }))
 
 // A snapshot for the inspector and gesture readout. Zero means no hit.
 export function drumLevels({ hits, vel }) {
@@ -22,7 +27,7 @@ const strums = Array.from({ length: 8 }, (_, k) =>
 export const strumsOf = (hits) => [...new Map(hits.map(([slot, , , steel]) => [`${slot} ${!!steel}`, { slot, steel: !!steel }])).values()]
 
 // Host choices only. Jam owns each drawing, gesture, clock step, glyph and parameter spec.
-// A part uses one sound at a time (one per row on Drums), so leave Jam's per-mark inks out.
+// A part uses one sound at a time (one per row on Drums and Gears), so leave Jam's per-mark inks out.
 const { hits, vel } = registry.get('drums').sample(64)
 const { riff } = registry.get('bass').sample(64)
 const marbles = parseMarbles(registry.get('bell').sample(64).marbles)
@@ -48,6 +53,7 @@ const sheets = {
 		source: (n) => ({ short: `S${n.step + 1}`, full: `Step ${n.step + 1}` }),
 	},
 	drums: {
+		rows: drumRows,
 		empty: { hits: hits.map(() => 0), vel },
 		example: { hits, vel },
 		help: 'Tap for a hit. Higher hits harder. Drag to paint, Shift-drag to erase.',
@@ -103,17 +109,42 @@ const sheets = {
 		controls: ['octave', 'range', 'decay', 'snap'],
 		source: (n) => ({ short: `P${n.planet + 1}`, full: `Planet ${n.planet + 1} · Step ${n.step + 1}` }),
 	},
+	tide: {
+		sound: 'rhodes',
+		empty: { tide: '.'.repeat(W), ink: '0'.repeat(W) },
+		example: { tide: registry.get('tide').sample(64).tide, ink: '0'.repeat(W) },
+		help: 'Draw a wave across the chord. Each thread you cross plays a note. Shift-drag to erase.',
+		what: 'waves',
+		trigger: 'thread crossing',
+		count: ({ tide }) => tide.match(/[^.]+/g)?.length ?? 0,
+		controls: ['octave'],
+		source: (n) => ({ short: `T${n.step + 1}`, full: `Tide · ${n.chord} · Step ${n.step + 1} · Point ${n.sample + 1}` }),
+	},
+	gears: {
+		rows: gearRows,
+		empty: { gears: gearRows.map(() => ({ k: 0, rot: 0 })) },
+		help: 'Tap a dot for a pulse. Drag round to turn a gear, in or out for fewer or more pulses.',
+		what: 'pulses',
+		count: ({ gears }, params) => gears.reduce((sum, g, i) => sum + Math.min(g.k, params[gearSizes[i]]), 0),
+		controls: gearSizes,
+		source: (n) => ({
+			short: `G${n.gear + 1}·${n.tooth + 1}`,
+			full: `${gearRows[n.row].name} gear · Tooth ${n.tooth + 1} · Step ${n.step + 1}`,
+		}),
+	},
 }
 
 // Both pickers show exactly the modules we can play, in the same order.
 export const playable = Object.keys(sheets).map((id) => registry.get(id))
+export const rowLayout = (id) => sheets[id].rows
+export const rowLabel = (id, r) => `${rowLayout(id)[r].name} ${id === 'gears' ? 'gear' : 'row'}`
 export const surfaceHelp = (id) => sheets[id].help
 export const defaultSound = (id) => sheets[id].sound ?? 'vibes'
 
 // Step and draw only the surface in view. The others keep their drawings.
 // ctx is what Jam gives an instrument, less params; swing is the song's, so Steps leans with the backing.
 // Each note says which surface made it, so it still can after you switch. previewNote is for what's
-// under your hand; strings(step) tunes Strum to the backing.
+// under your hand; strings(step) tunes Strum and Tide to the backing.
 export function createSurfaces({ swing = 0, playNote, previewNote, ...ctx }) {
 	return Object.fromEntries(
 		playable.map(({ id, name, params: specs, create, sample, how, playhead }) => {
@@ -130,7 +161,7 @@ export function createSurfaces({ swing = 0, playNote, previewNote, ...ctx }) {
 				else surface.setState(start.example ? structuredClone(start.example) : sample(ctx.clock.steps))
 			}
 			const { help, what, trigger, controls } = start
-			const count = () => start.count(surface.state)
+			const count = () => start.count(surface.state, params)
 			return [id, { id, name, specs, params, surface, example, how, help, what, trigger, controls, count, playhead }]
 		}),
 	)

@@ -1,3 +1,4 @@
+import { W } from '../jam/src/instruments/tide.js'
 import { rememberSurface } from '../src/ui/surfaceDraft.js'
 import { createInstrument, sounds } from './instrument.js'
 
@@ -33,6 +34,8 @@ const sound = (name) => sounds.find((v) => v.inst === name)
 
 // setState accepts Jam's older formats too. Only feed it the shapes our sheets actually write.
 const valid = {
+	gears: ({ gears }) => tuple(gears, 3) && gears.every((g) => int(g?.k, 0, 16) && int(g.rot, 0, 15)),
+	tide: ({ tide, ink }) => typeof tide === 'string' && tide.length === W && /^[.0-9a-zA-Z]+$/.test(tide) && ink === '0'.repeat(W),
 	bass: ({ riff, ink, len }) =>
 		typeof riff === 'string' &&
 		/^[.0-7]{1,64}$/.test(riff) &&

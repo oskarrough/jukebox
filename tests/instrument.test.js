@@ -168,3 +168,31 @@ test('new surfaces keep the gesture and sound that made each note, not the next 
 		expect(note.event.m).toEqual([gesture.midi])
 	}
 })
+
+test('Gears and Drums share the kit, not the take’s gesture', () => {
+	let kit = createInstrument('gears').change({ row: 2, sound: cello })
+	const gears = examples().filter((n) => n.surface === 'gears')
+	const outer = kit.note(
+		gears.find((n) => n.row === 2),
+		key,
+		startTime,
+	)
+	expect(outer.voice).toBe(cello)
+	expect(outer.event.m).toEqual([63])
+	expect(madeBy(outer).full).toContain('Outer gear · Tooth')
+	const inner = kit.note(
+		gears.find((n) => n.row === 0),
+		key,
+		startTime,
+	)
+	expect(inner.voice).toBe(kick)
+	kit = kit.change({ surface: 'drums' })
+	expect(kit.sound()).toBe(cello)
+	const bottom = kit.note(hit(0), key, startTime)
+	const take = createTake()
+	for (const n of [inner, bottom, outer]) take.add(n, n.voice)
+	take.show(0, false)
+	expect(yours.take.voices).toHaveLength(2)
+	expect(yours.take.events.map((e) => e.source.surface)).toEqual(['gears', 'drums', 'gears'])
+	expect(yours.take.events.map((e) => e.v)).toEqual([1, 1, 0])
+})

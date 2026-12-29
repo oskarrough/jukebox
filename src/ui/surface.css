@@ -62,8 +62,8 @@
 }
 #pick-surface .seg {
 	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	width: 21rem;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	width: 17rem;
 	max-width: 100%;
 }
 #pick-surface button {

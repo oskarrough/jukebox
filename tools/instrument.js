@@ -2,20 +2,20 @@ import { ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { parse } from '../src/score.js'
-import { createSurfaces, defaultSound, drumRows } from './surfaces.js'
+import { createSurfaces, defaultSound, drumRows, rowLayout } from './surfaces.js'
 
 // Your part's channels stay put even when the score gains or loses a voice.
 export const sounds = parse(INSTRUMENTS.map(({ name }) => `voice your_${name} ${name}`).join('\n')).song.voices
 const named = (inst) => sounds.find((v) => v.inst === inst)
 
-// Drums from bottom to top: root, fifth and octave, in the same register as Jam’s kit.
+// Drums from bottom to top, Gears from inside out: root, fifth and octave, in the same register as Jam’s kit.
 const root = (key) => ROOTS.C + (key?.pc ?? 0)
 export const rowPitch = (key, row) => root(key) + [0, 7, 12][row]
 
 // One selection per part. Until you choose a sound, each surface starts as it did on its own.
 export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map(({ inst }) => named(inst)), chosen = null) {
 	function sound(id = surface, r = row) {
-		if (id === 'drums') return rows[r]
+		if (rowLayout(id)) return rows[r]
 		return chosen ?? named(defaultSound(id))
 	}
 	return {
@@ -24,16 +24,16 @@ export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map
 		rows,
 		chosen,
 		sound,
-		// Carry the sound onto Drums, but picking a different row listens to that row, never paints over it.
+		// Carry the sound onto the kit, but picking a different row listens to that row, never paints over it.
 		change({ surface: next = surface, row: r = row, sound: voice }) {
 			const pick = voice ? named(voice.inst) : chosen && r !== row ? rows[r] : chosen
-			const kit = next === 'drums' && pick && pick !== rows[r] ? rows.with(r, pick) : rows
+			const kit = rowLayout(next) && pick && pick !== rows[r] ? rows.with(r, pick) : rows
 			return createInstrument(next, r, kit, pick)
 		},
 		// Leave room for simultaneous strikes without changing velocity (which can change the timbre).
 		gain(voice) {
 			if (surface === 'strum' && voice.drum) return 0.25 // six strings at up to 0.6 each
-			if (surface !== 'drums') return 1
+			if (!rowLayout(surface)) return 1
 			const copies = rows.filter((v) => v === voice).length
 			return copies < 2 ? 1 : 1 / (voice.drum ? copies : Math.sqrt(copies))
 		},
@@ -45,14 +45,14 @@ export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map
 			const event = { v: sounds.indexOf(voice), t: time - startTime, vel: velocity, d: duration }
 			if (voice.drum) {
 				// A long wire or string makes a single hit, not a held note.
-				if (id !== 'drums') event.d = 0.1
+				if (!rowLayout(id)) event.d = 0.1
 			} else {
-				event.m = [id === 'drums' ? rowPitch(key, r) : (gesture.midi ?? root(key) + 12)]
+				event.m = [rowLayout(id) ? rowPitch(key, r) : (gesture.midi ?? root(key) + 12)]
 				// Give even a slow attack at least an eighth note to speak.
-				if (id === 'drums') event.d = Math.max(0.18, 2 * duration)
+				if (rowLayout(id)) event.d = Math.max(0.18, 2 * duration)
 			}
 			const label = voice.drum ? voice.inst : fromMidi(event.m[0], prefersFlats(key))
-			const title = voice.drum ? label : (gesture.chord ?? label)
+			const title = !voice.drum && id === 'strum' ? (gesture.chord ?? label) : label
 			return { ...gesture, voice, inst: voice.inst, label, title, event }
 		},
 	}

@@ -2,7 +2,7 @@
 
 Oskar's jukebox: the place to compose music for his games. Songs are plain-text `.song` files in `music/`, played live by a small Web Audio synth (no samples). Surface and Score share one song, clock and piano roll. Switch between playing over the song and writing it without stopping.
 
-On Surface, press Try an example, then Play. Open Instruments to browse 15 surfaces. Swarm, Steps, Drums, Strum, Bass, Bell and Orbits work here; the rest open in Jam. Pair a surface with any of 88 sounds, in either order. Your take appears on the roll in both views. Pick one of your notes to trace it back to the drawing in Surface’s inspector. Only the score can be saved.
+On Surface, press Try an example, then Play. Open Instruments to browse 15 surfaces. Swarm, Steps, Drums, Strum, Bass, Bell, Orbits, Tide and Gears work here; the rest open in Jam. Pair a surface with any of 88 sounds, in either order. Your take appears on the roll in both views. Pick one of your notes to trace it back to the drawing in Surface’s inspector. Only the score can be saved.
 
 On Score, the song replays as you type. The bar you're writing lights up on the roll. Click to add a note, drag to move or stretch it, double-click to delete. Click a score note to put the caret on it. The loop button loops the pattern you're in.
 

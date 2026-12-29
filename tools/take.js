@@ -15,7 +15,7 @@ export function createTake() {
 	function laneOf(n, voice) {
 		if (!byPart.has(n.part)) byPart.set(n.part, new Map())
 		const map = byPart.get(n.part)
-		const row = n.surface === 'drums' && !n.event.m
+		const row = n.row != null && !n.event.m
 		const key = row ? n.row : voice
 		if (!map.has(key)) map.set(key, row ? { name: `your row ${n.row + 1}`, drum: true, row: n.row } : { ...voice })
 		return map.get(key)

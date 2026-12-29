@@ -1,7 +1,7 @@
 // The bare instrument: the surface, what you play on it with, and Play. Everything else the page has
 // is still there at /jukebox. It's the same Surface, clock and synth, with less showing.
 import { For, Repeat, Show, createSignal } from 'solid-js'
-import { drumRows } from '../../tools/surfaces.js'
+import { rowLayout, rowLabel } from '../../tools/surfaces.js'
 import { GROUPS } from '../instruments.js'
 import { jb } from './state.js'
 import { SurfacePicker } from './SurfacePicker.jsx'
@@ -15,7 +15,7 @@ export function Faceplate() {
 	const [instrument, setInstrument] = createSignal(null)
 	const surface = () => instrument()?.surface ?? 'strum'
 	const sound = () => instrument()?.sound().inst ?? 'guitar'
-	const drums = () => surface() === 'drums'
+	const layout = () => rowLayout(surface())
 	function choose(changes) {
 		if (!hands) return
 		if (changes.sound) hands.audition(changes.sound)
@@ -37,7 +37,7 @@ export function Faceplate() {
 				<SurfacePicker surface={surface()} select={choose} />
 				<span class="k">
 					<button type="button" popovertarget="pick-sound" aria-description="Change sound">
-						{drums()
+						{layout()
 							? instrument()
 									.rows.map((v) => v.inst)
 									.join(' ')
@@ -57,17 +57,17 @@ export function Faceplate() {
 				popover
 				onToggle={(e) => e.currentTarget.querySelector('.sounds [aria-pressed="true"]')?.scrollIntoView({ block: 'center' })}
 			>
-				<Show when={drums()}>
+				<Show when={layout()}>
 					<div class="seg rows">
-						<For each={drumRows.map((r, row) => ({ ...r, row })).toReversed()}>
-							{({ mark, name, row }) => (
+						<For each={[2, 1, 0]}>
+							{(row) => (
 								<button
 									type="button"
 									aria-pressed={String(instrument().row === row)}
-									aria-description={`${name} row`}
+									aria-description={rowLabel(surface(), row)}
 									onClick={() => choose({ row })}
 								>
-									{mark} {instrument().rows[row].inst}
+									{surface() === 'gears' ? layout()[row].name : layout()[row].mark} {instrument().rows[row].inst}
 								</button>
 							)}
 						</For>

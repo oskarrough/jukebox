@@ -44,7 +44,8 @@ test('reload restores both parts, including hidden drawings, sound defaults vers
 	remember('a', [one, two], two, here)
 	const draft = surfaceDraft('a', here)
 	expect(JSON.stringify(draft)).not.toContain('not the drawing')
-	expect(JSON.stringify(draft).length).toBeLessThan(5000)
+	// Eighteen example drawings, including Tide’s 256 points each, fit in a quarter of the tab limit.
+	expect(JSON.stringify(draft).length).toBeLessThan(8192)
 	const { mine, editing } = recover(draft, newPart)
 	expect(editing).toBe(mine[1])
 	expect(mine.map((p) => p.active.id)).toEqual(['drums', 'steps'])
@@ -98,6 +99,8 @@ test('a broken drawing cannot break the other part; unknown sounds and malformed
 	remember('a', [one, two], one, here)
 	for (const corrupt of [
 		(p) => delete p.drawings.strum,
+		(p) => (p.drawings.gears.state.gears[0].k = 17),
+		(p) => (p.drawings.tide.state.tide = 'broken'),
 		(p) => (p.drawings.bass.state.len = 0),
 		(p) => (p.drawings.bell.state.marbles = 'NaN,1,1,0'),
 		(p) => p.drawings.orbits.state.planets.push({ r: 0.5, a: 1e30, m: 0.5 }),

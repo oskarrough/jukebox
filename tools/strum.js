@@ -21,7 +21,7 @@ export function stringsFor(sym) {
 	return strings
 }
 
-// Strum's `strings` hook for the sections of a compiled song, played once and then again from the one at
+// The `strings` hook for Strum and Tide, for the sections of a compiled song, played once and then again from the one at
 // `loopAt`. Give it a step counted from the start and
 // it answers { chord, midi, left }: the six pitches and the steps until the chord changes. Null in a rest.
 export function strumStrings(sections, loopAt = 0) {
@@ -36,12 +36,15 @@ export function strumStrings(sections, loopAt = 0) {
 	const from = rows.slice(0, loopAt).flat().length
 	const fold = (s) => (s < total ? Math.max(0, s) : from + ((s - from) % (total - from)))
 	const same = (a, b) => a?.chord === b.chord && a.trans === b.trans
+	// Tide asks for the same chord hundreds of times per frame. Cache one answer per step of the score.
+	const tuning = []
 	return (abs) => {
 		const at = fold(Math.floor(abs))
 		if (!row[at]) return null
+		if (tuning[at]) return tuning[at]
 		const { chord, trans } = row[at]
 		let left = 1
 		while (left < total && same(row[fold(at + left)], row[at])) left++
-		return { chord, midi: stringsFor(chord).map((m) => m + trans), left }
+		return (tuning[at] = { chord, midi: stringsFor(chord).map((m) => m + trans), left })
 	}
 }

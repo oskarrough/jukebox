@@ -10,7 +10,7 @@ import { createPart, rowPitch, sounds } from './instrument.js'
 import { recover, remember } from './recovery.js'
 import { strumStrings } from './strum.js'
 import { createStrumSound } from './strum-sound.js'
-import { drumLevels, drumRows, madeBy, stepsGesture, strumsOf } from './surfaces.js'
+import { drumLevels, drumRows, madeBy, rowLayout, stepsGesture, strumsOf } from './surfaces.js'
 import { mountInspector } from './inspector.jsx'
 import { createTake, yours as roll } from './take.js'
 
@@ -110,7 +110,7 @@ export function mountSurface(root, jb, onReady) {
 	function addPart() {
 		if (mine.length === 2) return
 		mine[0].name = 'Part 1'
-		const part = newPart('Part 2', editing.active.id === 'drums' ? 'steps' : 'drums')
+		const part = newPart('Part 2', rowLayout(editing.active.id) ? 'steps' : 'drums')
 		mine.push(part)
 		focus(part)
 	}
@@ -213,7 +213,7 @@ export function mountSurface(root, jb, onReady) {
 	}
 	function audition(sound) {
 		const { id, params } = editing.active
-		const duration = id === 'drums' ? clock.stepDur : (params.decay ?? 0.4)
+		const duration = rowLayout(id) ? clock.stepDur : (params.decay ?? 0.4)
 		const midi =
 			on.recent.find((n) => n.part === editing && n.surface === id)?.event.m?.[0] ??
 			(id === 'bass' ? kit(audio).degree(0, params.octave - 2) : undefined)
@@ -494,7 +494,7 @@ export function mountSurface(root, jb, onReady) {
 		const what = on.passage === WHOLE ? 'song' : 'pattern'
 		const fog = active.id === 'steps' && active.surface.ink === 'fog'
 		const rub = active.id === 'steps' && erase
-		const untuned = active.id === 'strum' && !on.sections.some((s) => s.chords.length)
+		const untuned = (active.id === 'strum' || active.id === 'tide') && !on.sections.some((s) => s.chords.length)
 		// Drawings are four bars of sixteen steps in the song's key.
 		const unfit = on.why && `Your drawings can’t play over this ${what}: ${on.why}.`
 		const rubbing = active.id === 'strum' && erase
@@ -502,7 +502,7 @@ export function mountSurface(root, jb, onReady) {
 		$('help').textContent = unfit
 			? unfit
 			: untuned
-				? `This ${what} has no chords written, so the strings stay quiet.`
+				? `This ${what} has no chords written, so ${active.name} stays quiet.`
 				: rubbing
 					? 'Drag over strings to rub them out.'
 					: fog

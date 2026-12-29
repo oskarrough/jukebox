@@ -123,6 +123,7 @@ main.app.bare {
 	}
 	.faceplate .k:has([popovertarget]) {
 		flex: 1 0 45%;
+		min-width: 0;
 	}
 	.faceplate [popovertarget] {
 		flex: 1;
@@ -139,5 +140,29 @@ main.app.bare {
 		margin: 0;
 		position-area: none;
 		width: auto;
+	}
+	#pick-surface .seg {
+		width: 100%;
+	}
+	.faceplate [popovertarget='pick-sound'] {
+		min-width: 0;
+		white-space: normal;
+		line-height: 1.05;
+		padding-inline: 0.25rem;
+		text-align: center;
+		overflow-wrap: anywhere;
+	}
+	#pick-sound .rows {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-self: stretch;
+	}
+	#pick-sound .rows button {
+		padding-inline: 0.25rem;
+		overflow-wrap: anywhere;
+		line-height: 1.05;
+		text-align: center;
+		min-height: var(--face);
+		height: auto;
 	}
 }
