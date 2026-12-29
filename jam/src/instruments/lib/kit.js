@@ -212,11 +212,6 @@ function makeVoices(ac, noise) {
 			m.stop(time + d + 0.1)
 		},
 
-		marimba(dest, { freq, time, gain = 0.2, d = 0.6 }) {
-			this.tone(dest, { freq, time, gain, d })
-			this.tone(dest, { freq: freq * 4, time, gain: gain * 0.35, d: d * 0.15 })
-		},
-
 		pluck(dest, { freq, time, gain = 0.3, damp = 0.996, bright = 0.5, pan = 0 }) {
 			const k = `${Math.round(freq * 10)}:${damp}:${bright}`
 			let buf = ksCache.get(k)

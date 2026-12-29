@@ -3,7 +3,8 @@
 // A host with its own sound can pass playNote(note) for scheduled notes and previewNote(note) for the planet
 // under your hand, both optional.
 import { rub } from './lib/erase.js'
-import { kit, mtof } from './lib/kit.js'
+import { kit } from './lib/kit.js'
+import { sound as jukebox } from './lib/sounds.js'
 import {
 	isStrip,
 	withPointer,
@@ -20,6 +21,7 @@ import {
 import { tap, line, arc } from './lib/demo.js'
 
 export const REVS = [8, 6, 4, 3, 2, 1]
+const marimba = jukebox('marimba', -5.3)
 const MAX = 10
 export const lapsOf = (r) =>
 	REVS[clamp(Math.floor(((r - 0.15) / 0.85) * REVS.length), 0, REVS.length - 1)]
@@ -183,7 +185,8 @@ export default {
 			pointer: withPointer(size, (e) => {
 				if (e.alt) {
 					drag = null
-					const strip = isStrip(e.w, e.h, e.shape), ph = phaseNow()
+					const strip = isStrip(e.w, e.h, e.shape),
+						ph = phaseNow()
 					rub(e, state.planets, (p) =>
 						strip
 							? Math.min(...crossings(p).map((c) => dist(c * e.w, yOfR(p.r) * e.h, e.px, e.py)))
@@ -237,13 +240,13 @@ export default {
 							const tt = Math.max(t, t + (ph - p0) * SLOTS * slotDur)
 							const x = note(k, i, tt)
 							if (ctx.playNote) ctx.playNote(x)
-							else
-								engine.voices.marimba(out, {
-									freq: mtof(x.midi),
-									time: tt,
-									gain: 0.12 + p.m * 0.12,
-									d: x.duration,
-								})
+							else {
+								// Mass drives the mallet. Decay still shortens the ringing bar.
+								const damper = audio.createGain()
+								damper.gain.setTargetAtTime(0, tt + 0.012, x.duration / 5)
+								damper.connect(out)
+								marimba({ audio, out: damper }, x.midi, tt, x.duration, x.velocity)
+							}
 							fx.hit(k, tt)
 						}
 					})

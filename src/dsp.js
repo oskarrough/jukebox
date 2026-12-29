@@ -182,6 +182,18 @@ const PHYSICAL = {
 			return e.dsp_piano_note(ptr, maxFrames, sr, f, dur, v, p.bright || 1, p.rel || 0, seed) >>> 0
 		},
 	},
+	marimba: {
+		key(sr, f, d, v, p) {
+			// Nothing damps the bar at key-up. Short and long notes share one strike.
+			return ['marimba', Math.round(sr), f, v, p.bright || 1].join(':')
+		},
+		tail() {
+			return 3
+		},
+		render(e, ptr, maxFrames, sr, f, dur, v, p) {
+			return e.dsp_marimba_note(ptr, maxFrames, sr, f, v, p.bright || 1) >>> 0
+		},
+	},
 	rhodes: {
 		key(sr, f, d, v, p) {
 			return [

@@ -14,7 +14,7 @@ export const GROUPS = [
 			['harpsichord', 'bright quill pluck with an octave on top'],
 			['accordion', 'three reeds tuned apart, a musette'],
 			['steeldrum', 'steel pan, a ringing strike'],
-			['marimba', 'warm wooden bars, shorter up high'],
+			['marimba', 'wrapped mallet, harder strikes bring out the wood'],
 			['vibes', 'physical vibraphone, yarn mallet and motor fan'],
 			['celesta', 'soft bell keys, a short glassy ring'],
 			['glock', 'glockenspiel, bright ringing metal'],

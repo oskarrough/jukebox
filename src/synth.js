@@ -263,14 +263,8 @@ const INST = {
 	},
 	marimba: {
 		rev: 0.18,
-		level: 0.5,
-		play(S, out, t, d, f, v, p) {
-			const tau = clamp(0.26 * Math.sqrt(330 / f), 0.08, 0.6)
-			partial(S, out, t, f, { a: 0.002, tau, peak: v * 0.8 })
-			partial(S, out, t, f * 3.98, { a: 0.001, tau: tau * 0.18, peak: v * 0.22 * p.bright })
-			partial(S, out, t, f * 9.9, { a: 0.001, tau: tau * 0.05, peak: v * 0.05 * p.bright })
-			noise(S, out, t, { f: f * 2.5, q: 1.2, tau: 0.004, peak: v * 0.06 })
-		},
+		level: 0.71,
+		play: physicalVoice('marimba'),
 	},
 	piano: {
 		rev: 0.32,

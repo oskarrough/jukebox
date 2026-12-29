@@ -1,0 +1,107 @@
+/// Rosewood marimba: a single wrapped-mallet impulse excites the bending modes.
+/// The tube takes energy from the fundamental; the higher modes ring on the bar alone.
+namespace jukebox.dsp
+
+/// Doutaut & Chaigne, J. Phys. IV C5 (1994), p.614 eqs.1,3: Hertz contact gives
+/// duration proportional to speed^-0.2 and peak compression to speed^0.8. Their
+/// measured 0.16 ms was *boxwood on xylophone*, not a wrapped marimba mallet.
+/// Assumed: two Gaussian force pulses centred together, one from the wrap and one
+/// from the harder core as the wrap compresses. Sum their Fourier amplitudes at each
+/// mode. Pulse widths, register scaling, core share and speed mapping are tuned.
+priv fn mallet_projection(f: f64, width: f64, core: f64) -> f64 {
+    let yarn = std.f64.TAU * f * width * 0.00032
+    let hard = std.f64.TAU * f * width * 0.000099
+    (1.0 - core) * (-0.5 * yarn * yarn).exp() + core * (-0.5 * hard * hard).exp()
+}
+
+/// The exact discrete recurrence of one freely ringing damped sinusoid.
+priv fn bar_mode(rate: f64, f: f64, amplitude: f64, loss: f64) -> Biquad {
+    let w = std.f64.TAU * f / rate
+    let r = (-loss / rate).exp()
+    let safe = ((0.46 - f / rate) / 0.08).clamp(0.0, 1.0)
+    Biquad {
+        b0: 0.0, b1: 0.0, b2: 0.0, a1: -2.0 * r * w.cos(), a2: r * r,
+        z1: 0.0, z2: safe * amplitude * w.sin(),
+    }
+}
+
+pub fn render_marimba_into(mut out: [f32], sr: f32, freq: f32, vel: f32, bright: f32) -> u32 {
+    let rate = sr.to_f64().clamp(8000.0, 192000.0)
+    let f = freq.to_f64().clamp(20.0, rate * 0.4)
+    let v = vel.to_f64().clamp(0.0, 1.5)
+    let speed = (v / 0.8).max(0.05)
+    let core = 0.021 + 0.67 * ((speed.pow(0.8) - 0.945) / 0.29).clamp(0.0, 1.0).pow(1.5)
+    let width = speed.pow(-0.2) * (247.0 / f).pow(0.4) / bright.to_f64().clamp(0.5, 2.0).sqrt()
+
+    // Rossing, Acoustics of Bar Percussion Instruments (1982), p.13. Measured T60
+    // with tube E3 1.5 s, E6 0.4 s (without 3.2 and 0.5). Interpolate on log axes.
+    let decay = (1.5 * (164.81 / f).pow(0.6356)).clamp(0.22, 3.0)
+    let loss = 6.907755 / decay
+    // Reduction to a loaded bar driving an on-tune tube with one build-up time:
+    // direct bar plus tube proportional to exp(-loss*t) * (1 - exp(-fill*t)).
+    // Tuned to the Versilian CC0 isolated B3 fundamental peak at 70-75 ms; this is
+    // not the instrument Rossing measured. Use his dry decay, not the longer take.
+    let fill = (15.0 * (f / 247.0).pow(1.4)).clamp(7.5, 280.0)
+    let direct = 0.16
+    let bar = bar_mode(rate, f, 1.0, loss)
+    let tube = bar_mode(rate, f, 1.0 - direct, loss + fill)
+
+    // VCSL 7f9e4b5 Marimba_hit_Outrigger: measured mode 2 near 4f through C5,
+    // then 3.66f/3.36f/3.02f at G5/B5/F6. Mode 3 around 10f through B3, 8f at
+    // C5. Approximate trends, radiation weights tuned. Decays independent of touch:
+    // B3 mode 2/3 lose 20 dB in 360/85 ms loud, 375/85 ms soft (40 ms spectra).
+    let second = f * (4.0 - 1.07 * (f / 560.0).ln()).clamp(2.76, 4.0)
+    let third = f * (10.1 - 2.77 * (f / 247.0).ln()).clamp(7.0, 10.1)
+    let t2 = (0.36 * (247.0 / f).pow(1.38)).clamp(0.055, 0.72)
+    let t3 = (0.085 * (247.0 / f).pow(1.33)).clamp(0.035, 0.22)
+    let primary = mallet_projection(f, width, core).max(0.005)
+    let a2 = 0.46 * mallet_projection(second, width, core) / primary
+    let a3 = 2.75 * mallet_projection(third, width, core) / primary
+    let m2 = bar_mode(rate, second, a2, 2.302585 / t2)
+    let m3 = bar_mode(rate, third, a3, 2.302585 / t3)
+    let frames = std.num.min(out.len(), (decay * rate).ceil().to_u64())
+    for i in 0..frames {
+        let t = i.to_f64() / rate
+        let body = biquad_tick(mut bar, 0.0) - biquad_tick(mut tube, 0.0)
+        let signal = body + biquad_tick(mut m2, 0.0) + biquad_tick(mut m3, 0.0)
+        let attack = (t / (0.001 * width)).min(1.0)
+        let fade = ((frames - i).to_f64() / (0.015 * rate)).min(1.0)
+        out[i] = (signal * attack * fade * v).to_f32()
+    }
+    frames.to_u32()
+}
+
+priv fn bar_db(samples: Vec<f32>, from: u64, f: f64) -> f64 {
+    20.0 * partial_level(samples, 48000.0, from, 1920, f).ln() / 10.0f64.ln()
+}
+
+test "a firmer mallet brings out the third bending mode, not a longer decay" {
+    // VCSL B3, 40 ms at onset, third relative to fundamental: -34 to 0 dB.
+    // Layer-to-speed mapping and 4 dB tolerance ours, not measured mallet speeds.
+    let samples: Vec<f32> = Vec.filled(72000, 0.0f32)
+    let levels: [f32; 2] = [0.42f32, 1.05f32]
+    let target: [f64; 2] = [-34.0, 0.0]
+    for i in 0..2u64 {
+        let _ = render_marimba_into(mut samples.slice_mut(0, 72000), 48000.0f32, 247.0f32, levels[i], 1.0f32)
+        let third = bar_db(samples, 0, 2494.7)
+        let balance = third - bar_db(samples, 0, 247.0)
+        assert (balance - target[i]).abs() < 4.0
+        assert (third - bar_db(samples, 4080, 2494.7) - 20.0).abs() < 1.0
+        let peak = bar_db(samples, 2640, 247.0)
+        assert peak > bar_db(samples, 0, 247.0) + 2.0
+        assert peak > bar_db(samples, 6240, 247.0)
+    }
+}
+
+test "the tube-loaded bar has the measured decay slope at E3 and E6" {
+    // Rossing p.13. Measure a 24 dB fall after the tube has filled.
+    let samples: Vec<f32> = Vec.filled(72000, 0.0f32)
+    let freqs: [f64; 2] = [164.81, 1318.51]
+    let times: [u64; 2] = [28800, 7680]
+    for i in 0..2u64 {
+        let f = freqs[i]
+        let _ = render_marimba_into(mut samples.slice_mut(0, 72000), 48000.0f32, f.to_f32(), 0.8f32, 1.0f32)
+        let drop = bar_db(samples, times[i], f) - bar_db(samples, 2 * times[i], f)
+        assert (drop - 24.0).abs() < 0.5
+    }
+}
