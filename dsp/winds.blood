@@ -446,9 +446,25 @@ const SAX_APEX_GAIN: f64 = 0.995
 
 const LAT_MASK: u64 = 255
 
-/// Output gain into the limiter. The two-state motion radiates less than the old overblown one did,
-/// so this is set for the same loudness as before, note for note on average. Tuned.
-const SAX_DRIVE: f64 = 3.9
+/// Where the sound that leaves the horn stops rising with frequency: the tenor's tonehole cutoff.
+/// Measured: about 800 Hz on a tenor (Chen, Smith & Wolfe, Acoustics Australia 37, 2009: 760 +- 250
+///   Hz; UNSW's tenor pages), and the room-averaged tenor spectrum turns over at 618 Hz (Benade &
+///   Lutgen, JASA 83, 1988, abstract). Below the cutoff the open holes radiate more the higher the
+///   partial, above it no more (Keefe & Benade 1980, abstract: about ten times, then flat).
+/// Before, this corner followed the note (9.5 times its pitch), so every note's upper partials got
+///   the whole boost and the sax came out two to three times brighter than a recorded tenor. With
+///   it fixed, the power centroid of Ab2, Bb2, A3, C4, A4 is 839, 831, 1268, 1410, 1697 Hz against
+///   610, 720, 1200, 890, 1310 Hz in UNSW's recordings of one player (their files, my FFT; dynamic
+///   and microphone not stated).
+/// Still off: the bore's own loss follows the note, so partials around the 10th stay 10-15 dB over
+///   the recordings at mf and louder, and the fundamental of middle and high notes 6-9 dB under.
+///   Fixing the bore's cutoff too takes this model out of its register.
+const SAX_RAD_CUT: f64 = 800.0
+
+/// Output gain into the limiter, for a note at middle C; it falls 3 dB per octave above and rises
+/// below, because with the fixed cutoff a higher note has more of its partials on the plateau.
+/// Tuned: so each note is as loud as before, within about 1 dB on average.
+const SAX_DRIVE: f64 = 0.66
 
 /// The tonehole lattice's 1-pole loss `(1 - a) / |1 - a z^-1|` as a symmetric filter of `2 * half + 1`
 /// taps: the same loss at every frequency, but every partial delayed alike (by `half` samples), so
@@ -588,6 +604,9 @@ priv fn render_sax_breath(
     let a_lat = (-std.f64.TAU * f_lat / fs2).exp().clamp(0.68, 0.96)
     let g_bore = (0.935 + 0.020 * (f_target / 800.0).clamp(0.0, 1.0)).clamp(0.92, 0.96)
     let lp_state: f64 = 0.0
+    // What leaves the horn follows the tenor's own tonehole cutoff, not the note's (SAX_RAD_CUT).
+    let a_rad = (-std.f64.TAU * (SAX_RAD_CUT * br.pow(0.35)) / fs2).exp()
+    let rad_state: f64 = 0.0
     let lat_half = (3.0 * fs2 / (std.f64.TAU * f_lat)).ceil().clamp(4.0, 60.0).to_u64()
     let lat = lattice_filter(a_lat, lat_half)
     let lat_buf: Vec<f64> = Vec.filled(LAT_MASK + 1, 0.0)
@@ -714,7 +733,8 @@ priv fn render_sax_breath(
             w_idx = next_w
 
             // 4. Complementary tonehole/bell radiation: T(z) = 1 - g_bore * H_lp(z).
-            let p_rad = p_mid - g_bore * lp_state
+            rad_state = (1.0 - a_rad) * p_mid + a_rad * rad_state
+            let p_rad = p_mid - g_bore * rad_state
             mut_sig_aa = 0.5 * (p_rad + aa_prev)
             aa_prev = p_rad
 
@@ -730,7 +750,7 @@ priv fn render_sax_breath(
         let rem = (frames - 1 - i).to_f64() * dt
         let end_fade = (rem / 0.012).clamp(0.0, 1.0)
         let start_fade = (t / 0.003).clamp(0.0, 1.0)
-        out[i] = ((y * SAX_DRIVE).tanh() * start_fade * end_fade).to_f32()
+        out[i] = ((y * SAX_DRIVE * (261.63 / f_target).sqrt()).tanh() * start_fade * end_fade).to_f32()
     }
 
     frames.to_u32()
@@ -1014,12 +1034,14 @@ priv fn sax_d4(breath: bool) -> Vec<f32> {
     buf
 }
 
-/// Seconds until `xs` first repeats at the period of `freq` (the tone has arrived), in 5 ms steps.
-priv fn tone_onset(xs: Vec<f32>, freq: f64) -> f64 {
+/// Seconds until the tone has arrived, in 5 ms steps: `xs` repeats at the period of `freq` and is
+/// within 20 dB of `top`, the level the note settles at. Before that a breath-started note is air
+/// and the bore's faint answer to it, which can repeat too but sits far under the note.
+priv fn tone_onset(xs: Vec<f32>, freq: f64, top: f64) -> f64 {
     let period = 44100.0 / freq
     for k in 0..200u64 {
         let from = k * 220
-        if repeats(xs, from, 1323, period) > 0.8 && rms_slice(xs, from, from + 1323) > 0.006 {
+        if repeats(xs, from, 1323, period) > 0.8 && rms_slice(xs, from, from + 1323) > 0.1 * top {
             return from.to_f64() / 44100.0
         }
     }
@@ -1030,13 +1052,18 @@ test "a sax note started on the breath arrives later and grows slower than a ton
     let sr = 44100.0
     let tongued = sax_d4(false)
     let breath = sax_d4(true)
-    let t_tongued = tone_onset(tongued, 293.66)
-    let t_breath = tone_onset(breath, 293.66)
+    let top_level = rms_slice(tongued, 79380, 86000)
+    let t_tongued = tone_onset(tongued, 293.66, top_level)
+    let t_breath = tone_onset(breath, 293.66, top_level)
     // tongued: the tone is there within 60 ms; on the breath it waits 0.13-0.34 s for the pressure
     assert t_tongued < 0.06
     assert t_breath > t_tongued + 0.08 && t_breath < 0.45
-    // before it, air: something sounds, but it does not repeat at the note's period
-    assert rms_slice(breath, 2205, 4410) > 0.002
+    // before it, air, and it does not repeat at the note's period. How much: the breath noise is
+    // uniform noise (rms 0.577) times the pressure (about 0.30 then) times 0.040 + 0.036 * (1.2 - vel),
+    // through a 2.2 kHz band that keeps about 0.36 of it, times the output gain for this note.
+    let air = 0.577 * 0.30 * (0.040 + 0.036 * 0.4) * 0.36 * SAX_DRIVE * (261.63f64 / 293.66).sqrt()
+    let heard = rms_slice(breath, 2205, 4410)
+    assert heard > 0.5 * air && heard < 2.0 * air
     assert repeats(breath, 2205, 2205, sr / 293.66) < 0.5
     // growth: the level 40 ms after the tone arrives against the level as it arrives
     let i_t = (t_tongued * sr).to_u64()
@@ -1044,11 +1071,13 @@ test "a sax note started on the breath arrives later and grows slower than a ton
     let grow_t = rms_slice(tongued, i_t + 1764, i_t + 2646) / rms_slice(tongued, i_t, i_t + 882)
     let grow_b = rms_slice(breath, i_b + 1764, i_b + 2646) / rms_slice(breath, i_b, i_b + 882)
     assert grow_b < grow_t
-    // by the top of the breath it is the same note, in the same register, as loud as the tongued one
+    // by the top of the breath it is the same note, in the same register
     let (register, cents) = register_of(breath, sr, 79380, 8820, 293.66)
     assert register == 1 && cents.abs() < 12.0
+    // The pressure is the same; the breath-started note settles in its rounder state, with more of
+    // its power in the low partials, which now radiate on equal terms: about 2 dB more sound.
     let top = rms_slice(breath, 79380, 86000) / rms_slice(tongued, 79380, 86000)
-    assert top > 0.89 && top < 1.12
+    assert top > 1.0 && top < 1.5
     // and it swelled on the way: softer just after it arrived than at the top
     assert rms_slice(breath, i_b + 4410, i_b + 8820) < 0.9 * rms_slice(breath, 79380, 86000)
 }
