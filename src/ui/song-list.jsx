@@ -1,7 +1,7 @@
 // One folder per first tag, plus songs that live only in this browser.
 import { createEffect, For, Show } from 'solid-js'
 import { jb, load, store } from './state.js'
-import { PlusIcon } from './Icons.jsx'
+import { PlusIcon } from './icons.jsx'
 
 // On a phone the list covers the page: choosing a song leaves it.
 const leave = () => {

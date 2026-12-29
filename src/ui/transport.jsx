@@ -1,7 +1,7 @@
 // Play or stop, how loud, and which bar you're on. The top bar uses Play and Volume too.
 import { Repeat } from 'solid-js'
 import { createVolume } from '../../jam/src/volume.js'
-import { PlayIcon, StopIcon } from './Icons.jsx'
+import { PlayIcon, StopIcon } from './icons.jsx'
 import { jb } from './state.js'
 
 export function Play() {

@@ -85,10 +85,10 @@ const saveSongs = {
 	},
 }
 
-// Solid's start mode: no index.html or entry file. It renders src/App.jsx
-// inside src/Document.jsx, and `vite build` writes a static site to dist/client.
+// Solid's start mode: no index.html or entry file. It renders src/app.jsx
+// inside src/document.jsx, and `vite build` writes a static site to dist/client.
 export default {
-	plugins: [solid({ start: true, diagnostics: true }), saveSongs],
+	plugins: [solid({ start: { document: 'src/document.jsx' }, diagnostics: true }), saveSongs],
 	define: { __JUKEBOX_VERSION__: JSON.stringify(version) },
 	server: { host: true, allowedHosts: ['.ts.net'] },
 	build: { target: 'esnext' },

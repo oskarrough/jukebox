@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { surfaceDraft } from '../src/ui/surfaceDraft.js'
+import { surfaceDraft } from '../src/ui/surface-draft.js'
 import { drawingTime, loadBacking, stepDrawing, WHOLE } from '../tools/backings.js'
 import { createTrack } from '../tools/instrument.js'
 import { recover, remember } from '../tools/recovery.js'

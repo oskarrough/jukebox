@@ -1,6 +1,6 @@
 /**
  * Opening palettes from Vein and hex conversions of the jukebox's
- * Caran d'Ache tokens in src/App.css.
+ * Caran d'Ache tokens in src/app.css.
  */
 
 export const PALETTES = [

@@ -377,7 +377,7 @@ test('The Fourth Tumbler round-trips through key transpose, beat ruler, link, pa
 	expect(barText(place(cellsOf('G5<-------:novib --------:vib', 16), 0, 1, 'B5', true), 4)).toBe(' G5+B5<-------:novib --------:vib ')
 
 	// On-screen Guide documents the breath marks and links natively to The Fourth Tumbler
-	const guide = readFileSync(new URL('../src/ui/Guide.jsx', import.meta.url), 'utf8')
+	const guide = readFileSync(new URL('../src/ui/guide.jsx', import.meta.url), 'utf8')
 	for (const piece of [':novib', ':vib', ':flutter', 'G5&lt;-------:novib --------:vib', '?song=the-fourth-tumbler'])
 		expect(guide).toContain(piece)
 })

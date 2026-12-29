@@ -16,10 +16,10 @@ import { compile } from '../score.js'
 import { prefersFlats, transposeToken } from '../key.js'
 import { addNote, blocked, moveNote, nameOf, noteAt, placeAt, removeNote, setHit, snap, stretchNote, timeAt } from './draw.js'
 import { jb } from './state.js'
-import { ChordPad, holdChord } from './ChordPad.jsx'
-import { Bricks } from './Bricks.jsx'
+import { ChordPad, holdChord } from './chord-pad.jsx'
+import { Bricks } from './bricks.jsx'
 import { yours } from '../../tools/take.js'
-import { Piano } from './Piano.jsx'
+import { Piano } from './piano.jsx'
 
 const TIPS = {
 	note: 'Find this note in the score. Drag to move, double-click to delete.',

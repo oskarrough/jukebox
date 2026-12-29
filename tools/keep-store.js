@@ -1,4 +1,4 @@
-// Kept loops through a reload, in this tab only. Beside the drawings' draft (src/ui/surfaceDraft.js), not in
+// Kept loops through a reload, in this tab only. Beside the drawings' draft (src/ui/surface-draft.js), not in
 // it: a long loop must never cost you your drawings. Each track's draft names its loops by id (recovery.js).
 import { sounds } from './instrument.js'
 import { joinBreaths } from './keep.js'
@@ -6,7 +6,7 @@ import { toScore } from './keep-score.js'
 
 const KEY = 'jukebox:kept'
 
-// The most a drawings' draft can be (surfaceDraft.js), in characters. A new loop has to leave it that much.
+// The most a drawings' draft can be (surface-draft.js), in characters. A new loop has to leave it that much.
 const ROOM = 'x'.repeat(32768)
 
 // `loops` are { id, name, passage, take, crackle }, and `copy` what keep-aside.js needs to put things back.

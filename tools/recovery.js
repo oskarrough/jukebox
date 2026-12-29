@@ -1,5 +1,5 @@
 import { W } from '../jam/src/instruments/tide.js'
-import { bareDraft, rememberSurface } from '../src/ui/surfaceDraft.js'
+import { bareDraft, rememberSurface } from '../src/ui/surface-draft.js'
 import { createInstrument, sounds } from './instrument.js'
 import { rowLayout, validSetting } from './surfaces.js'
 

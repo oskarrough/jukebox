@@ -41,7 +41,7 @@ function markOf(cls, c, hit, voice, i, w) {
 	}
 	return m
 }
-// A die before a voice's line in a pattern: a click rolls it (Editor.jsx).
+// A die before a voice's line in a pattern: a click rolls it (editor.jsx).
 class Die extends WidgetType {
 	constructor(voice) {
 		super()
@@ -245,7 +245,7 @@ export const notes = ViewPlugin.fromClass(
 // What the shorthand stands for, drawn over the text and never in it: a
 // pattern built on another shows the lines it gets from it in faded ink
 // under its own; a % is the bar before it, faint; a _ is an empty bar.
-// A click on a faded line makes it a real one (Editor.jsx).
+// A click on a faded line makes it a real one (editor.jsx).
 function pieces(line, names, colors, drum) {
 	const out = []
 	let col = 0

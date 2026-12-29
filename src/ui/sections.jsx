@@ -9,7 +9,7 @@
 import { For, Show, createMemo, createSignal, flush } from 'solid-js'
 import { dragStates, layout, nearest, unchanged, writeOrder } from './arrange.js'
 import { jb } from './state.js'
-import { PlusIcon } from './Icons.jsx'
+import { PlusIcon } from './icons.jsx'
 
 const label = (s) => s.name + (s.trans ? (s.trans > 0 ? '+' : '') + s.trans : '')
 

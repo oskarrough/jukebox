@@ -1,4 +1,4 @@
-/* the score in CodeMirror: App.css paints the pieces, under .line */
+/* the score in CodeMirror: app.css paints the pieces, under .line */
 .cm .cm-editor {
 	flex: 1;
 	min-width: 0;

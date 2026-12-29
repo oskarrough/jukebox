@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
-import { surfaceDraft } from '../src/ui/surfaceDraft.js'
+import { surfaceDraft } from '../src/ui/surface-draft.js'
 import { createTrack } from '../tools/instrument.js'
 import { keep } from '../tools/keep.js'
 import { toScore } from '../tools/keep-score.js'

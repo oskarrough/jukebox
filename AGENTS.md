@@ -6,9 +6,10 @@ See README.md for what the jukebox is and where the code lives.
 - `bun run check` lints and checks formatting; `bun run format` fixes it. `bun test` checks every song.
 - When several workers share this checkout, format and test only your own paths while iterating; one owner runs the full `bun test` and `bun run check` on the combined changes.
 - jj and git both work here (jj is colocated); bb worktrees are plain git. Commit messages say what changed for whoever plays or composes, not how.
-- The page is Solid 2, not React and not Solid 1: read `node_modules/solid-js/CHEATSHEET.md` before changing `src/App.jsx` or `src/ui/`. In dev, the browser console names any reactivity mistake; fix it, don't silence it.
+- The page is Solid 2, not React and not Solid 1: read `node_modules/solid-js/CHEATSHEET.md` before changing `src/app.jsx` or `src/ui/`. In dev, the browser console names any reactivity mistake; fix it, don't silence it.
 - Solid 2 signals read stale until flush, so a pointer handler that ends a drag keeps its drag state in a plain variable, not a signal.
-- One name per part of the page, the same in its component, file, CSS and docs: `SoundPicker`, `SoundPicker.jsx`, `#sound-picker`, “sound picker”. The faceplate's are listed under “On the faceplate” in `docs/music.md`; rename all of them together or not at all.
+- File names are lowercase-with-hyphens (`sound-picker.jsx`, `surface-draft.js`), except names a tool or convention fixes (`AGENTS.md`, `SKILL.md`, `README.md`, `LICENSE`).
+- One name per part of the page, the same in its component, file, CSS and docs, cased as each expects: `SoundPicker`, `sound-picker.jsx`, `#sound-picker`, “sound picker”. The faceplate’s are listed under “On the faceplate” in `docs/music.md`; rename all of them together or not at all.
 - A song's file name is the slug of its title (`src/ui/slug.js`), checked by `bun run check`. Games that load `music/<name>.song` by name need the new name when one is renamed.
 - To see a roll change on a drums-only or 8-drum song, drop a scratch `.song` into `music/` while the dev server runs and delete it before committing.
 - `src/songs.js` uses Vite's `import.meta.glob`, so scripts and tests run by bun can't import it; keep shared pieces in their own file.

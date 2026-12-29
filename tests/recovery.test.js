@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { surfaceDraft } from '../src/ui/surfaceDraft.js'
+import { surfaceDraft } from '../src/ui/surface-draft.js'
 import { createTrack, sounds } from '../tools/instrument.js'
 import { recover, recoverBare, remember } from '../tools/recovery.js'
 

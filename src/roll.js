@@ -5,7 +5,7 @@
 // screen when there's no melody); muted voices fade out. A song with a chord
 // row has its chords along the top, under the pattern names.
 
-// Caran d'Ache pigments (see --c-* in App.css), spelled out because roll.js has no CSS.
+// Caran d'Ache pigments (see --c-* in app.css), spelled out because roll.js has no CSS.
 // Widely separated pigments first, so small ensembles differ most clearly.
 const COLORS = [
 	'lab(51.0916 62.7477 41.8985)', // vermilion

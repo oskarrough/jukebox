@@ -22,7 +22,7 @@ import { createTake, yours as roll } from './take.js'
 
 const QUIET = { events: [], sections: [], dur: 0 }
 
-// `root` is the pane's markup (src/ui/Surface.jsx); `jb` is the page's state. `onReady` gets what
+// `root` is the pane's markup (src/ui/surface.jsx); `jb` is the page's state. `onReady` gets what
 // the bare instrument's own selectors need; `tryout` opens the setup kept for /?tracks.
 export function mountSurface(root, jb, onReady, tryout = false) {
 	const $ = (id) => root.querySelector(`#${id}`)

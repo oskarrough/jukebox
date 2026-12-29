@@ -5,9 +5,9 @@ import { For, flush } from 'solid-js'
 import { KEY_ROOTS } from '../key.js'
 import { jamUrl } from './jam.js'
 import { jb } from './state.js'
-import { Sections } from './Sections.jsx'
-import { Play, Volume } from './Transport.jsx'
-import { BricksIcon, DialIcon, DownloadIcon, FeedbackIcon, GuideIcon, LoopIcon, PianoIcon, PlaceIcon, SidebarIcon } from './Icons.jsx'
+import { Sections } from './sections.jsx'
+import { Play, Volume } from './transport.jsx'
+import { BricksIcon, DialIcon, DownloadIcon, FeedbackIcon, GuideIcon, LoopIcon, PianoIcon, PlaceIcon, SidebarIcon } from './icons.jsx'
 
 const MoreIcon = () => (
 	<svg viewBox="0 0 20 20">

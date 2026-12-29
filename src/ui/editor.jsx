@@ -24,7 +24,7 @@ import {
 } from '@codemirror/autocomplete'
 import { linter } from '@codemirror/lint'
 import { jb, useEditor } from './state.js'
-import { ChordLadder, holdChord } from './ChordPad.jsx'
+import { ChordLadder, holdChord } from './chord-pad.jsx'
 import { caretAt } from './link.js'
 import { nudge } from './nudge.js'
 import { sample, suggest } from './complete.js'
