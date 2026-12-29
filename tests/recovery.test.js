@@ -281,3 +281,26 @@ test('stale or blocked storage starts the bare instrument afresh, and only an ed
 	kept.remember(true)
 	expect(full.data.size).toBe(0)
 })
+
+test('two tracks open as you left them, on the one you were playing, and leave the single setup alone', () => {
+	const here = browser()
+	const first = recoverBare(newTrack, here, true)
+	const [beat, tune] = first.mine
+	expect(first.editing).toBe(beat)
+	expect(first.mine.map((t) => t.active.id)).toEqual(['drums', 'steps'])
+	beat.active.example()
+	tune.instrument = tune.instrument.change({ sound: sound('cello') })
+	tune.active.example()
+	first.remember(true, tune)
+	expect([...here.data.keys()]).toEqual(['jukebox:bare-tracks'])
+	const again = recoverBare(newTrack, here, true)
+	expect(again.editing).toBe(again.mine[1])
+	expect(again.mine.map((t) => t.active.count())).toEqual([beat.active.count(), tune.active.count()])
+	expect(again.mine.map((t) => t.instrument.sound().inst)).toEqual(['kick', 'cello'])
+	expect(recoverBare(newTrack, here).editing.active.id).toBe('strum')
+	// One broken track doesn't take the other with it.
+	const saved = JSON.parse(here.data.get('jukebox:bare-tracks'))
+	saved.tracks[0].level = 3
+	here.data.set('jukebox:bare-tracks', JSON.stringify(saved))
+	expect(recoverBare(newTrack, here, true).mine.map((t) => t.active.id)).toEqual(['steps', 'drums'])
+})

@@ -37,11 +37,14 @@ export function rememberSurface(song, tracks, editing, tab = globalThis) {
 // The bare instrument has no song behind it, and one setup in this browser that every tab opens with.
 // Null in place of the song keeps it apart from the drafts above.
 const BARE = 'jukebox:bare-surface'
+// The two-track preview's own, so trying it never changes what / opens with.
+const TRACKS = 'jukebox:bare-tracks'
 
-export function bareDraft(tab = globalThis) {
+export function bareDraft(tab = globalThis, two = false) {
+	const key = two ? TRACKS : BARE
 	const read = () => {
 		try {
-			return tab.localStorage.getItem(BARE)
+			return tab.localStorage.getItem(key)
 		} catch {
 			return null
 		}
@@ -62,12 +65,12 @@ export function bareDraft(tab = globalThis) {
 			if (next === mine || (!edited && read() !== kept)) return
 			mine = kept = next
 			try {
-				tab.localStorage.setItem(BARE, next)
+				tab.localStorage.setItem(key, next)
 			} catch {
 				// As above: better nothing than a drawing you erased.
 				kept = null
 				try {
-					tab.localStorage.removeItem(BARE)
+					tab.localStorage.removeItem(key)
 				} catch {}
 			}
 		},

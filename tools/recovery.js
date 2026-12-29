@@ -1,7 +1,7 @@
 import { W } from '../jam/src/instruments/tide.js'
 import { bareDraft, rememberSurface } from '../src/ui/surfaceDraft.js'
 import { createInstrument, sounds } from './instrument.js'
-import { validSetting } from './surfaces.js'
+import { rowLayout, validSetting } from './surfaces.js'
 
 // Jam's state is the drawing itself. Swarm's `flies` are edited path templates and phases,
 // never the positions, trails or flashes computed for a frame.
@@ -152,9 +152,15 @@ export function recover(draft, newTrack, blank) {
 }
 
 // The bare instrument's setup: the surface, the sound and its settings count, drawn on or not.
-export function recoverBare(newTrack, tab) {
-	const store = bareDraft(tab)
-	const { mine, editing } = recover(store.draft, newTrack, 'strum')
-	store.opened(mine.map(snapshot), 0)
-	return { mine, editing, remember: (edited) => store.save(mine.map(snapshot), 0, edited) }
+// With `two` there are always two tracks: a kit and, beside it, something to play over it.
+export function recoverBare(newTrack, tab, two = false) {
+	const store = bareDraft(tab, two)
+	const { mine, editing } = recover(store.draft, newTrack, two ? 'drums' : 'strum')
+	if (two && mine.length === 1) {
+		mine[0].name = 'Track 1'
+		mine.push(newTrack('Track 2', rowLayout(mine[0].active.id) ? 'steps' : 'drums'))
+	}
+	const at = (track) => Math.max(0, mine.indexOf(track))
+	store.opened(mine.map(snapshot), at(editing))
+	return { mine, editing, remember: (edited, track) => store.save(mine.map(snapshot), at(track), edited) }
 }
