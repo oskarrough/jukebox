@@ -1,9 +1,21 @@
 // 01 Contour: draw a melody line across the loop. x is time, y is pitch.
 // One gliding voice follows it; gaps are rests. Each stroke is inked in a wave (sine, triangle, saw, square)
 // and drawn as that wave, so a line can go from a hum to a buzz mid-phrase.
+//
+// A host with its own sound can pass these, all optional; with playNote or previewNote nothing goes to ctx.out.
+//   interpretation()   'breath' | 'notes' | 'landings', read live: how the sound it has now takes the line
+//                      (lib/contour-interpretation.js); 'notes' without it
+//   playNote(note)     { interpretation, time, duration, velocity, step, slot, y }, with midi unless it's a landing.
+//                      A breath comes whole, with notes: [{ at, duration, midi, slot }] in seconds from time
+//   stopNote({ time }) the breath or note still sounding ends there: the line changed under it. If the line goes
+//                      on, a playNote at the same time follows
+//   previewNote(note)  the press under your hand, to be heard at once
+// For a host: snapshot() is { ys }, the line to save, and setState takes it. pause() forgets what's sounding.
+// Call it on stop, seek and switching away: the next step picks the line up from where it is.
 import { kit } from './lib/kit.js'
-import { withPointer, view, theme, SLOTS, clamp, subSlots } from './lib/util.js'
+import { withPointer, view, theme, SLOTS, clamp, subSlots, absOf } from './lib/util.js'
 import { wave } from './lib/demo.js'
+import { interpret, remainder } from './lib/contour-interpretation.js'
 
 const WAVES = ['sine', 'triangle', 'sawtooth', 'square']
 const INKS = [
@@ -53,24 +65,29 @@ export default {
 		const engine = kit(audio)
 		const th = theme(ctx)
 		const size = [1, 1]
+		const hosted = !!(ctx.playNote || ctx.previewNote)
 		const state = { ys: Array(SLOTS).fill(null), w: Array(SLOTS).fill(null) } // w: wave index per slot, null = params.wave
 		let ink = WAVES.includes(params.wave) ? params.wave : 'triangle'
 
 		// one oscillator per wave, all on one pitch; the slot's wave gets the gain, so a switch lands on time
-		const filt = audio.createBiquadFilter()
-		const amp = audio.createGain()
-		filt.type = 'lowpass'
-		amp.gain.value = 0
-		filt.connect(amp).connect(out)
-		const oscs = WAVES.map((type) => {
-			const o = audio.createOscillator()
-			const g = audio.createGain()
-			o.type = type
-			g.gain.value = 0
-			o.connect(g).connect(filt)
-			o.start()
-			return { o, g }
-		})
+		const voice = () => {
+			const filt = audio.createBiquadFilter()
+			const amp = audio.createGain()
+			filt.type = 'lowpass'
+			amp.gain.value = 0
+			filt.connect(amp).connect(out)
+			const oscs = WAVES.map((type) => {
+				const o = audio.createOscillator()
+				const g = audio.createGain()
+				o.type = type
+				g.gain.value = 0
+				o.connect(g).connect(filt)
+				o.start()
+				return { o, g }
+			})
+			return { filt, amp, oscs }
+		}
+		const { filt, amp, oscs } = hosted ? {} : voice()
 		// measured level: sine and triangle match, saw and square sit a touch under (they're brighter, so they still read as loud)
 		const TRIM = [0.74, 0.9, 0.82, 0.56]
 		const waveAt = (s) => {
@@ -84,14 +101,161 @@ export default {
 		let last = null
 		let lastSlot = null
 
+		// for a host: what the line means to its sound, and what it was last given, in slots since the jam began
+		const VELOCITY = 0.6
+		const interpretation = () => ctx.interpretation?.() ?? 'notes'
+		const parts = (as) => interpret(state.ys, as, toMidi)
+		let sounding = null // { as, from, end, notes: [{ at, len, midi }] }
+		const pitchDue = (at) =>
+			sounding && at >= sounding.from && at < sounding.end
+				? sounding.notes.find((x) => at < sounding.from + x.at + x.len).midi
+				: null
+
+		function perform(i, time, dur) {
+			const as = interpretation()
+			const loop = Math.floor(absOf(clock, time) / clock.steps)
+			const slotDur = (dur * clock.steps) / SLOTS
+			const send = (part, t) => {
+				const note = {
+					interpretation: as,
+					time: t,
+					duration: part.len * slotDur,
+					velocity: VELOCITY,
+					step: i,
+					slot: part.slot,
+					y: state.ys[part.slot],
+				}
+				if (as !== 'landings') note.midi = part.midi ?? part.notes[0].midi
+				if (as === 'breath')
+					note.notes = part.notes.map((x) => ({
+						at: x.at * slotDur,
+						duration: x.len * slotDur,
+						midi: x.midi,
+						slot: (part.slot + x.at) % SLOTS,
+					}))
+				ctx.playNote?.(note)
+			}
+			subSlots(i, time, dur, clock.steps, (s, t) => {
+				const at = loop * SLOTS + s
+				const due = pitchDue(at)
+				if (as === 'landings') {
+					if (due !== null) ctx.stopNote?.({ time: t })
+					sounding = null
+					const hit = parts(as).find((p) => p.slot === s)
+					if (hit) send(hit, t)
+					return
+				}
+				// What was handed over still fits the line here: nothing to do. Otherwise it was edited, retuned or
+				// given to another kind of sound, or this is where something starts.
+				const y = state.ys[s]
+				const midi = y === null ? null : toMidi(y)
+				if (midi === due && (due === null || sounding.as === as)) return
+				if (due !== null) ctx.stopNote?.({ time: t })
+				const part = remainder(parts(as), s, SLOTS)
+				sounding = part && {
+					as,
+					from: at,
+					end: at + part.len,
+					notes: part.notes ?? [{ at: 0, len: part.len, midi: part.midi }],
+				}
+				if (part) send(part, t)
+			})
+		}
+
+		// Your press, and for notes each new pitch you drag to. Dragging a breath or a landing makes no new one.
+		let heard = null
+		function hear(e) {
+			if (!ctx.previewNote || e.alt) return
+			const as = interpretation()
+			const slot = clamp(Math.floor(e.x * SLOTS), 0, SLOTS - 1)
+			const y = state.ys[slot]
+			const midi = toMidi(y)
+			if (e.type !== 'down' && (as !== 'notes' || midi === heard)) return
+			heard = midi
+			const duration = 2 * clock.stepDur
+			const note = {
+				interpretation: as,
+				time: audio.currentTime,
+				duration,
+				velocity: VELOCITY,
+				step: Math.floor((slot * clock.steps) / SLOTS),
+				slot,
+				y,
+			}
+			if (as !== 'landings') note.midi = midi
+			if (as === 'breath') note.notes = [{ at: 0, duration, midi, slot }]
+			ctx.previewNote(note)
+		}
+
+		// The line under a host's sound: plain, with what it plays marked on it. Slots sit where the playhead
+		// reaches them, so a mark is under it as it sounds.
+		function drawInterpreted(g, w, h, clock) {
+			const as = interpretation()
+			const t = view(clock)
+			const sw = w / SLOTS
+			const k = clamp(Math.min(w, h) / 150, 1, 3)
+			const keyY = (slot) => (1 - toDeg(state.ys[slot]) / params.range) * h
+			const marks = parts(as)
+			if (as !== 'landings') {
+				g.strokeStyle = th.faint
+				g.lineWidth = 1
+				for (let d = 0; d <= params.range; d++) {
+					const y = Math.round((1 - d / params.range) * (h - 1)) + 0.5
+					g.beginPath()
+					g.moveTo(0, y)
+					g.lineTo(w, y)
+					g.stroke()
+				}
+			}
+			g.strokeStyle = as === 'notes' ? th.dim : th.fg
+			g.lineWidth = (as === 'breath' ? 2 : 1.2) * k
+			g.lineJoin = g.lineCap = 'round'
+			g.beginPath()
+			state.ys.forEach((y, s) => {
+				if (y === null) return
+				if (s === 0 || state.ys[s - 1] === null) g.moveTo(s * sw, y * h)
+				g.lineTo(s * sw, y * h)
+				if (state.ys[s + 1] == null) g.lineTo((s + 1) * sw, y * h)
+			})
+			g.stroke()
+			for (const p of marks) {
+				// lit from when the playhead reaches it until it has gone by
+				const past = (t.phase * SLOTS - p.slot + SLOTS) % SLOTS
+				const lit = t.playing && past < Math.max(p.len, 2)
+				const x = p.slot * sw
+				g.fillStyle = lit ? th.accent : th.fg
+				if (as === 'notes') {
+					const y = keyY(p.slot)
+					const width = p.len * sw - Math.min(2, sw * 0.25)
+					// a key held over the seam comes in again at the left
+					g.fillRect(x, y - 2 * k, width, 4 * k)
+					if (x + width > w) g.fillRect(x - w, y - 2 * k, width, 4 * k)
+					continue
+				}
+				const r = (as === 'breath' ? 3 : lit ? 6 : 4.5) * k
+				g.beginPath()
+				g.arc(Math.max(x, r), state.ys[p.slot] * h, r, 0, Math.PI * 2) // whole at the left edge
+				g.fill()
+			}
+			// a breath is one long sound: a dot rides it
+			const y = state.ys[Math.floor(t.phase * SLOTS)]
+			if (as !== 'breath' || y == null || !t.playing) return
+			g.fillStyle = th.accent
+			g.beginPath()
+			g.arc(t.phase * w, y * h, 3.5 * k, 0, Math.PI * 2)
+			g.fill()
+		}
+
 		function paint(x, y, erase) {
 			const s = clamp(Math.floor(x * SLOTS), 0, SLOTS - 1)
-			const from = lastSlot ?? s
+			let from = lastSlot ?? s
+			// Jam's own line writes over the slot you came from; under a host each keeps the height you gave it
+			if (hosted) from += Math.sign(s - from)
 			const a = Math.min(from, s),
 				b = Math.max(from, s)
 			for (let i = a; i <= b; i++) {
 				state.ys[i] = erase ? null : clamp(y, 0, 1)
-				state.w[i] = erase ? null : WAVES.indexOf(ink)
+				state.w[i] = erase || hosted ? null : WAVES.indexOf(ink)
 			}
 			lastSlot = s
 		}
@@ -102,10 +266,14 @@ export default {
 				if (e.type === 'down') {
 					lastSlot = null
 					paint(e.x, e.y, e.alt)
-				} else if (e.type === 'move' && e.pressed) paint(e.x, e.y, e.alt)
-				else if (e.type === 'up') lastSlot = null
+					hear(e)
+				} else if (e.type === 'move' && e.pressed) {
+					paint(e.x, e.y, e.alt)
+					hear(e)
+				} else if (e.type === 'up') lastSlot = null
 			}),
 			step(i, time, dur) {
+				if (hosted) return perform(i, time, dur)
 				filt.frequency.setTargetAtTime(params.cutoff, time, 0.05)
 				subSlots(i, time, dur, clock.steps, (s, t) => {
 					const y = state.ys[s]
@@ -140,6 +308,7 @@ export default {
 			frame(g, w, h, clock) {
 				size[0] = w
 				size[1] = h
+				if (hosted) return drawInterpreted(g, w, h, clock)
 				const t = view(clock)
 				g.strokeStyle = th.faint
 				g.lineWidth = 1
@@ -207,13 +376,20 @@ export default {
 			clear() {
 				state.ys.fill(null)
 				state.w.fill(null)
+				if (hosted) return
 				amp.gain.cancelScheduledValues(audio.currentTime)
 				amp.gain.setTargetAtTime(0, audio.currentTime, 0.02)
+			},
+			// for a host to save: the waves are Jam's own voice's, so only the line
+			snapshot: () => ({ ys: state.ys.slice() }),
+			pause() {
+				sounding = null
 			},
 			randomize() {
 				this.setState(gen(clock.steps, params))
 			},
 			dispose() {
+				if (hosted) return
 				amp.gain.setTargetAtTime(0, audio.currentTime, 0.02)
 				oscs.forEach(({ o }) => o.stop(audio.currentTime + 0.2))
 			},
