@@ -29,6 +29,9 @@
 ///   Appl. Sci. 12(3) 1659) find that a plectrum touching before release also damps and bends the
 ///   pitch; that contact is not modelled here. The host can play it as `touch` at the pluck point
 ///   before `pluck`.
+/// - Sustain (`ring`): multiplies the string's decay time. 1 is the `guitar` note model's own
+///   tuned decay (T60 about 2.7 s vertical, 4.7 s horizontal on A2), which is short for an open
+///   steel string; no measured open-string decay backs either that or the 0.25-4 range.
 /// - Tuned: 4 ms control smoothing, and the idle threshold (output under -100 dBFS for 100 ms; the body's
 ///   sympathetic strings ring for a few seconds after the played string is damped).
 namespace jukebox.dsp
@@ -38,6 +41,7 @@ pub const LIVE_DAMP: u32 = 1u32
 pub const LIVE_TOUCH: u32 = 2u32
 pub const LIVE_TOUCH_POS: u32 = 3u32
 pub const LIVE_BRIGHT: u32 = 4u32
+pub const LIVE_RING: u32 = 5u32
 
 /// One guitar string and its body, alive between process calls.
 pub struct LiveGuitar {
@@ -62,6 +66,9 @@ pub struct LiveGuitar {
     touch_t: f64
     pos_t: f64
     bright_t: f64
+    ring_t: f64
+    ring: f64
+    loss_ring: f64
     freq: f64
     damp: f64
     touch: f64
@@ -109,6 +116,9 @@ pub fn live_guitar_new(sr: f32, seed: u32) -> LiveGuitar {
         touch_t: 0.0,
         pos_t: 0.5,
         bright_t: 1.0,
+        ring_t: 1.0,
+        ring: 1.0,
+        loss_ring: 1.0,
         freq: 146.83,
         damp: 0.0,
         touch: 0.0,
@@ -139,7 +149,7 @@ pub fn live_guitar_new(sr: f32, seed: u32) -> LiveGuitar {
 priv fn live_guitar_loss(mut st: LiveGuitar) {
     let f = st.freq
     let br = st.bright
-    let ring_tau = (3.4 * (146.83 / f).pow(0.54)).clamp(0.55, 5.2)
+    let ring_tau = (3.4 * (146.83 / f).pow(0.54)).clamp(0.55, 5.2) * st.ring
     let t60_hi = (ring_tau * 0.16 * br.pow(0.45)).clamp(0.10, 0.95)
     let (g_v, b_loss) = solve_iir_loss(st.fs2, f, 1600.0, ring_tau * 0.68, t60_hi, 0.88)
     let (g_h, _b_h) = solve_iir_loss(st.fs2, f, 1600.0, ring_tau * 1.18, t60_hi * 1.15, 0.88)
@@ -153,6 +163,7 @@ priv fn live_guitar_loss(mut st: LiveGuitar) {
     st.gamma_tm = 0.14 * (110.0 / f).pow(0.65).clamp(0.25, 2.0)
     st.loss_f = f
     st.loss_br = br
+    st.loss_ring = st.ring
 }
 
 priv fn live_biquad_clear(mut f: Biquad) {
@@ -219,6 +230,7 @@ priv fn live_guitar_snap(mut st: LiveGuitar) {
     st.touch = st.touch_t
     st.pos = st.pos_t
     st.bright = st.bright_t
+    st.ring = st.ring_t
     live_guitar_loss(mut st)
 }
 
@@ -231,6 +243,7 @@ pub fn live_guitar_set(mut st: LiveGuitar, id: u32, value: f32) {
     if id == LIVE_TOUCH { st.touch_t = v.clamp(0.0, 1.0) }
     if id == LIVE_TOUCH_POS { st.pos_t = v.clamp(0.01, 0.99) }
     if id == LIVE_BRIGHT { st.bright_t = v.clamp(0.25, 3.0) }
+    if id == LIVE_RING { st.ring_t = v.clamp(0.25, 4.0) }
 }
 
 /// Pluck the string as it is: the pluck shape of `render_guitar_into` is added to both moving
@@ -315,7 +328,8 @@ priv fn live_guitar_tick(mut st: LiveGuitar) -> f64 {
     st.touch += sa * (st.touch_t - st.touch)
     st.pos += sa * (st.pos_t - st.pos)
     st.bright += sa * (st.bright_t - st.bright)
-    if (st.freq - st.loss_f).abs() > st.loss_f * 0.0002 || (st.bright - st.loss_br).abs() > 0.002 {
+    st.ring += sa * (st.ring_t - st.ring)
+    if (st.freq - st.loss_f).abs() > st.loss_f * 0.0002 || (st.bright - st.loss_br).abs() > 0.002 || (st.ring - st.loss_ring).abs() > 0.002 {
         live_guitar_loss(mut st)
     }
 
@@ -650,4 +664,24 @@ test "live guitar controls, pluck, process and reset allocate nothing" {
     let st = live_guitar_new(44100.0f32, 1u32)
     let buf: Vec<f32> = Vec.filled(4096, 0.0f32)
     assert live_no_alloc(mut st, mut buf.slice_mut(0, 4096)) == 1u32
+}
+
+test "live guitar ring control lengthens the open string's decay while it sounds" {
+    let plain = live_guitar_new(44100.0f32, 6u32)
+    let long = live_guitar_new(44100.0f32, 6u32)
+    live_guitar_set(mut plain, LIVE_FREQ, 110.0f32)
+    live_guitar_set(mut long, LIVE_FREQ, 110.0f32)
+    live_guitar_pluck(mut plain, 0.6f32, 0.175f32, 1.0f32)
+    live_guitar_pluck(mut long, 0.6f32, 0.175f32, 1.0f32)
+    let a: Vec<f32> = Vec.filled(88200, 0.0f32)
+    let b: Vec<f32> = Vec.filled(88200, 0.0f32)
+    let _ = live_run(mut plain, mut a, 0, 88200)
+    let _ = live_run(mut long, mut b, 0, 8820)
+    for i in 0..8820u64 { assert a[i] == b[i] }
+    live_guitar_set(mut long, LIVE_RING, 3.0f32)
+    let _ = live_run(mut long, mut b, 8820, 88200)
+    let plain_fall = rms_slice(a, 79380, 88200) / rms_slice(a, 13230, 22050)
+    let long_fall = rms_slice(b, 79380, 88200) / rms_slice(b, 13230, 22050)
+    assert long_fall > plain_fall * 2.0
+    assert long_fall < 1.0
 }
