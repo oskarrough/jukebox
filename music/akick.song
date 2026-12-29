@@ -1,0 +1,14 @@
+title    Akick
+about    A bass drum gallop with a light heel stroke just before each heavy toe. The head rings alone at the turn.
+tempo    106
+steps    3
+reverb   0.32
+tags     demo physical
+game     demo
+
+voice pedal akick vol=0.93
+
+pattern A
+pedal | X.. ..o X.. ..o | X.. x.o X.. x.o | X.. ... ... .xo | X.. ..o X.o x.o |
+
+loop A

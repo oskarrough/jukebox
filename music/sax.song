@@ -1,0 +1,15 @@
+title    Sax
+about    The tenor tongues a short D, then answers on the same D with nothing but breath.
+tags     demo physical
+game     demo
+key      Gm
+tempo    100
+steps    3
+
+voice tenor sax vol=1.49 rev=0.23
+
+pattern reply
+tenor | G3- . Bb3- C4 Db4 C4- D4! .. | D4<------- >--- . |
+tenor | G3- . Bb3- D4 F4!- E4 D4 Bb3 . | G3<>---------- . |
+
+loop reply

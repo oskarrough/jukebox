@@ -1,0 +1,15 @@
+title    Strings
+about    The bows open from a single D into a chord. Follow the top note as it pulls away.
+tags     demo
+game     demo
+key      D
+tempo    82
+beats    3
+steps    2
+
+voice bows strings vol=1 att=0.24 rel=0.52
+
+pattern bloom
+bows | D4- A3+D4- F#3+A3+D4- | G3+B3+D4+F#4--- G3+B3+E4- | B2+F#3+D4+A4-- B2+F#3+D4+G4 B2+D4+F#4- | A2+G3+D4+E4--- A2+G3+C#4?- |
+
+loop bloom

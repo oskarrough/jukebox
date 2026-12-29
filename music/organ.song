@@ -1,0 +1,15 @@
+title    Organ
+about    Clipped chords leave holes in the shuffle. A high sixth hangs on and wobbles.
+key      F
+tempo    122
+steps    3
+tags     demo
+game     demo
+
+voice keys organ vol=1.26
+
+pattern A
+keys | A3+Eb4+F4- . .. F4 Ab4 A4 C5 Eb5-- | D5- Bb4 G4-- .. G4+Bb4+C5 . G4+Bb4+C5 . |
+keys | A4+F5!-------- C5- Ab4 | A4- F4 . D4+Bb4 . C4+A4-- .. Eb4 |
+
+loop A

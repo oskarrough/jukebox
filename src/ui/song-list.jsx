@@ -8,14 +8,17 @@ const leave = () => {
 	if (matchMedia('(max-width: 720px)').matches) jb.setSongsOpen(false)
 }
 
-// The folders you've closed, by tag (null is the drafts), kept across reloads.
-// A folder it hasn't seen starts open.
-const CLOSED = 'jukebox:closed-folders'
-const closed = new Set(load(CLOSED, []))
+// Remember each folder by tag (null for browser drafts). Only demo starts closed.
+const FOLDERS = 'jukebox:folders'
+const folders = new Map(
+	load(
+		FOLDERS,
+		load('jukebox:closed-folders', []).map((tag) => [tag, false]),
+	),
+)
 function remember(tag, open) {
-	if (open) closed.delete(tag)
-	else closed.add(tag)
-	store(CLOSED, [...closed])
+	folders.set(tag, open)
+	store(FOLDERS, [...folders])
 }
 
 // Sends a song away, and leaves the focus in the list for ⌘Z.
@@ -67,7 +70,10 @@ export function SongList() {
 			<div class="list">
 				<For each={jb.folders()} keyed={(folder) => folder.tag}>
 					{(folder) => (
-						<details open={!closed.has(folder().tag)} onToggle={(e) => remember(folder().tag, e.currentTarget.open)}>
+						<details
+							open={folders.get(folder().tag) ?? folder().tag !== 'demo'}
+							onToggle={(e) => remember(folder().tag, e.currentTarget.open)}
+						>
 							<summary>
 								<svg viewBox="0 0 20 20" aria-hidden="true">
 									<path class="shut" d="M2 5a1 1 0 0 1 1-1h5l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />

@@ -1,0 +1,13 @@
+title    Ebass
+about    The pick clicks on the short notes, then the low E rings out under a long pause in the picking.
+tags     demo
+game     demo
+key      Em
+tempo    123
+
+voice pick ebass vol=1.2
+
+pattern sprint
+pick | E1! . E1 B1 E2- . D2 B1- G1 A1 B1-- . | C2!- . C2 B1 G1 E1- G1- . A1 B1- D2- | E1!------- .. E2 D2 B1 G1 F#1 . | A1-- . A1 C2 E2- D2! . A1 . B1 F#1 D2 B1 |
+
+loop sprint

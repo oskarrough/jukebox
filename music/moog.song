@@ -1,0 +1,15 @@
+title    Moog
+about    A clipped low call slides up a tenth. Listen for the wobble at the top before the answer slides back down.
+key      Gm
+tempo    96
+swing    0.12
+tags     demo
+game     demo
+
+voice lead moog vol=0.82 glide=0.16 bright=0.86
+
+pattern A
+lead | G3! . D4? . G3- ~Bb4!------ . A4 G4 | ~D4---- . F4 G4 Bb3- . C4? ~D4--- |
+lead | G3! . D4? . G3- ~Bb4!---- ~C5-- .. | A4- Bb4 A4 ~G4--- ~G3!---- . D4?- |
+
+loop A

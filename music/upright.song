@@ -1,0 +1,17 @@
+title    Upright
+about    The same riff twice: round over the fingerboard, then wiry by the bridge.
+tags     demo physical
+game     demo
+key      Gm
+tempo    120
+steps    2
+swing    0.32
+
+voice neck   upright spot=0.85 vol=1.25
+voice bridge upright spot=0.05 vol=2
+
+pattern trade
+neck   | G1!- D2 F2 G2- Bb1 B1 | _ | C2- G2 Bb2 .... | .... D2- F2 F#2 |
+bridge | _ | G1!- D2 F2 G2- Bb1 B1 | .... A2- G2 Eb2 | D2- A1 C2 .... |
+
+loop trade

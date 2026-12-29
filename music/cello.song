@@ -1,0 +1,15 @@
+title    Cello
+about    One bow draws a swell out of the low G. Listen for the grain at its crest, then the leap to E flat.
+tags     demo physical
+game     demo
+key      Gm
+tempo    72
+beats    3
+steps    4
+
+voice bow cello vol=1.1
+
+pattern tide
+bow | G2<>----------- | Eb3--- D3----- Bb2- | F3- G3- Bb3>------- | A3--- D3>----- A2?- |
+
+loop tide

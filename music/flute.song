@@ -1,0 +1,15 @@
+title    Flute
+about    A turn on one breath leaps to a high E. Listen for the vibrato arriving halfway through.
+tags     demo
+game     demo
+key      A
+tempo    108
+beats    3
+
+voice wing flute vol=0.98 glide=0.01
+
+pattern arc
+wing | C#5-- ~D5 ~C#5 ~B4 ~A4- E5- A5- | ~E6<-----:novib ------:vib |
+wing | C#6 ~D6 ~C#6 ~B5 ~A5--- E5- F#5- | ~B5-- ~A5 ~G#5 ~E5 ~C#5>--- .. |
+
+loop arc

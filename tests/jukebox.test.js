@@ -27,7 +27,14 @@ describe('scores', () => {
 		test(`music/${name}.song plays without errors and loops`, () => {
 			const song = score(name)
 			expect(song.errors).toEqual([])
-			expect(song.loop.dur).toBeGreaterThan(10)
+			if (song.tags[0] === 'demo') {
+				// Untargeted songs go on NK GTA's radio. Demos are four bars of just the named sound.
+				expect(song.game).toBe('demo')
+				expect(song.intro.dur).toBe(0)
+				expect(song.loop.sections.reduce((bars, s) => bars + s.bars, 0)).toBe(4)
+				expect(song.loop.events.length).toBeGreaterThan(0)
+				expect(new Set(song.voices.map((v) => v.inst))).toEqual(new Set([name]))
+			} else expect(song.loop.dur).toBeGreaterThan(10)
 		})
 	}
 })

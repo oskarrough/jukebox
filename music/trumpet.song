@@ -1,0 +1,15 @@
+title    Trumpet
+about    Three quick calls lead to a high C that turns brassy and round again as the pressure changes.
+tags     demo physical
+game     demo
+key      F
+tempo    108
+steps    3
+
+voice call trumpet vol=0.91 rev=0.28
+
+pattern flare
+call | F4 . C4 F4 . C4 A4 . F4 G4- A4 | C5<---- --- >--- . |
+call | D5-- Bb4- G4 E4 . G4 Bb4- A4 | G4- E4 F4>----- . C4?- |
+
+loop flare

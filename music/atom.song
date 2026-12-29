@@ -1,0 +1,14 @@
+title    Atom
+about    Give the first strike time to dip in pitch. A flurry of taps builds back up to that same long ring.
+tempo    84
+beats    3
+reverb   0.37
+tags     demo physical
+game     demo
+
+voice head atom vol=0.83
+
+pattern A
+head | X... .... .... | x..o ..x. ..oo | x.oo x.xx X... | X... .... ..o. |
+
+loop A

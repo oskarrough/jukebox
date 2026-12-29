@@ -67,11 +67,12 @@ export function whyNotLoaded({ song, sections }, passage) {
 
 // Every song by title, with what you can play over: the whole song, then its patterns in the order
 // they're first played, each with why Flip can't play it. `start` is the first that fits.
-// `texts` is SONGS. A pattern only used as a base for others isn't a passage.
-export function backings(texts) {
+// A demo only appears while it’s open. A pattern only used as a base for others isn't a passage.
+export function backings(texts, current) {
 	return Object.entries(texts)
-		.map(([name, text]) => {
+		.flatMap(([name, text]) => {
 			const song = compile(text)
+			if (song.game === 'demo' && name !== current) return []
 			const passages = new Map()
 			const sections = [...song.intro.sections, ...song.loop.sections]
 			for (const section of sections)

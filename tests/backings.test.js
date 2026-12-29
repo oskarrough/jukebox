@@ -25,8 +25,14 @@ function whole(name) {
 }
 const why = (song, passage) => all.find((s) => s.name === song).passages.find((p) => p.name === passage).why
 
-test('every song is listed, and one that does not fit says why', () => {
-	expect(all).toHaveLength(Object.keys(texts).length)
+test('every song except demos is listed, and one that does not fit says why', () => {
+	const songs = Object.keys(texts).filter((name) => compile(texts[name]).tags[0] !== 'demo')
+	expect(all.map((s) => s.name).sort()).toEqual(songs.sort())
+	expect(
+		backings(texts, 'sax')
+			.map((s) => s.name)
+			.sort(),
+	).toEqual([...songs, 'sax'].sort())
 	for (const { why, passages } of all) expect(why === null).toBe(passages.some((p) => !p.why))
 	expect(why('midnight-octet', 'groove')).toBeNull()
 	expect(why('close-shave', 'intro')).toBe('2 bars')
@@ -228,7 +234,7 @@ test('every passage on offer is heard across the seam', async () => {
 		const band = { song, session: synth.session(song), start: seam - song.loop.dur, cue: cueAt(song, song.loop.dur - seam) }
 		feed(band, length, 0)
 		expect(band.cue.offset).toBeCloseTo(song.loop.dur)
-		const out = (await audio.startRendering()).getChannelData(0)
+		const out = (await audio.startRendering()).getChannelData(0).slice()
 		expect(out.every(Number.isFinite)).toBe(true)
 		if (song.loop.events.length) {
 			const peak = out.subarray(Math.floor(rate * (seam + first))).reduce((most, v) => Math.max(most, Math.abs(v)), 0)

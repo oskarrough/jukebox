@@ -1,0 +1,14 @@
+title    Guitar
+about    The thumb keeps alternating bass notes while the fingers pinch the top two strings together.
+tags     demo physical
+game     demo
+key      G
+tempo    104
+steps    2
+
+voice hand guitar vol=1.1
+
+pattern porch
+hand | G2+B3+G4- D3 B3+E4 G2 D4 D3? G3 | C3+E4- G2 B3+G4 C3 E4 G2? D4 | G2+B3- D3 G3 G2+D4+G4- D3 B3+E4 | D3+A3+F#4 A3 A2 E4 D3+D4- A2? F#2 |
+
+loop porch

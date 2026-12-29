@@ -1,0 +1,15 @@
+title    Pad
+about    Follow the high D as the chords swell beneath it. Only the last chord lets it drop.
+key      D
+tempo    82
+reverb   0.39
+tags     demo
+game     demo
+
+voice cloud pad vol=1.15 att=0.46 rel=1.15
+
+pattern A
+cloud | D3+A3+E4+F#4+D5--------------- | B2+A3+D4+F#4+D5--------- G2+B3+E4+A4+D5----- |
+cloud | ------ G2+Bb3+F4+A4+D5!--------- | D3+A3+E4+F#4+C#5--------- .. A3+E4+C#5?--- |
+
+loop A

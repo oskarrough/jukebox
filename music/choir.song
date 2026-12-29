@@ -1,0 +1,17 @@
+title    Choir
+about    An open fifth fills out into four parts. Listen for the top voice holding D as the harmony changes.
+tags     demo
+game     demo
+key      Gm
+tempo    80
+beats    3
+steps    2
+reverb   0.46
+
+voice ah choir vol=1.27
+
+pattern arch
+ah | G3+D4-- G2+G3+Bb3+D4-- | Eb3+G3+Bb3+D4----- |
+ah | C3+G3+C4+Eb4-- D3+A3+C4+F#4-- | G2+G3+Bb3+G4-- G3+D4-- |
+
+loop arch

@@ -234,7 +234,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 			warm(track)
 		}
 		if (was.name !== on.name) {
-			inspector.songs(backings(jb.texts()))
+			inspector.songs(backings(jb.texts(), on.name))
 			keepUp()
 		}
 		show()
@@ -439,7 +439,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 
 	const inspector = mountInspector($('inspector'), {
 		on,
-		songs: backings(jb.texts()),
+		songs: backings(jb.texts(), on.name),
 		score: () => jb.setView('score'),
 		choose,
 		sounds,
