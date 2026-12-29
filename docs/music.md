@@ -79,7 +79,7 @@ Open Instruments to browse 15 surfaces. All of them play here. Pair any of them 
   - Unpitched sounds: one hit on every beat, through the same filter.
 - Scribble: draw through a single note or hit of your sound. Left to right is where in it you are, from attack to tail; higher plays it faster and higher. It comes back in short grains, in the order you drew them, once every four bars. A quick stroke makes shorter grains, a slow one longer. Every sound is cut up the same way, so even a hat changes pitch.
 
-Ten sounds are held: strings, choir, voices, pad, organ, pipe and the plain sine, square, saw and triangle. On Drift, Bloom and Sweep they sustain; every other pitched sound plays separate notes, so a cello or sax there won’t hold until you lift it. Bloom needs a backing chord, and so does Sweep unless its sound is unpitched.
+Held sounds, like strings or choir, sustain on Drift, Bloom and Sweep; every other pitched sound plays separate notes, so a cello or sax there won’t hold until you lift it. Bloom needs a backing chord, and so does Sweep unless its sound is unpitched.
 
 Swarm and Steps start on vibraphone, Strum on guitar, Bass on synbass, Bell on glockenspiel, Orbits on marimba, Tide on Rhodes, Embers on celesta, Contour on flute, Drift and Bloom on strings, Sweep on saw and Scribble on piano. Drums and Gears share a kit: kick, snare and hat. Once you choose a sound it follows you between surfaces. On Drums and Gears it goes to the selected row or gear only. Selecting another row picks up that row’s sound. Except on Scribble, unpitched sounds keep the timing and loudness of each strike but ignore pitch and length: strum a kick and each string triggers one hit, in swipe order.
 
