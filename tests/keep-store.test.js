@@ -76,6 +76,8 @@ test('changing a sound mid-loop survives replay, reload and Edit as new song', (
 	play('guitar.pick', 'nylon', 'steel')
 	play('cello.bow', 'rise', 'swell')
 	play('sax.breath', 'fall', 'normal')
+	play('bassclarinet.breath', 'rise', 'fall', 'swell', 'normal')
+	expect(heard.slice(-4).map((e) => e.breath?.[0].shape)).toEqual(['<', '>', '<>', undefined])
 	play('trumpet.breath', 'rise', 'fall')
 	play('akick.pedal', 'light', 'hard')
 	take.show(1, true)

@@ -102,6 +102,7 @@ const tones = {
 	flute: breath,
 	trumpet: breath,
 	sax: breath,
+	bassclarinet: breath,
 	cello: { name: 'bow', choices: shapes },
 	guitar: { name: 'pick', field: 'bright', initial: 'nylon', choices: { nylon: INK.nylon.bright, steel: INK.steel.bright } },
 	upright: { name: 'pluck', field: 'spot', choices: { bridge: 0, normal: null, neck: 1 } },
