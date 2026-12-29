@@ -57,7 +57,9 @@ test('a stale note is not taken in hand: the step has moved or gone since it sou
 	// Erased while in hand: left alone, and put down.
 	cells()[3] = [5, 2, 7, 9]
 	expect(hand.hold(note)).toBe(true)
+	expect(hand.valid()).toBe(true)
 	cells()[3] = 0
+	expect(hand.valid()).toBe(false)
 	expect(hand.nudge(1)).toBe(false)
 	expect(hand.held).toBe(null)
 	expect(cells()[3]).toBe(0)

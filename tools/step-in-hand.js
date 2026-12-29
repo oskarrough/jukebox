@@ -21,6 +21,8 @@ export function createStepInHand({ degree, now }) {
 		const at = now()
 		return track === at.track && at.fits && beats === at.beats && track.active.id === 'steps' && !at.stands(track)
 	}
+	// The sheet draws the ring only while the step still has a note. Check on edits as well as on ↑↓.
+	const valid = () => !!held && there(held) && !!cell(held)
 	function letGo() {
 		if (held) sheet(held).mark(null)
 		held = null
@@ -44,15 +46,16 @@ export function createStepInHand({ degree, now }) {
 			return true
 		},
 		letGo,
+		valid,
 		// Moves the step in hand by `by` rows; it keeps its place, length, loudness and fog. Answers the
 		// pitch it holds now, false if it had to be left alone (and is put down), null with none in hand.
 		nudge(by) {
 			if (!held) return null
-			const st = cell(held)
-			if (!st || !there(held)) {
+			if (!valid()) {
 				letGo()
 				return false
 			}
+			const st = cell(held)
 			st[0] = clamp(st[0] + by, 0, TOP)
 			return pitch(held.track, st[0])
 		},

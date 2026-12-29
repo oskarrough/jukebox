@@ -957,6 +957,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 			alt: press.alt,
 		})
 		if (['embers', 'sweep', 'scribble'].includes(active.id) && press.alt && !active.count()) pauseDrawing(editing)
+		if (active.id === 'steps' && inHand.held && !inHand.valid()) roll.letGo()
 		if (active.params.swing !== swing) controlsChanged()
 	}
 	canvas.onpointerdown = (e) => {
@@ -999,6 +1000,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		pauseDrawing(editing)
 		if (active.id === 'swarm') state.wires.length = 0
 		else active.surface.clear()
+		if (active.id === 'steps') roll.letGo()
 		rememberHere()
 		guide()
 		inspector.gesture(`Cleared ${active.what}`, `${count} removed`)
