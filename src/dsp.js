@@ -352,6 +352,13 @@ const offline = new WeakMap()
 let hatModule
 const hatSeed = 981273 // the stick positions from the audition
 
+// Only --voices opts in. A mix and its solo can share one complete, unprocessed
+// performance, not hits or a running cymbal. The caller owns the take for this render.
+const offlineTakes = new WeakMap()
+export function shareOfflineHat(input, take) {
+	offlineTakes.set(input, take)
+}
+
 // Offline contexts can outrun worklet messages. Hold frame zero until every scheduled
 // gesture is in, then run the very same stream through the track's real Web Audio graph.
 function offlineHat(ctx, out, event) {
@@ -362,6 +369,10 @@ function offlineHat(ctx, out, event) {
 		ctx.suspend(0).then(() => {
 			try {
 				for (const [dest, events] of tracks) {
+					const take = offlineTakes.get(dest)
+					offlineTakes.delete(dest)
+					// Compare every gesture before queue() links the events together. Bound the key as well as the audio.
+					const key = take && events.length <= 8192 ? JSON.stringify([ctx.sampleRate, ctx.length, events]) : null
 					const hat = new Hat(hatModule, ctx.sampleRate, hatSeed)
 					for (const e of events) hat.queue(e)
 					const start = hat.next.frame
@@ -372,8 +383,13 @@ function offlineHat(ctx, out, event) {
 					if (end > start) {
 						const source = ctx.createBufferSource()
 						const buffer = ctx.createBuffer(1, end - start, ctx.sampleRate)
-						const samples = new Float32Array(end - start)
-						hat.read(samples, start)
+						let samples = key && take.get(key)
+						if (samples) take.clear() // solo consumes the mix’s copy
+						else {
+							samples = new Float32Array(end - start)
+							hat.read(samples, start)
+							if (key && !take.size && samples.byteLength + 2 * key.length <= 32 * 1024 * 1024) take.set(key, samples)
+						}
 						buffer.copyToChannel(samples, 0)
 						source.buffer = buffer
 						source.connect(dest)

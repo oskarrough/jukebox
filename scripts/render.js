@@ -3,17 +3,22 @@ import { basename, dirname, extname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
+import { isHat, shareOfflineHat } from '../src/dsp.js'
 import { createSynth } from '../src/synth.js'
 
 const SAMPLE_RATE = 44100
 
 // Schedule directly: the live player's lookahead guard deliberately limits work
 // per frame, whereas an offline context needs every note before rendering.
-export async function render(song, seconds, voice = null, from = 0, progress = null) {
+export async function render(song, seconds, voice = null, from = 0, progress = null, hatTake = null) {
 	const context = new OfflineAudioContext(2, Math.ceil(seconds * SAMPLE_RATE), SAMPLE_RATE)
 	const synth = createSynth(context, context.destination, { raw: voice != null, strict: true })
 	synth.out.gain.value = 0.6 // same output level as the jukebox player
 	const session = synth.session(song)
+	if (hatTake) {
+		const hat = song.voices.findIndex((v) => isHat(v.inst))
+		if (hat >= 0 && (voice == null || voice === hat)) shareOfflineHat(session.ch[hat].input, hatTake)
+	}
 	function schedule(timeline, offset) {
 		for (const event of timeline.events) {
 			const time = offset + event.t - from
@@ -142,12 +147,14 @@ async function main(args) {
 	const seconds = duration === undefined ? song.intro.dur + song.loop.dur - from : Number(duration)
 	if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600)
 		throw new Error('Render length must be more than 0 and at most 600 seconds')
+	const hatTake = solos ? new Map() : null
 	async function renderPart(label, voice = null) {
 		const started = performance.now()
 		console.log(`Rendering ${label}: ${seconds.toFixed(2)}s${pattern === undefined ? '' : ` from ${pattern}`}…`)
-		const audio = await render(song, seconds, voice, from, (percent) => {
+		const progress = (percent) => {
 			console.log(`Rendering ${label}: ${percent.toFixed(0)}% (${((performance.now() - started) / 1000).toFixed(1)}s elapsed)`)
-		})
+		}
+		const audio = await render(song, seconds, voice, from, progress, hatTake)
 		console.log(`Rendered ${label} in ${((performance.now() - started) / 1000).toFixed(2)}s`)
 		return audio
 	}

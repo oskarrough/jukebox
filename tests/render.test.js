@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { bars, measure, sections, wav } from '../scripts/render.js'
+import { bars, measure, render, sections, wav } from '../scripts/render.js'
 import { compile } from '../src/score.js'
 
 test('levels include both channels, silence and clipping before PCM clamping', () => {
@@ -76,6 +76,38 @@ test.each(['hermannstrasse-um-drei', 'dorian'])('music/%s.song: pattern starts d
 		expect(rest.every((section) => !section.partial && section.end - section.start > 1 / 44100)).toBe(true)
 		expect(bars(song, duration - from, from)).toHaveLength(all.slice(i).reduce((sum, section) => sum + section.bars, 0))
 	}
+})
+
+test('a solo can reuse only its own complete hat performance, even in a partial render', async () => {
+	const score = (mark) =>
+		compile(`tempo 240
+voice first hat rev=0
+voice second ohat rev=0
+pattern intro
+first | x... .... .... .... |
+pattern A
+first | O.${mark}. .... .... .... |
+second | O... .... .... .... |
+play intro
+loop A`)
+	const song = score('p')
+	expect(song.errors).toEqual([])
+	const take = new Map()
+	const from = song.intro.dur
+	const excerpt = (song, voice, seconds, cache) => render(song, seconds, voice, from, null, cache)
+	// Same onset, different pedal gestures. Keep the first track in reserve for the last comparison.
+	await excerpt(song, null, 0.3, take)
+	expect(take.size).toBe(1)
+	const open = await excerpt(song, 1, 0.3, take)
+	expect(open).toEqual(await excerpt(song, 1, 0.3))
+	const changed = score('x') // same number and timing of events, but a stick instead of a pedal
+	expect(await excerpt(changed, 0, 0.3, take)).toEqual(await excerpt(changed, 0, 0.3))
+	expect(await excerpt(song, 0, 0.4, take)).toEqual(await excerpt(song, 0, 0.4))
+	expect(take.size).toBe(1)
+	const closed = await excerpt(song, 0, 0.3, take)
+	expect(take.size).toBe(0)
+	expect(closed).toEqual(await excerpt(song, 0, 0.3))
+	expect(closed).not.toEqual(open)
 })
 
 test('Node CLI renders the real synth, intro and loop, and writes an unnormalized stereo WAV', () => {
