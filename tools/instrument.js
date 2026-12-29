@@ -165,7 +165,7 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 			const { id, params, specs, controls } = track.active
 			const sound = track.instrument.sound()
 			const { inst } = sound
-			const names = id === 'steps' ? ['swing', 'octave'] : (controls ?? [])
+			const names = { steps: ['swing', 'octave'], swarm: ['range', 'decay', 'seed', 'trails'] }[id] ?? controls ?? []
 			const list = names
 				.filter((name) => controlFits(name, sound, id))
 				.map((name) => ({ ...specs[name], id: `${id}.${name}`, owner: 'surface', target: 'next-note', name, value: params[name] }))
