@@ -161,9 +161,8 @@ test('undo or another player moving a stone bends it; a new range bends without 
 	expect(notes.length).toBe(2)
 })
 
-// The jukebox's own strings, held: the note is started once and long, every oscillator in it bends together through its
-// detune, and the stone's colour and breath are a filter and a gain after it.
-test('the real strings slide under one attack while the other stone holds, and nothing is left after the end', () => {
+// What Drift asked for, played by the jukebox's own strings through session.hold.
+test('the real strings slide under one attack while the other stone holds, and nothing is left after Stop', () => {
 	const { notes, until, point, surface, audio } = two()
 	point('down', 0.2, 0.8)
 	for (let i = 1; i <= 20; i++) {
@@ -176,38 +175,19 @@ test('the real strings slide under one attack while the other stone holds, and n
 	surface.pause()
 	const code = `
 		import { OfflineAudioContext } from 'node-web-audio-api'
-		import { INST, mtof } from './src/synth.js'
+		import { compile } from './src/score.js'
+		import { createSynth, mtof } from './src/synth.js'
 		const SR = 44100
-		async function render(note) {
+		async function render({ start, sets, ends }) {
 			const ctx = new OfflineAudioContext(1, SR * 5, SR)
-			const S = { ctx, nyq: SR / 2, waves: {}, ks: new Map() }
-			const { start, sets, ends } = note
-			const bend = ctx.createConstantSource()
-			bend.offset.value = 0
-			bend.start()
-			const tone = ctx.createBiquadFilter()
-			const hz = (x) => 150 * 2 ** (x * 5.5)
-			tone.frequency.value = hz(start.tone)
-			const gate = ctx.createGain()
-			gate.gain.value = start.level
-			tone.connect(gate).connect(ctx.destination)
-			const make = ctx.createOscillator.bind(ctx)
 			let made = 0
-			ctx.createOscillator = () => {
-				const o = make()
-				made++
-				bend.connect(o.detune)
-				return o
-			}
-			INST.strings.play(S, tone, start.time, 60, mtof(start.midi), 0.6, { bright: 1 })
-			const [end] = ends
-			for (const s of sets.filter((s) => s.time < end)) {
-				if ('midi' in s) bend.offset.setTargetAtTime((s.midi - start.midi) * 100, s.time, start.glide / 3)
-				if ('tone' in s) tone.frequency.setTargetAtTime(hz(s.tone), s.time, 0.1)
-				if ('level' in s) gate.gain.setTargetAtTime(s.level, s.time, ${DUR})
-			}
-			gate.gain.setTargetAtTime(0, end, 0.06)
-			const wave = (await ctx.startRendering()).getChannelData(0)
+			const make = ctx.createOscillator.bind(ctx)
+			ctx.createOscillator = () => (made++, make())
+			const song = compile('reverb 0\\nvoice a strings rev=0\\npattern A\\na | C4 |\\nloop A')
+			const held = createSynth(ctx, ctx.destination, { raw: true, strict: true }).session(song).hold(start)
+			for (const { time, ...changes } of sets) held.set(changes, time)
+			held.end(ends[0])
+			const wave = (await ctx.startRendering()).getChannelData(0).slice() // a copy: the library frees its own while it is read
 			if (!wave.every(Number.isFinite)) throw new Error('non-finite sample')
 			const rms = (a, b) => Math.sqrt(wave.subarray(a * SR, b * SR).reduce((s, x) => s + x * x, 0) / ((b - a) * SR))
 			// how strongly a pitch sounds in a stretch, give or take the vibrato
@@ -232,6 +212,7 @@ test('the real strings slide under one attack while the other stone holds, and n
 				bright: [bright(0.6, 0.95), bright(2.8, 3.4)], quietest, loud: rms(0.6, 3.4), left: rms(${stopAt} + 1, 5) }
 		}
 		console.log(JSON.stringify(await Promise.all(${JSON.stringify(notes)}.map(render))))
+		process.exit()
 	`
 	const r = spawnSync('node', ['--input-type=module', '-e', code], { encoding: 'utf8' })
 	expect(r.stderr).toBe('')

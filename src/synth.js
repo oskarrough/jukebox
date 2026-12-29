@@ -32,15 +32,19 @@ function O(S, type, f, t, stop, p, ratio = 1, detune = 0) {
 	} else o.frequency.setValueAtTime(ff, t)
 	if (detune) o.detune.value = detune
 	o.start(t)
-	o.stop(stop)
+	if (stop < Infinity) o.stop(stop)
 	return o
 }
-// sustained envelope; returns time when the voice is silent
+// sustained envelope; returns time when the voice is silent, never for a held note (d Infinity)
 function adsr(param, t, d, { a = 0.01, dc = 0.1, s = 1, r = 0.1, peak = 1 }) {
 	const tOn = t + a,
 		tOff = Math.max(t + d, tOn + 0.003)
 	param.setValueAtTime(0, t)
 	param.linearRampToValueAtTime(peak, tOn)
+	if (tOff === Infinity) {
+		if (s < 1) param.setTargetAtTime(peak * s, tOn, Math.max(0.002, dc / 3))
+		return Infinity
+	}
 	// Pin the level where the release starts: node-web-audio-api otherwise
 	// extrapolates the previous event into the release target and can produce
 	// invalid samples (a flat sustain, or a decay that has long since settled).
@@ -110,7 +114,8 @@ function vibrato(S, t, stop, targets, { rate = 5, depth = 10, delay = 0.2, rise 
 	lfo.connect(g)
 	targets.forEach((o) => g.connect(o.detune))
 	lfo.start(t)
-	lfo.stop(stop)
+	if (stop < Infinity) lfo.stop(stop)
+	return lfo
 }
 function metal(S, out, t, stop, mult = 1) {
 	const sum = G(S, 0.16)
@@ -233,6 +238,8 @@ function saturate(S) {
 
 /* ------------------------------------------------------------ instruments */
 // play(S, out, t, dur, freq, vel, p) ; p = {from, glide, bright, att, rel, drive}
+// A sound with a cutoff(f, bright) can also be held, by session.hold: its play takes an endless dur and gives back
+// what a held note moves: { oscs, filter, sources, rel }, sources being all there is to stop.
 const INST = {
 	steeldrum: {
 		rev: 0.22,
@@ -395,18 +402,21 @@ const INST = {
 	strings: {
 		rev: 0.4,
 		level: 3.18,
+		cutoff: (f, bright) => Math.min(9000, (1300 + f * 2.6) * bright),
 		play(S, out, t, d, f, v, p) {
 			const g = G(S)
-			const lp = F(S, 'lowpass', Math.min(9000, (1300 + f * 2.6) * p.bright), 0.6)
+			const lp = F(S, 'lowpass', this.cutoff(f, p.bright), 0.6)
 			lp.connect(g).connect(out)
-			const end = adsr(g.gain, t, d, { a: p.att || 0.16, dc: 0.3, s: 0.9, r: p.rel || 0.38, peak: v * 0.5 })
+			const rel = p.rel || 0.38
+			const end = adsr(g.gain, t, d, { a: p.att || 0.16, dc: 0.3, s: 0.9, r: rel, peak: v * 0.5 })
 			const os = [-8, 0, 8].map((c) => {
 				const o = O(S, 'sawtooth', f, t, end, p, 1, c)
 				const og = G(S, 0.22)
 				o.connect(og).connect(lp)
 				return o
 			})
-			vibrato(S, t, end, os, { rate: 5.3, depth: 7, delay: 0.15, rise: 0.4 })
+			const lfo = vibrato(S, t, end, os, { rate: 5.3, depth: 7, delay: 0.15, rise: 0.4 })
+			return { oscs: os, filter: lp, sources: [...os, lfo], rel }
 		},
 	},
 	pad: {
@@ -1280,12 +1290,16 @@ const INST = {
 	INST[w] = {
 		rev: 0.2,
 		level: { sine: 0.94, triangle: 1.15, square: 0.78, saw: 1.35 }[w],
+		cutoff: (f, bright) => 8000 * bright,
 		play(S, out, t, d, f, v, p) {
 			const g = G(S)
-			const lp = F(S, 'lowpass', 8000 * p.bright, 0.5)
+			const lp = F(S, 'lowpass', this.cutoff(f, p.bright), 0.5)
 			lp.connect(g).connect(out)
-			const end = adsr(g.gain, t, d, { a: p.att || 0.008, dc: 0.2, s: 0.85, r: p.rel || 0.08, peak: v * 0.4 })
-			O(S, w === 'saw' ? 'sawtooth' : w, f, t, end, p).connect(lp)
+			const rel = p.rel || 0.08
+			const end = adsr(g.gain, t, d, { a: p.att || 0.008, dc: 0.2, s: 0.85, r: rel, peak: v * 0.4 })
+			const o = O(S, w === 'saw' ? 'sawtooth' : w, f, t, end, p)
+			o.connect(lp)
+			return { oscs: [o], filter: lp, sources: [o], rel }
 		},
 	}
 })
@@ -1780,6 +1794,62 @@ function pump(voices, ev, t) {
 }
 
 // What the sounds keep per audio context: noise, waveforms and plucked strings.
+// The sounds session.hold can hold.
+const HELD = Object.keys(INST).filter((name) => INST[name].cutoff)
+
+// One note with no end yet, for a hand that's still on it. A change of pitch bends the oscillators already sounding.
+// tone, 0..1, is how many of the note's harmonics get through, 1 to 64; without one the sound keeps its own colour.
+function holdSound(S, c, { time, midi, velocity = 0.6, glide = 0.25, tone = null, pan = null, level = 1 }, gone) {
+	const { ctx } = S
+	const { def, v } = c
+	const cutoff = (now) => {
+		const f = mtof(now.midi)
+		return clamp(now.tone == null ? def.cutoff(f, v.bright) : f * 2 ** (6 * now.tone), 10, Math.min(12000, S.nyq * 0.95))
+	}
+	const now = { midi, tone, glide } // as last asked for
+	const out = G(S, level)
+	const place = pan != null && ctx.createStereoPanner ? ctx.createStereoPanner() : null
+	if (place) place.pan.value = pan
+	const last = place ? out.connect(place) : out
+	last.connect(c.input)
+	const voice = def.play(S, out, time, Infinity, mtof(midi), velocity, { bright: v.bright, att: v.att, rel: v.rel, glide, from: null })
+	voice.filter.frequency.value = cutoff(now)
+	// in cents, over whatever detune and vibrato the sound has of its own
+	const bend = ctx.createConstantSource()
+	bend.offset.value = 0
+	for (const o of voice.oscs) bend.connect(o.detune)
+	bend.start(time)
+	const sources = [...voice.sources, bend]
+	bend.onended = () => {
+		last.disconnect()
+		gone()
+	}
+	const moving = [out.gain, bend.offset, voice.filter.frequency, place?.pan].filter(Boolean)
+	let ended = Infinity
+	return {
+		// Any of midi, glide, tone, pan and level, from `at` on.
+		set(changes, at = ctx.currentTime) {
+			if (at >= ended) return
+			at = Math.max(at, time)
+			Object.assign(now, changes)
+			if ('midi' in changes) bend.offset.setTargetAtTime((now.midi - midi) * 100, at, now.glide / 3)
+			if ('midi' in changes || 'tone' in changes) voice.filter.frequency.setTargetAtTime(cutoff(now), at, 0.1)
+			if ('pan' in changes) place?.pan.setTargetAtTime(changes.pan, at, 0.1)
+			if ('level' in changes) out.gain.setTargetAtTime(changes.level, at, 0.12)
+		},
+		// Lets go at `at` and drops every change waiting after it. Before its start, it never sounds.
+		// Ending it again can only bring the end forward.
+		end(at = ctx.currentTime) {
+			if (at >= ended) return
+			ended = at
+			for (const param of moving) param.cancelScheduledValues(at)
+			if (at <= time) bend.onended()
+			else out.gain.setTargetAtTime(0, at, voice.rel / 4)
+			for (const s of sources) s.stop(at <= time ? at : at + voice.rel * 1.8 + 0.03)
+		},
+	}
+}
+
 const soundState = (ctx) => ({ ctx, nyq: ctx.sampleRate / 2, waves: {}, ks: new Map(), noise: makeNoise(ctx, 3) })
 
 // One note of one melodic sound into `out`, without a song, a mix or a room. Jam plays through this.
@@ -1915,6 +1985,8 @@ function createSynth(ctx, dest, opts = {}) {
 				return { v, def, input, duck, last: -1, slur: null, echo: v.echo > 0 ? echo(S, input, duck ?? bus, send, v) : null }
 			})
 			const pumping = ch.filter((c) => c.duck)
+			const holding = new Set()
+			let stopped = false
 			return {
 				bus,
 				sendBus,
@@ -1956,8 +2028,20 @@ function createSynth(ctx, dest, opts = {}) {
 						/* keep the music going if one note fails */
 					}
 				},
+				// A note on voice i for as long as a hand is on it: { time, midi, velocity, glide, tone, pan, level } gives
+				// { set(changes, time), end(time) }, or null for a sound that isn't in HELD.
+				hold(note, i = 0) {
+					const c = ch[i]
+					if (stopped || !c || c.v.drum || !HELD.includes(c.v.inst)) return null
+					const held = holdSound(S, c, note, () => holding.delete(held))
+					holding.add(held)
+					return held
+				},
 				stop(fade = 0.06) {
 					const now = ctx.currentTime
+					stopped = true
+					for (const held of holding) held.end(now)
+					holding.clear()
 					bus.gain.cancelScheduledValues(now)
 					bus.gain.setTargetAtTime(0, now, fade)
 					sendBus.gain.cancelScheduledValues(now)
@@ -1975,4 +2059,4 @@ function createSynth(ctx, dest, opts = {}) {
 	}
 }
 
-export { createSynth, playSound, INST, DRUM, mtof }
+export { createSynth, playSound, INST, DRUM, HELD, mtof }
