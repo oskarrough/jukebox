@@ -955,7 +955,11 @@ export const jb = createRoot(() => {
 	function open(asked) {
 		const alone = asked.faceplate
 		setFaceplate(alone)
-		if (alone) setTexts((s) => void (s[FACEPLATE] = FACEPLATE_SONG))
+		if (alone) {
+			// A pattern loop belongs to the score, not to the drawing or the next song.
+			setOnly(null)
+			setTexts((s) => void (s[FACEPLATE] = FACEPLATE_SONG))
+		}
 		setFx((s) => {
 			if (SOURCES.some((src) => src.id === asked.kind)) s.source.kind = asked.kind
 			if (asked.d !== null) s.distance.d = asked.d

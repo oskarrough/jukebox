@@ -41,6 +41,13 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 export function TopBar() {
 	return (
 		<header class="top">
+			{import.meta.env.DEV && (
+				<span class="k wobbly home">
+					<a href="/" link aria-description="Back to your drawing">
+						Home
+					</a>
+				</span>
+			)}
 			<span class="k wobbly songs-toggle">
 				<button
 					type="button"

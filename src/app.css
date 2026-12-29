@@ -1154,6 +1154,11 @@ kbd {
 	.editor {
 		grid-area: main;
 	}
+	.top > .home {
+		grid-area: view;
+		justify-self: start;
+		align-self: center;
+	}
 	.view-switch {
 		grid-area: view;
 		justify-self: center;

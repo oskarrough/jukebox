@@ -25,9 +25,10 @@ A track keeps whatever is needed to reproduce it. For Swarm that's wires, fly pa
 ### On the faceplate
 
 - **Faceplate**: the whole instrument on one page, with no song around it.
+- **Songs**: browse the song list while the drawing plays. Picking a song opens its score in the full jukebox. Home returns to your drawing.
 - **Instrument controls**: what shapes the next note, such as swing, octave, breath or pick. Only what the surface and sound in use answer to.
 - **Surface**: where you play.
-- **Track keys**: 1 and 2 to start; + adds another, up to four. Everything else on the panel belongs to the one you hold.
+- **Track keys**: 1 and 2 to start; + adds another, up to four. The surface and sound pickers belong to the one you hold.
 - **Surface picker**: how you play, such as Steps or Strum.
 - **Sound picker**: what you hear.
 - **Transport**: play or stop, volume and which bar you're on.

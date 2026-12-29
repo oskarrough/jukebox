@@ -8,7 +8,7 @@ import { read, write } from './ui/address.js'
 import { jb } from './ui/state.js'
 import { pageKeydown } from './ui/shortcuts.js'
 import { TopBar } from './ui/top-bar.jsx'
-import { SongList } from './ui/song-list.jsx'
+import { SongSidebar } from './ui/song-list.jsx'
 import { Roll } from './ui/roll.jsx'
 import { Editor } from './ui/editor.jsx'
 import { Surface } from './ui/surface.jsx'
@@ -51,10 +51,11 @@ function Machine() {
 		if (!asked().pair) return
 		navigate(pair ? `/play/${pair.surface}/${pair.sound}` : '/', { replace: true, scroll: false, resolve: false })
 	}
+	const onSong = (song) => navigate(write({ song }, DEEP), { scroll: false, resolve: false })
 	return (
-		<Show when={!faceplate()} fallback={<Faceplate tracks={asked().tracks} pair={asked().pair} onPick={picked} />}>
+		<Show when={!faceplate()} fallback={<Faceplate tracks={asked().tracks} pair={asked().pair} onPick={picked} onSong={onSong} />}>
 			<TopBar />
-			<SongList />
+			<SongSidebar />
 			<Roll />
 			<Editor />
 			<Surface />
@@ -138,7 +139,7 @@ function Session(props) {
 		<main
 			class={{
 				app: true,
-				'view-faceplate': asked().faceplate,
+				'view-faceplate': jb.faceplate(),
 				'songs-open': jb.songsOpen(),
 				live: jb.live(),
 				'view-surface': jb.view() === 'surface',

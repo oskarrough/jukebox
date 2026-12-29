@@ -7,6 +7,7 @@ import { INSTRUMENTS } from '../instruments.js'
 import { PlusIcon } from './icons.jsx'
 import { FACEPLATE_TRACKS } from './surface-draft.js'
 import { InstrumentControls } from './instrument-controls.jsx'
+import { SongList } from './song-list.jsx'
 import { SoundPicker } from './sound-picker.jsx'
 import { Surface } from './surface.jsx'
 import { Glyph, SurfacePicker } from './surface-picker.jsx'
@@ -22,6 +23,7 @@ export function Faceplate(props) {
 	const [instrument, setInstrument] = createSignal(null)
 	// What each track plays, and which one is under your hands: the surface, sound and controls are its.
 	const [tracks, setTracks] = createSignal([])
+	const [browsing, setBrowsing] = createSignal(false)
 	const [error, setError] = createSignal('')
 	async function drop(e) {
 		e.preventDefault()
@@ -103,6 +105,16 @@ export function Faceplate(props) {
 				tracks={props.tracks}
 			/>
 			<div class="keys">
+				<span class="k wobbly">
+					<button type="button" class={{ on: browsing() }} popovertarget="song-picker" aria-description="Open a song in the full jukebox">
+						Songs
+					</button>
+				</span>
+				<nav id="song-picker" aria-label="Songs" class="pop picker" popover onBeforeToggle={(e) => setBrowsing(e.newState === 'open')}>
+					<Show when={browsing()}>
+						<SongList onSong={props.onSong} />
+					</Show>
+				</nav>
 				<Show when={tracks().length}>
 					<div class="seg moulded tracks" role="group" aria-label="Track">
 						<For each={tracks()} keyed={false}>
