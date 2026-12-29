@@ -7,7 +7,8 @@ import { fromMidi, prefersFlats } from '../src/key.js'
 import { end } from '../src/player.js'
 import { backings, drawingTime, loadBacking, placeAt, playDry, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
 import { cutContour, playContour } from './contour.js'
-import { bloomChord, createTrack, rowPitch, sounds } from './instrument.js'
+import { bloomChord, channelOf, createTrack, rowPitch, sounds } from './instrument.js'
+import { loadSample } from './sample-sound.js'
 import { createKeptPlayer } from './keep-play.js'
 import { recover, recoverBare, remember } from './recovery.js'
 import { strumStrings } from './strum.js'
@@ -279,10 +280,11 @@ export function mountSurface(root, jb, onReady, two = false) {
 	// Crack, crackle and gust go through the selected voice's channel, never past the track's fader.
 	function fire(track, noise) {
 		if (silent(track)) return
-		const v = sounds.indexOf(track.instrument.sound())
+		const v = channelOf(track.instrument.sound())
 		track.fire(yours(track).ch[v].input, noise)
 	}
 	function stopHand(track, at) {
+		track.instrument.sample?.stop()
 		track.cutFire()
 		if (track.hand) end(track.hand, audio, 0.005, at)
 		track.hand = null
@@ -313,7 +315,10 @@ export function mountSurface(root, jb, onReady, two = false) {
 		note.over = on.song
 		if (liveStrings && note.surface === 'strum' && note.inst === 'guitar' && (track.muted || !track.level)) return
 		const session = yours(track)
-		if (note.surface === 'strum' && note.inst === 'guitar') track.strings.pluck(session.ch[note.event.v].input, note, at)
+		if (note.inst === 'sample') {
+			const { v, m, d, vel } = note.event
+			track.instrument.sample.play(session.ch[v].input, { midi: m[0], velocity: vel, duration: d }, at)
+		} else if (note.surface === 'strum' && note.inst === 'guitar') track.strings.pluck(session.ch[note.event.v].input, note, at)
 		else session.play(note.event, at)
 	}
 	function warm(track) {
@@ -707,6 +712,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		else if (reinterpret && sustains) editing.active.surface.pause()
 		const leftStrings = liveStrings && editing.active.id === 'strum' && selected.surface !== 'strum'
 		if (leftStrings || editing.instrument.sound('strum') !== selected.sound('strum')) stopStrings(editing)
+		if (editing.instrument.sample !== selected.sample) editing.instrument.sample?.dispose()
 		editing.instrument = selected
 		if (reinterpret && clock.playing && !on.why && clock.fits(id) && !(sustains && silent(editing))) {
 			// Re-read only this track's unsounded steps inside the scheduler's lookahead, not the clock.
@@ -720,6 +726,25 @@ export function mountSurface(root, jb, onReady, two = false) {
 		inspector.instrument(selected)
 		level(editing)
 		warm(editing)
+	}
+
+	// A drop is for the track and selection under the pointer, not whichever
+	// happens to be in focus when decoding finishes.
+	let loading = false
+	let gone = false
+	async function drop(files) {
+		if (!two || loading) return
+		if (files.length !== 1) throw new Error('Drop one audio clip.')
+		const before = editing.instrument
+		if (rowLayout(before.surface)) throw new Error('Drop the clip on a pitched surface like Steps.')
+		loading = true
+		try {
+			const sample = await loadSample(audio, files[0])
+			if (gone || editing.instrument !== before) return sample.dispose()
+			select({ sample })
+		} finally {
+			loading = false
+		}
 	}
 
 	// A link is left with nothing changed: back to what the browser keeps, a sound never picked still unpicked.
@@ -849,6 +874,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 	guide()
 	for (const track of mine) warm(track)
 	onReady?.({
+		drop,
 		select: (changes) => select(changes),
 		open: (changes) => select(changes, true),
 		home,
@@ -862,6 +888,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 
 	paint()
 	return () => {
+		gone = true
 		leave()
 		window.removeEventListener('pagehide', leave)
 		offPlay()
@@ -869,6 +896,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		cancelAnimationFrame(frame)
 		keptPlayer.stop()
 		for (const track of mine) {
+			track.instrument.sample?.dispose()
 			track.strings.dispose()
 			stopHand(track)
 		}

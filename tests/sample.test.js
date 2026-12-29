@@ -5,6 +5,8 @@ import Scribble, { grainOf } from '../jam/src/instruments/scribble.js'
 import { kit } from '../jam/src/instruments/lib/kit.js'
 import { wav } from '../scripts/render.js'
 import { loadSample } from '../tools/sample-sound.js'
+import { createTrack, sounds } from '../tools/instrument.js'
+import { recoverBare } from '../tools/recovery.js'
 
 const rate = 44100
 const offline = () => new OfflineAudioContext(1, rate, rate)
@@ -120,4 +122,51 @@ test('a Scribble tap previews a grain immediately; erasing neither previews nor 
 	const pcm = (await audio.startRendering()).getChannelData(0)
 	expect(Math.max(...pcm.slice(0, rate / 2))).toBeGreaterThan(0.005)
 	expect(Math.max(...pcm.slice(rate / 2).map(Math.abs))).toBe(0)
+})
+
+test('a local clip strikes on Drift and Bloom; only the ordinary sound survives recovery', async () => {
+	const audio = offline()
+	const sample = await loadSample(audio, impulses())
+	const clock = { steps: 64, stepDur: 0.125, bpm: 120, startTime: 0, playing: true, now: () => 0, pos: () => 0 }
+	const notes = []
+	const held = []
+	const make = (name, id) =>
+		createTrack(name, id, {
+			audio,
+			clock,
+			holdNote(n) {
+				held.push(n)
+			},
+			playNote(n) {
+				notes.push(n.track.note(n))
+			},
+		})
+	let saved
+	const tab = { localStorage: { getItem: () => saved, setItem: (_, value) => (saved = value) } }
+	const setup = recoverBare(make, tab, true)
+	const [drums, track] = setup.mine
+	track.instrument = track.instrument.change({ sound: { inst: 'sine' } }).change({ sample })
+	expect(drums.instrument.sound().inst).toBe('kick')
+	expect(track.audition().inst).toBe('sample')
+	expect(track.audition(null, { inst: 'piano' }).inst).toBe('piano')
+	for (const surface of ['drift', 'bloom']) {
+		track.instrument = track.instrument.change({ surface })
+		track.active.example()
+		notes.length = 0
+		for (let i = 0; i < clock.steps; i++) track.active.surface.step(i, i * clock.stepDur, clock.stepDur)
+		expect(notes.length).toBeGreaterThan(0)
+		for (const n of notes) {
+			expect(n.interpretation).toBe('struck')
+			expect(n.inst).toBe('sample')
+			expect(n.event.m).toEqual([n.midi])
+			expect(sounds[n.event.v]).toBeDefined()
+		}
+	}
+	expect(held).toEqual([])
+	clock.playing = false
+	setup.remember(true, track)
+	expect(saved).not.toMatch(/sample|impulse|\.wav|blob:/i)
+	expect(recoverBare(make, tab, true).editing.instrument.sound().inst).toBe('sine')
+	expect(track.instrument.change({ sound: { inst: 'strings' } }).sample).toBeNull()
+	expect(track.instrument.change({ surface: 'drums' }).sample).toBeNull()
 })

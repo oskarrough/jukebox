@@ -12,6 +12,11 @@ import { controlFits, createSurfaces, defaultSound, drumRows, rowLayout, validSe
 export const sounds = parse(INSTRUMENTS.map(({ name }) => `voice your_${name} ${name}`).join('\n')).song.voices
 const named = (inst) => sounds.find((v) => v.inst === inst)
 
+// A local sample borrows the mallet channel's fader and send, not its voice.
+// Keep its identity separate so both the gesture and the audition choose a strike.
+const sampleVoice = { name: 'your_sample', inst: 'sample', drum: false }
+export const channelOf = (voice) => sounds.indexOf(voice === sampleVoice ? named('vibes') : voice)
+
 // Drums from bottom to top, Gears from inside out: root, fifth and octave, in the same register as Jam’s kit.
 const root = (key) => ROOTS.C + (key?.pc ?? 0)
 export const rowPitch = (key, row) => root(key) + [0, 7, 12][row]
@@ -35,9 +40,10 @@ export function bloomChord(tuning, key) {
 }
 
 // One selection per track. Until you choose a sound, each surface starts as it did on its own.
-export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map(({ inst }) => named(inst)), chosen = null) {
+export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map(({ inst }) => named(inst)), chosen = null, sample = null) {
 	function sound(id = surface, r = row) {
 		if (rowLayout(id)) return rows[r]
+		if (sample) return sampleVoice
 		return chosen ?? named(defaultSound(id))
 	}
 	return {
@@ -45,12 +51,14 @@ export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map
 		row,
 		rows,
 		chosen,
+		// Temporary, never the chosen sound or a kit row that recovery writes.
+		sample,
 		sound,
 		// Carry the sound onto the kit, but picking a different row listens to that row, never paints over it.
-		change({ surface: next = surface, row: r = row, sound: voice }) {
+		change({ surface: next = surface, row: r = row, sound: voice, sample: clip = sample }) {
 			const pick = voice ? named(voice.inst) : chosen && r !== row ? rows[r] : chosen
 			const kit = rowLayout(next) && pick && pick !== rows[r] ? rows.with(r, pick) : rows
-			return createInstrument(next, r, kit, pick)
+			return createInstrument(next, r, kit, pick, voice || rowLayout(next) ? null : clip)
 		},
 		// Leave room for simultaneous strikes without changing velocity (which can change the timbre).
 		gain(voice) {
@@ -64,7 +72,7 @@ export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map
 		note(gesture, key, startTime = 0) {
 			const { surface: id = surface, row: r = row, time = startTime, velocity = 0.6, duration = 0.125 } = gesture
 			const voice = sound(id, r)
-			let event = { v: sounds.indexOf(voice), t: time - startTime, vel: velocity, d: duration }
+			let event = { v: channelOf(voice), t: time - startTime, vel: velocity, d: duration }
 			if (gesture.interpretation === 'breath' && voice.inst === 'flute') event = breathEvents(gesture, event)[0]
 			else if (voice.drum) {
 				// A long wire or string makes a single hit, not a held note.

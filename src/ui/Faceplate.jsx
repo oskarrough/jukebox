@@ -20,7 +20,22 @@ export function Faceplate(props) {
 	const [instrument, setInstrument] = createSignal(null)
 	// What each track plays, and which one is under your hands: the surface, sound and controls are its.
 	const [tracks, setTracks] = createSignal([])
+	const [error, setError] = createSignal('')
+	async function drop(e) {
+		if (!props.tracks) return
+		e.preventDefault()
+		if (!hands || !e.dataTransfer.files.length) return
+		const track = e.target.closest('[data-track]')
+		if (track) focus(Number(track.dataset.track))
+		try {
+			await hands.drop([...e.dataTransfer.files])
+			show()
+		} catch (err) {
+			setError(err.message)
+		}
+	}
 	function show() {
+		setError('')
 		setInstrument(hands.instrument())
 		setTracks(hands.tracks())
 	}
@@ -66,7 +81,7 @@ export function Faceplate(props) {
 	const set = (id, value) => hands.setControl(id, value)
 
 	return (
-		<div class="faceplate">
+		<div class="faceplate" onDragOver={(e) => props.tracks && e.preventDefault()} onDrop={drop}>
 			<Surface
 				onReady={(ready) => {
 					hands = ready
@@ -82,6 +97,7 @@ export function Faceplate(props) {
 							{(track, i) => (
 								<button
 									type="button"
+									data-track={i}
 									aria-label={`Track ${i + 1}: ${registry.get(track().surface).name}`}
 									aria-pressed={String(track().focused)}
 									aria-description="Play and change this track. The other one keeps going."
@@ -100,6 +116,9 @@ export function Faceplate(props) {
 				</div>
 				<div class="group">
 					<SoundPicker instrument={instrument()} select={select} />
+					<Show when={error()}>
+						<output role="alert">{error()}</output>
+					</Show>
 					<InstrumentControls controls={owned('sound')} set={set} />
 				</div>
 				<Transport />

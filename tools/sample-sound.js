@@ -40,6 +40,7 @@ export async function loadSample(audio, file, root = 60) {
 		}
 	}
 	return {
+		name: file.name,
 		peaks,
 		play(channel, { midi, velocity = 0.6, duration = 0.125, time, scan }, at = time ?? audio.currentTime) {
 			if (!buffer || !(velocity > 0 && duration > 0) || !Number.isFinite(midi)) return

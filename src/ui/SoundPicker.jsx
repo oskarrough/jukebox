@@ -11,7 +11,13 @@ export function SoundPicker(props) {
 		<>
 			<span class="k">
 				<button type="button" popovertarget="sound-picker" aria-description="Change sound">
-					{layout() ? props.instrument.rows.map((v) => v.inst).join(' ') : sound()}
+					<Show when={props.instrument?.sample} fallback={layout() ? props.instrument.rows.map((v) => v.inst).join(' ') : sound()}>
+						{(clip) => (
+							<span title={clip().name} style={{ 'max-width': '12rem', overflow: 'hidden', 'text-overflow': 'ellipsis' }}>
+								Sample · {clip().name}
+							</span>
+						)}
+					</Show>
 				</button>
 			</span>
 			{/* It stays open as you try sounds; playing the surface puts it away. */}
