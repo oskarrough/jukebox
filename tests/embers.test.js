@@ -109,3 +109,35 @@ test('hosted stays off ctx.out; its fire and native Jam both sound', async () =>
 	jam.play(0, 4)
 	expect(await peak(jam.audio)).toBeGreaterThan(0.001)
 })
+
+test('snapshot and pause keep ages and ids, a throw yet to land included', () => {
+	const live = setup()
+	live.surface.setState({ sparks: [SPARK] })
+	live.play(0, 192)
+	const age = 2 - live.surface.state.sparks[0].born
+	live.clock.now = () => START + 191 * DUR
+	live.touch('down', 400, 200)
+	const saved = live.surface.snapshot()
+	expect(saved.sparks.map((s) => s.born)).toEqual([-age, -1])
+	live.surface.pause()
+	expect(live.surface.snapshot()).toEqual(saved)
+
+	const again = setup()
+	again.surface.setState(JSON.parse(JSON.stringify(saved)))
+	expect(again.play().map((n) => n.ember)).toEqual(saved.sparks.map((s) => s.id))
+	expect(again.surface.snapshot()).toEqual(saved)
+})
+
+test('a host clock of only steps will do, and an erased ember is gone', () => {
+	const clock = { steps: 64 }
+	const audio = new OfflineAudioContext(1, 1, 44100)
+	const surface = embers.create({ audio, clock, params: { life: 4 }, playNote() {} })
+	surface.setState({ sparks: [SPARK] })
+	const [{ id }] = surface.snapshot().sparks
+	expect(surface.hasEmber(id)).toBe(true)
+	surface.clear()
+	expect(surface.hasEmber(id)).toBe(false)
+	surface.setState(null)
+	surface.pause()
+	expect(surface.snapshot()).toEqual({ sparks: [] })
+})

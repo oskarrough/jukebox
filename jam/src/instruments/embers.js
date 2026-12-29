@@ -7,7 +7,12 @@
 //   previewNote(note)  a throw while the clock is stopped, to be heard at once
 //   playFire(noise)    the fire's own sound beside the notes, kind 'pop' | 'crackle' | 'gust'. Sound it
 //                      with fireSound into the same gain as the notes, so mute and fader reach both.
-// A blank hosted fire is silent. `ember` names one spark for as long as this surface holds it.
+// A blank hosted fire is silent. `ember` names one spark, and is kept by snapshot() as `id`.
+// For a host:
+//   snapshot()    { sparks } to save: `born` counts from the next loop played, so ages survive a restart
+//   pause()       the same, in place. Call it on stop, seek and switching away.
+//   hasEmber(id)  false once a spark is erased or cleared: drop its pending notes
+// A hosted setState takes what snapshot() gave.
 import { rub } from './lib/erase.js'
 import { kit, mtof } from './lib/kit.js'
 import {
@@ -71,13 +76,15 @@ export default {
 			gust = -1 // gust: audio time of the last blow
 		const hosted = !!(ctx.playNote || ctx.previewNote || ctx.playFire)
 		const fire = (noise) => (hosted ? ctx.playFire?.(noise) : fireSound(audio, out, noise))
-		const ids = new WeakMap() // spark -> ember number; never saved
-		let embers = 0
-		const emberOf = (sp) => ids.get(sp) ?? (ids.set(sp, ++embers), embers)
+		let embers = 0 // the last ember number given out, hosted only
+		const emberOf = (sp) => (hosted ? (sp.id ??= ++embers) : undefined)
+		const burned = new Set() // embers that died of age: their last notes still play
 		let lastLoop = null // the last loop stepped, to notice a host's clock jumping
+		// born as counted from the next loop played: always before it, so every spark pops there
+		const rebased = (sp) => Math.min(sp.born - (lastLoop ?? 0), -1)
 		// a stopped host's clock reads zero: count on from the last loop it played, so sparks don't age
 		const loopNow = () =>
-			hosted && clock.playing === false
+			hosted && (clock.playing === false || !clock.now)
 				? (lastLoop ?? -1) + 1
 				: Math.floor(absNow(clock) / clock.steps)
 
@@ -128,6 +135,8 @@ export default {
 				born: Math.floor(target / clock.steps),
 			}
 			const step = ((target % clock.steps) + clock.steps) % clock.steps
+			state.sparks.push(sp)
+			if (state.sparks.length > MAX) state.sparks.shift()
 			if (clock.playing ?? true)
 				pop(sp, clock.startTime + target * clock.stepDur, step, ctx.playNote)
 			else if (hosted) {
@@ -135,8 +144,6 @@ export default {
 				sp.born = loopNow() - 1
 				pop(sp, audio.currentTime, step, ctx.previewNote)
 			}
-			state.sparks.push(sp)
-			if (state.sparks.length > MAX) state.sparks.shift()
 		}
 
 		// sparks within reach of the stroke, or all of them under it, flare and start a fresh life
@@ -198,13 +205,19 @@ export default {
 				const abs = absOf(clock, time)
 				const loop = Math.floor(abs / clock.steps)
 				// a new take, or a surface switched back to, jumps the count: sparks keep their age
-				const from = lastLoop ?? -1
-				if (hosted && loop !== from && loop !== from + 1)
+				if (hosted && lastLoop === null) {
+					// rebased sparks count from this loop; live throws already carry its number
+					for (const sp of state.sparks) if (sp.born < 0) sp.born += loop
+				} else if (hosted && loop !== lastLoop && loop !== lastLoop + 1)
 					for (const sp of state.sparks)
-						if (sp.born !== loop) sp.born = Math.min(sp.born + loop - from - 1, loop - 1)
+						if (sp.born !== loop) sp.born = Math.min(sp.born + loop - lastLoop - 1, loop - 1)
 				lastLoop = loop
 				if (params.life > 0)
-					state.sparks = state.sparks.filter((sp) => loop - sp.born <= params.life)
+					state.sparks = state.sparks.filter((sp) => {
+						const alive = loop - sp.born <= params.life
+						if (!alive && hosted) burned.add(sp.id)
+						return alive
+					})
 				const per = SLOTS / clock.steps
 				for (const sp of state.sparks) {
 					if (sp.born >= loop) continue // already popped live this loop
@@ -303,12 +316,27 @@ export default {
 				}
 			},
 			setState(s) {
-				const loop = loopNow()
+				// a host's sparks count from the next loop, so it needs no clock here
+				const loop = hosted ? 0 : loopNow()
+				if (hosted) {
+					lastLoop = null
+					burned.clear()
+				}
 				state.sparks = (s?.sparks ?? []).map((p) => ({ ...p, born: p.born ?? loop - 1 }))
+				for (const sp of state.sparks) embers = Math.max(embers, sp.id ?? 0)
 			},
 			clear() {
 				state.sparks = []
+				burned.clear()
 			},
+			snapshot: () => ({
+				sparks: state.sparks.map((sp) => ({ ...sp, id: emberOf(sp), born: rebased(sp) })),
+			}),
+			pause() {
+				for (const sp of state.sparks) sp.born = rebased(sp)
+				lastLoop = null
+			},
+			hasEmber: (id) => burned.has(id) || state.sparks.some((sp) => sp.id === id),
 			randomize() {
 				this.setState(gen(clock.steps, params))
 			},
