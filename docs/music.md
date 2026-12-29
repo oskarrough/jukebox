@@ -10,6 +10,7 @@ The program explains itself, after Emacs and Bret Victor: ask any part of the ru
 - **Gesture**: one action on a playing surface.
 - **Playing surface**: a keyboard, Swarm, Steps, Drums or Strum. It includes the rules, such as turning wire crossings into notes.
 - **Instrument**: surface + sound.
+- **Interpretation**: how an instrument reads a gesture. The surface holds the drawing; the sound decides how it's read. Part of the instrument, never a third picker.
 - **Sound**: what you hear, such as the Blood vibraphone.
 - **Part**: a musical contribution. It's editable, whoever plays it.
 - **Pattern**: a named passage that can span parts, as in `.song`.
@@ -59,7 +60,7 @@ Open Instruments to browse 15 surfaces. Ten play here; the other five open in Ja
 - Orbits: place planets that play at twelve o’clock. Drag outward to grow one and lower its pitch.
 - Tide: draw a wave. Each thread it crosses plays a note of the backing chord.
 - Gears: tap a dot to add a pulse. Turn a gear to shift the rhythm, drag in or out to change the number of pulses.
-- Embers: tap or drag to throw sparks. Each plays your sound with a crack of fire. Flick up to revive fading sparks. Life counts loops; zero keeps them alight. Crackle sets the hiss between sparks.
+- Embers: tap or drag to throw sparks. A live spark returns at the same point every four bars. Life is how many times it returns; zero is forever. Flick up to revive fading sparks. Crackle sets the fire around your sound: at zero the pops, hiss and gusts go silent and your sound still plays.
 
 Swarm and Steps start on vibraphone, Strum on guitar, Bass on synbass, Bell on glockenspiel, Orbits on marimba, Tide on Rhodes and Embers on celesta. Drums and Gears share a kit: kick, snare and hat. Once you choose a sound it follows you between surfaces. On Drums and Gears it goes to the selected row or gear only. Selecting another row picks up that row’s sound. Unpitched sounds keep the timing and loudness of each strike but ignore pitch and length: strum a kick and each string triggers one hit, in swipe order.
 
@@ -80,6 +81,16 @@ This is one temporary setup per tab. It follows you when you change songs in the
 ### Jam
 
 [Jam](../jam/README.md) and the jukebox share playing surfaces and sounds, including Blood’s physical ones. A sound changed in `src/synth.js` changes in both. Jam also has sounds of its own. The sites have separate clocks, saved formats and deployments.
+
+## Under way
+
+Not live yet: Contour, one drawn line that each sound reads its own way.
+
+- Flute: one breath, until a gap in the line.
+- Piano: a strike on each new pitch.
+- Kick: a hit where a stroke starts and wherever the line bottoms out and turns up.
+
+The line itself doesn't change between sounds, and the drawing shows which moments will sound. No extra mode and no per-slot triggering. Every pairing of surface and sound keeps working, and only controls that really do something ship.
 
 ## Unfinished
 
