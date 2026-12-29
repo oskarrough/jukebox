@@ -3,12 +3,24 @@
 // harmony, landing on the next bar the way a chord rolled on Jam's eye does. Nothing else travels: no
 // text, no notes, no sound. Each tab still plays only what it has, so this shares no backing.
 //
-// It joins only a room named test-…, over Jam's own tab-to-tab transport (a BroadcastChannel, never the
-// relay), and only says what Jam's loop can hold exactly: four bars of 4/4, one triad of the key per bar.
-// Anything else is held: the room keeps the last harmony it was given.
+// It joins only a room named test-…, over Jam's own tab-to-tab transport (a BroadcastChannel), and only
+// says what Jam's loop can hold exactly: four bars of 4/4, one triad of the key per bar. Anything else is
+// held: the room keeps the last harmony it was given.
+//
+// A test can have it sit in the room over a relay instead, to play with a Jam page as two machines would:
+// the dev server it starts is given VITE_JAM_TEST_RELAY, a relay on that same machine. No address in a
+// link can do that, and no dev server started the ordinary way has it set.
 import { ROOTS, triadOf } from '../../jam/src/instruments/lib/kit.js'
 
 export const ROOM_NAME = /^test-[a-z0-9-]{1,40}$/
+// A relay the room may be reached over: one on this machine, by name or by number, and nothing else.
+const LOOPBACK = /^ws:\/\/(localhost|127\.0\.0\.1):\d{2,5}\/?$/
+// What VITE_JAM_TEST_RELAY asks for: { url } of a relay on this machine, { tabs: true } when it isn't
+// set, or { refused } with what it said.
+export function relayOf(asked) {
+	if (asked == null || asked === '') return { tabs: true }
+	return LOOPBACK.test(asked) ? { url: asked } : { refused: String(asked) }
+}
 const BARS = 4
 const BEATS = 4
 // Jam's two moods a score's key can name; their seven triads are the major and natural minor key's own.
@@ -71,8 +83,15 @@ export async function joinRoom(name, { resync }) {
 		console.warn(`room: "${name}" is not a test room (test-…); not joining`)
 		return null
 	}
-	const { createLocalTransport } = await import('../../jam/src/transport/local.js')
-	const transport = createLocalTransport({ room: name, name: '', seat: 'out' })
+	const relay = relayOf(import.meta.env?.VITE_JAM_TEST_RELAY)
+	if (relay.refused) {
+		console.warn(`room: "${relay.refused}" is not a relay on this machine; not joining`)
+		return null
+	}
+	const seat = { room: name, name: '', seat: 'out' }
+	const transport = relay.url
+		? (await import('../../jam/sync/sync.js')).createTransport({ url: relay.url, ...seat })
+		: (await import('../../jam/src/transport/local.js')).createLocalTransport(seat)
 	const { clock } = transport
 	let welcomed = false
 	let was = null
@@ -134,7 +153,9 @@ export async function joinRoom(name, { resync }) {
 		resync()
 	})
 	transport.on('loop', () => resync())
-	console.info(`room ${name}: an experiment. The clock and the chord row are shared between tabs of this browser; sound is not.`)
+	console.info(
+		`room ${name}: an experiment. The clock and the chord row are shared ${relay.url ? `over the test relay at ${relay.url}` : 'between tabs of this browser'}; sound is not.`,
+	)
 
 	return {
 		name,
@@ -148,6 +169,7 @@ export async function joinRoom(name, { resync }) {
 			harmony: last,
 			loop: clock.loopAt(),
 			synced: welcomed && last.ok && fits(clock.loopAt(), last),
+			relay: relay.url ?? null,
 		}),
 		close: () => transport.close(),
 	}

@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test'
 import { triadOf } from '../jam/src/instruments/lib/kit.js'
 import { compile } from '../src/score.js'
-import { ROOM_NAME, fits, harmonyOf, patchFor } from '../src/ui/room.js'
+import { ROOM_NAME, fits, harmonyOf, patchFor, relayOf } from '../src/ui/room.js'
 
 const score = (chords, { key = 'Am', head = '', bars = 4, bar = 'x... .... .... ....' } = {}) =>
 	compile(
@@ -65,4 +65,22 @@ test('the score speaks only when its own harmony changed, and never sets the tem
 test('only a test room can be joined', () => {
 	expect(ROOM_NAME.test('test-dm-f')).toBe(true)
 	for (const name of ['open', 'oskar', 'test-', 'Test-A', 'test-a/b', '']) expect(ROOM_NAME.test(name)).toBe(false)
+})
+
+test('only a relay on this machine can stand in for the tabs', () => {
+	expect(relayOf(undefined)).toEqual({ tabs: true })
+	expect(relayOf('')).toEqual({ tabs: true })
+	expect(relayOf('ws://localhost:8787')).toEqual({ url: 'ws://localhost:8787' })
+	expect(relayOf('ws://127.0.0.1:8787/')).toEqual({ url: 'ws://127.0.0.1:8787/' })
+	for (const far of [
+		'wss://jam.0sk.ar',
+		'ws://jam.0sk.ar:8787',
+		'ws://localhost.evil.example:8787',
+		'ws://localhost:8787/?room=open',
+		'ws://192.168.1.5:8787',
+		'http://localhost:8787',
+		'ws://localhost',
+		'off',
+	])
+		expect(relayOf(far)).toEqual({ refused: far })
 })

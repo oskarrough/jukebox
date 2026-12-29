@@ -1,0 +1,19 @@
+title    Room backing
+about    A test fixture, not in the catalog: four bars in A minor to sit in a Jam room with. A pad on the chord row, a bass on the roots, kick and hat.
+key      Am
+tempo    96
+beats    4
+steps    4
+reverb   0.2
+
+voice pad   pad    vol=0.7
+voice bass  808    vol=0.5
+voice kick  kick   vol=0.8
+voice hat   hat    vol=0.3
+
+pattern A
+chords | Am | C | Dm | Em |
+pad   | x... x... x... x..x | % | % | % |
+bass  | A1------ .. A1--- ... | C2------ .. C2--- ... | D2------ .. D2--- ... | E2------ .. E2--- ... |
+kick  | x... .... x... .... | % | % | % |
+hat   | ..x. ..x. ..x. ..x. | % | % | % |

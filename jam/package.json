@@ -12,6 +12,7 @@
 		"shots": "node scripts/shots.js",
 		"two-tabs": "node scripts/two-tabs.js",
 		"relay-chord": "node scripts/relay-chord.js",
+		"together": "node scripts/together.js",
 		"perf": "node scripts/perf.js",
 		"deploy": "mkdir -p dist && cf deploy"
 	},
