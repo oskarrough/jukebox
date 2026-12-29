@@ -9,7 +9,10 @@ export async function loadSample(audio, file, root = 60) {
 		throw new Error('Couldn’t read this clip. Try a WAV file.')
 	}
 	if (buffer.duration > 5 || buffer.numberOfChannels > 2) throw new Error('Use a mono or stereo clip up to 5 seconds long.')
+	return sampleSound(audio, buffer, root, file.name)
+}
 
+export function sampleSound(audio, buffer, root, name) {
 	// A quiet lead-in can swallow an entire short step. Keep a little air for the attack.
 	let first = buffer.length
 	const peaks = new Float32Array(200)
@@ -40,7 +43,7 @@ export async function loadSample(audio, file, root = 60) {
 		}
 	}
 	return {
-		name: file.name,
+		name,
 		peaks,
 		play(channel, { midi, velocity = 0.6, duration = 0.125, time, scan }, at = time ?? audio.currentTime) {
 			if (!buffer || !(velocity > 0 && duration > 0) || !Number.isFinite(midi)) return
