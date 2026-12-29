@@ -1,0 +1,22 @@
+title    Slow Lift
+about    A slow walk underneath a skipping ride. The stick finds the bell, then slips back onto the bow.
+key      Bb
+tempo    108
+steps    3
+beats    4
+reverb   0
+
+voice stick  ride    vol=1     rev=0
+voice bass   upright vol=0.71  spot=0.53 rev=0
+voice left   brush   vol=0.55  rev=0
+voice foot   akick   vol=0.31  rev=0
+voice keys   rhodes  vol=0.57  rev=0
+
+pattern A
+stick | x.. x.o x.. x.o | o.. x.O x.. ..O | b.. x.o b.. o.O | x.. x.o o.. ... |
+bass  | Bb2-- D3-- F3-- E3-- | Eb3-- D3-- C3-- B2-- | C3-- Eb3- . G2-- Gb2-- | F2-- C3-- A2-- .. A2? |
+left  | o-- --- x-- --- | o-- --- x-- --- | x-- --- o-- --- | x-- --- --- -.. |
+foot  | o.. ... ... ... | o.. ... o.. ... | o.. ... ... ... | o.. ... ... ... |
+keys  | .. A3+C4+D4+G4--- ... C4+D4+G4-- | . G3+Bb3+D4+F4---- ... .. Ab3+C4+D4 | .. G3+Bb3+D4+Eb4-- .... G3+Bb3+D4- . | ... A3+Eb4+G4--- . A3+Eb4+Gb4-- . |
+
+loop A

@@ -1,0 +1,193 @@
+/// Single suspended bronze cymbal; blows add velocity to the same moving plate.
+namespace jukebox.dsp
+
+priv const RM: u64 = 896
+
+@derive(Copy)
+priv struct RideMode {
+    c: f64
+    s: f64
+    v: f64
+    x: f64
+    listen: f64
+}
+
+@derive(Copy)
+priv struct RideShape {
+    f: f64
+    angle: f64
+    k: f64
+    bell: f64
+    bow: f64
+    hard: f64
+}
+
+pub struct Ride {
+    modes: Vec<RideMode>
+    shapes: Vec<RideShape>
+    seed: u32
+}
+
+/// Quasi-uniform bending mode count (Weyl). Assumed 20 inch bronze plate,
+/// area .203 m^2, bending parameter b ~2.2 m^2/s: dN/df = area / (2b).
+pub fn ride_new(sr: f32, seed: u32) -> Ride {
+    let fs = sr.to_f64().clamp(8000.0, 192000.0)
+    let modes: Vec<RideMode> = Vec.with_capacity(RM)
+    let shapes: Vec<RideShape> = Vec.with_capacity(RM)
+    // Fixed plate, not a new random set of modes per strike. The stick's
+    // exact landing point varies instead. Scattered frequencies and mode
+    // shapes stand in for asymmetry and taper; not a shell simulation.
+    let rng = 0xf0cd_6413u32
+    for i in 0..RM {
+        // CC0 Virtuosity Drums 9f04cf9 overheads, 12 ride + 9 bell hits.
+        // The 447–466 Hz ring survives on the bow. Bell concentrates its
+        // attack around 260–282 Hz and 4.83 kHz; a 2.33 kHz partial stands
+        // clear later. Frequencies representative; projections and damping
+        // tuned to the measurements, not inferred cymbal dimensions.
+        let sampled = 228.0 + (i.to_f64() + 0.5 + 0.49 * next_noise(mut rng)) * 22.0
+        let f = if i == 2 { 273.0 } else if i == 10 { 454.0 } else if i == 11 { 465.0 } else if i == 95 { 2336.0 } else if i == 209 { 4830.0 } else { sampled }
+        let w = std.f64.TAU * f / fs
+        let k = f * 0.001
+        // Weakly trapped waves carry the brief bright impact. Longer-lived
+        // modes make the wash. Measured bow T20: 1.57 s low, .39 s mid,
+        // .105 s high (250 Hz to 18 kHz, split at 2 and 8 kHz).
+        let splash = next_noise(mut rng) < 0.0
+        let scatter = 1.0 + 0.38 * next_noise(mut rng)
+        let loss = if splash { 410.0 * scatter } else { (0.92 + 0.56 * k + 0.048 * k * k) * scatter }
+        let fade = (1.0 - (f / fs - 0.375) * 10.0).clamp(0.0, 1.0)
+        let listen = next_noise(mut rng)
+        let angle = std.f64.PI * next_noise(mut rng)
+        let slope = 0.254 * (std.f64.TAU * f / 2.2).sqrt() * (0.25 + 0.75 * next_noise(mut rng).abs())
+        let bell = if splash { 0.85 } else { 0.58 + 1.04 * ((k - 1.3) / 0.8).clamp(0.0,1.0) - 0.45 * ((k - 3.8) / 0.7).clamp(0.0,1.0) }
+        let bow: f64 = if splash { 1.0 } else { 1.0 + 0.38 * ((k - 1.5) / 0.65).clamp(0.0,1.0) - 0.66 * ((k - 3.6) / 0.65).clamp(0.0,1.0) + 0.46 * ((k - 7.0) / 1.5).clamp(0.0,1.0) }
+        let start = if splash { 9.55 + 0.62 * k } else { 0.93 + 0.18 * k }
+        if i == 15 || i == 2 || i == 10 || i == 11 || i == 95 || i == 209 {
+            listen = 1.0
+            angle = 1.5708
+            slope = 0.0
+            start = 1.0
+            if i == 15 {
+                loss = 1.65
+                bell = 0.73
+                bow = 1.56
+            }
+            if i == 2 {
+                loss = 9.8
+                bell = 10.9
+                bow = 2.35
+            }
+            if i == 10 {
+                loss = 0.72
+                bell = 0.29
+                bow = 1.53
+            }
+            if i == 11 {
+                loss = 0.92
+                bell = 0.30
+                bow = 1.08
+            }
+            if i == 95 {
+                loss = 2.9
+                bell = 3.53
+                bow = 1.8
+            }
+            if i == 209 {
+                loss = 36.0
+                bell = 14.0
+                bow = 4.7
+            }
+        }
+        let decay = (-loss / fs).exp()
+        modes.push(RideMode { c: decay * w.cos(), s: decay * w.sin(), v: 0.0, x: 0.0, listen: listen * start * fade })
+        // Strong bell hits leave the 2–3.5 kHz group ringing much longer
+        // relative to the attack. Extra participation, not global sustain.
+        let cluster = ((f - 1670.0) / 375.0).clamp(0.0,1.0) * ((4150.0 - f) / 740.0).clamp(0.0,1.0)
+        let hard = if !splash && i != 95 { cluster * 3.2 } else { 0.0 }
+        shapes.push(RideShape { f: f, angle: angle, k: slope, bell: bell, bow: bow, hard: hard })
+    }
+    Ride { modes: move modes, shapes: move shapes, seed: seed }
+}
+
+pub fn ride_hit(mut r: Ride, vel: f32, spot: f32) {
+    let v = vel.to_f64().clamp(0.0, 1.2)
+    if v == 0.0 { return }
+    let pos = spot.to_f64().clamp(0.0, 1.0) + 0.039 * next_noise(mut r.seed)
+    let bell = (0.5 + 0.5 * (std.f64.PI * ((pos - 0.19) / 0.19).clamp(0.0, 1.0)).cos())
+    let speed = (v / 0.8).pow(1.8)
+    // A faster impact is shorter. Near the edge, 8–20 kHz relative to
+    // 1.6–5 kHz gains ~14 dB soft to hard (Bergerud, Sampson & Shepherd,
+    // Figs 6–7, one 20-inch cymbal; estimated from graphs). Milder on the
+    // bow of the CC0 ride. Gaussian contact and speed mapping are assumed.
+    let edge = ((pos - 0.74) * 5.0).clamp(0.0,1.0)
+    let corner = (10700.0 + 7800.0 * v + 11900.0 * edge * (v - 0.92)).max(4000.0)
+    let hard = ((v - 0.8) / 0.25).clamp(0.0,1.0)
+    let motion = 0.0
+    let energy = 0.0
+    let taps: [f64; 896] = [0.0; 896]
+    for i in 0..RM {
+        let shape = r.shapes[i]
+        let m = r.modes[i]
+        let participation = (shape.angle + pos * shape.k).sin() * (shape.bow + bell * (shape.bell - shape.bow))
+        let contact = shape.f / corner
+        let projected = participation * (-contact * contact).exp() * (1.0 + hard * bell * shape.hard)
+        taps[i] = projected
+        motion += m.v * projected
+        energy += projected * projected
+    }
+    // Project the plate velocity onto the same contact footprint. A plate
+    // moving away takes less impulse. Effective mass fraction assumed.
+    let relative = (speed - 0.68 * motion / energy.max(0.001)).max(0.0)
+    for i in 0..RM {
+        let m = r.modes[i]
+        m.v += relative * taps[i]
+        r.modes[i] = m
+    }
+}
+
+pub fn ride_process(mut r: Ride, mut out: [f32]) {
+    for n in 0..out.len() {
+        let y = 0.0
+        for i in 0..RM {
+            let m = r.modes[i]
+            let v = m.c * m.v - m.s * m.x
+            m.x = m.s * m.v + m.c * m.x
+            m.v = v
+            y += v * m.listen
+            r.modes[i] = m
+        }
+        out[n] = (y * 0.002).to_f32()
+    }
+}
+
+priv fn ride_energy(xs: Vec<f32>) -> f64 {
+    let sum = 0.0
+    for i in 0..xs.len() {
+        let x = xs[i].to_f64()
+        sum += x * x
+    }
+    sum / xs.len().to_f64()
+}
+
+test "one ride keeps ringing under the skip, and the bell has its own ping" {
+    let soft = ride_new(48000.0f32, 736871u32)
+    let bow = ride_new(48000.0f32, 736871u32)
+    let bell = ride_new(48000.0f32, 736871u32)
+    let onset: Vec<f32> = Vec.filled(960, 0.0f32)
+    let mid: Vec<f32> = Vec.filled(9600, 0.0f32)
+    let tail: Vec<f32> = Vec.filled(960, 0.0f32)
+    let ring: Vec<f32> = Vec.filled(960, 0.0f32)
+    ride_hit(mut bow, 0.8f32, 0.67f32)
+    ride_hit(mut bell, 0.8f32, 0.16f32)
+    ride_process(mut bow, mut onset.slice_mut(0, 960))
+    ride_process(mut bell, mut ring.slice_mut(0, 960))
+    assert partial_level(ring, 48000.0, 0, 960, 4830.0) > 2.0 * partial_level(onset, 48000.0, 0, 960, 4830.0)
+    ride_process(mut bow, mut mid.slice_mut(0, 9600))
+    ride_process(mut bow, mut tail.slice_mut(0, 960))
+    let contrast = ride_energy(onset) / ride_energy(tail)
+    assert contrast > 10.0 && contrast < 55.0
+    ride_hit(mut soft, 0.42f32, 0.67f32)
+    ride_hit(mut bow, 0.42f32, 0.67f32)
+    ride_process(mut soft, mut onset.slice_mut(0, 960))
+    ride_process(mut bow, mut ring.slice_mut(0, 960))
+    assert ride_energy(ring) > ride_energy(onset)
+}

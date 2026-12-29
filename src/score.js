@@ -826,7 +826,11 @@ function parseChordBars(bars, barSteps, ctx) {
 // A hi-hat track is one pair. Its usual x, X, o strikes are closed on hat and open on ohat.
 export const HAT_MARKS = { O: 'open', c: 'closed', p: 'foot' }
 
+// The ride's bow and bell share one ringing plate and the same three strengths.
+export const RIDE_MARKS = { b: HIT.x, B: HIT.X, O: HIT.o }
+
 function parseDrumBars(bars, barSteps, voice, ctx) {
+	const ride = voice.inst === 'ride'
 	const pair = voice.inst === 'hat' || voice.inst === 'ohat'
 	const events = []
 	bars.forEach((barSrc, bi) => {
@@ -848,7 +852,9 @@ function parseDrumBars(bars, barSteps, voice, ctx) {
 					const stroke = events.at(-1)
 					if (stroke && stroke.step + stroke.len === start + k) stroke.len++
 				} else if (pair && HAT_MARKS[ch]) events.push({ step: start + k, len: 1, vel: HIT.x, hat: HAT_MARKS[ch] })
-				else if (ch !== '.' && ch !== '-') err(pair ? 'Hat steps are x X o O c p .' : 'Steps are x X o .', { kind: 'hit', word: ch })
+				else if (ride && RIDE_MARKS[ch]) events.push({ step: start + k, len: 1, vel: RIDE_MARKS[ch], ride: 'bell' })
+				else if (ch !== '.' && ch !== '-')
+					err(pair ? 'Hat steps are x X o O c p .' : ride ? 'Ride steps are x X o b B O .' : 'Steps are x X o .', { kind: 'hit', word: ch })
 			}
 			k++
 		}
@@ -1066,6 +1072,7 @@ function compile(text, only) {
 						// b and st: the bar in the pattern, and the step in it
 						const ev = { t: t + t0, d, v: vi, vel: e.vel, s: sIdx, b: Math.floor(e.step / p.barSteps), st: e.step % p.barSteps }
 						if (e.hat) ev.hat = e.hat
+						if (e.ride) ev.ride = e.ride
 						if (voice.inst === 'brush' && e.len > 1) {
 							ev.sweep = true
 							ev.d = d * voice.gate

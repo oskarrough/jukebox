@@ -2,7 +2,7 @@
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
 
-import { physicalDrum, physicalVoice, strikeHat, warmDsp } from './dsp.js'
+import { physicalDrum, physicalVoice, strikeHat, strikeRide, warmDsp } from './dsp.js'
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12)
@@ -1400,14 +1400,9 @@ const DRUM = {
 	},
 	ride: {
 		rev: 0.25,
-		level: 1.65,
-		hit(S, out, t, v) {
-			const g = G(S)
-			const bp = F(S, 'bandpass', 5500, 0.8)
-			bp.connect(g).connect(out)
-			const end = perc(g.gain, t, { a: 0.001, tau: 0.38, peak: v * 0.5 })
-			metal(S, bp, t, end, 1.5)
-			noise(S, out, t, { type: 'highpass', f: 8000, q: 0.5, tau: 0.2, peak: v * 0.07 })
+		level: 4.7334,
+		hit(S, out, t, v, _p, event) {
+			strikeRide(S.ctx, out, t, v, event?.ride)
 		},
 	},
 	crash: {

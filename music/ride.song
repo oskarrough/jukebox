@@ -1,14 +1,14 @@
 title    Ride
-about    A five-beat swing with a skip on two and four. Listen for the wash left behind when the stick sits out.
-tempo    146
-beats    5
+about    Two taps on the bow, two on the bell. The stick skips between them, then leaves the plate ringing.
+tempo    120
 steps    3
-tags     demo
+tags     demo physical
 game     demo
+reverb   0
 
-voice bow ride vol=1.86
+voice stick ride vol=0.72625 rev=0
 
 pattern A
-bow | X.. x.o x.. X.o x.. | X.. x.o x.. X.. ... | ..o x.o X.. ..o x.o | X.. ... ... x.o x.. |
+stick | o.. ... x.. ... | O.. ... b.. ... | x.. x.o b.. x.O | X.. ... ... ... |
 
 loop A

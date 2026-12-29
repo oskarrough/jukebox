@@ -1,15 +1,18 @@
-// A single track's pair of cymbals. The clock is in sample frames, not wall time:
+// A single track's ride or hi-hat. The clock is in sample frames, not wall time:
 // a foot already on its way can still be preceded by a tap made by hand.
 const CAPACITY = 1024
-export class Hat {
-	constructor(module, rate, seed) {
+export class Cymbal {
+	constructor(module, rate, seed, kind = 'hat') {
 		const e = new WebAssembly.Instance(module).exports
 		e.__wasm_call_ctors?.()
 		this.e = e
 		this.last = null
 		this.ptr = e.blood_alloc(CAPACITY * 4, 16) >>> 0
-		this.handle = e.dsp_hat_new(rate, seed)
-		if (!this.handle || !this.ptr) throw new Error('Cannot allocate hi-hat')
+		this.handle = e[`dsp_${kind}_new`](rate, seed)
+		this.hit = e[`dsp_${kind}_event`]
+		this.process = e[`dsp_${kind}_process`]
+		this.dispose = e[`dsp_${kind}_free`]
+		if (!this.handle || !this.ptr) throw new Error('Cannot allocate cymbal')
 		this.until = 0
 		this.next = null
 	}
@@ -25,10 +28,10 @@ export class Hat {
 		for (let i = 0; i < out.length;) {
 			const at = first + i
 			while (this.next && this.next.frame <= at) {
-				const { hat, vel, next, pressure, tail } = this.next
+				const { hat, vel, next, pressure, spot, tail } = this.next
 				this.next = next
 				if (!next) this.last = null
-				e.dsp_hat_event(handle, hat === 'foot' ? 0 : vel, hat === 'open' ? 0 : pressure)
+				this.hit(handle, hat === 'foot' ? 0 : vel, spot ?? (hat === 'open' ? 0 : pressure))
 				this.until = at + tail
 			}
 			const frames = Math.min(out.length - i, (this.next?.frame ?? Infinity) - at)
@@ -38,13 +41,13 @@ export class Hat {
 				continue
 			}
 			const count = Math.min(CAPACITY, this.until - at, frames)
-			e.dsp_hat_process(handle, ptr, count)
+			this.process(handle, ptr, count)
 			out.set(new Float32Array(e.memory.buffer, ptr, count), i)
 			i += count
 		}
 	}
 	free() {
-		this.e.dsp_hat_free(this.handle)
+		this.dispose(this.handle)
 		this.e.blood_free(this.ptr, CAPACITY * 4)
 	}
 }
@@ -52,9 +55,9 @@ export class Hat {
 // This module is also the processor entry point; no DOM or other imports in the audio thread.
 if (typeof registerProcessor === 'function') {
 	class HatProcessor extends AudioWorkletProcessor {
-		constructor({ processorOptions: { module, seed } }) {
+		constructor({ processorOptions: { module, seed, kind } }) {
 			super()
-			this.hat = new Hat(module, sampleRate, seed)
+			this.hat = new Cymbal(module, sampleRate, seed, kind)
 			this.port.onmessage = ({ data }) => {
 				if (data) this.hat.queue(data)
 				else {
@@ -107,7 +110,7 @@ export function bufferedHat(ctx, out, hat) {
 				cursor = next.frame
 				if (cursor >= time + size * 2) break
 			}
-			// Each pair owns its WASM instance. No allocations in hat_process: save
+			// Each cymbal owns its WASM instance. No allocations while ringing: save
 			// the motion in reusable buffers, plus the deadline for the ringing tail.
 			const state = spare.pop() ?? new Uint8Array(hat.e.memory.buffer.byteLength)
 			state.set(new Uint8Array(hat.e.memory.buffer))

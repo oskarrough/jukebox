@@ -1,5 +1,5 @@
 // One dry strike under a whole drawing. C4 is also the original speed of a file.
-import { isHat, isPhysical } from '../src/dsp.js'
+import { isCymbal, isPhysical } from '../src/dsp.js'
 import { prepareOpening } from '../src/opening.js'
 import { createSynth } from '../src/synth.js'
 import { sampleSound } from './sample-sound.js'
@@ -47,7 +47,7 @@ export function createScribbleSound(audio, Offline = globalThis.OfflineAudioCont
 		const song = { voices: [voice], intro: { dur: 1, events: [event] } }
 		// Use the player's opening worker. Never fall back to a synchronous
 		// physical render in the page if a worker fails or a pick is superseded.
-		if (isPhysical(voice.inst) && !isHat(voice.inst)) {
+		if (isPhysical(voice.inst) && !isCymbal(voice.inst)) {
 			opening = prepareOpening(synth.S, song)
 			if (!opening || !(await opening.ready) || voice !== selected) return false
 			opening = null

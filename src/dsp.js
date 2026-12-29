@@ -2,7 +2,7 @@
 // Adding a new physical instrument: add its WASM export in dsp/exports.blood,
 // register it in PHYSICAL (melodic) or PHYSICAL_DRUMS below, and wire it into
 // src/synth.js, src/score.js, and src/instruments.js.
-import { Hat, bufferedHat } from './hat.js'
+import { Cymbal, bufferedHat } from './hat.js'
 import { DSP_WASM_B64 } from './dsp-wasm.js'
 
 const MAX_CACHE = 240
@@ -367,14 +367,15 @@ const PHYSICAL_DRUMS = {
 	atom: { kind: 2, dur: 0.72 },
 }
 
-// One pair per channel, not per instrument name or AudioContext. Jam gives every seat
+// One pair or ride per channel, not per instrument name or AudioContext. Jam gives every seat
 // its own output. No rendered-hit cache: the same hit on a moving plate isn't the same sound.
 export const isHat = (name) => name === 'hat' || name === 'ohat'
-const pairs = new WeakMap()
+export const isCymbal = (name) => isHat(name) || name === 'ride'
+const live = { hat: new WeakMap(), ride: new WeakMap() }
 const worklets = new WeakMap()
 const offline = new WeakMap()
-let hatModule
-const hatSeed = 981273 // the stick positions from the audition
+let cymbalModule
+const seeds = { hat: 981273, ride: 736871 } // the stick positions from the audition
 
 // Only --voices opts in. A mix and its solo can share one complete, unprocessed
 // performance, not hits or a running cymbal. The caller owns the take for this render.
@@ -383,12 +384,12 @@ export function shareOfflineHat(input, take) {
 	offlineTakes.set(input, take)
 }
 
-function renderOfflineHat(ctx, dest, events) {
+function renderOfflineCymbal(ctx, dest, kind, events) {
 	const take = offlineTakes.get(dest)
 	offlineTakes.delete(dest)
 	// Compare every gesture before queue() links the events together. Bound the key as well as the audio.
 	const key = take && events.length <= 8192 ? JSON.stringify([ctx.sampleRate, ctx.length, events]) : null
-	const hat = new Hat(hatModule, ctx.sampleRate, hatSeed)
+	const hat = new Cymbal(cymbalModule, ctx.sampleRate, seeds[kind], kind)
 	try {
 		for (const e of events) hat.queue(e)
 		const start = hat.next.frame
@@ -419,10 +420,10 @@ function renderOfflineHat(ctx, dest, events) {
 // OfflineAudioContext has no before-render event. suspend(0) registers asynchronously
 // in Node and can miss the whole render. Flush the complete gesture list at the one
 // synchronous boundary, restoring this context's method before the native render.
-function offlineHat(ctx, out, event) {
+function offlineCymbal(ctx, out, kind, event) {
 	let tracks = offline.get(ctx)
 	if (!tracks) {
-		tracks = new Map()
+		tracks = { hat: new Map(), ride: new Map() }
 		offline.set(ctx, tracks)
 		const start = ctx.startRendering
 		const own = Object.hasOwn(ctx, 'startRendering')
@@ -430,22 +431,23 @@ function offlineHat(ctx, out, event) {
 			if (own) ctx.startRendering = start
 			else delete ctx.startRendering
 			offline.delete(ctx)
-			for (const [dest, events] of tracks) renderOfflineHat(ctx, dest, events)
+			for (const [name, outputs] of Object.entries(tracks))
+				for (const [dest, events] of outputs) renderOfflineCymbal(ctx, dest, name, events)
 			return start.call(ctx)
 		}
 	}
-	if (!tracks.has(out)) tracks.set(out, [])
-	tracks.get(out).push(event)
+	if (!tracks[kind].has(out)) tracks[kind].set(out, [])
+	tracks[kind].get(out).push(event)
 }
 
-function liveHat(ctx, out) {
-	if (!ctx.audioWorklet) return bufferedHat(ctx, out, new Hat(hatModule, ctx.sampleRate, hatSeed))
+function liveCymbal(ctx, out, kind) {
+	if (!ctx.audioWorklet) return bufferedHat(ctx, out, new Cymbal(cymbalModule, ctx.sampleRate, seeds[kind], kind))
 	if (!worklets.has(ctx)) worklets.set(ctx, ctx.audioWorklet.addModule(new URL('./hat.js', import.meta.url)))
 	const loaded = worklets.get(ctx).then(() => {
 		const node = new AudioWorkletNode(ctx, 'jukebox-hat', {
 			numberOfInputs: 0,
 			outputChannelCount: [1],
-			processorOptions: { module: hatModule, seed: hatSeed },
+			processorOptions: { module: cymbalModule, seed: seeds[kind], kind },
 		})
 		node.connect(out)
 		return node
@@ -458,14 +460,28 @@ function liveHat(ctx, out) {
 }
 
 export function strikeHat(ctx, out, time, vel, hat = 'closed', pressure = 1) {
-	hatModule ??= new WebAssembly.Module(getBytes())
 	const grip = Number.isFinite(pressure) ? Math.min(2.5, Math.max(0.15, pressure)) : 1
 	const tail = Math.round(ctx.sampleRate * (hat === 'open' ? 4 : Math.min(4, 0.65 / grip)))
 	const event = { frame: Math.max(0, Math.round(time * ctx.sampleRate)), vel, hat, pressure: grip, tail }
-	if (ctx.startRendering) return offlineHat(ctx, out, event)
+	sendCymbal(ctx, out, time, 'hat', event)
+}
+
+export function strikeRide(ctx, out, time, vel, zone) {
+	sendCymbal(ctx, out, time, 'ride', {
+		frame: Math.max(0, Math.round(time * ctx.sampleRate)),
+		vel,
+		spot: zone === 'bell' ? 0.16 : 0.67,
+		tail: Math.round(4 * ctx.sampleRate),
+	})
+}
+
+function sendCymbal(ctx, out, time, kind, event) {
+	cymbalModule ??= new WebAssembly.Module(getBytes())
+	if (ctx.startRendering) return offlineCymbal(ctx, out, kind, event)
+	const pairs = live[kind]
 	let pair = pairs.get(out)
 	if (!pair) {
-		pair = { send: liveHat(ctx, out), end: 0 }
+		pair = { send: liveCymbal(ctx, out, kind), end: 0 }
 		pairs.set(out, pair)
 		// Jam seats can disappear without a stop message. Drop the silent node, but
 		// never stop the players still on this clock just because the page suspended.
@@ -481,7 +497,7 @@ export function strikeHat(ctx, out, time, vel, hat = 'closed', pressure = 1) {
 	pair.send(event)
 }
 
-export const isPhysical = (name) => isHat(name) || Object.hasOwn(PHYSICAL, name) || Object.hasOwn(PHYSICAL_DRUMS, name)
+export const isPhysical = (name) => isCymbal(name) || Object.hasOwn(PHYSICAL, name) || Object.hasOwn(PHYSICAL_DRUMS, name)
 
 function cachePut(S, key, buf) {
 	if (!S.dsp) S.dsp = new Map()
