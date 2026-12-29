@@ -80,8 +80,8 @@
 					</div>
 				</div>
 				<div id="take" hidden>
-					<div class="tools" data-inspect="Score" title="Your notes stay on the page for one turn of the loop.">
-						Your part · last four bars <span>Read only</span>
+					<div class="tools" data-inspect="Score" title="Your notes stay on the page for one turn of the passage.">
+						<span>Your part · <span id="lap"></span></span> <span>Read only</span>
 					</div>
 					<div id="bars"></div>
 				</div>
@@ -98,6 +98,11 @@
 							Erase
 						</button></span
 					>
+					<span class="k"
+						><button id="example" data-inspect="Part" title="Start from an example drawing instead of an empty surface.">
+							Try an example
+						</button></span
+					>
 					<span class="k"><button id="clear" data-inspect="Part"></button></span>
 				</div>
 			</section>
@@ -108,7 +113,7 @@
 			<ol>
 				<li><strong>Live inspection</strong> Pick a note, or press Inspect and tap a control to see what it does.</li>
 				<li>
-					<strong>Flip</strong> Switch between your surface and Score over four bars of a song, now
+					<strong>Flip</strong> Switch between your surface and Score over a passage of a song, now
 					<a id="full" data-inspect="Song" title="Open the full score in Jukebox."></a>. The loop keeps playing.
 				</li>
 				<li><strong>Not yet</strong> Edit or save a take. Pressing Play starts a fresh take with your drawings.</li>

@@ -12,17 +12,19 @@ export function drumLevels({ hits, vel }) {
 	return drumRows.map((_, row) => hits.map((mask, step) => (mask & (1 << row) ? vel[step][row] : 0)))
 }
 
-// How each of Jam's surfaces starts in Flip. Steps sits an octave down, near Swarm's notes. Its one bar
+// Each of Jam's surfaces in Flip: its settings, and an example to try. They start empty, so a song sounds
+// like itself until you draw. Steps sits an octave down, near Swarm's notes. Its example bar
 // (16 steps of [pitch, length, loudness, chance]) comes round four times a loop; the last note is in fog.
 const { hits, vel } = registry.get('drums').sample(64)
-const STARTS = {
-	swarm: { params: { seed: 1, count: 6 }, state: { wires: [[0.19, 0.67, 0.81, 0.39]] } },
+const SURFACES = {
+	swarm: { params: { seed: 1, count: 6 }, empty: { wires: [] }, example: { wires: [[0.19, 0.67, 0.81, 0.39]] } },
 	steps: {
 		params: { octave: -1 },
-		state: { v: 2, len: 16, s: [[5, 3, 7, 9], 0, 0, 0, 0, 0, [7, 2, 5, 9], 0, 0, 0, [8, 2, 6, 9], 0, 0, [6, 1, 4, 4], 0, 0] },
+		empty: { v: 2, len: 16, s: Array(16).fill(0) },
+		example: { v: 2, len: 16, s: [[5, 3, 7, 9], 0, 0, 0, 0, 0, [7, 2, 5, 9], 0, 0, 0, [8, 2, 6, 9], 0, 0, [6, 1, 4, 4], 0, 0] },
 	},
 	// Jam's example rhythm without the 808 ink: each row has one shared sound.
-	drums: { state: { hits, vel } },
+	drums: { empty: { hits: hits.map(() => 0), vel }, example: { hits, vel } },
 }
 
 // Step and draw only the surface in view. The others keep their drawings.
@@ -30,14 +32,19 @@ const STARTS = {
 // Each note says which surface made it, so it still can after you switch.
 export function createSurfaces({ swing = 0, playNote, ...ctx }) {
 	return Object.fromEntries(
-		Object.entries(STARTS).map(([id, start]) => {
+		Object.entries(SURFACES).map(([id, start]) => {
 			const { name, params: specs, create } = registry.get(id)
 			const params = Object.fromEntries(Object.entries(specs).map(([key, spec]) => [key, val(spec)]))
 			Object.assign(params, start.params)
 			if ('swing' in params) params.swing = Math.min(swing, specs.swing.max)
 			const surface = create({ ...ctx, params, playNote: (note) => playNote({ ...note, surface: id }) })
-			surface.setState(start.state)
-			return [id, { id, name, specs, params, surface }]
+			surface.setState(structuredClone(start.empty))
+			function example() {
+				// Swarm keeps the flies you have.
+				if (id === 'swarm') surface.state.wires.push(...structuredClone(start.example.wires))
+				else surface.setState(structuredClone(start.example))
+			}
+			return [id, { id, name, specs, params, surface, example }]
 		}),
 	)
 }

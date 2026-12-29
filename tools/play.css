@@ -147,13 +147,15 @@ meter {
 	accent-color: var(--c-emerald-green);
 }
 .tools {
-	justify-content: space-between;
 	margin-top: 0.5rem;
 	color: var(--dim);
 }
 /* Room for two lines of help, so the drawing keeps its size when the words change. */
 #edit {
 	min-height: 3em;
+}
+.tools > :first-child {
+	margin-right: auto;
 }
 .tools .k {
 	flex: none;
@@ -267,6 +269,10 @@ footer strong {
 	width: 100%;
 	font: 600 0.75rem var(--sans);
 	margin-bottom: 0.28rem;
+}
+/* Eight bars or more take two rows or more. */
+#bars:has(> :nth-child(5)) div {
+	height: 3.3rem;
 }
 #bars .here {
 	border-color: var(--orange);

@@ -11,9 +11,9 @@ import { INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { pageKeydown } from '../src/ui/shortcuts.js'
 import { parse } from '../src/score.js'
-import { AHEAD, cueAt, feed, synthFor } from '../src/player.js'
+import { AHEAD, end, feed, synthFor } from '../src/player.js'
 import { SONGS } from '../src/songs.js'
-import { backings, loadBacking } from './backings.js'
+import { backings, loadBacking, playDry } from './backings.js'
 import { createSurfaces, drumLevels, drumRows, madeBy, stepsGesture } from './surfaces.js'
 import { liveScore } from './take.js'
 import { mountInspector } from './inspector.jsx'
@@ -63,7 +63,7 @@ let next = 0
 const historySize = 6
 const pending = []
 const clock = {
-	// Every backing has this many; its tempo sets the rest.
+	// A drawing's four bars. A longer backing plays them again; its tempo sets the rest.
 	steps: 64,
 	bpm: 0,
 	stepDur: 0,
@@ -103,7 +103,7 @@ function tune() {
 // Only while stopped: the clock never changes tempo under a take. Starts nothing and draws nothing.
 function choose(name, passage) {
 	if (clock.playing || (name === on.name && passage === on.passage)) return
-	preview?.stop(0.005)
+	endPreview()
 	const { swing } = on
 	on = open(name, passage)
 	tune()
@@ -125,15 +125,21 @@ function show() {
 	$('full').textContent = song.title
 	$('full').href = `/?song=${name}`
 	$('notes').replaceChildren(...(recent.length ? recent.map(chip) : ['Play to hear your part']))
+	$('lap').textContent = `last ${groove.bars} bars`
 	take.show($('bars'))
 }
 
+function endPreview() {
+	if (preview) end(preview, audio, 0.005)
+	preview = null
+}
 function audition(voice, vel = 0.6) {
 	audio.resume()
 	synth ??= synthFor(audio, meter)
-	preview?.stop(0.005)
-	preview = synth.session({ voices: [voice], reverb: on.song.reverb })
-	preview.play({ v: 0, m: [on.recent[0]?.midi ?? ROOTS[key.root] + 12], d: swarm.params.decay, vel }, audio.currentTime + 0.01)
+	endPreview()
+	const quiet = { events: [], sections: [], dur: 0 }
+	preview = playDry(synth, audio, { voices: [voice], reverb: on.song.reverb, intro: quiet, loop: quiet }, audio.currentTime)
+	preview.session.play({ v: 0, m: [on.recent[0]?.midi ?? ROOTS[key.root] + 12], d: swarm.params.decay, vel }, audio.currentTime + 0.01)
 }
 
 const inspector = mountInspector($('inspector'), {
@@ -198,17 +204,16 @@ $('backing').onclick = () => {
 }
 function start() {
 	const { song, voices, take, recent } = on
-	preview?.stop(0.005)
+	endPreview()
 	audio.resume()
 	synth ??= synthFor(audio, meter)
-	synth.warm(song)
 	take.reset()
 	recent.length = 0
 	$('notes').textContent = ''
 	inspector.notes(recent)
 	next = 0
 	clock.startTime = audio.currentTime + 0.1
-	band = { song, session: synth.session({ voices, reverb: song.reverb }), start: clock.startTime, cue: cueAt(song, 0) }
+	band = playDry(synth, audio, { ...song, voices }, clock.startTime)
 	clock.playing = true
 	inspector.playing(true)
 	mix()
@@ -217,14 +222,14 @@ function start() {
 	$('transport').textContent = '■ Stop'
 }
 function stop() {
-	preview?.stop(0.005)
+	endPreview()
 	if (!clock.playing) return
 	crossings(clock.now())
 	on.stoppedAt = clock.elapsed()
 	clock.playing = false
 	inspector.playing(false)
 	clearInterval(timer)
-	band.session.stop(0.005)
+	end(band, audio, 0.005)
 	synth.cut()
 	pending.length = 0
 	$('level').value = 0
@@ -311,11 +316,11 @@ function drawSurface(now) {
 }
 let lastTick = -1
 function paint() {
-	const { groove } = on
+	const { groove, song } = on
 	crossings(clock.now())
 	on.take.draw(clock.elapsed(), muted)
 	if (!canvas.hidden) drawSurface(clock.now())
-	const beat = Math.floor(clock.pos() / groove.steps)
+	const beat = Math.floor(((clock.elapsed() % song.loop.dur) / groove.barDur) * groove.beats)
 	const pos = `${1 + Math.floor(beat / groove.beats)}.${1 + (beat % groove.beats)}`
 	const changed = $('position').textContent !== pos
 	if (changed) $('position').textContent = pos
@@ -352,6 +357,16 @@ const GUIDE = {
 	},
 }
 let erase = false
+// How many wires, notes or hits are on the surface in view.
+function drawn() {
+	const { state } = active.surface
+	return active === swarm ? state.wires.length : (active === steps ? state.s : drumLevels(state).flat()).filter(Boolean).length
+}
+$('example').onclick = () => {
+	active.example()
+	guide()
+	inspector.gesture('Added an example', active.name)
+}
 function guide() {
 	const { title, help, clear } = GUIDE[active.id]
 	const fog = active === steps && steps.surface.ink === 'fog'
@@ -368,6 +383,7 @@ function guide() {
 	$('fog').setAttribute('aria-pressed', String(fog))
 	$('erase').setAttribute('aria-pressed', String(rub))
 	$('stepTools').hidden = active !== steps
+	$('example').hidden = drawn() > 0
 	;[$('clear').textContent, $('clear').title] = clear
 	for (const button of $('surfaces').children) button.setAttribute('aria-pressed', String(button.dataset.surface === active.id))
 }
@@ -396,6 +412,7 @@ function drawing() {
 	return { wires: swarm.surface.state.wires.slice(), flies: swarm.surface.state.flies?.length ?? swarm.params.count }
 }
 function report(before) {
+	guide()
 	const after = drawing()
 	if (active === drums) {
 		after.forEach((levels, row) => {
@@ -453,9 +470,10 @@ canvas.onlostpointercapture = (e) => {
 }
 $('clear').onclick = () => {
 	const { state } = active.surface
-	const count = active === swarm ? state.wires.length : (active === steps ? state.s : drumLevels(state).flat()).filter(Boolean).length
+	const count = drawn()
 	if (active === swarm) state.wires.length = 0
 	else active.surface.clear()
+	guide()
 	const what = active === swarm ? 'wires' : active === steps ? 'notes' : 'hits'
 	inspector.gesture(`Cleared ${what}`, `${count} removed`)
 }

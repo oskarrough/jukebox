@@ -12,6 +12,7 @@ function setup(swing = 0, previewHit) {
 	const audio = new OfflineAudioContext(1, 1, 44100)
 	const clock = { bpm: 96, steps: 64, stepDur: DUR, startTime: START, playing: true, now: () => 0, pos: () => 0 }
 	const all = createSurfaces({ audio, clock, swing, previewHit, playNote: (n) => notes.push(n) })
+	for (const { example } of Object.values(all)) example()
 	const play = ({ surface }, from = 0, to = 64) => {
 		notes.length = 0
 		for (let i = from; i < to; i++) surface.step(i % 64, START + i * DUR, DUR)
@@ -88,6 +89,19 @@ test('a note names its surface and what made it; a gesture says what it did', ()
 	expect(stepsGesture(was, bar({ 1: [5, 1, 7, 7] }))).toEqual({ action: 'Fogged a note', detail: 'Step 2' })
 	expect(stepsGesture(was, bar({}))).toEqual({ action: 'Erased a note', detail: 'Step 2' })
 	expect(stepsGesture(bar({}), bar({ 1: [5, 1, 7, 9], 2: [5, 1, 7, 9] }))).toEqual({ action: 'Drew notes', detail: 'Steps 2, 3' })
+})
+
+test('every surface starts empty, so a song plays alone until you draw', () => {
+	const notes = []
+	const audio = new OfflineAudioContext(1, 1, 44100)
+	const clock = { bpm: 96, steps: 64, stepDur: DUR, startTime: START, playing: true, now: () => 0, pos: () => 0 }
+	const all = Object.values(createSurfaces({ audio, clock, playNote: (n) => notes.push(n) }))
+	const round = () => all.forEach(({ surface }) => Array.from({ length: 64 }, (_, i) => surface.step(i, START + i * DUR, DUR)))
+	round()
+	expect(notes).toEqual([])
+	all.forEach(({ example }) => example())
+	round()
+	expect(new Set(notes.map((n) => n.surface)).size).toBe(3)
 })
 
 test('a lost press on Steps changes nothing', () => {

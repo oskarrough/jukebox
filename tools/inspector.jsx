@@ -343,10 +343,10 @@ export function mountInspector(root, model) {
 	function Backing() {
 		const passages = () => songs().find((s) => s.name === tune().name)?.passages ?? []
 		function chooseSong(name) {
-			// The passage you last had open in that song, else its first that fits.
-			const { passages } = songs().find((s) => s.name === name)
+			// The passage you last had open in that song, else where its band comes in.
+			const { passages, start } = songs().find((s) => s.name === name)
 			const fits = passages.filter((p) => !p.why).map((p) => p.name)
-			model.choose(name, fits.includes(last.get(name)) ? last.get(name) : fits[0])
+			model.choose(name, fits.includes(last.get(name)) ? last.get(name) : start)
 		}
 		return (
 			<>
@@ -373,7 +373,7 @@ export function mountInspector(root, model) {
 						</optgroup>
 					</select>
 				</label>
-				<label class="choose" data-inspect="Pattern" title="Choose which four bars of the song repeat.">
+				<label class="choose" data-inspect="Pattern" title="Choose which part of the song repeats.">
 					Passage
 					<select disabled={playing()} onChange={(e) => model.choose(tune().name, e.currentTarget.value)}>
 						<For each={passages()}>
@@ -393,7 +393,7 @@ export function mountInspector(root, model) {
 			</>
 		)
 	}
-	const last = new Map()
+	const last = new Map([[model.on.name, model.on.passage]])
 	const refs = (list) =>
 		list.map(({ name, trans, times }) => `${name}${trans > 0 ? '+' : ''}${trans || ''}${times > 1 ? ` ×${times}` : ''}`).join(' → ')
 	const pages = {
@@ -401,13 +401,20 @@ export function mountInspector(root, model) {
 			<>
 				<h2>{song().title}</h2>
 				<Backing />
+				<p>
+					Flip repeats just this passage. The{' '}
+					<a href={`/?song=${tune().name}`} data-inspect="Song" title="Open the full score in Jukebox.">
+						full score
+					</a>{' '}
+					plays the whole song.
+				</p>
 				<Link to="Arrangement">Loop {groove().name}</Link>
 				<Link to="Pattern">
 					{groove().name} · {groove().bars} bars
 				</Link>
 				<Link to="Harmony">{harmony()}</Link>
 				<Link to="Clock & beat">
-					{clock.bpm} bpm · {position(beat())}
+					{groove().tempo} bpm · {position(beat())}
 				</Link>
 				<Link to="Parts">{backing().length} backing + yours</Link>
 				<Link to="Mix">Backing {mix().backing ? 'on' : 'off'}</Link>
@@ -466,7 +473,7 @@ export function mountInspector(root, model) {
 		'Clock & beat': () => (
 			<>
 				<h2>
-					{clock.bpm} bpm · {position(beat())}
+					{groove().tempo} bpm · {position(beat())}
 				</h2>
 				<p>
 					Bar {Math.floor(beat() / groove().beats) + 1} of {groove().bars}, beat {(beat() % groove().beats) + 1} of {groove().beats}. Your
@@ -594,7 +601,8 @@ export function mountInspector(root, model) {
 				<Show when={flies().find((fly) => fly.k === k)} fallback={<p>Caught.</p>}>
 					{(fly) => (
 						<p>
-							{fly().a} horizontal and {fly().b} vertical cycles per loop(). Position: {coords(flyPos(fly(), now() / loop().dur))}
+							{fly().a} horizontal and {fly().b} vertical cycles every four bars. Position:{' '}
+							{coords(flyPos(fly(), now() / (clock.steps * clock.stepDur)))}
 						</p>
 					)}
 				</Show>
@@ -686,7 +694,9 @@ export function mountInspector(root, model) {
 				<>
 					<h2>{surfaces[id()].name}</h2>
 					<Show when={id() === 'drums'}>
-						<p>Four bars, left to right. Higher hits harder. Pick a row to {drumming() ? 'change' : 'inspect'} its sound.</p>
+						<p>
+							Four bars, left to right, round and round. Higher hits harder. Pick a row to {drumming() ? 'change' : 'inspect'} its sound.
+						</p>
 						<RowSounds />
 					</Show>
 					<Show when={id() === 'steps'}>
