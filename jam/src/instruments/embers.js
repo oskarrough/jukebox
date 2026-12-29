@@ -146,6 +146,15 @@ export default {
 			}
 		}
 
+		// loops until this spark pops again, null if it burns out first
+		function due(sp, loop, phase) {
+			const at = Math.floor((sp.s * clock.steps) / SLOTS) / clock.steps
+			const thrown = sp.born - loop + at - phase
+			if (sp.born >= loop && thrown > 0) return thrown
+			const next = phase < at ? loop : loop + 1
+			return params.life > 0 && next - sp.born > params.life ? null : next - loop + at - phase
+		}
+
 		// sparks within reach of the stroke, or all of them under it, flare and start a fresh life
 		function blow(x, y) {
 			const loop = loopNow()
@@ -281,7 +290,9 @@ export default {
 					let since = ((((t.phase - sp.s / SLOTS) % 1) + 1) % 1) * loopDur
 					if (loop < sp.born || (loop === sp.born && t.phase < sp.s / SLOTS)) since = -1
 					const until = loopDur - since
-					if (t.playing && since >= 0 && until < FLIGHT && until > 0) {
+					// for a host, a ring round each waiting coal unwinds to nothing as it pops
+					const wait = hosted && t.playing ? due(sp, loop, t.phase) : undefined
+					if (t.playing && since >= 0 && until < FLIGHT && until > 0 && wait !== null) {
 						const u = 1 - until / FLIGHT
 						const x = fx + (tx - fx) * u + Math.sin(u * 9 + sp.x * 20) * 4 * k * (1 - u)
 						const y = fy + (ty - fy) * (1 - (1 - u) * (1 - u))
@@ -313,6 +324,12 @@ export default {
 					g.strokeStyle = tint(th.fg, 0.3 + 0.6 * life)
 					g.lineWidth = Math.max(1, k * 0.6)
 					g.stroke()
+					if (wait > 0) {
+						g.strokeStyle = tint(th.fg, 0.35)
+						g.beginPath()
+						g.arc(tx, ty, r + 3 * k, -TAU / 4, -TAU / 4 + TAU * Math.min(1, wait))
+						g.stroke()
+					}
 				}
 			},
 			setState(s) {

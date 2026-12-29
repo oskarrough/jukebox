@@ -141,3 +141,26 @@ test('a host clock of only steps will do, and an erased ember is gone', () => {
 	surface.pause()
 	expect(surface.snapshot()).toEqual({ sparks: [] })
 })
+
+test('a hosted coal counts down to its next pop, and only if it has one', () => {
+	const rings = []
+	const g = new Proxy(
+		{ arc: (x, y, r, from, to) => from === -Math.PI / 2 && rings.push((to - from) / (2 * Math.PI)) },
+		{ get: (o, k) => o[k] ?? (() => {}), set: () => true },
+	)
+	const { surface, clock } = setup()
+	const draw = (step, born) => {
+		rings.length = 0
+		surface.setState({ sparks: [{ ...SPARK, s: 32, born }] })
+		clock.now = () => START + step * DUR
+		clock.pos = () => step % 64
+		surface.frame(g, 800, 400, clock, 'sheet')
+		return rings
+	}
+	expect(draw(16, -1)).toEqual([0.25])
+	expect(draw(48, -1)).toEqual([0.75])
+	// life 4: its last pop has passed, so no ring
+	expect(draw(4 * 64 + 48, 0)).toEqual([])
+	clock.playing = false
+	expect(draw(16, -1)).toEqual([])
+})
