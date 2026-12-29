@@ -1,0 +1,130 @@
+title    Night Ferry
+about    A sleeper train is shunted into a ship and chained to the deck, and the wheels keep knocking while the sea moves. Heavy half-time dub in F minor with no echo effect anywhere: every repeat is another player, a dotted eighth later and softer, until the repeats start arriving before the hit.
+key      Fm
+tags     departures physical
+tempo    76
+beats    4
+steps    4
+reverb   0.34
+
+# The floor. Bass and kick stay dry, so the space is all above them.
+voice bass   upright      vol=2    spot=0.6 rel=0.2 glide=0.09 rev=0.03
+voice hull   piano        vol=1.1  bright=0.6 rel=0.7 rev=0.1
+voice kick   akick        vol=0.95 rev=0.03
+voice snare  asnare       vol=0.68 spot=0.1 pan=0.04 rev=0.2
+voice wheel  atom         vol=0.38 spot=0.9 pan=-0.25 rev=0.2
+voice rail   hat          vol=0.7  pan=0.3 rev=0.16
+
+# The echo, played by hand: hand1 strikes, 2 to 5 answer three steps apart.
+# ghost and ghost2 do the same for the snare.
+voice hand1  guitar       vol=0.88 pan=0.05  bright=0.8 gate=0.8 rel=0.08 rev=0.12 part=rootless center=B3
+voice hand2  rhodes       vol=0.8  pan=-0.5  bright=0.7 gate=0.8 rel=0.08 rev=0.3  part=rootless center=B3
+voice hand3  piano        vol=0.65 pan=0.5   bright=0.55 gate=0.8 rel=0.12 rev=0.45 part=rootless center=B3
+voice hand4  marimba      vol=0.52 pan=-0.7  bright=0.6 rev=0.6  part=rootless center=B3
+voice hand5  vibes        vol=0.15 pan=0.7   bright=0.6 motor=1.27 rel=0.4 rev=0.8 part=rootless center=B3
+voice ghost  asnare       vol=0.7  spot=0.95 pan=-0.4 rev=0.75
+voice ghost2 asnare       vol=0.36 spot=0.95 pan=0.4 rev=0.85
+
+# The ship.
+voice reed   bassclarinet vol=0.88 pan=-0.12 bright=0.85 rel=0.2 glide=0.1 rev=0.24
+voice cello  cello        vol=1.1  pan=0.15 bright=0.85 glide=0.16 rel=0.35 rev=0.34
+voice horn   trumpet      vol=0.7  pan=0.45 bright=0.6 rel=0.3 rev=0.8
+
+# The train rolls aboard: rail joints further and further apart, then stopped.
+pattern aboard
+wheel | xo.. xo.. .xo. ...x | o... ..xo .... ..xo | .... .... xo.. .... | .... xo.. .... .... |
+rail  | xo.. xo.. .xo. ...x | o... ..xo .... ..xo | .... .... xo.. .... | .... xo.. .... .... |
+reed  | _ | ........ F2<------- | ----------------> | _ |
+cello | _ | ........ C3<------- | ----------------> | _ |
+hull  | _ | _ | F1+C2--------------- | _ |
+kick  | _ | _ | .... .... .... .... | .... x... .... .... |
+bass  | _ | _ | _ | ............ C2- ~E2- |
+
+# One hit, four answers. The chained wheels knock every six beats, on the sea's time.
+pattern deck
+chords | Fm9 | % | % | Dbmaj7 C7b9 | Fm9 | % | Gbmaj7 | C7b9 |
+bass   | F1!------- .... Ab1!?- G1!?- | .. F1!----- C2- .. Eb2- ~E2- | F1!------- .... Ab1!?- Bb1!?- | ........ Db2!----- C2- |
+bass   | F1!------- .... Ab1!?- G1!?- | .. F1!----- C2- .. Eb2- ~E2- | Gb1!------- .... Bb1!?- ~Ab1!?- | C2!--- ...... G1?- E1- .. |
+hull   | F1?----- ........ .. | _ | F1?----- ........ .. | _ | F1?----- ........ .. | _ | Gb1?----- ........ .. | C1+C2?----- ........ .. |
+kick   | X... .... .... ..o. | ..x. .... .... .... | X... .... .... ..o. | .... .... x... .... | X... .... .... ..o. | ..x. .... .... .... | X... .... .... ..o. | X... .... .... .... |
+snare  | .... .... X... .... | % | % | _ | .... .... X... .... | % | % | _ |
+ghost  | _ | .... .... ...x .... | .o.. .... .... .... | _ | _ | .... .... ...x .... | .o.. .... .... .... | _ |
+ghost2 | _ | .... .... .... ..x. | _ | _ | _ | .... .... .... ..x. | _ | _ |
+wheel  | xo.. .... .... .... | .... .... xo.. .... | _ | xo.. .... .... .... | .... .... xo.. .... | _ | xo.. .... .... .... | .... .... xo.. .... |
+rail   | xo.. .... .... .... | .... .... xo.. .... | _ | xo.. .... .... .... | .... .... xo.. .... | _ | xo.. .... .... .... | .... .... xo.. .... |
+hand1  | ....X-.......... | _ | ....X-.......... | _ | ....X-.......... | _ | ....X-.......... | _ |
+hand2  | .......x-....... | _ | .......x-....... | _ | .......x-....... | _ | .......x-....... | _ |
+hand3  | ..........x-.... | _ | ..........x-.... | _ | ..........x-.... | _ | ..........x-.... | _ |
+hand4  | .............x-. | _ | .............x-. | _ | .............x-. | _ | .............x-. | _ |
+hand5  | _ | x--............. | _ | x--............. | _ | x--............. | _ | x--............. |
+
+# A growl in the bass's rests. Then the hands lose the plot: each answer
+# louder and sooner than the last, climbing, until somebody cuts it dead.
+pattern swell
+chords | Fm9 | % | Dbmaj7 | % | Gbmaj7 | C7b9 |
+bass   | F1!------- .... Ab1!?- G1!?- | .. F1!----- C2- .. Eb2- ~E2- | Db2!------- .... F2!?- Eb2!?- | .. Db2!----- Ab1- .. C2- Ab1- | Gb1!------- .... Bb1!?- ~Ab1!?- | C2!------- ........ |
+hull   | F1?----- ........ .. | _ | Db1+Db2?----- ........ .. | _ | Gb1?----- ........ .. | C1+C2------- ........ |
+kick   | X... .... .... ..o. | ..x. .... .... .... | X... .... .... ..o. | ..x. .... .... ...o | X... .... .... ..o. | X... .... .... .... |
+snare  | .... .... X... .... | % | % | % | % | _ |
+ghost  | ...o .... .... .... | .... .... ...x .... | .o.. .... .... .... | .... .... ...x .... | .o.. .... .... .... | _ |
+ghost2 | _ | .... .... .... ..x. | _ | .... .... .... ..x. | _ | _ |
+wheel  | xo.. .... .... .... | .... .... xo.. .... | _ | xo.. .... .... .... | .... .... xo.. .... | _ |
+rail   | x.o. o.o. o.o. o.oo | o.o. o.o. x.o. o.o. | x.o. o.o. o.o. o.oo | x.o. o.o. o.o. o.o. | x.o. o.o. o.o. o.oo | x.o. o.x. .... .... |
+reed   | _ | ........ C3<>----- B2?- | Ab2<>------- ........ | ........ Db3<>--- C3- Ab2- | Bb2<>------------- .. | C2!<------- ........ |
+hand1  | ....X-.......... | _ | ....X-.......... | _ | ....o-.......... | .. C4+Eb4+G4- Db4+E4+G#4! . Eb4+F#4+Bb4!! E4+G4+Bb4+Db5!! ........ |
+hand2  | .......x-....... | _ | .......x-....... | _ | .......o-....... | B3+D4+F#4- ... D4+F4+A4! Eb4+F#4+Bb4! E4+G4+Bb4+Db5!! ........ |
+hand3  | ..........x-.... | _ | ..........x-.... | _ | .............x-. | .... Db4+E4+G#4!! . Eb4+F#4+Bb4!! E4+G4+Bb4+Db5!! ........ |
+hand4  | .............x-. | _ | .............x-. | _ | ..........X-.... | ..... D4+F4+A4!! . E4+G4+Bb4+Db5!! ........ |
+hand5  | _ | x--............. | _ | x--............. | _ | _ |
+
+# Engine only. The hull rolls between F and G flat, and the cello groans across it.
+pattern hold
+hull  | F1+C2--------------- | ........ Gb1+Db2------- | = | F1+C2--------------- | ........ Gb1+Db2------- | _ |
+reed  | F2<--------------- | ------> .. Gb2<------- | --------------> .. | F2?<--------------- | ------> .. Gb2?<------- | ----------> ...... |
+# 1:05, the station chime, slowed to the speed of a ship: up a sixth, down a semitone, down a third
+cello | _ | _ | .......... Ab2<----- | ~F3<>--------- ~E3----- | ---- ~C3<>----------- | ----> ............ |
+wheel | xo.. .... .... .... | .... .... xo.. .... | _ | xo.. .... .... .... | .... .... xo.. .... | _ |
+rail  | xo.. .... .... .... | .... .... xo.. .... | _ | xo.. .... .... .... | .... .... xo.. .... | _ |
+ghost  | .... .... ...x .... | .o.. .... .... .... | _ | _ | _ | _ |
+ghost2 | .... .... .... ..x. | _ | _ | _ | _ | _ |
+horn  | _ | _ | _ | _ | _ | .... F3<>------- .... |
+bass  | _ | _ | _ | _ | _ | ............ C2- ~E2- |
+
+# Open sea: the wheels find the tempo and the kick stands on every beat.
+pattern sea
+chords | Fm9 | % | Gbmaj7 | % | Dbmaj7 | % | C7b9 | % |
+bass   | F1!--- F1?- .. Ab1- C2- .. F1- | .. F1!--- .. Eb2- ~E2- F2- C2- | Gb1!--- Gb1?- .. Bb1- Db2- .. Gb1- | .. Gb1!--- .. F2- Db2- Bb1- Ab1- |
+bass   | Db2!--- Ab1?- .. C2- Ab1- .. F1- | .. Db2!--- .. Ab1- C2- Db2- Ab1- | C2!--- G1?- .. Bb1- Db2- .. C2- | C2!--- ............ |
+hull   | F1+C2?--------------- | _ | Gb1+Db2?--------------- | _ | Db1+Ab1?--------------- | _ | C1+G1?--------------- | _ |
+kick   | X... x... x... x... | % | % | X... x... x... x.o. | X... x... x... x... | % | % | X... .... .... .... |
+snare  | .... .... X... .... | % | % | .... .... X... ...o | .... .... X... .... | % | % | .... X... .... .... |
+ghost  | _ | .... .... ...x .... | _ | .... .... ...x .... | _ | .... .... ...x .... | _ | .... ...x .... .o.. |
+ghost2 | _ | .... .... .... ..x. | _ | .... .... .... ..x. | _ | .... .... .... ..x. | _ | .... .... ..x. .... |
+wheel  | xo.o xo.. xo.o xo.. | % | % | % | % | % | % | xo.. .... .... .... |
+rail   | xo.o xo.. xo.o xo.. | % | % | % | % | % | % | xo.. .... .... .... |
+cello  | F3<>----------- Eb3--- | C3<>----------- .... | F3<>----------- Db3--- | Bb2<>----------- .... | Ab3<>----------- F3--- | C3<>------- Eb3------- | E3<--------------- | -- .............. |
+reed   | _ | .... Ab2<>--------- .. | _ | .... Db3<>--------- .. | _ | .... Ab2<>--------- .. | Bb2<--------------- | -- .............. |
+hand1  | ....X-.......... | % | % | % | % | % | % | _ |
+hand2  | .......x-....... | % | % | % | % | % | % | _ |
+hand3  | ..........x-.... | _ | ..........x-.... | _ | ..........x-.... | _ | ..........x-.... | _ |
+hand4  | _ | ..........x-.... | _ | ..........x-.... | _ | ..........x-.... | _ | _ |
+hand5  | .............x-- | % | % | % | % | % | % | _ |
+
+# The echo runs backwards: the faintest answer first, and the hit comes last.
+pattern undertow
+chords | Fm9 | % | Dbmaj7 | C7b9 |
+hand5  | .x--............ | _ | .x--............ | .x--............ |
+hand4  | ....x-.......... | _ | ....x-.......... | ....x-.......... |
+hand3  | .......x-....... | X-.............. | .......x-....... | .......x-....... |
+hand2  | ..........x-.... | X-.............. | ..........x-.... | ..........x-.... |
+hand1  | .............x-. | X-.............. | .............x-. | .............x-. |
+ghost  | .... .... .... ...o | .... .x.. .... .... | _ | _ |
+ghost2 | _ | ..x. .... .... .... | _ | _ |
+snare  | _ | .... .... X... .... | _ | _ |
+kick   | _ | X... .... .... .... | _ | X... .... .... .... |
+bass   | _ | F1!--------- .. Ab1- C2- | Db2!------- ........ | C2!------- ........ |
+wheel  | xo.. xo.. .xo. ...x | o... ..xo .... ..xo | .... .... xo.. .... | _ |
+rail   | xo.. xo.. .xo. ...x | o... ..xo .... ..xo | .... .... xo.. .... | _ |
+
+play aboard
+loop deck swell hold sea undertow

@@ -1,0 +1,237 @@
+title    Pocket Terminal
+about    Departures: a frantic, joyful early-2000s handheld airport arcade game played by a real percussion ensemble. Interlocking mallet puzzles, bright hooks, one concourse station chime, and an improbable swung tarmac drop with a 4:3 metric modulation back to speed. All physical instruments, no brush.
+key      F
+tempo    144
+beats    4
+steps    4
+reverb   0.22
+tags     departures physical arcade percussion
+
+# Stereo percussion ensemble: rosewood marimba left vs dry aluminum vibes right,
+# spinning-vane concourse vibes in the centre, Rhodes and grand piano on the flanks,
+# bridge-plucked upright for the 144 BPM sprint, neck-plucked upright + snarling bass clarinet
+# for the improbable 108 BPM drop, and a full acoustic drum battery (centre/edge snare,
+# centre/rim maple tom, conga, hi-hat pair, ride bow/bell, crash).
+voice marimba  marimba      vol=1.18 pan=-0.18 bright=1.12 rev=0.14
+voice vibes    vibes        vol=0.92 pan=0.18  bright=1.08 rel=0.26 motor=0 rev=0.18
+voice chime    vibes        vol=0.96 pan=0.02  bright=0.96 rel=0.68 motor=4.2 rev=0.38
+voice keys     rhodes       vol=0.70 pan=-0.24 bright=0.94 rel=0.18 part=rootless center=F4 rev=0.20
+voice piano    piano        vol=0.84 pan=0.24  bright=0.92 gate=0.80 rel=0.16 rev=0.16
+voice horn     trumpet      vol=0.58 pan=-0.10 bright=0.95 att=0.022 rel=0.11 glide=0.05 rev=0.20
+voice reed     bassclarinet vol=1.50 pan=0.06  bright=0.94 rel=0.14 rev=0.14
+voice bass     upright      vol=1.68 pan=-0.06 glide=0.06 spot=0.22 rel=0.16 rev=0.05
+voice dropbass upright      vol=1.72 pan=-0.04 glide=0.09 spot=0.82 rel=0.24 rev=0.06
+voice kick     akick        vol=0.70 pan=0     rev=0.04
+voice snare    asnare       vol=0.54 pan=-0.06 spot=0.06 rev=0.14
+voice edge     asnare       vol=1.15 pan=-0.14 spot=0.92 rev=0.11
+voice tom      atom         vol=0.54 pan=0.16  spot=0.10 rev=0.13
+voice tomrim   atom         vol=0.56 pan=0.24  spot=0.92 rev=0.13
+voice conga    conga        vol=0.96 pan=-0.28 rev=0.10
+voice hat      hat          vol=1.08 pan=0.14  rev=0.05
+voice ride     ride         vol=0.62 pan=0.28  rev=0.12
+voice crash    crash        vol=1.22 pan=-0.22 rev=0.18
+
+# 0:00.0 (4 bars @ 144 BPM = 6.67s) — Baggage Carousel Startup
+# 3+3+3+3+4 stereo mallet puzzle between marimba and dry vibes, two-pitch tom walk, then 3-2-1-GO break.
+pattern intro
+chords  | Fmaj9 | G9/F | Bbmaj9 | C9sus4 |
+marimba | F4! A4? . G4! Bb4? . A4! C5? . C5! D5? . F5! . E5? C5? | B4! G4? . A4! F4? . G4! B4? . D5! B4? . G5! . F5? D5? | D5! . C5? Bb4 A4! . F4 A4 C5! . Bb4? A4 F4- G4 A4 | G4! . . A4! . . Bb4! . . C5! . . .... |
+vibes   | .. C5? .. D5? .. E5? .. F5? . A5! . G5? | .. D5? .. C5? .. D5? .. F5? . B5! . A5? | . F5? .. .. D5? . . E5? . D5? .. C5! A4 | C5! . . D5! . . F5! . . G5! . . .... |
+keys    | _ | _ | x..x..x...x-.... | X..X..X..X...... |
+piano   | _ | _ | _ | [C9sus4]! . . [C9sus4]! . . [C9sus4]! . . [C9sus4]! . . .... |
+bass    | _ | .... .... F2! . G2 . A2- ~C3- | Bb1! . Bb1 . F2- G2 A2 Bb2! . A2? G2 F2- D2- | C2! . . D2! . . E2! . . G2! . . .... |
+kick    | _ | _ | X... ..x. ..X. ..o. | X..X ..X. .X.. .... |
+snare   | _ | _ | .... X... .... X... | .... .... .... ..xX |
+edge    | o..o ..o. .o.. o.o. | o..o ..o. .o.. x.oo | ..o. ..oo .o.. ..oo | .... .... .... .... |
+tom     | _ | .... .... x... .x.. | .... .... .... .... | .... .... .... x... |
+tomrim  | _ | .... .... ..x. ...X | .... .... .... ..o. | .... .... .... .x.. |
+conga   | ..o. .o.. x..o .o.o | ..o. .o.. x..o X.oo | o.o. X.oo .xo. X.oo | X..X ..X. .X.. .... |
+hat     | x.o. x.o. x.o. O.p. | x.o. x.o. x.o. O.p. | x.ox .ox. x.ox O.p. | x..x ..x. .O.p .... |
+ride    | _ | _ | b... ..b. ..b. .... | b..b ..b. .B.. .... |
+crash   | _ | _ | _ | .... .... .o.. .... |
+
+# 0:06.7 (8 bars @ 144 BPM = 13.33s) — Terminal Sprint (Main Hook)
+# Bright, whistleable arcade hook hocketed across marimba (left) and dry vibes (right).
+pattern A
+chords  | Fmaj9 | G9 | Em7 | Am9 | Bbmaj9 | C13 | Dm9 | C9sus4 |
+marimba | C5! . A4? F4 G4!- A4 C5 . D5! . C5 A4- . G4? | B4! . G4? D4 E4!- G4 B4 . A4! . G4 F4- E4- | G4! . B4? D5 E5!- D5 B4 . A4! . G4 E4- G4- | C5! . B4? A4 G4!- E4 G4 A4! . C5! . E5!--- |
+marimba | D5! . C5? Bb4 A4!- F4 A4 . C5! . Bb4 A4- F4- | E5! . D5? C5 Bb4!- G4 Bb4 . D5! . C5 A4- G4- | F5! . E5? D5 C5!- A4 C5 D5! . E5! . F5!- E5 D5 | C5! . Bb4? G4 F4!- G4 A4 C5! . D5! . E5! . G5! . |
+vibes   | . E5? .. .. E5? . F5! . E5? . .. C5! D5 | . D5? .. .. D5? . E5! . D5? . .. B4! G4 | .... .. G5? . E5! . D5? . .. B4! D5 | . E5? .. .. C5? . . B4? . D5? .. G5! E5 |
+vibes   | . F5? .. .. D5? . E5! . D5? . .. C5! A4 | . G5? .. .. E5? . F5! . E5? . .. D5! C5 | . A5? .. .. F5? . . G5? . A5? .. G5! F5 | . G5? .. .. Bb4? C5 . D5? . F5? . G5? . E5? |
+keys    | x..x..x...x-.... | ..x-..x...x...x. | x..x..x...x-.... | ..x-....x-..x--- |
+keys    | x..x..x...x-.... | ..x-..x...x...x. | x..x..x...x-..x. | x..x..x-....x-.. |
+bass    | F2!- C2 . F2- G2 A2 C3!- A2? G2 F2- E2- | G1!- D2 . G2- A2 B2 D3!- B2? A2 G2- F2- | E2!- B2 . E2- G2 B2 D3!- B2? G2 E2- G2- | A1!- E2 . A2- B2 C3 E2!- G2? A2 C3- A2- |
+bass    | Bb1!- F2 . Bb2- A2 G2 F2!- D2? F2 Bb2- A2- | C2!- G2 . C3- Bb2 A2 G2!- E2? G2 C3- Bb2- | D2!- A2 . D3- C3 A2 F2!- G2? A2 D3- C3- | C2!- G2 . Bb2- A2 G2 F2!- G2? A2 C3- G2- |
+kick    | X... ..x. ..X. ..o. | X... ..o. .xX. .... | X... ..x. ..X. ..o. | X... ..o. ..X. .x.. |
+kick    | X... ..x. ..X. ..o. | X... ..o. .xX. .... | X... ..x. ..X. ..o. | X... ..x. ..X. .... |
+snare   | .... X... .... X... | .... X... .... X..o | .... X... .... X... | .... X... .x.. X... |
+snare   | .... X... .... X... | .... X... .... X..o | .... X... .... X... | .... X... ..x. X... |
+edge    | ..o. ..oo .o.. ..o. | ..o. ..o. .o.. ..o. | ..o. ..oo .o.. ..o. | ..o. ..o. ..o. ..oo |
+edge    | ..o. ..oo .o.. ..o. | ..o. ..o. .o.. ..o. | ..o. ..oo .o.. ..o. | ..o. ..o. .o.. ..oo |
+conga   | o.o. X.oo .xo. X.oo | o.oo X.o. .xo. X.o. | o.o. X.oo .xo. X.oo | o.oo X.o. .xoX .o.o |
+conga   | o.o. X.oo .xo. X.oo | o.oo X.o. .xo. X.o. | o.o. X.oo .xo. X.oo | o.oo X.o. X.oX .o.o |
+hat     | x.ox .ox. x.ox .ox. | x.ox .ox. x.ox O.p. | x.ox .ox. x.ox .ox. | x.ox .ox. x.ox O.p. |
+hat     | x.ox .ox. x.ox .ox. | x.ox .ox. x.ox O.p. | x.ox .ox. x.ox .ox. | x.ox .ox. O.p. O.p. |
+
+# 0:20.0 (8 bars @ 144 BPM = 13.33s) — Conveyor Belt Puzzle
+# Adds a 3+3+3+3+4 ride-bell puzzle, crisp piano punches, two-pitch tom answers, and cheeky trumpet bursts.
+pattern A2 from A
+piano   | [Fmaj9]! . . [Fmaj9]? . . [Fmaj9]! . .. [Fmaj9] . .... | .. [G9] . .. [G9]! . .. [G9]? . .. [G9] . | [Em7]! . . [Em7]? . . [Em7]! . .. [Em7] . .... | .. [Am9] . ... [Am9]! . . [Am9]! . .... |
+piano   | [Bbmaj9]! . . [Bbmaj9]? . . [Bbmaj9]! . .. [Bbmaj9] . .... | .. [C13] . .. [C13]! . .. [C13]? . .. [C13] . | [Dm9]! . . [Dm9]? . . [Dm9]! . .. [Dm9] . .. [Dm9]! . | [C9sus4]! . . [C9sus4]! . . [C9sus4] . .... [C9sus4]! . .. |
+horn    | _ | _ | _ | .... .. A4! C5 E5! . G5!--- .. |
+horn    | _ | _ | _ | .... G4! Bb4 C5! D5 E5!<------- |
+tom     | _ | _ | _ | .... .... .... x... |
+tom     | _ | .... .... .... x.o. | _ | .... .... x... .x.. |
+tomrim  | _ | _ | _ | .... .... .... .xX. |
+tomrim  | _ | .... .... .... .x.X | _ | .... .... ..x. ..xX |
+ride    | b..b ..b. .b.. B... | b..b ..b. .b.. O... | b..b ..b. .b.. B... | b..b ..b. .B.. .... |
+ride    | b..b ..b. .b.. B... | b..b ..b. .b.. O... | b..b ..b. .b.. B... | b..b ..b. .B.. O... |
+crash   | o... .... .... .... | _ | _ | _ |
+crash   | _ | _ | _ | _ |
+
+# 0:33.3 (8 bars @ 144 BPM = 13.33s) — Skywalk Express (Bright Modulation & 5+5+6 Puzzle)
+# Lifts to Db/Eb/F sunshine. Vibes, ride bell, and edge snare interlock in 5+5+6 over a 4/4 groove while trumpet soars.
+pattern B
+chords  | Dbmaj9 | Eb13 | Fmaj9 | D7b9 | Gm9 | C13 | Am7 D7sus4 | Gm9 C9sus4 |
+horn    | Ab4!--- ~Bb4- .. C5!<>----- .. | G4!--- ~Bb4- .. F5!--- Eb5- D5- | C5!<>------- .. A4- C5-- . | F#4!--- A4- C5!- Eb5!- D5- C5- .. |
+horn    | Bb4!--- ~C5- .. D5!<>----- .. | A4!--- ~C5- .. G5!--- F5- E5- | E5!--- D5- C5- D5!--- C5- A4- | Bb4!<>----- .. C5>------- |
+marimba | Db4! F4? Ab4 . C5? Db4! F4? Ab4 . C5? Db4! F4? Ab4 C5 Eb5 Ab4 | Eb4! G4? Bb4 . D5? Eb4! G4? Bb4 . D5? Eb4! G4? Bb4 D5 F5 Bb4 | F4! A4? C5 . E5? F4! A4? C5 . E5? F4! A4? C5 E5 G5 C5 | D4! F#4? A4 . C5? Eb5! C5? A4 . F#4? D4! F#4? A4 C5 Eb5 C5 |
+marimba | G4! Bb4? D5 . F5? G4! Bb4? D5 . F5? G4! Bb4? D5 F5 A5 D5 | C4! E4? G4 . Bb4? C4! E4? G4 . Bb4? C4! E4? G4 Bb4 D5 G4 | A4! . G4? E4 C5- A4 . D5! . C5? A4 G4- F#4- | G4! . Bb4? D5 F5- D5 . C5! . Bb4? G4 F4- E4- |
+vibes   | F5!? . Eb5? C5? Ab4? F5!? . Eb5? C5? Ab4? F5! . Ab5? . G5? Eb5? | G5!? . F5? D5? Bb4? G5!? . F5? D5? Bb4? G5! . Bb5? . A5? F5? | A5!? . G5? E5? C5? A5!? . G5? E5? C5? A5! . G5? . E5? C5? | F#5!? . Eb5? C5? A4? F#5!? . Eb5? C5? A4? F#5! . A5? . F#5? Eb5? |
+vibes   | D5!? . C5? A4? F4? D5!? . C5? A4? F4? D5! . F5? . E5? C5? | E5!? . D5? Bb4? G4? E5!? . D5? Bb4? G4? E5! . G5? . F5? D5? | . E5? .. . G5? . E5? . A5? .. . G5? . F#5? | . D5? .. . F5? . D5? . E5? .. . D5? . C5? |
+chime   | _ | _ | _ | _ |
+chime   | [Gm9]?--------------- | [C13]?--------------- | [Am7]?------- [D7sus4]?------- | [Gm9]?------- [C9sus4]?------- |
+keys    | x....x....x...x. | x....x....x...x. | x..x..x...x-.... | x....x....x...x. |
+keys    | x....x....x...x. | x....x....x...x. | x..x....x..x.... | x..x....x---.... |
+piano   | [Dbmaj9]! . ... [Dbmaj9]! . ... [Dbmaj9]! . .... | [Eb13]! . ... [Eb13]! . ... [Eb13]! . .... | [Fmaj9]! . . [Fmaj9]? . . [Fmaj9]! . .... .... | [D7b9]! . ... [D7b9]! . ... [D7b9]! . .... |
+piano   | [Gm9]! . ... [Gm9]! . ... [Gm9]! . .... | [C13]! . ... [C13]! . ... [C13]! . .... | [Am7]! . . [Am7]? .... [D7sus4]! . . [D7sus4]? .... | [Gm9]! . . [Gm9]? .... [C9sus4]!--- .... |
+bass    | Db2!- Ab2 . Db2- Eb2 F2 Ab2!- F2? Eb2 Db2- C2- | Eb2!- Bb2 . Eb2- F2 G2 Bb2!- G2? F2 Eb2- D2- | F2!- C2 . F2- G2 A2 C3!- A2? G2 F2- E2- | D2!- A2 . D2- Eb2 F#2 A2!- C3? A2 F#2- D2- |
+bass    | G1!- D2 . G2- A2 Bb2 D3!- Bb2? A2 G2- F2- | C2!- G2 . C3- Bb2 A2 G2!- E2? G2 C3- Bb2- | A1!- E2 . A2- G2- D2!- A2 . D3- C3- | G1!- D2 . Bb2- A2- C2!- G2 . C3- G2- |
+kick    | X... .x.. ..X. .... | X... .x.. ..X. ..o. | X... ..x. ..X. ..o. | X... .x.. ..X. ..o. |
+kick    | X... .x.. ..X. .... | X... .x.. ..X. ..o. | X... ..x. X... ..x. | X... ..x. X... .... |
+snare   | .... X... .... X... | % | % | % |
+snare   | .... X... .... X... | % | .... X... .... X... | .... X... .... X... |
+edge    | o....o....o..o.. | o....o....o..o.. | ..o. ..oo .o.. ..o. | o....o....o..o.. |
+edge    | o....o....o..o.. | o....o....o..o.. | ..o. ..o. ..o. ..o. | ..o. ..o. .... ..oo |
+tom     | _ | _ | _ | .... .... .... x... |
+tom     | _ | _ | _ | .... .... .... x.o. |
+tomrim  | _ | _ | _ | .... .... .... .xX. |
+tomrim  | _ | _ | _ | .... .... .... .x.X |
+conga   | o.o. X.oo .xo. X.oo | % | % | o.oo X.o. .xoX .o.o |
+conga   | o.o. X.oo .xo. X.oo | % | o.o. X.oo o.o. X.oo | o.o. X.oo X.o. .... |
+hat     | x.ox .ox. x.ox .ox. | x.ox .ox. x.ox O.p. | x.ox .ox. x.ox .ox. | x.ox .ox. x.ox O.p. |
+hat     | x.ox .ox. x.ox .ox. | x.ox .ox. x.ox O.p. | x.ox .ox. x.ox .ox. | x.ox .ox. O.p. .... |
+ride    | b....b....B..o.. | b....b....B..o.. | b..b ..b. .b.. B... | b....b....B..o.. |
+ride    | b....b....B..o.. | b....b....B..o.. | b..x ..b. b..x ..b. | b..x ..b. B... .... |
+crash   | X... .... .... .... | _ | _ | _ |
+crash   | o... .... .... .... | _ | _ | _ |
+
+# 0:46.7 (4 bars @ 144 BPM = 6.67s) — Boarding Call (The Station Chime)
+# Everything clears out. The shared Departures station chime C4 A4 Ab4 E4 rings out ONCE on
+# spinning motor-vibes over soft Rhodes & neck-plucked upright. Bar 4 fakes a quiet return, then bass clarinet inhales.
+pattern gate
+chords   | Fmaj9 | Fm6 Cmaj9/E | Bbmaj9 | C7#9 |
+chime    | .. C4!----- A4!------- | Ab4!----- .. E4!------- | _ | _ |
+vibes    | _ | _ | .. A5? . . F5? . . D5? . ...... | _ |
+keys     | o--------------- | o-------o------- | o-----------.... | .... .... .... .... |
+horn     | _ | _ | F4<>--------- .. D4?- .. | _ |
+reed     | _ | _ | _ | .... .... C2!<------- |
+dropbass | F1!?----------- .... | F1!?----- .. E1!?----- .. | Bb1!?--------- .... .. | .... .... .... .... |
+edge     | _ | _ | _ | ..x. .x.. .... .... |
+tom      | _ | _ | _ | ...x .... .... .... |
+tomrim   | .... .... .... ..o. | _ | .... .... .... ..o. | .... ..x. .... .... |
+conga    | o... .... o..o .... | o... .... ..o. .... | o... .... o..o .... | .o.. ...X .... .... |
+hat      | p... .... .... .... | _ | _ | .... .... O... ..p. |
+crash    | o... .... .... .... | _ | _ | _ |
+
+# 0:53.3 (8 bars @ 108 BPM, swing=0.22 = 17.78s) — Tarmac Stomp (The Improbable Drop)
+# 144 straight drops by exact 4:3 to 108 swung heavyweight acoustic funk.
+# Bars 1-4 clear space for snarling bass clarinet swells, neck-plucked upright, low piano octaves,
+# and hard wooden mallet stabs; bars 5-8 erupt into the mutated swung shout-chorus.
+pattern drop tempo=108 swing=0.22
+chords   | F9 | Eb9 | Dm9 Db9 | C9sus4 C7#9 | F9 | Abmaj9 | Gm9 Gb7#9 | F9 C7#9 |
+reed     | F2!<>----- .. Eb2?- D2- C2! . D2? . | Eb2!<>----- .. Db2?- C2- Bb1! . C2? . | D2!<>--- .. C2? . Db2!<>--- .. B1? . | C2!<>----- .. Bb1?- G1?- C2! . Eb2! . |
+reed     | F2!<>----- .. G2?- F2- Eb2! . D2? . | Ab2!<>----- .. G2?- F2- Eb2! . C2? . | G2!<>--- .. F2? . Gb2!<>--- .. E2? . | F2!<>--- .. Eb2? . C2!<------- |
+marimba  | C5+F5! . . A4+C5! .... .. Eb5! . C5! . .. | Bb4+Eb5! . . G4+Bb4! .... .. Db5! . Bb4! . .. | A4+D5! . . F4+A4! .. .. Ab4+Db5! . . F4+Ab4! .. .. | G4+C5! . . F4+Bb4! .... .. C5! . Eb5!--- |
+marimba  | C5! . A4? F4 G4!- A4 C5 . Eb5! . F5! C5- A4- | Eb5! . C5? Ab4 Bb4!- C5 Eb5 . G5! . F5 Eb5- C5- | D5! . Bb4? G4 F5!- D5 . Db5! . Bb4? Gb4 E5!- Db5 . | C5! . A4? F4 Eb5!- C5 . G4! . Bb4! . C5!--- |
+vibes    | .... .. F5! . .... .. C5! . | .... .. Eb5! . .... .. Bb4! . | .... .. F5! . .... .. E5! . | .... .. Bb4! . . C5? . Eb5 .. G5! . |
+vibes    | .... .. F5! . . A5? . G5 .. F5! . | .... .. G5! . . Bb5? . Ab5 .. G5! . | .... .. F5! . .... .. E5! . | .... .. F5! . . G5! . Eb5 .. C5! . |
+chime    | _ | _ | _ | _ |
+chime    | _ | [Abmaj9]?--------------- | _ | _ |
+horn     | _ | _ | _ | _ |
+horn     | _ | _ | .. D5! . F5! . .. .. Db5! . E5! . .. | .. C5! . Eb5! . .. C5!<------- |
+keys     | X..x....X..x..x. | X..x....X..x..x. | X..x....X..x.... | X..x....X...X... |
+keys     | X..x....X..x..x. | X..x....X..x..x. | X..x....X..x.... | X..x....X..xX... |
+piano    | F1+F2!--- .. F2? . . C2! . Eb2 F2- .. | Eb1+Eb2!--- .. Eb2? . . Bb1! . Db2 Eb2- .. | D1+D2!--- .. A1? . Db1+Db2!--- .. Ab1? . | C1+C2!--- .. G1? . C1+C2! . . Eb2! .... |
+piano    | F1+F2!--- .. F2? . . C2! . Eb2 F2- .. | Ab1+Ab2!--- .. Eb2? . . G2! . F2 Eb2- .. | G1+G2!--- .. D2? . Gb1+Gb2!--- .. Db2? . | F1+F2!--- .. C2? . C1+C2! . . Eb2! .... |
+dropbass | F1!--- . C2? F2!- .. Eb2 . D2- C2- | Eb1!--- . Bb1? Eb2!- .. Db2 . C2- Bb1- | D1!--- . A1? D2!- Db1!--- . Ab1? Db2!- | C1!--- . G1? Bb1!- C2!- . Eb2! .. C2- |
+dropbass | F1!--- . C2? F2!- .. G2 . F2- Eb2- | Ab1!--- . Eb2? Ab2!- .. G2 . F2- Eb2- | G1!--- . D2? G2!- Gb1!--- . Db2? Gb2!- | F1!--- . C2? Eb2!- C2!- . G1! .. C2- |
+kick     | X... ..o. ..X. .o.. | X... ..o. ..X. .... | X... ..o. X... ..o. | X... ..o. ..X. .x.. |
+kick     | X... ..o. ..X. .o.. | X... ..o. ..X. .... | X... ..o. X... ..o. | X... ..o. X... ..x. |
+snare    | .... X... .... X... | .... X... .... X... | .... X... .... X... | .... X... ..x. X... |
+snare    | .... X... .... X... | .... X... .... X... | .... X... .... X... | .... X... .... X... |
+edge     | ..o. ..o. .o.. ..oo | ..o. ..o. .o.. ..o. | ..o. ..o. ..o. ..oo | ..o. ..o. .o.. .... |
+edge     | ..o. ..o. .o.. ..oo | ..o. ..o. .o.. ..o. | ..o. ..o. ..o. ..oo | ..o. ..o. ..o. ..oo |
+tom      | _ | .... .... .... ..x. | _ | .... .... .... x... |
+tom      | _ | .... .... .... ..x. | _ | .... .... .... x.o. |
+tomrim   | _ | .... .... .... ...X | _ | .... .... .... .xX. |
+tomrim   | _ | .... .... .... ...X | _ | .... .... .... .x.X |
+conga    | o.o. X.oo .xo. X.o. | o.o. X.oo .xo. X.oo | o.o. X.o. o.o. X.o. | o.o. X.oo .X.o X.o. |
+conga    | o.o. X.oo .xo. X.o. | o.o. X.oo .xo. X.oo | o.o. X.o. o.o. X.o. | o.o. X.oo X.o. X.oo |
+hat      | .... .... .... .... | .... .... ..O. p... | .... .... .... .... | .... .... O.p. .... |
+hat      | .... .... .... .... | .... .... ..O. p... | .... .... .... .... | .... .... O.p. O.p. |
+ride     | b..o b.o. b..o B.o. | b..o b.o. b..o B... | b..o b.o. b..o B.o. | b..o b.o. B... B... |
+ride     | b..o b.o. b..o B.o. | b..o b.o. b..o B... | b..o b.o. b..o B.o. | b..o b.o. B.o. B... |
+crash    | X... .... .... .... | _ | _ | _ |
+crash    | X... .... .... .... | _ | _ | _ |
+
+# 1:11.1 (1 bar of 3/4 @ 108 BPM straight = 1.67s) — Gear Shift (Exact 4:3 Metric Modulation)
+# 12 sixteenth-notes at 108 BPM grouped in 3s: each 3-step hit is 0.4167s = one exact 144 BPM quarter-note beat.
+pattern lock tempo=108 beats=3 steps=4 swing=0
+chords  | C9sus4 |
+marimba | C5! . . D5! . . E5! . . G5! . . |
+vibes   | G4! . . Bb4! . . C5! . . D5! . . |
+keys    | X..X..X..X.. |
+piano   | [C9sus4]! . . [C9sus4]! . . [C9sus4]! . . [C9sus4]! . . |
+horn    | C5! . . D5! . . E5! . . G5! . . |
+bass    | C2! . . D2! . . E2! . . G2! . . |
+kick    | X.. ... X.. ... |
+tom     | ... X.. ... ... |
+tomrim  | ... ... X.. ... |
+snare   | ... ... ... X.X |
+conga   | X.. X.. X.. X.. |
+ride    | b.. b.. B.. B.. |
+crash   | ... ... ... o.. |
+
+# 1:12.8 (8 bars @ 144 BPM = 13.33s) — Final Boarding Sprint
+# Explodes back into 144 BPM straight: main hook with triumphant trumpet counter-melody,
+# motor-vibes upper sheen, and sneaky bass clarinet punches from the drop.
+pattern C from A2
+chime   | [Fmaj9]?--------------- | _ | _ | _ |
+chime   | [Bbmaj9]?--------------- | _ | [Dm9]?--------------- | [C9sus4]?------- .... .... |
+horn    | A4!--- C5- .. E5!--- D5- C5- | B4!<>----- .. .. G4- B4-- . | G4!--- B4- .. D5!--- C5- B4- | A4! . C5! . .. D5! . E5!<>----- .. |
+horn    | D5!--- F5- .. A5!--- G5- F5- | E5!<>----- .. .. C5- E5-- . | F5!--- E5- D5- A5!--- G5- F5- | E5! . D5! . .. G4! . C5!<------- |
+reed    | _ | _ | _ | _ |
+reed    | Bb1!--- .. Bb1? . F2!--- .. D2- | C2!--- .. C2? . G2!--- .. E2- | D2!<>----- .. A1?- D2!- .. C2- | C2!<>----- .. Bb1?- G1?- C2-- . |
+crash   | X... .... .... .... | _ | _ | _ |
+crash   | o... .... .... .... | _ | _ | _ |
+
+# 1:26.1 (4 bars @ 144 BPM = 6.67s) — Carousel Reset (Seamless Loop Turnaround)
+# Strips smoothly back to the stereo mallet puzzle so the seam back into A hits fresh.
+pattern out
+chords  | Bbmaj9 | C13 | Dm9 | C9sus4 |
+marimba | D5! . C5? Bb4 A4!- F4 A4 . C5! . Bb4 A4- F4- | E5! . D5? C5 Bb4!- G4 Bb4 . D5! . C5 A4- G4- | F4! A4? . G4! Bb4? . A4! C5? . C5! D5? . F5! . E5? D5? | C5! . Bb4? G4 F4!- G4 A4 C5! . D5! . E5!--- |
+vibes   | . F5? .. .. D5? . E5! . D5? . .. C5! A4 | . G5? .. .. E5? . F5! . E5? . .. D5! C5 | .. C5? .. D5? .. E5? .. F5? . A5! . G5? | .. G5? . .. Bb4? C5 . D5? . F5? . G5! .. |
+keys    | x..x..x...x-.... | ..x-..x...x...x. | _ | _ |
+bass    | Bb1!- F2 . Bb2- A2 G2 F2!- D2? F2 Bb2- A2- | C2!- G2 . C3- Bb2 A2 G2!- E2? G2 C3- Bb2- | D2!- A2 . D3- C3 A2 F2!- G2? A2 D3- C3- | C2!- G2 . Bb2- A2 G2 F2!- G2? A2 C3- G2- |
+kick    | X... ..x. ..X. ..o. | X... ..o. .xX. .... | X... .... ..x. .... | X... ..x. .... .... |
+snare   | .... X... .... X... | .... X... .... X..o | .... .... .... X... | .... X... .... ..xX |
+edge    | ..o. ..oo .o.. ..o. | ..o. ..o. .o.. ..o. | o..o ..o. .o.. o.o. | ..o. ..o. .o.. .... |
+tom     | _ | _ | .... .... x... .x.. | .... .... x... .... |
+tomrim  | _ | _ | .... .... ..x. ...X | .... .... ..x. .x.. |
+conga   | o.o. X.oo .xo. X.oo | o.oo X.o. .xo. X.o. | ..o. .o.. x..o X.oo | o.oo X.o. X.o. ..oo |
+hat     | x.ox .ox. x.ox .ox. | x.ox .ox. x.ox O.p. | x.o. x.o. x.o. O.p. | x.ox .ox. O.p. .... |
+ride    | _ | _ | b..b ..b. .b.. B... | b..b ..b. .B.. .... |
+
+play intro
+loop A A2 B gate drop lock C out
