@@ -48,6 +48,13 @@ export function Faceplate(props) {
 		hands.addTrack()
 		show()
 	}
+	function deleteTrack() {
+		const i = tracks().findIndex((track) => track.focused)
+		const name = registry.get(tracks()[i].surface).name
+		if (!window.confirm(`Delete track ${i + 1} (${name}) and all its drawings? This can’t be undone.`)) return
+		hands.deleteTrack()
+		show()
+	}
 	function select(changes) {
 		if (!hands) return
 		if (changes.sound) hands.audition(changes.sound)
@@ -96,7 +103,7 @@ export function Faceplate(props) {
 				tracks={props.tracks}
 			/>
 			<div class="keys">
-				<Show when={tracks().length > 1}>
+				<Show when={tracks().length}>
 					<div class="seg moulded tracks" role="group" aria-label="Track">
 						<For each={tracks()} keyed={false}>
 							{(track, i) => (
@@ -116,6 +123,13 @@ export function Faceplate(props) {
 						<Show when={tracks().length < FACEPLATE_TRACKS.length}>
 							<button type="button" aria-label="Add track" aria-description="Keep playing and start a blank track." onClick={addTrack}>
 								<PlusIcon />
+							</button>
+						</Show>
+						<Show when={tracks().length > 1}>
+							<button type="button" aria-label="Delete selected track" title="Delete selected track" onClick={deleteTrack}>
+								<svg viewBox="0 0 20 20" aria-hidden="true">
+									<path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12M8.5 8v6m3-6v6" />
+								</svg>
 							</button>
 						</Show>
 					</div>

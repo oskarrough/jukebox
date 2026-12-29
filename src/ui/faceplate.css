@@ -137,6 +137,9 @@ main.app.view-faceplate {
 	fill: currentColor;
 }
 /* Which track you hold, by what it plays on. */
+.keys .tracks:has(> button:nth-child(5)) > button {
+	min-width: 1.75rem;
+}
 .keys .tracks > button {
 	place-content: center;
 	height: var(--face);

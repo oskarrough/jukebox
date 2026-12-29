@@ -220,7 +220,7 @@ export function recover(draft, newTrack, blank) {
 // Start with two keys. Added tracks come back in their own places, even when blank.
 export function recoverBare(newTrack, tab, legacy = false) {
 	const store = bareDraft(tab, legacy)
-	const blank = FACEPLATE_TRACKS.slice(0, Math.max(2, store.draft?.tracks.length ?? 0))
+	const blank = FACEPLATE_TRACKS.slice(0, Math.max(store.draft?.single ? 1 : 2, store.draft?.tracks.length ?? 0))
 	const { mine, editing, add } = recover(store.draft, newTrack, blank)
 	const first = FACEPLATE_TRACKS.map((surface, i) => mine[i]?.instrument ?? createInstrument(surface))
 	const at = (track) => Math.max(0, mine.indexOf(track))

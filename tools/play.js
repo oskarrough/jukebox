@@ -178,6 +178,23 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		const track = setup.add()
 		if (track) focus(track, true)
 	}
+	function deleteTrack() {
+		if (!bare || mine.length < 2) return
+		const track = editing
+		const i = mine.indexOf(track)
+		focus(mine[i + 1] ?? mine[i - 1])
+		if (bare.linked === track) bare.left()
+		mine.splice(i, 1)
+		for (const [index, other] of mine.entries()) other.name = `Track ${index + 1}`
+		for (const notes of [pending, on.recent]) {
+			for (let j = notes.length - 1; j >= 0; j--) if (notes[j].track === track) notes.splice(j, 1)
+		}
+		stopHand(track)
+		track.instrument.sample?.dispose()
+		track.strings.dispose()
+		track.grains.dispose()
+		rememberHere()
+	}
 	// Only the canvas and inspector change hands. Neither the clock nor any sound moves.
 	function focus(track, added = false) {
 		if (track === editing) return
@@ -1010,6 +1027,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	onReady?.({
 		drop,
 		addTrack,
+		deleteTrack,
 		select: (changes) => select(changes),
 		open,
 		home,

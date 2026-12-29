@@ -60,7 +60,7 @@ export function bareDraft(tab = globalThis, legacy = false) {
 		draft = parse(kept)
 	}
 	let mine = null
-	const written = (tracks, editing) => JSON.stringify({ v: 1, song: null, tracks, editing })
+	const written = (tracks, editing) => JSON.stringify({ v: 1, song: null, tracks, editing, single: tracks.length === 1 || undefined })
 	return {
 		draft,
 		current: () => parse(read()),
