@@ -1,7 +1,7 @@
 title    Six in the Bath
-about    Ekko, the Baths (Level 5), during the Challenge: six Puffers over the lip of the pool and one bare glove. A loose bar of six on fretless and Rhodes under a straight-faced clarinet that keeps stopping one note short, so your throw can finish the phrase.
+about    Ekko, the Baths (Level 5), during the Challenge: six Puffers over the lip of the pool and one bare glove. A straight-faced tenor sax over double bass and Rhodes keeps stopping one note short, which leaves room for a throw; a cello has the slow middle section. All physical instruments.
 game     dodgethis
-tags     dodgethis ekko
+tags     dodgethis ekko physical
 tempo    78
 beats    2
 steps    6
@@ -10,16 +10,15 @@ reverb   0.28
 key      Bb
 
 # The room it leaves: a Puffer's warning is a sip of air, from about 1 kHz up, and it tells you where he is. So there are no
-# cymbals, shakers, flutes or brushes, nothing slides upwards, and every track stays near the middle.
+# cymbals, shakers, flutes or brushes, no note starts on breath alone, nothing slides upwards, and every track stays near the middle.
 # B flat is home. The tune passes through it but never comes to rest there; the marimba gets there once, in the last pattern.
-voice tune  clarinet vol=0.52 pan=0.05  bright=0.75
-voice moog  moog     vol=0.5  pan=-0.08 bright=0.5 glide=0.14 att=0.03
-voice six   marimba  vol=0.8  pan=0.12
-voice keys  rhodes   vol=0.52 pan=-0.12 bright=0.8 part=rootless center=D4
-voice bass  fretless vol=0.8  glide=0.09
-voice kick  kick     vol=0.5
-voice tumba tumba    vol=0.4  pan=0.1
-voice conga conga    vol=0.28 pan=-0.1
+voice tune  sax     vol=0.62 pan=0.05  bright=0.8 rev=0.2
+voice cello cello   vol=0.62 pan=-0.08 bright=0.8 glide=0.14 rev=0.25
+voice six   marimba vol=0.95 pan=0.12
+voice keys  rhodes  vol=0.52 pan=-0.12 bright=0.8 part=rootless center=G4
+voice bass  upright vol=1.15 glide=0.09 spot=0.55
+voice kick  akick   vol=0.5  rev=0.05
+voice conga conga   vol=0.48 pan=-0.05
 
 # six foreheads come up, and the bass strolls in
 pattern intro
@@ -31,49 +30,47 @@ bass   | _ | .... .. C2- F2- ~Eb2- |
 # the head: every phrase starts off the beat, and in the second half of bars 4 and 8 everyone but the hands stops for your throw
 pattern A
 chords | Ebmaj9 | Dm7 | Dbmaj7#11 | Cm9 | Ebmaj9 | Dm7 | Gm9 | F7sus4 |
-tune   | .. G4- Bb4- D5--- C5- | D5- A4- F4- A4----- | .. F4- Ab4- C5--- Bb4- | C5- G4- Eb4- ...... |
-tune   | .. G4- Bb4- D5--- F5- | F5- D5- A4- C5----- | .. Bb4- C5- D5--- A4- | C5----- ...... |
+tune   | .. G3- Bb3- D4--- C4- | D4- A3- F3- A3>----- | .. F3- Ab3- C4--- Bb3- | C4- G3- Eb3- ...... |
+tune   | .. G3- Bb3- D4--- F4- | F4- D4- A3- C4>----- | .. Bb3- C4- D4--- A3- | C4>----- ...... |
 keys   | ..x-....x--- | % | % | ..x--------- | ..x-....x--- | % | % | ..x--- ...... |
 bass   | Eb2--- .. Bb2- G2- Bb2- | D2--- .. A2- F2- A2- | Db2--- .. Ab2- F2- Ab2- | C2--- .. ...... |
 bass   | Eb2--- .. Bb2- D3- Bb2- | D2--- .. A2- C3- A2- | G1--- .. D2- F2- Bb2- | F2--- .. ...... |
 kick   | x.........o. | % | % | x........... | x.........o. | % | % | x........... |
-tumba  | ....o.x...o. | % | % | ....o.x..... | ....o.x...o. | % | % | ....o.x...oo |
-conga  | ..o..o..x... | % | ..o.....x..o | ..o.....x.o. | ..o..o..x... | % | ..o.....x..o | ..o.....x... |
+conga  | ..o.o.x.o.x. | ..o..ox.o... | ..o.o.x.o.xo | ..o.o.x.o.o. | ..o.o.x.o.x. | ..o..ox.o... | ..o.o.x.o.xo | ..o.o.x.o.oo |
 
-# the marimba bobs along, and the clarinet says half as much
+# the marimba bobs along, and the sax says half as much
 pattern A2 from A
-tune   | .. G4- Bb4- D5--- C5- | D5- A4- F4- A4----- | _ | _ | .. G4- Bb4- D5--- F5- | F5- D5- A4- C5----- | _ | .. F4- G4- C5--- .. |
+tune   | .. G3- Bb3- D4--- C4- | D4- A3- F3- A3>----- | _ | _ | .. G3- Bb3- D4--- F4- | F4- D4- A3- C4>----- | _ | .. F3- G3- C4--- .. |
 six    | _ | _ | F4? . Ab4? . C5? . G4? . C5? . Ab4? . | Eb4? . G4? . Bb4? . D5? . .... | _ | _ | Bb4? . D5? . F5? . A4? . D5? . C5? . | _ |
 
-# standing still, looking round: long Moog notes that only ever sink
+# the slow middle: long bows on the cello that only ever sink
 pattern B
 chords | Bbmaj9 | % | Abmaj7#11 | % | Gm9 | % | Gbmaj7#11 | F7sus4 |
-moog   | D5------- ~C5--- | F4----- ...... | D5------- ~C5--- | Eb4----- ...... | Bb4------- ~A4--- | D4----- ...... | Bb4------- ~Ab4--- | G4----- ...... |
+cello  | D4------- ~C4--- | F3>----- ...... | D4------- ~C4--- | Eb3>----- ...... | Bb3------- ~A3--- | D3>----- ...... | Bb3------- ~Ab3--- | G3>----- ...... |
 keys   | ..x-....x--- | ........x--- | ..x-....x--- | ........x--- | ..x-....x--- | ........x--- | ..x-....x--- | ..x--------- |
 bass   | Bb1--- .. F2- D2- F2- | Bb1--- .. F2- A2- F2- | Ab1--- .. Eb2- C2- Eb2- | Ab1--- .. Eb2- G2- Eb2- |
 bass   | G1--- .. D2- Bb1- D2- | G1--- .. D2- F2- D2- | Gb1--- .. Db2- Bb1- Db2- | F1--- .. C2- .. F2- |
 kick   | x.........o. | % | % | % | % | % | % | x........... |
-tumba  | ....o.x...o. | % | % | % | % | % | % | ....o.x..... |
+conga  | ..o.o.x.o... | ..o..ox.o... | ..o.o.x.o... | ..o..ox.o... | ..o.o.x.o... | ..o..ox.o... | ..o.o.x.o.x. | ..o.o.x.o... |
 
 # the main theme, strolling in six over a B flat that stays put, and stopping short like everything else here
 pattern C
 chords | Bbmaj9 | C/Bb | Gm9 | Ebmaj9 | Bbmaj9 | C/Bb | Gm9 | F7sus4 |
-tune   | F4--- D4- F4- G4- Bb4- | E4--- G4- C5- D5--- | D5- C5- Bb4- A4- Bb4- F4- | G4----- ...... | _ | _ | D5- C5- Bb4- A4- Bb4- F4- | C5----- ...... |
+tune   | F3--- D3- F3- G3- Bb3- | E3--- G3- C4- D4--- | D4- C4- Bb3- A3- Bb3- F3- | G3>----- ...... | _ | _ | D4- C4- Bb3- A3- Bb3- F3- | C4>----- ...... |
 six    | _ | _ | _ | ...... Bb4? . D5? . F5? . | F4? . D4? . F4? . G4? . Bb4? . D5? . | E4? . G4? . C5? . D5? . C5? . G4? . | _ | _ |
 keys   | ..x-....x--- | % | % | ..x--------- | ..x-....x--- | % | % | ..x--------- |
 bass   | Bb1--- .. F2- D2- F2- | Bb1--- .. G2- E2- G2- | G1--- .. D2- F2- D2- | Eb2--- .. Bb2- G2- Bb2- |
 bass   | Bb1--- .. F2- D2- F2- | Bb1--- .. G2- E2- G2- | G1--- .. D2- F2- Bb2- | F2--- .. C2- .. F2- |
 kick   | x.........o. | % | % | x........... | x.........o. | % | % | x........... |
-tumba  | ....o.x...o. | % | % | % | % | % | % | ....o.x...oo |
-conga  | ..o..o..x... | % | ..o.....x..o | ..o.....x.o. | ..o..o..x... | % | ..o.....x..o | ..o.....x... |
+conga  | ..o.o.x.o.x. | ..o..ox.o... | ..o.o.x.o.xo | ..o.o.x.o.o. | ..o.o.x.o.x. | ..o..ox.o... | ..o.o.x.o.xo | ..o.o.x.o.oo |
 
 # six notes, six chords stepping down, and one note fewer each bar. The one left over is the B flat.
 pattern six
 chords | Ebmaj9 | Dm7 | Dbmaj7#11 | Cm9 | Bmaj7#11 | Bbmaj9 | F7sus4 | % |
 six    | G4 . Bb4 . D5 . F5 . D5 . Bb4 . | F4 . .. C5 . D5 . C5 . A4 . | F4 . .. C5 . G4 . .. Ab4 . | .... Bb4 . D5 . .. G4 . | .... Bb4 . D#5 . .... | .... Bb4 . ...... | _ | _ |
 keys   | x----------- | % | % | % | % | % | ........x--- | ..x--------- |
-bass   | Eb2--------- .. | D2--------- .. | Db2--------- .. | C2--------- .. | B1--------- .. | Bb1----------- | _ | F2--- .. C2- .. F2- |
-tumba  | ....o.x...o. | % | % | ....o.x..... | ....o....... | _ | _ | ......o...oo |
+bass   | Eb2----- Bb2?--- .. | D2----- A2?--- .. | Db2----- Ab2?--- .. | C2----- G2?--- .. | B1----- F#2?--- .. | Bb1----------- | _ | F2--- .. C2- .. F2- |
+conga  | ..o.o.x.o... | ..o.o.x.o... | ..o.o.x.o... | ..o.o.x..... | ..o.o....... | _ | _ | ......o.o.oo |
 
 play intro
 loop A A2 B A C six
