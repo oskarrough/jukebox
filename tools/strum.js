@@ -1,0 +1,37 @@
+// What Strum's six strings are tuned to in Flip: the chord the backing plays on that step.
+import { parseChord } from '../src/score.js'
+
+const above = (pc, lo) => lo + ((((pc - lo) % 12) + 12) % 12)
+
+// Six pitches, low to high, for a chord symbol: the bass between G2 and F#3, every other tone of the
+// chord once over it, 9ths, 11ths and 13ths above the octave, then more chord tones on top.
+export function stringsFor(sym) {
+	const c = parseChord(sym)
+	const low = above(c.bass ?? c.root, 43)
+	const tones = c.ivs.map((iv) => ({ iv, pc: (c.root + iv) % 12 })).filter((t) => t.pc !== low % 12)
+	// Only a slash chord can ask for a seventh string: its plain fifth says least.
+	if (tones.length > 5)
+		tones.splice(
+			tones.findIndex((t) => t.iv === 7),
+			1,
+		)
+	const strings = [low, ...tones.map((t) => above(t.pc, low + (t.iv >= 12 ? 13 : 3)))].sort((a, b) => a - b)
+	const plain = c.ivs.filter((iv) => iv < 12).map((iv) => (c.root + iv) % 12)
+	while (strings.length < 6) strings.push(Math.min(...plain.map((pc) => above(pc, strings.at(-1) + 1))))
+	return strings
+}
+
+// Strum's `strings` hook for one section of a compiled song. Give it a step counted from the loop's start and
+// it answers { chord, midi, left }: the six pitches and the steps until the chord changes. Null in a rest.
+export function strumStrings({ chords, bars, beats, steps, trans = 0 }) {
+	const total = bars * beats * steps
+	const row = Array.from({ length: total }, (_, s) => chords.find((c) => s >= c.step && s < c.step + c.len)?.sym)
+	return (abs) => {
+		const at = ((Math.floor(abs) % total) + total) % total
+		const chord = row[at]
+		if (!chord) return null
+		let left = 1
+		while (left < total && row[(at + left) % total] === chord) left++
+		return { chord, midi: stringsFor(chord).map((m) => m + trans), left }
+	}
+}

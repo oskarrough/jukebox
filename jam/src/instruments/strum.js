@@ -1,5 +1,8 @@
 // 07 Strum: six strings lying across the sheet, time running left to right. Swipe down or up across them
 // and the strum lands where you swiped; it replays on the current chord, so a rhythm becomes a progression.
+// A host with its own sound and harmony can pass, all optional:
+//   strings(step) -> { chord, midi: [6, low to high], left: steps until it changes }, or null for silence
+//   playNote(note) for scheduled hits, previewNote(note) for the ones under your hand
 import { kit, mtof } from './lib/kit.js'
 import {
 	withPointer,
@@ -78,8 +81,30 @@ export default {
 			const [r, third, fifth] = c.notes.map((n) => n + 12 * params.octave)
 			return [r - 12, fifth - 12, r, third, fifth, r + 12]
 		}
+		const hosted = ctx.playNote || ctx.previewNote
+		// one string for the host: `at` is the step (fractions count) it sounds on, `slot` where it's written
+		function hand(send, j, vel, time, at, slot, steel) {
+			const tuned = ctx.strings
+				? ctx.strings(Math.floor(at))
+				: { midi: notes(Math.floor(at)), left: engine.barSteps() - (Math.floor(at) % engine.barSteps()) }
+			if (!tuned) return
+			send?.({
+				midi: tuned.midi[j],
+				time,
+				// it stops where the chord does
+				duration: Math.max(0.02, (Math.floor(at) + tuned.left - at) * clock.stepDur),
+				velocity: vel * 0.6,
+				chord: tuned.chord,
+				string: j,
+				slot,
+				step: Math.floor((slot * clock.steps) / SLOTS),
+				steel,
+			})
+			ring[j] = { t: time, v: vel }
+		}
 		function pluck(j, vel, time, abs, steel) {
-			const freq = mtof(notes(abs)[j])
+			const freq = mtof(ctx.strings ? (ctx.strings(abs)?.midi[j] ?? NaN) : notes(abs)[j])
+			if (Number.isNaN(freq)) return
 			if (!steel)
 				engine.voices.pluck(out, {
 					freq,
@@ -106,7 +131,11 @@ export default {
 		function liveHit(j, vel) {
 			const now = audio.currentTime
 			const steel = ink === 'steel'
-			pluck(j, vel, now, Math.floor(absNow(clock)), steel)
+			if (hosted) {
+				// stopped, there's no playhead to agree with: hear the chord you're writing on
+				const at = clock.playing === false && cur ? (cur.s * clock.steps) / SLOTS : absNow(clock)
+				hand(ctx.previewNote, j, vel, now, at, cur?.s ?? 0, steel)
+			} else pluck(j, vel, now, Math.floor(absNow(clock)), steel)
 			if (!params.record || !cur) return
 			if (cur.fresh) {
 				state.hits = state.hits.filter((h) => h[0] !== cur.s) // a new strum replaces the one at its spot
@@ -215,7 +244,9 @@ export default {
 					let k = 0
 					for (const [hs, j, v, steel] of state.hits)
 						if (hs === s) {
-							pluck(j, v, t + 0.011 * k, abs, steel)
+							const when = t + 0.011 * k
+							if (hosted) hand(ctx.playNote, j, v, when, abs + (when - time) / dur, s, !!steel)
+							else pluck(j, v, when, abs, steel)
 							lit.hit(s * 8 + j, t + 0.011 * k++)
 						}
 					if (k) lit.hit(s, t)
