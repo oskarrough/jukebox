@@ -182,6 +182,14 @@ export const jb = createRoot(() => {
 	let context = null
 	let synth = null
 	let meter = null
+	// Your own listening volume, after the meter: turning it down doesn't dim the level display.
+	let speaker = null
+	let volume = 1
+	// 0..1 from the dial, squared so its travel sounds even; 1 is the mix as it is.
+	function setVolume(v) {
+		volume = v * v
+		speaker?.gain.setTargetAtTime(volume, context.currentTime, 0.02)
+	}
 	let playing = null
 	// The one audio clock and synth everything on the page plays through, made
 	// when first asked for; `meter` hears all of it, for a level display.
@@ -189,7 +197,8 @@ export const jb = createRoot(() => {
 		context ??= new AudioContext()
 		if (!synth) {
 			meter = context.createAnalyser()
-			meter.connect(context.destination)
+			speaker = new GainNode(context, { gain: volume })
+			meter.connect(speaker).connect(context.destination)
 			synth = synthFor(context, meter)
 		}
 		return { context, synth, meter }
@@ -971,6 +980,7 @@ export const jb = createRoot(() => {
 		setView,
 		recovery,
 		audio,
+		setVolume,
 		transport,
 		backing,
 		setBacking,

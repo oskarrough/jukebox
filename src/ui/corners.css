@@ -20,7 +20,7 @@
 	.post textarea,
 	.k,
 	.seg,
-	.k > :is(button, a),
+	.k > :is(button, a, [role='slider']),
 	.seg > button,
 	.cm-tooltip.cm-tooltip-autocomplete {
 		/* each axis reaches at most half the box */

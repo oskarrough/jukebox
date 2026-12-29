@@ -1,13 +1,13 @@
-// The volume dial: how loud the whole jam is for you. It stays on this device; nobody else's changes.
+// The volume dial: how loud everything is for you. It stays on this device; nobody else's changes.
+// The jukebox's top bar uses it too, so it only sets --v and the aria values and leaves the drawing to the page.
 
-const KEY = 'roughjam.volume'
 const TRAVEL = 160 // px of drag from silent to full
 
-export function createVolume(el, set) {
+export function createVolume(el, set, key = 'roughjam.volume') {
 	let v = 1,
 		drag = null
 	try {
-		const saved = parseFloat(localStorage.getItem(KEY))
+		const saved = parseFloat(localStorage.getItem(key))
 		if (saved >= 0 && saved <= 1) v = saved
 	} catch {}
 	const show = () => {
@@ -21,7 +21,7 @@ export function createVolume(el, set) {
 		v = Math.max(0, Math.min(1, to))
 		show()
 		try {
-			localStorage.setItem(KEY, v.toFixed(3))
+			localStorage.setItem(key, v.toFixed(3))
 		} catch {}
 	}
 	show()

@@ -10,10 +10,11 @@ export const DownloadIcon = () => (
 		<path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12" />
 	</svg>
 )
-export const SpeakerIcon = () => (
+// Where in the game the song is heard from: a pin on the map.
+export const PlaceIcon = () => (
 	<svg viewBox="0 0 20 20">
-		<path d="M3.5 8h2.5l4-3.5v11L6 12H3.5z" />
-		<path d="M13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10" />
+		<path d="M10 17.5c3.3-3.6 5-6.4 5-9a5 5 0 0 0-10 0c0 2.6 1.7 5.4 5 9z" />
+		<circle cx="10" cy="8.5" r="1.7" />
 	</svg>
 )
 export const GuideIcon = () => (

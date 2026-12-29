@@ -181,6 +181,38 @@ svg {
 	gap: 0.5rem;
 	min-width: 0;
 }
+/* the volume dial: a key's face with a hand that turns under the pointer */
+.volume > div {
+	box-sizing: border-box;
+	display: grid;
+	place-items: center;
+	width: var(--face);
+	height: var(--face);
+	--corner: 8px;
+	border-radius: var(--corner);
+	background: var(--sheen), var(--key);
+	box-shadow:
+		var(--hi),
+		0 1px 0 var(--edge);
+	cursor: ns-resize;
+	touch-action: none;
+}
+.volume > div:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+}
+.volume .track {
+	opacity: 0.2;
+}
+.volume .arc {
+	stroke-linecap: butt;
+	stroke-width: 2.2;
+	stroke-dasharray: var(--v, 1) 2;
+}
+.volume .hand {
+	transform: rotate(calc(-135deg + var(--v, 1) * 270deg));
+	transform-origin: 10px 10px;
+}
 .lcd {
 	flex: 1;
 	min-width: 0;
@@ -1002,13 +1034,8 @@ kbd {
 	}
 }
 
-@media (min-width: 991px) and (max-width: 1100px) {
-	.lcd {
-		grid-template-columns: minmax(5rem, 9rem) minmax(8rem, 1fr) auto auto;
-	}
-}
-/* tablets and narrow windows: the display gets a row of its own, so the sections keep their width */
-@media (min-width: 721px) and (max-width: 990px) {
+/* tablets, small laptops and narrow windows: the display gets a row of its own, so the sections keep their width */
+@media (min-width: 721px) and (max-width: 1340px) {
 	.app {
 		--side: 12rem;
 		grid-template-columns: var(--side) minmax(0, 1fr);
@@ -1063,7 +1090,8 @@ kbd {
 	.top {
 		display: contents;
 	}
-	.top > .piano-toggle {
+	/* a phone has its own volume keys */
+	.top > :is(.piano-toggle, .volume) {
 		display: none;
 	}
 	.songs-toggle,
