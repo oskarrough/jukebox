@@ -261,11 +261,12 @@ const RENDER = `
 		import sweep from './jam/src/instruments/sweep.js'
 		import { compile } from './src/score.js'
 		import { createSynth } from './src/synth.js'
+		import { renderAt } from './tests/fixtures/offline.js'
 		Math.random = () => 0.5
 		const [SR, DUR] = [44100, ${DUR}]
 		const song = compile('reverb 0\\nvoice a strings rev=0\\nvoice b piano rev=0\\nvoice c snare rev=0\\npattern A\\na | C4 |\\nloop A')
 		async function take(run, pump = 0, as = 'held') {
-			const ctx = new OfflineAudioContext(1, SR * 5, SR)
+			const { got, wave } = await renderAt(() => new OfflineAudioContext(1, SR * 5, SR), (ctx, at) => {
 			const oscs = []
 			const make = ctx.createOscillator.bind(ctx)
 			ctx.createOscillator = () => (oscs.push(make()), oscs.at(-1))
@@ -288,12 +289,11 @@ const RENDER = `
 			const surface = sheet()
 			const swap = () => (session.stop(0.005), (session = synth.session(song)))
 			const made = oscs.length
-			const at = (time, fn) => void ctx.suspend(time).then(() => (fn(), ctx.resume()))
 			const steps = (from, to) => { for (let i = from; i < to; i++) surface.step(i % 16, i * DUR, DUR) }
 			run({ ctx, surface, sheet, clock, host, session: () => session, swap, filters, at, steps, DUR })
-			const wave = (await ctx.startRendering()).getChannelData(0).slice() // a copy: the library frees its own while it is read
-			if (!wave.every(Number.isFinite)) throw new Error('non-finite sample')
-			return { wave, made, oscs: oscs.length }
+			return { made, oscs }
+			})
+			return { wave, made: got.made, oscs: got.oscs.length }
 		}
 		const rms = (w, a, b) => Math.sqrt(w.subarray(a * SR, b * SR).reduce((s, x) => s + x * x, 0) / ((b - a) * SR))
 		// what's above about 2 kHz

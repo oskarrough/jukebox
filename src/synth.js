@@ -239,7 +239,8 @@ function saturate(S) {
 /* ------------------------------------------------------------ instruments */
 // play(S, out, t, dur, freq, vel, p) ; p = {from, glide, bright, att, rel, drive}
 // A sound with a cutoff(f, bright) can also be held, by session.hold: its play takes an endless dur and gives back
-// what a held note moves: { oscs, filter, sources, rel }, sources being all there is to stop.
+// what a held note moves: { oscs, filter, sources, rel }, sources being all there is to stop. harmonics is how many
+// a held note's tone can open it to, 64 unless it says; past what its wave has, the hand would move nothing.
 const INST = {
 	steeldrum: {
 		rev: 0.22,
@@ -373,30 +374,40 @@ const INST = {
 	organ: {
 		rev: 0.15,
 		level: 0.98,
+		harmonics: 10, // its wave has 8
+		cutoff: (f, bright) => 5500 * bright,
 		play(S, out, t, d, f, v, p) {
 			const g = G(S)
-			const lp = F(S, 'lowpass', 5500 * p.bright, 0.5)
+			const lp = F(S, 'lowpass', this.cutoff(f, p.bright), 0.5)
 			lp.connect(g).connect(out)
-			const end = adsr(g.gain, t, d, { a: p.att || 0.005, r: p.rel || 0.06, peak: v * 0.5 })
+			const rel = p.rel || 0.06
+			const end = adsr(g.gain, t, d, { a: p.att || 0.005, r: rel, peak: v * 0.5 })
 			const o = O(S, wave(S, 'organ'), f, t, end, p)
 			o.connect(lp)
-			vibrato(S, t, end, [o], { rate: 6.3, depth: 5, delay: 0, rise: 0.05 })
+			const lfo = vibrato(S, t, end, [o], { rate: 6.3, depth: 5, delay: 0, rise: 0.05 })
 			noise(S, out, t, { type: 'lowpass', f: 2500, q: 0.5, tau: 0.002, peak: v * 0.1 })
+			return { oscs: [o], filter: lp, sources: [o, lfo], rel }
 		},
 	},
 	pipe: {
 		rev: 0.55,
 		level: 1.01,
+		harmonics: 16, // its wave has 12
+		cutoff: (f, bright) => 4200 * bright,
 		play(S, out, t, d, f, v, p) {
 			const g = G(S)
-			const lp = F(S, 'lowpass', 4200 * p.bright, 0.5)
+			const lp = F(S, 'lowpass', this.cutoff(f, p.bright), 0.5)
 			lp.connect(g).connect(out)
-			const end = adsr(g.gain, t, d, { a: p.att || 0.06, r: p.rel || 0.28, peak: v * 0.38 })
-			O(S, wave(S, 'pipe'), f, t, end, p).connect(lp)
+			const rel = p.rel || 0.28
+			const end = adsr(g.gain, t, d, { a: p.att || 0.06, r: rel, peak: v * 0.38 })
+			const o = O(S, wave(S, 'pipe'), f, t, end, p)
+			o.connect(lp)
 			const sub = G(S, 0.45)
 			sub.connect(lp)
-			O(S, 'sine', f, t, end, p, 0.5).connect(sub)
+			const low = O(S, 'sine', f, t, end, p, 0.5)
+			low.connect(sub)
 			noise(S, out, t, { f: f * 3, q: 2, a: 0.01, tau: 0.02, peak: v * 0.04 })
+			return { oscs: [o, low], filter: lp, sources: [o, low], rel }
 		},
 	},
 	strings: {
@@ -422,15 +433,21 @@ const INST = {
 	pad: {
 		rev: 0.5,
 		level: 2.18,
+		harmonics: 32, // soft even when open
+		cutoff: (f, bright) => (600 + f * 1.4) * bright,
 		play(S, out, t, d, f, v, p) {
 			const g = G(S)
-			const lp = F(S, 'lowpass', (600 + f * 1.4) * p.bright, 0.9)
+			const lp = F(S, 'lowpass', this.cutoff(f, p.bright), 0.9)
 			lp.connect(g).connect(out)
-			const end = adsr(g.gain, t, d, { a: p.att || 0.5, r: p.rel || 1.0, peak: v * 0.45 })
-			;[-12, 0, 11].forEach((c) => {
+			const rel = p.rel || 1.0
+			const end = adsr(g.gain, t, d, { a: p.att || 0.5, r: rel, peak: v * 0.45 })
+			const os = [-12, 0, 11].map((c) => {
 				const og = G(S, 0.24)
-				O(S, 'sawtooth', f, t, end, p, 1, c).connect(og).connect(lp)
+				const o = O(S, 'sawtooth', f, t, end, p, 1, c)
+				o.connect(og).connect(lp)
+				return o
 			})
+			return { oscs: os, filter: lp, sources: os, rel }
 		},
 	},
 	choir: {
@@ -1811,13 +1828,13 @@ function into(S, c, through) {
 }
 
 // One note with no end yet, for a hand that's still on it. A change of pitch bends the oscillators already sounding.
-// tone, 0..1, is how many of the note's harmonics get through, 1 to 64; without one the sound keeps its own colour.
+// tone, 0..1, is how many of the note's harmonics get through, 1 to all the sound has to open; without one the sound keeps its own colour.
 function holdSound(S, c, { time, midi, velocity = 0.6, glide = 0.25, tone = null, pan = null, level = 1, through }, gone) {
 	const { ctx } = S
 	const { def, v } = c
 	const cutoff = (now) => {
 		const f = mtof(now.midi)
-		return clamp(now.tone == null ? def.cutoff(f, v.bright) : f * 2 ** (6 * now.tone), 10, Math.min(12000, S.nyq * 0.95))
+		return clamp(now.tone == null ? def.cutoff(f, v.bright) : f * (def.harmonics ?? 64) ** now.tone, 10, Math.min(12000, S.nyq * 0.95))
 	}
 	const now = { midi, tone, glide } // as last asked for
 	const out = G(S, level)
