@@ -59,6 +59,7 @@ const stepBar = (state, size) =>
 
 // setState accepts Jam's older formats too. Only feed it the shapes our sheets actually write.
 const valid = {
+	sweep: ({ auto }) => tuple(auto, 64) && auto.every((a) => a === null || (tuple(a, 2) && a.every(unit))),
 	bloom: ({ ys, fs }) => tuple(ys, 64) && ys.every((y) => y === null || unit(y)) && tuple(fs, 64) && fs.every((y) => y === null),
 	drift: ({ stones }) => Array.isArray(stones) && stones.length <= 5 && stones.every((s) => unit(s?.x) && unit(s.y)),
 	contour: ({ ys, w }) => w === undefined && tuple(ys, 64) && ys.every((y) => y === null || unit(y)),

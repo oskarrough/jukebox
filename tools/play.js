@@ -317,9 +317,13 @@ export function mountSurface(root, jb, onReady, two = false) {
 		const session = yours(track)
 		if (note.inst === 'sample') {
 			const { v, m, d, vel } = note.event
-			track.instrument.sample.play(session.ch[v].input, { midi: m[0], velocity: vel, duration: d }, at)
+			const channel = session.ch[v].input
+			note.through?.output.connect(channel)
+			track.instrument.sample.play(note.through?.input ?? channel, { midi: m[0], velocity: vel, duration: d }, at)
 		} else if (note.surface === 'strum' && note.inst === 'guitar') track.strings.pluck(session.ch[note.event.v].input, note, at)
-		else session.play(note.event, at)
+		else session.play(note.event, at, note.through)
+		// Keep the coordinates, not the live Web Audio graph, in the inspector and take.
+		if (note.through) delete note.through
 	}
 	function warm(track) {
 		if (track.active.id !== 'strum' || track.instrument.sound().inst !== 'guitar' || on.why || !clock.fits('strum')) return
@@ -567,7 +571,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		if (!fits) return
 		if (active.playhead !== false && active.id !== 'drums' && active.id !== 'strum') {
 			// The lines span the sheet; the other drawings inset each end by 3%.
-			const inset = active.id === 'contour' || active.id === 'bloom' ? 0 : 0.03 * w
+			const inset = ['contour', 'bloom', 'sweep'].includes(active.id) ? 0 : 0.03 * w
 			g.save()
 			g.translate(inset, 0)
 			playhead.over(g, w - 2 * inset, h, clock, { color: SEAT_COLORS[4], ink: INK_THEME.fg })
@@ -661,7 +665,9 @@ export function mountSurface(root, jb, onReady, two = false) {
 		const what = on.passage === WHOLE ? 'song' : 'pattern'
 		const fog = active.id === 'steps' && active.surface.ink === 'fog'
 		const rub = active.id === 'steps' && erase
-		const untuned = (active.id === 'strum' || active.id === 'tide' || active.id === 'bloom') && !on.sections.some((s) => s.chords.length)
+		const untuned =
+			(['strum', 'tide', 'bloom'].includes(active.id) || (active.id === 'sweep' && !instrument.sound().drum)) &&
+			!on.sections.some((s) => s.chords.length)
 		const unfit = on.why
 			? `Your drawings can’t play over this ${what}: ${on.why}.`
 			: !clock.fits(active.id) && `${active.name} sits out in 3/4. Your drawing stays here.`
@@ -824,7 +830,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 			h: box.height,
 			alt: press.alt,
 		})
-		if (active.id === 'embers' && press.alt && !active.count()) pauseDrawing(editing)
+		if ((active.id === 'embers' || active.id === 'sweep') && press.alt && !active.count()) pauseDrawing(editing)
 		if (active.params.swing !== swing) controlsChanged()
 	}
 	canvas.onpointerdown = (e) => {

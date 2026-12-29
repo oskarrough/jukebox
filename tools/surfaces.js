@@ -2,6 +2,7 @@ import { registry } from '../jam/src/instruments/index.js'
 import { marblesOf, parseMarbles } from '../jam/src/instruments/bell.js'
 import { W } from '../jam/src/instruments/tide.js'
 import { val } from '../jam/src/instruments/lib/util.js'
+import { HELD } from '../src/synth.js'
 import { stepPages } from './steps.js'
 
 export const drumRows = [
@@ -209,6 +210,26 @@ const sheets = {
 		controls: ['octave'],
 		source: (n) => ({ short: `B${n.slot + 1}`, full: `Bloom · ${n.chord} · Step ${n.step + 1} · ${Math.round((1 - n.y) * 100)}% open` }),
 	},
+	sweep: {
+		sound: 'saw',
+		sustains: true,
+		empty: { auto: Array(64).fill(null) },
+		example: {
+			auto: Array.from({ length: 64 }, (_, i) =>
+				i % 8 ? null : [+(0.5 + 0.38 * Math.cos((i * Math.PI) / 16)).toFixed(2), i < 32 ? 0.1 : 0.75],
+			),
+		},
+		help: 'Hold and move. Up opens the filter, right adds resonance. Play to record your moves. Shift-drag to erase.',
+		how: 'Strings and plain waves hold the chord. Other sounds strike on each beat through the same filter. The drawing keeps your moves; Keep can’t copy the filter yet.',
+		what: 'moves',
+		trigger: 'beat under the filter',
+		count: ({ auto }) => auto.filter(Boolean).length,
+		controls: ['octave', 'pump'],
+		source: (n) => ({
+			short: `S${n.step + 1}`,
+			full: `Sweep · Step ${n.step + 1} · ${Math.round((1 - n.y) * 100)}% open · ${Math.round(n.x * 100)}% resonance`,
+		}),
+	},
 }
 
 // Both pickers show exactly the modules we can play, in the same order.
@@ -218,8 +239,11 @@ export const rowLabel = (id, r) => `${rowLayout(id)[r].name} ${id === 'gears' ? 
 export const surfaceHelp = (id) => sheets[id].help
 export const defaultSound = (id) => sheets[id].sound ?? 'vibes'
 
-// Only pitch and note length disappear for an unpitched sound. Timing and the fire still matter.
-export const controlFits = (name, sound) => !sound.drum || !['octave', 'range', 'decay'].includes(name)
+// Sweep ducks held notes on the beat. A strike is its own pulse.
+export function controlFits(name, sound) {
+	if (name === 'pump') return HELD.includes(sound.inst)
+	return !sound.drum || !['octave', 'range', 'decay'].includes(name)
+}
 
 export function validSetting(x, spec) {
 	if (typeof spec.value === 'boolean') return typeof x === 'boolean'

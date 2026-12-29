@@ -31,6 +31,7 @@ function lastTurn(take, track, { intro, loop }) {
 export function whyNotKeep(take, track, song) {
 	const heard = lastTurn(take, track, song)
 	if (!heard.length) return 'Nothing heard from this track in the loop yet.'
+	if (heard.some((n) => n.surface === 'sweep')) return 'Keep can’t copy Sweep’s moving filter yet. Your drawing still plays it.'
 	// One breath over many notes can cross the seam, where a kept copy would have to strike again.
 	if (heard.some((n) => n.event.slur)) return 'Contour’s flute plays a line in one breath, which can’t be kept yet. Try another sound.'
 	return null

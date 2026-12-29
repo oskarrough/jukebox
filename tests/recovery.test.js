@@ -102,6 +102,8 @@ test('a broken drawing cannot break the other track; unknown sounds and malforme
 	for (const corrupt of [
 		(p) => delete p.drawings.strum,
 		(p) => p.drawings.drift.state.stones.push(...Array(6).fill({ x: 0.1, y: 0.2 })),
+		(p) => p.drawings.sweep.state.auto.pop(),
+		(p) => (p.drawings.sweep.state.auto[0] = [0.5, 2]),
 		(p) => p.drawings.bloom.state.ys.pop(),
 		(p) => (p.drawings.bloom.state.fs[0] = 0.2),
 		(p) => p.drawings.contour.state.ys.pop(),

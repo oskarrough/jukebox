@@ -15,6 +15,7 @@ const words = {
 	middle: { label: 'Middle', does: 'Teeth on the middle gear' },
 	inner: { label: 'Inner', does: 'Teeth on the inner gear' },
 	life: { label: 'Life', does: 'Loops before a spark dies out. Zero keeps it alight.', show: (v) => (v ? `${v}` : '∞') },
+	pump: { label: 'Pump', does: 'How much the held chord dips on each beat', show: (v) => `${Math.round(v * 100)}%` },
 	crackle: { label: 'Crackle', does: 'The hiss between sparks', show: (v) => `${Math.round(v * 100)}%` },
 	breath: {
 		label: 'Breath',

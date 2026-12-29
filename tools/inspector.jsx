@@ -43,6 +43,7 @@ const labels = {
 	inner: 'Inner teeth',
 	life: 'Life (loops)',
 	crackle: 'Crackle',
+	pump: 'Pump',
 }
 const settingsOf = (sheets) => Object.fromEntries(Object.values(sheets).map(({ id, params, count }) => [id, { ...params, drawn: count() }]))
 
