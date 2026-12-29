@@ -1,6 +1,5 @@
-// The jukebox page: every song in music/, to play over, write, edit and replay,
-// and to hear the way the game places it. The address bar always links to what's
-// playing: /song/sonnenallee?kind=bar&d=6. State and actions live in ui/state.js;
+// The jukebox page: every song in music/, to play over, write, edit and replay.
+// The address bar links to what's playing. State and actions live in ui/state.js;
 // each part of the page is a component in ui/.
 import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 import { createRouter, useLocation, useNavigate } from '@solidjs/router'
@@ -13,7 +12,6 @@ import { Roll } from './ui/roll.jsx'
 import { Editor } from './ui/editor.jsx'
 import { Surface } from './ui/surface.jsx'
 import { tooltips } from './ui/tooltips.js'
-import { GamePanel } from './ui/game-panel.jsx'
 import { Guide } from './ui/guide.jsx'
 import { Feedback } from './ui/feedback.jsx'
 import '@fontsource-variable/bricolage-grotesque'
@@ -66,7 +64,6 @@ function Machine() {
 			<Show when={jb.faceplate()} fallback={<Surface />}>
 				<Surface home tracks={asked().tracks} pair={asked().pair} onPick={picked} />
 			</Show>
-			<GamePanel />
 			<Guide />
 			<Feedback />
 		</>

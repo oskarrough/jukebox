@@ -1,24 +1,14 @@
-// The top bar: songs toggle, play, volume, Surface or Score, loop one pattern, show the roll, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
-// the key, download, Jam, the game's sound and the guide. On a phone the display is on top and the
+// The top bar: songs toggle, play, volume, Listen, Surface or Score, loop one pattern, show the roll, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
+// the key, download, Jam and the guide. On a phone the display is on top and the
 // controls just under it, the key, download, Jam, guide and feedback behind ⋯.
 import { For, Show, flush } from 'solid-js'
 import { KEY_ROOTS } from '../key.js'
 import { jamUrl } from './jam.js'
 import { jb } from './state.js'
 import { Sections } from './sections.jsx'
+import { Listen } from './listen.jsx'
 import { Play, Volume } from './transport.jsx'
-import {
-	BricksIcon,
-	DialIcon,
-	DownloadIcon,
-	FeedbackIcon,
-	GuideIcon,
-	LoopIcon,
-	PianoIcon,
-	PlaceIcon,
-	RollIcon,
-	SidebarIcon,
-} from './icons.jsx'
+import { BricksIcon, DialIcon, DownloadIcon, FeedbackIcon, GuideIcon, LoopIcon, PianoIcon, RollIcon, SidebarIcon } from './icons.jsx'
 
 const MoreIcon = () => (
 	<svg viewBox="0 0 20 20">
@@ -73,6 +63,7 @@ export function TopBar(props) {
 			</span>
 			<Play />
 			<Volume />
+			<Listen />
 			<span class="seg moulded view-switch" role="group" aria-label="View">
 				<For each={VIEWS}>
 					{([id, name, does]) => (
@@ -182,11 +173,6 @@ export function TopBar(props) {
 					</button>
 				</span>
 			</div>
-			<span class="k wobbly game-toggle">
-				<button class={{ on: jb.inGame() }} type="button" popovertarget="game" aria-label="Hear it the way the game places it">
-					<PlaceIcon />
-				</button>
-			</span>
 		</header>
 	)
 }

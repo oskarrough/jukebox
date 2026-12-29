@@ -124,9 +124,10 @@ export function Guide() {
 				one after another. Konvoi belongs to the wedding convoy alone and plays nowhere else. <code>at</code> takes any words; kinds the
 				game doesn't know yet, like <code>markt</code> for a market, wait harmlessly until it does.
 			</p>
+			<h3>Listen</h3>
 			<p>
-				Links open on a song, as a game places it: <code>?song=konvoi&amp;kind=convoy&amp;d=20</code>. The address bar always shows what is
-				playing.
+				The headphones beside volume open Listen. Pick a place, then press it again to hear the song as written. A link includes your
+				listening settings. Saving the song leaves them out.
 			</p>
 			<h3>Sounds</h3>
 			<For each={GROUPS}>

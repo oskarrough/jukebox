@@ -437,20 +437,12 @@ svg {
 	grid-template-columns: repeat(6, auto);
 }
 
-/* the key, download, guide and feedback: behind ⋯ on a phone, in the bar otherwise,
-   with the game's sound in between */
+/* the key, download, guide and feedback: behind ⋯ on a phone, in the bar otherwise */
 .more {
 	display: contents;
 }
 .top > .more-toggle {
 	display: none;
-}
-.top > .game-toggle {
-	order: 1;
-}
-.more .guide-toggle,
-.more .feedback-toggle {
-	order: 2;
 }
 /* Jam's dial says what it is on a phone, where nothing hovers */
 .k.jam > a {
@@ -880,21 +872,41 @@ input[type='range']::-moz-range-thumb {
 	color: var(--ink);
 	box-shadow: var(--ink-cast);
 }
-#game {
+#listen {
 	width: 19rem;
 	display: none;
 	flex-direction: column;
 	gap: 0.7rem;
 }
-#game:popover-open {
+#listen strong {
+	font: 650 1rem var(--sans);
+}
+#listen small {
+	color: var(--dim);
+	font-size: 0.8rem;
+}
+@media (min-width: 721px) {
+	#listen {
+		inset: 3.8rem auto auto 1rem;
+	}
+	@supports (position-area: bottom) {
+		#listen {
+			inset: auto;
+			position-area: bottom;
+			position-try-fallbacks: bottom span-right;
+			margin-top: 0.5rem;
+		}
+	}
+}
+#listen:popover-open {
 	display: flex;
 }
-#game .pads {
+#listen .pads {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
 }
-#game:not(.on) .fader,
-#game:not(.on) .toggle {
+#listen:not(.on) .fader,
+#listen:not(.on) .toggle {
 	opacity: 0.4;
 }
 .fader {
@@ -1073,7 +1085,7 @@ kbd {
 		grid-template-rows: auto auto auto auto minmax(0, 1fr);
 		grid-template-areas:
 			'lcd lcd lcd lcd lcd lcd lcd'
-			'toggle loop pad play bricks game more'
+			'toggle loop pad play bricks listen more'
 			'view view view view view view view'
 			'screen screen screen screen screen screen screen'
 			'main main main main main main main';
@@ -1090,7 +1102,7 @@ kbd {
 	.pad-toggle,
 	.bricks-toggle,
 	.play,
-	.game-toggle,
+	.listen-toggle,
 	.more-toggle {
 		place-self: center;
 	}
@@ -1137,8 +1149,8 @@ kbd {
 	.play {
 		grid-area: play;
 	}
-	.game-toggle {
-		grid-area: game;
+	.listen-toggle {
+		grid-area: listen;
 	}
 	.top > .more-toggle {
 		grid-area: more;
@@ -1185,7 +1197,7 @@ kbd {
 		grid-template-columns: repeat(5, minmax(0, 1fr));
 		grid-template-areas:
 			'lcd lcd lcd lcd lcd'
-			'toggle loop play game more'
+			'toggle loop play listen more'
 			'view view view view view'
 			'screen screen screen screen screen'
 			'main main main main main';
@@ -1214,8 +1226,8 @@ kbd {
 		inset: 0.5rem 0.75rem auto;
 	}
 	.more,
-	#game {
-		inset: 10.5rem 0.75rem auto;
+	#listen {
+		inset: 11rem 0.75rem auto;
 		width: auto;
 		margin: 0;
 	}
