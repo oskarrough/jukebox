@@ -208,7 +208,7 @@ function Display() {
 // The song's title, written in place: click, type, Enter or click away to keep
 // it, Esc to leave it as it was.
 function Title() {
-	const shown = () => jb.song()?.title || jb.name()
+	const shown = () => jb.parsed().title
 	return (
 		<input
 			class="title"

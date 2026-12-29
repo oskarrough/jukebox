@@ -1,5 +1,6 @@
 // One folder per first tag, plus songs that live only in this browser.
 import { createEffect, For, Show } from 'solid-js'
+import { useNavigate } from '@solidjs/router'
 import { jb, load, store } from './state.js'
 import { PlusIcon } from './icons.jsx'
 import { SoundKind } from './sound-kind.jsx'
@@ -83,6 +84,7 @@ export function SongSidebar() {
 
 // Home and named songs remember their own open folders.
 function SongList() {
+	const navigate = useNavigate()
 	const remembered = () => (jb.faceplate() ? home : sidebar)
 	return (
 		<div class="list">
@@ -117,9 +119,13 @@ function SongList() {
 									<button
 										type="button"
 										class={{ song: true, on: s().name === jb.name(), unsaved: jb.unsaved(s().name) }}
-										aria-description={s().song?.about || `Play ${s().song?.title || s().name}`}
+										aria-description={s().home ? 'Back to your drawing' : s().song.about || `Play ${s().song.title}`}
 										onClick={(e) => {
 											e.currentTarget.focus()
+											if (s().home) {
+												if (!jb.faceplate()) navigate('/', { scroll: false, resolve: false })
+												return leave()
+											}
 											if (jb.faceplate()) jb.setView('score')
 											jb.pick(s().name)
 											if (!jb.live()) jb.play()
@@ -127,8 +133,8 @@ function SongList() {
 										}}
 									>
 										<i />
-										<span>{s().song?.title || s().name}</span>
-										<Show when={folder().tag === 'demo' && s().song?.voices[0]?.inst}>{(inst) => <SoundKind inst={inst()} />}</Show>
+										<span>{s().song.title}</span>
+										<Show when={folder().tag === 'demo' && s().song.voices[0]?.inst}>{(inst) => <SoundKind inst={inst()} />}</Show>
 									</button>
 									<Show when={!jb.faceplate() && jb.fateOf(s().name)}>
 										<button

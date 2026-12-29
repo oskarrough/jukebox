@@ -55,7 +55,7 @@ export function store(key, value) {
 let editor = null
 export const useEditor = (e) => (editor = e)
 
-// Home has a score of its own, apart from the song list and the drawing. Its name can't be a file slug.
+// Home has a score of its own, stored apart from the other drafts and the drawing. Its name can't be a file slug.
 // Start with chords for the strings and a clock, but no voices, so there's nothing to hear but you.
 const HOME = 'Untitled'
 const HOME_SCORE = 'jukebox:home-score'
@@ -136,7 +136,12 @@ export const jb = createRoot(() => {
 	})
 	// The bars on the roll the caret is in.
 	const marks = createMemo(() => marksFor(song(), caret()))
-	const songs = createMemo(() => names().map((n) => ({ name: n, song: songOf(n), made: made().includes(n) })))
+	// List Home where it can be opened, without turning it into a /song/ link or a second stored draft.
+	// Use the title on the page even when playback has to fall back to the last good score.
+	const songs = createMemo(() => {
+		const listed = import.meta.env.DEV ? [HOME, ...names()] : names()
+		return listed.map((n) => ({ name: n, home: n === HOME, made: made().includes(n), song: compileText(texts[n] ?? '') }))
+	})
 	const colors = createMemo(() => (song() ? voiceColors(song()) : []))
 	// The voice the piano and the tape's brush play into: the one you chose,
 	// else the song's first melodic voice.
@@ -152,7 +157,7 @@ export const jb = createRoot(() => {
 
 	// Each song has one home. Browser drafts come before files in music/.
 	const folders = createMemo(() => {
-		const groups = Map.groupBy(songs(), (s) => (s.made ? null : (s.song?.tags[0] ?? '')))
+		const groups = Map.groupBy(songs(), (s) => (s.home || s.made ? null : (s.song?.tags[0] ?? '')))
 		return Array.from(groups, ([tag, entries]) => ({ tag, entries })).sort((a, b) => Number(b.tag === null) - Number(a.tag === null))
 	})
 
@@ -794,8 +799,7 @@ export const jb = createRoot(() => {
 	function create({ base, written } = {}) {
 		let n = 'new'
 		for (let i = 2; names().includes(n); i++) n = `new-${i}`
-		const taken = songs().map((s) => s.song?.title ?? s.name)
-		if (faceplate() || unsaved(HOME)) taken.push(compileText(texts[HOME]).title)
+		const taken = songs().map((s) => s.song.title)
 		const title = newTitle(taken, base)
 		const first = written ? written(title) : starter('C', { title })
 		if (playing) stop()
