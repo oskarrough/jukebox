@@ -106,11 +106,26 @@ export async function joinRoom(name, { resync }) {
 		sent++
 	}
 
+	// How far `context`'s clock is ahead of the page's, in seconds, as lately measured. The audio clock
+	// moves a block at a time, so one reading is off by up to a block; the middle of the last two seconds
+	// isn't, and still follows the two clocks drifting apart.
+	const lead = []
+	function leadOf(context) {
+		const now = context.currentTime - performance.now() / 1000
+		const middle = () => lead.toSorted((a, b) => a - b)[lead.length >> 1]
+		// suspended and resumed, or another context: start over
+		if (lead.length && Math.abs(now - middle()) > 0.1) lead.length = 0
+		lead.push(now)
+		if (lead.length > 40) lead.shift()
+		return middle()
+	}
+
 	// When the pattern's first bar would have begun on `context`'s clock, were it always playing on the
 	// room's bar lines; null while the score doesn't fit the room, and then it plays on its own.
 	function anchor(context) {
 		const loop = clock.loopAt()
-		return welcomed && last.ok && fits(loop, last) ? clock.toAudio(context, loop.origin) : null
+		if (!welcomed || !last.ok || !fits(loop, last)) return null
+		return leadOf(context) + clock.toLocal(loop.origin) / 1000
 	}
 
 	transport.on('welcome', () => {

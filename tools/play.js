@@ -231,7 +231,12 @@ export function mountSurface(root, jb) {
 	function sync() {
 		follow()
 		const now = jb.transport()
-		if (now === band) return
+		if (now === band) {
+			// In a Jam room (src/ui/room.js) the page takes up a few milliseconds of slip in place: the same
+			// take and the same steps, on the clock where it is now.
+			if (band) clock.startTime = band.start
+			return
+		}
 		const was = band
 		band = now
 		clock.playing = !!now
