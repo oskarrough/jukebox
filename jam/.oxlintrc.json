@@ -10,6 +10,7 @@
 		"src/vendor/**",
 		".wrangler/**",
 		".cloudflare/**",
+		"dist/**",
 		"shots/**"
 	],
 	"rules": {

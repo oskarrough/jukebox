@@ -4,13 +4,15 @@
 	"type": "module",
 	"scripts": {
 		"setup": "node scripts/setup.js",
+		"dev": "node scripts/dev.js",
 		"new-instrument": "node scripts/new-instrument.js",
 		"check": "node scripts/check.js",
 		"format": "oxfmt --write .",
 		"format:check": "oxfmt --check .",
 		"shots": "node scripts/shots.js",
 		"two-tabs": "node scripts/two-tabs.js",
-		"perf": "node scripts/perf.js"
+		"perf": "node scripts/perf.js",
+		"deploy": "mkdir -p dist && cf deploy"
 	},
 	"devDependencies": {
 		"cf": "^1.0.0-rc.0",

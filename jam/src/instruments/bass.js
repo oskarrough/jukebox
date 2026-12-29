@@ -7,7 +7,7 @@
 //   ink   one digit per cell, its ink, picked in the tool strip per note. Absent before inks: the seat's old voice.
 //   len   only on hosts without ctx.setLen: the loop length in steps the riff stretches over.
 
-import { voice as jukebox } from './lib/voices.js'
+import { sound as jukebox } from './lib/sounds.js'
 import { voiced, head, dash } from './lib/voiced.js'
 import { kit } from './lib/kit.js'
 import { mtof, env, osc, rnd, val, rgba, clamp, withPointer, isStrip, fit } from './lib/util.js'
@@ -95,7 +95,7 @@ export default {
 	how: 'An elastic riff: draw notes, higher is higher. Pull the knot at the end to stretch the whole riff longer or squeeze it shorter. Tap a note to lift it off; Shift-drag erases.',
 	inks: V.inks,
 	params: V.params,
-	optional: ['len'],
+	optional: ['len', 'ink'],
 	demo: (shape) =>
 		shape === 'ring'
 			? [wave(0.06, 0.5, 0.55, 0.25, 1, 16)]

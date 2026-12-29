@@ -4,6 +4,7 @@
 import { registry } from './instruments/index.js'
 import { val } from './instruments/lib/util.js'
 import { kit } from './instruments/lib/kit.js'
+import { ready } from './instruments/lib/sounds.js'
 import { mixBus, seatStrip, setTone, readMix, trimOf, MIX, SEAT_COLORS } from './engine.js'
 import { INK_THEME } from './palette.js'
 
@@ -13,6 +14,7 @@ const TAIL = 3 // s to let the room ring out after the last bar
 
 /** Renders rec to a stereo AudioBuffer, faster than realtime. */
 export async function renderRecording(rec, seatIds) {
+	await ready // a file with parts missing is worse than none
 	const loop = rec.loop
 	const stepDur = 60 / loop.bpm / 4
 	const barSteps = loop.beatsPerBar * 4

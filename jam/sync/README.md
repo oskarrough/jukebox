@@ -17,9 +17,9 @@ Other devices on the LAN: `http://<your-ip>:8787/?ws=ws://<your-ip>:8787`.
 
 ## Deploy (Cloudflare)
 
-`worker.js` is the same relay as a Worker with one Durable Object per room (`?room=` picks it), using WebSocket hibernation and persisting loop + seats to storage. `../cloudflare.config.ts` defines the Worker: `jam/` as static assets, `runWorkerFirst: ["/"]` so WebSocket upgrades reach the relay, the `ROOMS` Durable Object binding and the `jam.0sk.ar` domain. From `jam/`:
+`worker.js` is the same relay as a Worker with one Durable Object per room (`?room=` picks it), using WebSocket hibernation and persisting loop + seats to storage. `../cloudflare.config.ts` defines the Worker: the site as static assets (`scripts/stage.js` gathers it in `dist/`), `runWorkerFirst: ["/"]` so WebSocket upgrades reach the relay, the `ROOMS` Durable Object binding and the `jam.0sk.ar` domain. From `jam/`:
 
-    cf deploy
+    pnpm run deploy
     open 'https://jam.0sk.ar/?ws=wss://jam.0sk.ar'
 
 `room.js` holds the protocol; `server.js` (Node + `ws`) and `worker.js` (Durable Object) are thin wrappers.

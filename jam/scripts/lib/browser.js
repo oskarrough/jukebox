@@ -1,11 +1,12 @@
-// Shared by the check, shots and two-tabs scripts: a static server over the repo root and a headless Chromium.
+// Shared by the dev, shots, perf and two-tabs scripts: a static server over jam/ and a headless Chromium.
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
 import { extname, join, normalize } from 'node:path'
+import { ROOT, fileOf } from './files.js'
 
-export const ROOT = new URL('../..', import.meta.url).pathname
+export { ROOT }
 const TYPES = {
 	'.html': 'text/html',
 	'.js': 'text/javascript',
@@ -18,12 +19,12 @@ const TYPES = {
 	'.webmanifest': 'application/manifest+json',
 }
 
-export function serve() {
+export function serve(port = 0, host = '127.0.0.1') {
 	const server = createServer(async (req, res) => {
 		let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname))
 		if (p.endsWith('/')) p += 'index.html'
 		try {
-			const body = await readFile(join(ROOT, p))
+			const body = await readFile(fileOf(p))
 			res
 				.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' })
 				.end(body)
@@ -40,7 +41,7 @@ export function serve() {
 		}
 	})
 	return new Promise((ok) =>
-		server.listen(0, '127.0.0.1', () =>
+		server.listen(port, host, () =>
 			ok({ url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() }),
 		),
 	)

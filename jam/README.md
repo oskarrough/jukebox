@@ -16,20 +16,21 @@ And the instruments are **creative**, in the sense that each one is a different 
 
 - **seat**: a place at the machine.
 - **ring**: what's drawn on the dial for a seat. Only a picture.
-- **instrument**: a gesture plus its sound.
-- **voice**: the sound alone.
+- **playing surface**: how you play it.
+- **sound**: what you hear. Some are the jukebox's own.
+- **instrument**: a playing surface plus a sound.
 - **erase** rubs out under the pen; **wipe** clears your whole ring.
 - **loud** is one note's level; **level** is an instrument's volume. **range** is pitch spread, **decay** is tail length.
 
 ## Play
 
-In `jam/`, run `python3 -m http.server` and open <http://localhost:8000> to play across tabs.
+In `jam/`, run `pnpm dev` and open <http://localhost:8000> to play across tabs.
 
 [Run a relay](sync/README.md) to play across machines.
 
 ## Deploy
 
-Run `pnpm exec cf deploy` in `jam/`. Once the repo has a `CLOUDFLARE_API_TOKEN` secret, CI does it on every push to `main` that touches `jam/`.
+Run `pnpm run deploy` in `jam/`. Once the repo has a `CLOUDFLARE_API_TOKEN` secret, CI does it on every push to `main` that touches `jam/` or the jukebox sounds it plays.
 
 ## Inside
 

@@ -7,7 +7,7 @@
 // state.ink: the ink of each sample, one digit each, picked in the tool strip per stretch of water.
 // Parts from before inks have none: their water is all the seat's old voice.
 
-import { voice as jukebox } from './lib/voices.js'
+import { sound as jukebox } from './lib/sounds.js'
 import { voiced, head, dash } from './lib/voiced.js'
 import { kit } from './lib/kit.js'
 import {
@@ -210,7 +210,7 @@ export default {
 	how: 'Draw a wave. The threads are this bar’s chord; a note sounds wherever the water crosses one. Steep is a chord, a slope an arpeggio, flat water holds. Shift-drag dries it up.',
 	inks: V.inks,
 	params: V.params,
-	optional: ['tide'],
+	optional: ['tide', 'ink'],
 	demo: () => [wave(0.06, 0.6, 0.5, 0.3, 1.5, 24)],
 	generate: () => gen(),
 	sample: () => ({ tide: SAMPLE, ink: SAMPLE_INK }),

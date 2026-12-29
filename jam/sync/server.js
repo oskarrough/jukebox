@@ -7,6 +7,7 @@ import { extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { createRoom, peerId } from './room.js'
+import { fileOf } from '../scripts/lib/files.js'
 
 const PORT = Number(process.env.PORT || 8787)
 const LAG = Number(process.env.LAG || 0)
@@ -50,14 +51,15 @@ const http = createServer(async (req, res) => {
 	if (req.url.split('?')[0].endsWith('/sync/relay'))
 		return res.writeHead(204, { 'x-roughjam-relay': '1', 'cache-control': 'no-store' }).end()
 	const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname))
-	const file = join(ROOT, path.endsWith('/') ? path + 'index.html' : path)
+	const page = path.endsWith('/') ? path + 'index.html' : path
+	const file = join(ROOT, page)
 	if (
 		!file.startsWith(ROOT) ||
 		file.split(sep).some((p) => p === 'node_modules' || p.startsWith('.'))
 	)
 		return res.writeHead(403).end()
 	try {
-		const body = await readFile(file)
+		const body = await readFile(fileOf(page))
 		res
 			.writeHead(200, {
 				'content-type': MIME[extname(file)] || 'application/octet-stream',

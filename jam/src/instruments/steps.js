@@ -12,7 +12,7 @@ import { kit } from './lib/kit.js'
 import { withPointer, absNow, absOf, clamp, flashes, tint, mtof, isStrip, TAU } from './lib/util.js'
 import { INK } from '../palette.js'
 import { tap, line } from './lib/demo.js'
-import { voice as jukebox } from './lib/voices.js'
+import { sound as jukebox } from './lib/sounds.js'
 
 // Inks, one per note, picked in the tool strip. pluck is today's sound (the wave knob); keys a Rhodes,
 // organ holds flat for the whole tail, reed breathes in and wavers. A note's ink is step[4], absent = pluck.

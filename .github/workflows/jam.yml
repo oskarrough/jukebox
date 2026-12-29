@@ -1,10 +1,10 @@
-# Every push to main that touches jam/: lint, then deploy to jam.0sk.ar.
-# Without the repo secret CLOUDFLARE_API_TOKEN it only lints; deploy by hand with `pnpm exec cf deploy` in jam/.
+# Every push to main that touches jam/ or the jukebox's sounds, which it plays: lint, then deploy to jam.0sk.ar.
+# Without the repo secret CLOUDFLARE_API_TOKEN it only lints; deploy by hand with `pnpm run deploy` in jam/.
 name: jam
 on:
   push:
     branches: [main]
-    paths: ['jam/**', .github/workflows/jam.yml]
+    paths: ['jam/**', .github/workflows/jam.yml, src/synth.js, src/dsp.js, src/dsp-wasm.js]
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,7 +36,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::notice::Not deployed: no CLOUDFLARE_API_TOKEN secret. Run pnpm exec cf deploy in jam/."
+            echo "::notice::Not deployed: no CLOUDFLARE_API_TOKEN secret. Run pnpm run deploy in jam/."
             exit 0
           fi
-          pnpm exec cf deploy
+          pnpm run deploy

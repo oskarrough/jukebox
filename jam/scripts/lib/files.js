@@ -1,0 +1,23 @@
+// Where Jam's files are on disk. All are in jam/, except the jukebox's synth and what it imports: Jam asks for
+// those at /src/ (see src/instruments/lib/sounds.js) and they come from the repo's own src/, never a kept copy.
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const ROOT = fileURLToPath(new URL('../..', import.meta.url))
+const JUKEBOX = join(ROOT, '../src')
+
+// the relative paths a module imports
+export const importsOf = (code) =>
+	[...code.matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+)'/g)].map((m) => m[1])
+const names = new Set(['synth.js'])
+for (const name of names)
+	for (const path of importsOf(readFileSync(join(JUKEBOX, name), 'utf8'))) names.add(path.slice(2))
+
+// '/src/synth.js' -> its file in the jukebox
+export const shared = new Map([...names].map((name) => [`/src/${name}`, join(JUKEBOX, name)]))
+for (const path of shared.keys())
+	if (existsSync(join(ROOT, path)))
+		throw new Error(`jam${path} hides the jukebox's file of that name: rename it`)
+
+export const fileOf = (path) => shared.get(path) ?? join(ROOT, path)

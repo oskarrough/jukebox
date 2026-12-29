@@ -2,7 +2,7 @@
 
 Ten ways to play one ring of the jam. The modules live in `src/instruments/` and are
 registered with the jam, so any seat can pick them. This page plays them one at a time with
-their own debug panel: serve `jam/` (`python3 -m http.server`), open `/lab/`, click,
+their own debug panel: run `pnpm dev` in `jam/`, open `/lab/`, click,
 and press 1–0 to switch.
 No build step, no network: lil-gui is vendored.
 
@@ -45,7 +45,7 @@ instance = {
 clock = { bpm, steps, stepDur, startTime, now(), pos(), playing?, abs()? }
 ```
 
-Shared sound comes from `kit(audio)` in `src/instruments/lib/kit.js`: voices (bell, pluck, marimba,
+Shared sound comes from `kit(audio)` in `src/instruments/lib/kit.js`: sounds (bell, pluck, marimba,
 kick, snare, hat, noise), the key (`degree(n, oct)`), and a four-chord progression
 that advances once per loop (`chord(absStep, steps)`).
 

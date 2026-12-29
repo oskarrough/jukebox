@@ -1508,8 +1508,23 @@ function pump(voices, ev, t) {
 	}
 }
 
+// What the sounds keep per audio context: noise, waveforms and plucked strings.
+const soundState = (ctx) => ({ ctx, nyq: ctx.sampleRate / 2, waves: {}, ks: new Map(), noise: makeNoise(ctx, 3) })
+
+// One note of one melodic sound into `out`, without a song, a mix or a room. Jam plays through this.
+// `db` trims it; `p` takes what a voice line would: bright, att, rel, glide, drive.
+const states = new WeakMap()
+function playSound(ctx, out, name, { midi, t, d, vel = 0.7, db = 0, p }) {
+	const def = INST[name]
+	if (!states.has(ctx)) states.set(ctx, soundState(ctx))
+	const S = states.get(ctx)
+	const level = G(S, def.level * 10 ** (db / 20))
+	level.connect(out)
+	def.play(S, level, t, d, mtof(midi), vel, { bright: 1, att: null, rel: null, glide: null, drive: 0, from: null, ...p })
+}
+
 function createSynth(ctx, dest, opts = {}) {
-	const S = { ctx, nyq: ctx.sampleRate / 2, waves: {}, ks: new Map(), noise: makeNoise(ctx, 3) }
+	const S = soundState(ctx)
 
 	const master = G(S, 0.72)
 	const lowShelf = F(S, 'lowshelf', 180, 0.7, 2)
@@ -1674,4 +1689,4 @@ function createSynth(ctx, dest, opts = {}) {
 	}
 }
 
-export { createSynth, INST, DRUM, mtof }
+export { createSynth, playSound, INST, DRUM, mtof }

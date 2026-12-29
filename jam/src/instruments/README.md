@@ -3,12 +3,12 @@
 Each instrument is one file in this folder, and each one is a different answer to "what could drawing a sound mean?" Make your own:
 
     pnpm new-instrument pebbles      # writes pebbles.js from a working template and registers it
-    python3 -m http.server              # from jam/
+    pnpm dev                         # from jam/
     open 'http://localhost:8000/?instrument=pebbles'
 
 The link seats you with your instrument and opens it up. Edit the file, reload, play. Everyone in the jam gets it once it's deployed.
 
-Words: an **instrument** is a gesture plus its sound; its **voice** is the sound alone (bass, tide and bell offer a few, as inks). A **seat** is where someone plays it; its **ring** is the drawing on the dial. Knob names to reuse: `level`, `range`, `decay`, `octave`.
+Words: an **instrument** is a playing surface plus a sound (bass, tide and bell offer a few sounds, as inks). A **seat** is where someone plays it; its **ring** is the drawing on the dial. Knob names to reuse: `level`, `range`, `decay`, `octave`.
 
 ## The contract
 
@@ -72,6 +72,6 @@ Everything else stays off the sheet. `d` always holds every param, as the whole 
 
 ## Helpers
 
-`lib/util.js` has small timing, pointer and drawing helpers (`withPointer`, `subSlots`, `flashes`, `view`, `isStrip`, `theme`) plus synth parts (`env`, `osc`, `noiseSrc`, `mtof`). `lib/kit.js` holds the jam's harmony and some voices: `kit(audio).degree(d, octave)` is a scale degree in the jam's key, `kit(audio).chord(absStep)` the triad for that bar. The key and chords travel with the loop, so use these rather than fixed notes and your instrument follows when someone changes them. `lib/voiced.js` turns `[[name, fn, mark], …]` into inks, one voice per stroke: chips in the tool strip, and a note head and dash per ink so the drawing shows which is which (bass, tide and bell use it). `lib/voices.js` is a trimmed copy of the jukebox synth's voices (synbass, 808, rhodes, glock…); `voice('rhodes', -9)` plays one, trimmed in dB. `lib/erase.js` rubs out under the pen (`rubbing(e)`, `rub(e, list, d)`), and `lib/demo.js` builds the ghost hand's strokes.
+`lib/util.js` has small timing, pointer and drawing helpers (`withPointer`, `subSlots`, `flashes`, `view`, `isStrip`, `theme`) plus synth parts (`env`, `osc`, `noiseSrc`, `mtof`). `lib/kit.js` holds the jam's harmony and some sounds: `kit(audio).degree(d, octave)` is a scale degree in the jam's key, `kit(audio).chord(absStep)` the triad for that bar. The key and chords travel with the loop, so use these rather than fixed notes and your instrument follows when someone changes them. `lib/voiced.js` turns `[[name, fn, mark], …]` into inks, one sound per stroke: chips in the tool strip, and a note head and dash per ink so the drawing shows which is which (bass, tide and bell use it). `lib/sounds.js` plays the jukebox's own sounds (upright, 808, rhodes, glock…, any melodic one in its `src/synth.js`): `sound('rhodes', -9)` is one, trimmed in dB. `lib/erase.js` rubs out under the pen (`rubbing(e)`, `rub(e, list, d)`), and `lib/demo.js` builds the ghost hand's strokes.
 
 The [lab](../../lab/) plays the ten drawable instruments one at a time, each with its own panel.
