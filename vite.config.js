@@ -30,19 +30,35 @@ const saveSongs = {
 		return [...(this.environment.moduleGraph.getModulesByFile(fileURLToPath(new URL('./src/songs.js', import.meta.url))) ?? [])]
 	},
 	configureServer(server) {
-		// Serve the standalone pages in tools/ before Solid's page handler takes the URL.
+		// Only the bare root opens the roadmap. Song links still go straight to the score.
 		server.middlewares.use(async (req, res, next) => {
-			const { pathname, search } = new URL(req.url, 'http://x')
-			// /tools and /tools/ are the overview of them.
-			const path = /^\/tools\/?$/.test(pathname) ? '/tools/index.html' : pathname
-			if (!['GET', 'HEAD'].includes(req.method) || search || !/^\/tools\/[\w-]+\.html$/.test(path)) return next()
+			if (!['GET', 'HEAD'].includes(req.method)) return next()
+			const { pathname, search, searchParams } = new URL(req.url, 'http://x')
+			if (/^\/jukebox\/?$/.test(pathname)) {
+				res.writeHead(302, { Location: `/${search || '?editor'}` })
+				return res.end()
+			}
+			// Jam's local transport connects tabs without a relay. New rooms use /j/<name>.
+			const jam = /^\/(jam\/?|j\/[\w-]+\/?)$/.test(pathname)
+			if (jam && !searchParams.has('ws')) {
+				searchParams.set('ws', 'off')
+				res.writeHead(302, { Location: `${pathname}?${searchParams}` })
+				return res.end()
+			}
+			let path = pathname
+			if (jam) path = '/jam/index.html'
+			else if (search) return next()
+			else if (pathname === '/') path = '/tools/play.html'
+			else if (/^\/tools\/?$/.test(pathname)) path = '/tools/index.html'
+			else if (!/^\/tools\/[\w-]+\.html$/.test(pathname)) return next()
 			let page
 			try {
 				page = readFileSync(new URL(`.${path}`, import.meta.url), 'utf8')
 			} catch {
 				return next()
 			}
-			page = await server.transformIndexHtml(path, page)
+			if (jam) page = page.replace('<head>', '<head><base href="/jam/">').replaceAll('href="/icons/', 'href="/jam/icons/')
+			else page = await server.transformIndexHtml(path, page)
 			res.setHeader('Content-Type', 'text/html; charset=utf-8')
 			res.end(req.method === 'HEAD' ? undefined : page)
 		})

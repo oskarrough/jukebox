@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Jam + Jukebox</title>
+<script type="module">
+	import '@fontsource-variable/inter'
+	import '../src/App.css'
+	import '../src/ui/kit.css'
+</script>
+<style>
+	main {
+		max-width: 39rem;
+		margin: 6vw auto;
+		padding: clamp(1.2rem, 4vw, 2.4rem);
+		background: var(--body);
+		border-radius: var(--r);
+		box-shadow: var(--hi), var(--drop);
+		font-size: 1rem;
+		line-height: 1.55;
+	}
+	h1 {
+		margin: 0 0 1rem;
+		letter-spacing: -0.05em;
+	}
+	h2 {
+		font-size: 1.15rem;
+		margin-top: 2rem;
+	}
+	li {
+		margin-block: 0.7rem;
+	}
+	ol {
+		padding-left: 1.3rem;
+	}
+</style>
+<main>
+	<h1>Jam + Jukebox</h1>
+	<span class="k"><a class="go" href="/jam">Play Jam ↗</a></span>
+	<span class="k"><a href="/jukebox">Open Jukebox ↗</a></span>
+	<h2>Roadmap</h2>
+	<p>One song, two ways to play it. For now, Jam and Jukebox run separately.</p>
+	<ol>
+		<li><strong>Done.</strong> Jam and Jukebox share a repository.</li>
+		<li>
+			<strong>Next: live inspection.</strong> Open Swarm, draw wires, switch the sound from vibraphone to cello and see the notes as you
+			play.
+		</li>
+		<li>
+			<strong>Flip.</strong> Loop four bars of <a href="/?song=midnight-octet">Midnight Octet</a>, play the Blood vibraphone in Swarm, then
+			switch back to the score and see what you played. The music never stops.
+		</li>
+		<li>Play with both, then decide what else to share.</li>
+	</ol>
+</main>
