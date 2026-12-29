@@ -63,6 +63,29 @@ const TAPE = 18
 // How many seconds a roll `W` wide shows.
 export const across = (W) => (W < 500 ? 4.5 : 7)
 
+// Your take (see tools/take.js) joined to `frame`, so the roll has room for its pitches and a lane for
+// each of its drum rows.
+const joined = new WeakMap()
+function withTake(frame, take) {
+	const made = joined.get(take)
+	if (made?.of === frame) return made.frame
+	const all = {
+		voices: [...frame.voices, ...take.voices],
+		intro: { ...frame.intro, events: [...frame.intro.events, ...take.events] },
+		loop: frame.loop,
+	}
+	joined.set(take, { of: frame, frame: all })
+	return all
+}
+// When a note of your take shows, in seconds from the song's start. While the song plays, where you
+// played it and nowhere else: a note ahead of the playhead would be one you haven't played. Stopped,
+// wherever its place in the loop is on screen.
+function takeTimes(song, take, e, windows) {
+	if (take.live || e.t < song.intro.dur || !song.loop.dur) return [e.t]
+	const into = (e.t - song.intro.dur) % song.loop.dur
+	return windows.flatMap(([tl, off]) => (tl === song.loop ? [off + into] : []))
+}
+
 function layout(song, at, W, H, frame = song) {
 	const { lo, hi, melodic, drums, chorded, colors } = range(frame)
 	const span = across(W)
@@ -117,9 +140,11 @@ function layout(song, at, W, H, frame = song) {
 // voice's index), and the note there, else the pattern name, if any:
 // { event, section, pitch, end }, the note's `pitch` the one under `y` and
 // `end` when `x` is at its end. On the chords, `bar`: { section, b }. On the
-// strip along the top, `tape`.
-export function hitRoll(canvas, song, at, x, y, frame) {
-	const L = layout(song, at, canvas.clientWidth, canvas.clientHeight, frame)
+// strip along the top, `tape`. With `take`, your take is on the roll too: over
+// one of its notes, `yours` is that note as the surface made it.
+export function hitRoll(canvas, song, at, x, y, frame, take) {
+	const all = take ? withTake(frame ?? song, take) : frame
+	const L = layout(song, at, canvas.clientWidth, canvas.clientHeight, all)
 	const t = Math.max(0, L.tOf(x))
 	const near = (t0, w) => x >= L.xOf(t0) - 3 && x <= L.xOf(t0) + w + 3
 	const inLanes = L.drums.length && y >= L.drumTop - 2
@@ -130,8 +155,21 @@ export function hitRoll(canvas, song, at, x, y, frame) {
 		m: L.melodic && !inLanes && !tape ? L.hi + 0.5 - (y - L.head) / L.noteH : null,
 		lane: inLanes ? (L.drums[Math.min(L.drums.length - 1, Math.floor((y - L.drumTop) / L.laneH))] ?? null) : null,
 	}
+	// Your lanes aren't the song's to draw in.
+	if (place.lane >= song.voices.length) place.lane = null
 	// a thin note is still a finger wide to grab
 	const slop = Math.max(2, (8 - L.noteH) / 2)
+	// Whether `e`, played by `v` at `t`, is under the pointer, and its pitch there.
+	const under = (e, v, t) => {
+		const top = v.drum ? L.drumTop + L.drums.indexOf(e.v) * L.laneH : null
+		const pitch = v.drum ? null : e.m.find((m) => y >= L.yOf(m) - slop && y <= L.yOf(m) + L.noteH + slop)
+		const w = Math.max(2, e.d * L.pps - 1)
+		return (v.drum ? y >= top && y <= top + L.laneH : pitch != null) && near(t, w) ? { pitch, w } : null
+	}
+	// Yours are drawn on top.
+	if (take && !tape)
+		for (const e of take.events)
+			if (takeTimes(song, take, e, L.windows).some((t) => under(e, all.voices[e.v], t))) return { ...place, yours: e.source }
 	let label = null
 	if (L.chorded && y >= 18 && y < 34)
 		for (const [tl, off] of L.windows) {
@@ -144,12 +182,15 @@ export function hitRoll(canvas, song, at, x, y, frame) {
 		if (tape) continue
 		for (const e of tl.events) {
 			const v = song.voices[e.v]
-			const top = v.drum ? L.drumTop + L.drums.indexOf(e.v) * L.laneH : null
-			const pitch = v.drum ? null : e.m.find((m) => y >= L.yOf(m) - slop && y <= L.yOf(m) + L.noteH + slop)
-			const hit = v.drum ? y >= top && y <= top + L.laneH : pitch != null
-			const w = Math.max(2, e.d * L.pps - 1)
-			if (hit && near(off + e.t, w))
-				return { ...place, event: e, section: tl.sections[e.s], pitch, end: !v.drum && w > 14 && x > L.xOf(off + e.t) + w - 6 }
+			const hit = under(e, v, off + e.t)
+			if (hit)
+				return {
+					...place,
+					event: e,
+					section: tl.sections[e.s],
+					pitch: hit.pitch,
+					end: !v.drum && hit.w > 14 && x > L.xOf(off + e.t) + hit.w - 6,
+				}
 		}
 	}
 	return label ? { ...place, section: label } : place
@@ -160,8 +201,10 @@ export function hitRoll(canvas, song, at, x, y, frame) {
 // outline of a note about to be written, `ghost` ({ t, d, v, m }; no `m` on a
 // drum), if any. With `frame`, its pitches and lanes. With `next`
 // ({ pattern, bar }), that bar of the chords is outlined: where the next
-// chord goes. Returns which voices are sounding at `at`, by index.
-export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next) {
+// chord goes. With `take`, your take over it, in lanes after the song's.
+// Returns which voices are sounding at `at`, by index.
+export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next, take) {
+	if (take) frame = withTake(frame ?? song, take)
 	const dpr = window.devicePixelRatio || 1
 	const W = canvas.clientWidth
 	const H = canvas.clientHeight
@@ -234,40 +277,41 @@ export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next) {
 					g.restore()
 				}
 			}
-		for (const e of tl.events) {
-			const t = off + e.t
-			if (t > z || t + (e.d || 0.05) < a) continue
-			const v = song.voices[e.v]
-			const dim = muted.has(v.name)
-			const x = x0 + (t - at) * pps
-			const on = at >= t && at < t + (v.drum ? Math.max(e.d, 0.12) : e.d || 0.08)
-			if (on && !dim) sounding.add(e.v)
-			g.fillStyle = colors[e.v]
-			if (v.drum) {
-				// a block per hit like the step pads: a ghost note is faint, an accent has an edge
-				const pad = laneH > 10 ? 2 : 1
-				const bx = Math.round(x)
-				const by = Math.round(drumTop + drums.indexOf(e.v) * laneH) + pad
-				const bw = Math.max(2, Math.round(e.d * pps - 1))
-				const bh = Math.max(1, Math.round(laneH) - 1 - 2 * pad)
-				g.globalAlpha = (dim ? 0.2 : on ? 1 : t > at ? 0.85 : 0.4) * (e.vel < 0.6 ? 0.5 : 1)
-				g.fillRect(bx, by, bw, bh)
-				if (e.vel >= 1 && bw > 6 && bh > 6) {
-					g.strokeStyle = '#0008'
-					g.lineWidth = 2
-					g.strokeRect(bx + 1, by + 1, bw - 2, bh - 2)
-				}
-				continue
+		for (const e of tl.events) note(e, song.voices[e.v], off + e.t)
+	}
+	if (take) for (const e of take.events) for (const t of takeTimes(song, take, e, windows)) note(e, frame.voices[e.v], t)
+	// One note or hit `e`, played by `v` at `t`.
+	function note(e, v, t) {
+		if (t > z || t + (e.d || 0.05) < a) return
+		const dim = muted.has(v.name)
+		const x = x0 + (t - at) * pps
+		const on = at >= t && at < t + (v.drum ? Math.max(e.d, 0.12) : e.d || 0.08)
+		if (on && !dim) sounding.add(e.v)
+		g.fillStyle = colors[e.v]
+		if (v.drum) {
+			// a block per hit like the step pads: a ghost note is faint, an accent has an edge
+			const pad = laneH > 10 ? 2 : 1
+			const bx = Math.round(x)
+			const by = Math.round(drumTop + drums.indexOf(e.v) * laneH) + pad
+			const bw = Math.max(2, Math.round(e.d * pps - 1))
+			const bh = Math.max(1, Math.round(laneH) - 1 - 2 * pad)
+			g.globalAlpha = (dim ? 0.2 : on ? 1 : t > at ? 0.85 : 0.4) * (e.vel < 0.6 ? 0.5 : 1)
+			g.fillRect(bx, by, bw, bh)
+			if (e.vel >= 1 && bw > 6 && bh > 6) {
+				g.strokeStyle = '#0008'
+				g.lineWidth = 2
+				g.strokeRect(bx + 1, by + 1, bw - 2, bh - 2)
 			}
-			const w = Math.round(Math.max(2, e.d * pps - 1))
-			const h = Math.max(2, Math.round(noteH) - (noteH > 4 ? 1 : 0))
-			g.globalAlpha = dim ? 0.15 : on ? 1 : t > at ? 0.78 : 0.38
-			for (const m of e.m) g.fillRect(Math.round(x), Math.round(yOf(m)), w, h)
-			if (on && !dim) {
-				g.fillStyle = '#fff'
-				g.globalAlpha = 0.55
-				for (const m of e.m) g.fillRect(Math.round(x), Math.round(yOf(m)), 2, h)
-			}
+			return
+		}
+		const w = Math.round(Math.max(2, e.d * pps - 1))
+		const h = Math.max(2, Math.round(noteH) - (noteH > 4 ? 1 : 0))
+		g.globalAlpha = dim ? 0.15 : on ? 1 : t > at ? 0.78 : 0.38
+		for (const m of e.m) g.fillRect(Math.round(x), Math.round(yOf(m)), w, h)
+		if (on && !dim) {
+			g.fillStyle = '#fff'
+			g.globalAlpha = 0.55
+			for (const m of e.m) g.fillRect(Math.round(x), Math.round(yOf(m)), 2, h)
 		}
 	}
 	if (ghost) {

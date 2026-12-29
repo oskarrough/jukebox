@@ -1,107 +1,55 @@
-import { drawRoll, hitRoll, voiceColors } from '../src/roll.js'
-import { chordAtStep, nthSection, placeAt } from './backings.js'
-import { madeBy } from './surfaces.js'
+// Your take, for the roll: every note you've sounded since Play, at the moment it sounded. The surface
+// writes it here and the roll draws it over the song; nothing is kept past a reload, and none of it
+// goes back to be played. Light on purpose: the roll is on the page before the surface loads.
 
-const NOTHING = { events: [], sections: [], dur: 0 }
+// What the roll shows now: null, or { voices, events, live }. `voices` are your lanes, counted after
+// the song's; each event is { t, d, vel, m, v, source }, `t` in seconds from where the song began and
+// `source` the surface's own note. `pick(source)` is what a click on one does.
+export const yours = { take: null, pick: null }
 
-// A projection only: these notes never go back to the scheduler. A note stays on the page until its bar
-// comes round again, so what you played just before a loop boundary is still there; an intro's stay.
-// Each backing has its own, so the take you played over one waits while you try another.
-export function liveScore(on, rows, canvas, inspect) {
-	const { song, voices: channels, sections, events } = on
-	// Only three drum lanes, one per row, even if the sound changes mid-take.
-	// The original event keeps its actual synth channel for inspection.
-	const voices = channels.filter((v, i) => i < song.voices.length || !v.drum).concat(rows.toReversed())
-	const lane = (n) => (n.surface === 'drums' ? voices.length - 1 - n.row : voices.indexOf(channels[n.event.v]))
-	const colors = voiceColors({ voices })
-	const notes = []
-	const heard = sections.map((_, i) => events.filter((e) => e.s === i))
-	const bars = sections.flatMap((section) => Array.from({ length: section.bars }, (_, i) => ({ section, i })))
-	const cells = bars.map(({ section, i }) => {
-		const bar = document.createElement('div')
-		const label = document.createElement('strong')
-		const from = i * section.beats * section.steps
-		const steps = Array.from({ length: section.beats * section.steps }, (_, k) => chordAtStep(section, from + k))
-		label.textContent = [sections.length > 1 && !i ? section.name : i + 1, [...new Set(steps)].flatMap((c) => c?.sym ?? []).join(' ')]
-			.filter(Boolean)
-			.join(' · ')
-		bar.append(label)
-		return bar
-	})
-	function cellAt(t) {
-		const { section, at } = placeAt(on, t)
-		return cells[section.step / (section.beats * section.steps) + Math.floor(at / section.barDur)]
+export function createTake() {
+	let notes = []
+	let lanes = []
+	const rows = []
+	// A pitched sound is its own lane's colour; a drum row is one lane whatever sound it has.
+	const laneOf = (n, voice) => (n.surface === 'drums' ? (rows[n.row] ??= { name: `your row ${n.row + 1}`, drum: true, row: n.row }) : voice)
+	return {
+		// `n` is a surface's note once it has sounded, with its `event`; `voice` is the sound it played.
+		add(n, voice) {
+			const lane = laneOf(n, voice)
+			notes.push({ n, lane })
+			if (lanes.includes(lane)) return
+			// Pitched sounds as they came, then the drum rows, top row first.
+			const all = [...lanes, lane]
+			lanes = [...all.filter((v) => !v.drum), ...all.filter((v) => v.drum).sort((a, b) => b.row - a.row)]
+		},
+		// A note in the loop stays until the music comes round to it again; an intro's stay. True if any went.
+		trim(at, song) {
+			const kept = notes.filter(({ n }) => n.event.t < song.intro.dur || n.event.t > at - song.loop.dur)
+			const went = kept.length !== notes.length
+			notes = kept
+			return went
+		},
+		reset() {
+			notes = []
+			lanes = []
+		},
+		// Puts it on the roll of a song with `base` voices: `live` while the song plays.
+		show(base, live) {
+			yours.take = notes.length
+				? {
+						voices: lanes,
+						live,
+						events: notes.map(({ n, lane }) => ({
+							t: n.event.t,
+							d: n.event.d || 0.1,
+							vel: n.event.vel,
+							m: n.event.m,
+							v: base + lanes.indexOf(lane),
+							source: n,
+						})),
+					}
+				: null
+		},
 	}
-	let roll, frame, near, drawnAt, here
-	function trim(at) {
-		const first = notes.findIndex((n) => n.note.event.t >= song.intro.dur)
-		while (first >= 0 && notes[first]?.note.event.t <= at - song.loop.dur) {
-			notes.splice(first, 1)[0].el.remove()
-			roll = null
-		}
-	}
-	function reset() {
-		for (const { el } of notes.splice(0)) el.remove()
-		roll = null
-	}
-	function add(n) {
-		const { event } = n
-		trim(event.t)
-		const el = document.createElement('button')
-		el.onclick = () => inspect('Note', n)
-		el.textContent = n.label
-		el.style.setProperty('--tone', colors[lane(n)])
-		const { at } = placeAt(on, event.t)
-		el.style.order = Math.round(at * 1000)
-		el.title = `${n.inst} · ${madeBy(n).full} · ${at.toFixed(2)} s`
-		cellAt(event.t).append(el)
-		notes.push({ el, note: n })
-		roll = null
-	}
-	function draw(at, muted) {
-		trim(at)
-		if (canvas.hidden) return
-		// Unfold the backing around the playhead. Only the backing repeats;
-		// drawing a take as a loop would show future crossings that never happened.
-		// The sections either side of this one are all the roll has room for.
-		const { n } = placeAt(on, at)
-		if (!roll || near !== n) {
-			near = n
-			const yours = notes.map(({ note }) => ({ ...note.event, v: lane(note), source: note }))
-			const intro = { events: [], sections: [], dur: 0 }
-			for (let i = Math.max(0, n - 1); i <= n + 1; i++) {
-				const { section, start } = nthSection(on, i)
-				intro.sections.push({ ...section, start })
-				intro.dur = start + section.dur
-				for (const e of heard[sections.indexOf(section)]) intro.events.push({ ...e, t: start + e.t - section.start, source: { event: e } })
-			}
-			intro.events.push(...yours)
-			roll = { voices, intro, loop: NOTHING }
-			// Pitches and lanes hold still from one section to the next.
-			frame = { voices, intro: { events: [...events, ...yours], sections, dur: 0 }, loop: NOTHING }
-		}
-		drawnAt = at
-		drawRoll(canvas, roll, at, muted, undefined, undefined, frame)
-		const cell = cellAt(at)
-		if (cell === here && cell.classList.contains('here')) return
-		for (const c of cells) c.classList.toggle('here', c === cell)
-		// Keep the row you're in under the one you just played; rows are four bars.
-		if (here?.offsetTop !== cell.offsetTop) {
-			const above = cells[Math.max(0, cells.indexOf(cell) - 4)]
-			cell.parentElement.scrollTop = above.offsetTop - cell.parentElement.offsetTop
-		}
-		here = cell
-	}
-	function pick(e) {
-		if (!roll) return
-		const { event, bar, tape } = hitRoll(canvas, roll, drawnAt, e.offsetX, e.offsetY, frame)
-		if (event) inspect('Note', event.source)
-		else inspect(bar ? 'Harmony' : tape ? 'Pattern' : 'Score')
-	}
-	function show(root) {
-		root.replaceChildren(...cells)
-		here = null
-		canvas.onclick = pick
-	}
-	return { add, reset, draw, show }
 }

@@ -13,6 +13,7 @@ import { strumStrings } from './strum.js'
 import { createStrumSound } from './strum-sound.js'
 import { createSurfaces, drumLevels, drumRows, madeBy, stepsGesture, strumsOf } from './surfaces.js'
 import { mountInspector } from './inspector.jsx'
+import { createTake, yours as roll } from './take.js'
 
 const QUIET = { events: [], sections: [], dur: 0 }
 
@@ -35,6 +36,7 @@ export function mountSurface(root, jb) {
 	// The song you play over: the whole of it, or the one pattern the page loops, as its text stands now,
 	// drafts and all. Beside it what you last played over each, and why you can't play over it, if so.
 	const played = new Map()
+	const take = createTake()
 	const mixed = new Map()
 	let on = null
 	function load() {
@@ -55,6 +57,8 @@ export function mountSurface(root, jb) {
 			return false
 		}
 		const id = `${name}/${passage}`
+		// A take belongs to what it was played over.
+		if (!same) take.reset()
 		if (!played.has(id)) played.set(id, [])
 		const { song } = loaded
 		// A voice stays the same part while the score around it is edited or one pattern loops.
@@ -134,17 +138,23 @@ export function mountSurface(root, jb) {
 		show()
 		inspector.backing(on)
 		inspector.notes(on.recent)
+		onRoll()
 		mix()
 		guide()
 		warm()
 	}
+	// Your take as the roll shows it, in either view.
+	function onRoll() {
+		take.show(on.song.voices.length, clock.playing)
+	}
+	roll.pick = (note) => inspector.go(note.surface === 'strum' ? 'Strum' : 'Note', note.head ?? note)
 	// Song or pattern, from the inspector: the page opens it.
 	function choose(name, passage) {
 		if (name !== jb.name()) jb.pick(name)
 		jb.loop(passage === WHOLE ? null : passage)
 	}
 	function show() {
-		$('notes').replaceChildren(...on.recent.map(chip))
+		$('notes').replaceChildren(...on.recent.slice(0, historySize).map(chip))
 	}
 
 	// Your part's session: every sound you can choose, through the song's reverb, at full level from the
@@ -245,6 +255,7 @@ export function mountSurface(root, jb) {
 			strumSound.stop()
 			pending.length = 0
 			$('level').value = 0
+			onRoll()
 			inspector.tick(clock.elapsed(), 0)
 			return
 		}
@@ -257,6 +268,8 @@ export function mountSurface(root, jb) {
 		if (was) return
 		// Each Play is a new take.
 		on.recent.length = 0
+		take.reset()
+		onRoll()
 		show()
 		inspector.notes(on.recent)
 		if (!on.why) yours()
@@ -274,6 +287,13 @@ export function mountSurface(root, jb) {
 		pending.sort((a, b) => a.time - b.time)
 		// Drain here too: animation frames pause in background tabs.
 		crossings(now)
+		// What the music has come round to again makes way.
+		const at = clock.elapsed()
+		if (!take.trim(at, on.song)) return
+		const { song, recent } = on
+		recent.splice(0, recent.length, ...recent.filter((n) => n.event.t < song.intro.dur || n.event.t > at - song.loop.dur))
+		inspector.notes(recent)
+		onRoll()
 	}
 	function mix() {
 		level()
@@ -316,16 +336,19 @@ export function mountSurface(root, jb) {
 	}
 	function showNote(note) {
 		const { recent } = on
+		take.add(note, on.voices[note.event.v])
+		onRoll()
 		if (note.surface === 'strum') {
 			const same = recent.find((n) => n.surface === 'strum' && n.slot === note.slot && n.steel === note.steel && note.time - n.time < 0.1)
 			if (same) {
+				note.head = same
 				same.strings.push(note)
 				return inspector.notes(recent)
 			}
 			note.strings = [note]
 		}
 		recent.unshift(note)
-		recent.length = Math.min(historySize, recent.length)
+		recent.length = Math.min(400, recent.length)
 		inspector.notes(recent)
 		$('notes').prepend(chip(note))
 		if ($('notes').childElementCount > historySize) $('notes').lastElementChild.remove()
@@ -572,6 +595,7 @@ export function mountSurface(root, jb) {
 		clearInterval(timer)
 		cancelAnimationFrame(frame)
 		strumSound.dispose()
+		roll.take = roll.pick = null
 		if (hand) end(hand, audio, 0.005)
 	}
 }

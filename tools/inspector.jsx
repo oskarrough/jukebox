@@ -206,7 +206,7 @@ export function mountInspector(root, model) {
 	}
 	function Recent(props) {
 		return (
-			<For each={props.filter ? notes().filter(props.filter) : notes()} fallback={<p>No recent notes.</p>}>
+			<For each={props.notes ?? (props.filter ? notes().filter(props.filter) : notes())} fallback={<p>No recent notes.</p>}>
 				{(note) => (
 					<Link
 						to={note.surface === 'strum' ? 'Strum' : 'Note'}
@@ -219,6 +219,18 @@ export function mountInspector(root, model) {
 				)}
 			</For>
 		)
+	}
+	// Your take by bar, in the song's order, the latest first within each.
+	function bars() {
+		const found = new Map()
+		for (const note of notes()) {
+			const { section, at } = placeAt(tune(), note.event.t)
+			const bar = Math.floor(at / section.barDur)
+			const label = `${section.name} · bar ${bar + 1}`
+			if (!found.has(label)) found.set(label, { label, order: section.step + bar * section.beats * section.steps, notes: [] })
+			found.get(label).notes.push(note)
+		}
+		return [...found.values()].sort((a, b) => a.order - b.order)
 	}
 	function PartList(props) {
 		return (
@@ -616,7 +628,7 @@ export function mountInspector(root, model) {
 							)}
 						</For>
 					</Show>
-					<Link to="Notes">Recent notes</Link>
+					<Link to="Notes">Your part by bar</Link>
 				</Show>
 			</>
 		),
@@ -928,8 +940,19 @@ export function mountInspector(root, model) {
 		},
 		Notes: () => (
 			<>
-				<h2>Recent notes</h2>
-				<Recent />
+				<h2>Your part</h2>
+				<For
+					each={bars()}
+					keyed={(bar) => bar.label}
+					fallback={<p>Nothing played yet. Notes stay until the music comes round to them again.</p>}
+				>
+					{(bar) => (
+						<>
+							<div class="chord-step">{bar().label}</div>
+							<Recent notes={bar().notes} />
+						</>
+					)}
+				</For>
 				<Link to="Parts">Backing notes</Link>
 			</>
 		),
@@ -984,7 +1007,7 @@ export function mountInspector(root, model) {
 						{chordName(event.t)} at {spot(event.t)}
 					</Link>
 					<Link to="Clock & beat">Now {spot(now())}</Link>
-					<Link to="Notes">Recent notes</Link>
+					<Link to="Notes">Your part by bar</Link>
 				</>
 			)
 		},

@@ -18,6 +18,7 @@ import { addNote, blocked, moveNote, nameOf, noteAt, placeAt, removeNote, setHit
 import { jb } from './state.js'
 import { ChordPad, holdChord } from './ChordPad.jsx'
 import { Bricks } from './Bricks.jsx'
+import { yours } from '../../tools/take.js'
 import { Piano } from './Piano.jsx'
 
 const TIPS = {
@@ -28,6 +29,7 @@ const TIPS = {
 	tape: 'Click to jump here or drag to scrub',
 	chord: 'Open the chord pad. Drag up or down to change the chord.',
 	broken: 'Fix this bar in the score to draw here',
+	yours: 'See what on your surface played this',
 }
 
 export function Roll() {
@@ -58,6 +60,7 @@ export function Roll() {
 				ghost,
 				drag?.song,
 				bar,
+				yours.take,
 			)
 			const next = song.voices.map((_, i) => (jb.live() && sounding.has(i) ? 1 : (levels[i] ?? 0) * 0.85))
 			const quiet = (l) => (l < 0.01 ? 0 : l)
@@ -96,7 +99,7 @@ export function Roll() {
 	}
 	const hitAt = (e, song, frame) => {
 		const box = canvas.getBoundingClientRect()
-		return hitRoll(canvas, song, jb.elapsed(), e.clientX - box.left, e.clientY - box.top, frame)
+		return hitRoll(canvas, song, jb.elapsed(), e.clientX - box.left, e.clientY - box.top, frame, yours.take)
 	}
 	// The brush never silently follows the caret or a different voice's note.
 	const voiceFor = (song) => song.voices.find((v) => v.name === jb.activeVoice() && !v.drum)
@@ -160,6 +163,7 @@ export function Roll() {
 		if (!song) return say('default', '')
 		const hit = hitAt(e, song)
 		if (hit.tape) return say('grab', TIPS.tape)
+		if (hit.yours) return say('pointer', TIPS.yours)
 		if (!cur) return say('pointer', hit.event ? 'Jump here and find the note in the score' : TIPS.jump)
 		if (hit.bar) return say('pointer', TIPS.chord)
 		const other = otherVoice(cur.song, hit)
@@ -212,6 +216,7 @@ export function Roll() {
 			canvas.setPointerCapture(e.pointerId)
 			return
 		}
+		if (hit.yours) return yours.pick?.(hit.yours)
 		if (hit.bar) {
 			const { section, b } = hit.bar
 			const box = canvas.getBoundingClientRect()
