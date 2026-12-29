@@ -1032,19 +1032,20 @@ function compile(text, only) {
 							ev.d = Math.max(0.02, d * voice.gate)
 							if (e.glide && prev != null) ev.g = prev
 							prev = ev.m[ev.m.length - 1]
-							if (voice.inst === 'flute') {
-								if (e.spans) {
-									const segs = []
-									for (const sp of e.spans) {
-										if (e.step + sp.off >= total) break
-										const s0 = timeOf(e.step + sp.off) - t0
-										const s1 = timeOf(Math.min(total, e.step + sp.off + sp.len)) - t0
-										const sd = s1 - s0
-										if (sd <= 0.001) continue
-										segs.push({ at: s0, d: sd, shape: sp.shape, vib: sp.vib, flutter: sp.flutter, vel: sp.vel / e.vel })
-									}
-									if (segs.length) ev.breath = segs
+							// breath marks shape a flute's note, and < and > a trumpet's
+							if (e.spans && (voice.inst === 'flute' || voice.inst === 'trumpet')) {
+								const segs = []
+								for (const sp of e.spans) {
+									if (e.step + sp.off >= total) break
+									const s0 = timeOf(e.step + sp.off) - t0
+									const s1 = timeOf(Math.min(total, e.step + sp.off + sp.len)) - t0
+									const sd = s1 - s0
+									if (sd <= 0.001) continue
+									segs.push({ at: s0, d: sd, shape: sp.shape, vib: sp.vib, flutter: sp.flutter, vel: sp.vel / e.vel })
 								}
+								if (segs.length) ev.breath = segs
+							}
+							if (voice.inst === 'flute') {
 								// a ~ note touching the one before is slurred to it
 								const slurred = e.glide && ev.m.length === 1 && held?.ev.m.length === 1 && held.end === e.step
 								if (!slurred) run = null

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { physicalVoice, renderPhysical } from '../src/dsp.js'
 import { setSongKey, transposeScore, transposeToken } from '../src/key.js'
 import { HOLD_TOKEN, NOTE_TOKEN, compile, excerpt, parseKey } from '../src/score.js'
 import { moveNote, stretchNote } from '../src/ui/draw.js'
@@ -122,7 +123,7 @@ function renderMono(text, seconds = 2.4) {
 	return JSON.parse(r.stdout)
 }
 
-test('breath marks parse on notes and split holds, validate tags, and stay flute-only', () => {
+test('breath marks parse on notes and split holds, validate tags, and reach only flute and trumpet', () => {
 	const s = compile(song('G5<-------:novib --------:vib'))
 	expect(s.errors).toEqual([])
 	expect(s.loop.events).toHaveLength(1)
@@ -137,6 +138,12 @@ test('breath marks parse on notes and split holds, validate tags, and stay flute
 	const oboe = compile(song('G5<-------:novib --------:flutter', 'oboe'))
 	expect(oboe.errors).toEqual([])
 	expect(oboe.loop.events[0].breath).toBeUndefined()
+
+	// a trumpet keeps its breath marks: dsp.js reads the < and > as one rise and fall of pressure
+	const horn = compile(song('Eb5<---- ----- >------', 'trumpet'))
+	expect(horn.errors).toEqual([])
+	expect(horn.loop.events[0].breath.map((b) => b.shape)).toEqual(['<', '', '>'])
+	expect(compile(song('Eb5---------------', 'trumpet')).loop.events[0].breath).toBeUndefined()
 
 	// unknown :mark errors cleanly
 	const bad = compile(song('G5:bogus---------------'))
@@ -221,6 +228,34 @@ test('a slurred phrase with a tapering landing note stays on one breath', () => 
 	expect(sl.slurLateHarm).toBeLessThan(sl.slurEarlyHarm * 0.7)
 })
 
+test('a trumpet breath swells and relaxes in one render, cached apart from the unmarked note', () => {
+	const rms = (x, a, b) => Math.sqrt(x.subarray(a * 44100, b * 44100).reduce((sum, v) => sum + v * v, 0) / ((b - a) * 44100))
+	const note = (breath) => renderPhysical('trumpet', 44100, 622.25, 0.8, 0.8, { bright: 0.85, rel: 0.12, breath }, 7)
+	const plain = note(null)
+	const bloom = note([{ at: 0, d: 1, shape: '<>' }])
+	expect(rms(bloom, 0.36, 0.44)).toBeGreaterThan(rms(bloom, 0.04, 0.12) * 2.5)
+	expect(rms(bloom, 0.36, 0.44)).toBeGreaterThan(rms(bloom, 0.68, 0.76) * 2.5)
+	// the top of the swell is as loud as the unmarked note, within 1 dB
+	expect(Math.abs(20 * Math.log10(rms(bloom, 0.36, 0.44) / rms(plain, 0.36, 0.44)))).toBeLessThan(1)
+	// marks a trumpet doesn't play leave the note exactly as it was
+	expect(note([{ at: 0, d: 1, shape: '', vib: 'vib' }])).toEqual(plain)
+
+	// each shape is its own cached buffer, and warming renders the shape the score will ask for
+	const ctx = {
+		sampleRate: 44100,
+		createBuffer: (_, length) => ({ duration: length / 44100, getChannelData: () => new Float32Array(length) }),
+		createBufferSource: () => ({ connect() {}, start() {}, stop() {} }),
+	}
+	const S = { ctx }
+	const play = physicalVoice('trumpet')
+	const swell = [{ at: 0, d: 1, shape: '<' }]
+	play(S, null, 0, 0.8, 622.25, 0.8, { breath: null })
+	play(S, null, 0, 0.8, 622.25, 0.8, { breath: swell })
+	play(S, null, 0, 0.8, 622.25, 0.8, { breath: [{ at: 0, d: 1, shape: '>' }] })
+	play(S, null, 0, 0.8, 622.25, 0.8, { breath: swell })
+	expect(S.dsp.size).toBe(3)
+})
+
 test('The Fourth Tumbler compiles cleanly with its three flute breath gestures and keeps comparisons intact', () => {
 	const text = readFileSync(new URL('../music/the-fourth-tumbler.song', import.meta.url), 'utf8')
 	const s = compile(text)
@@ -232,6 +267,11 @@ test('The Fourth Tumbler compiles cleanly with its three flute breath gestures a
 	expect(shaped.some((e) => e.breath.some((b) => b.shape === '>'))).toBe(true)
 	expect(shaped.some((e) => e.breath.some((b) => b.shape === '<' && b.vib === 'novib') && e.breath.some((b) => b.vib === 'vib'))).toBe(true)
 	expect(shaped.some((e) => e.breath.some((b) => b.flutter))).toBe(true)
+
+	// the trumpet's one exposed note is a single breath that blooms and relaxes
+	const hornIdx = s.voices.findIndex((v) => v.name === 'horn')
+	const blooms = s.loop.events.filter((e) => e.v === hornIdx && e.breath)
+	expect(blooms.map((e) => [e.m, e.breath.map((b) => b.shape)])).toEqual([[[75], ['<>']]])
 })
 
 test('shared note/hold tokens accept only real breath marks and reject arbitrary :words', () => {

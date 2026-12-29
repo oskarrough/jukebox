@@ -82,8 +82,12 @@ pub fn dsp_trumpet_note(
     att: f32,
     rel: f32,
     seed: u32,
+    rise_from: f32,
+    rise_to: f32,
+    fall_from: f32,
+    fall_to: f32,
 ) -> u32 {
-    render_trumpet_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed)
+    render_trumpet_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed, rise_from, rise_to, fall_from, fall_to)
 }
 
 /// Physical single-reed saxophone (`sax`).
@@ -134,7 +138,7 @@ pub fn root(flag: u32) -> u32 {
         let _ = dsp_piano_note(mut mut_one, 44100.0f32, 261.63f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32)
         let _ = dsp_upright_note(mut mut_one, 44100.0f32, 73.42f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32)
         let _ = dsp_guitar_note(mut mut_one, 44100.0f32, 146.83f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32)
-        let _ = dsp_trumpet_note(mut mut_one, 44100.0f32, 293.66f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.02f32, 0.1f32, 1u32)
+        let _ = dsp_trumpet_note(mut mut_one, 44100.0f32, 293.66f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.02f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
         let _ = dsp_sax_note(mut mut_one, 44100.0f32, 220.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.03f32, 0.1f32, 1u32)
         let _ = dsp_drum_hit(mut mut_one, 44100.0f32, 0.8f32, 0u32, 1u32)
         let _ = dsp_vibes_note(mut mut_one, 44100.0f32, 440.0f32, 0.05f32, 0.8f32, 1.0f32, 0.2f32, 1u32)

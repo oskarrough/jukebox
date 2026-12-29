@@ -66,6 +66,8 @@ Write for what the player does while a note rings, not only which notes (AGENTS.
 flute | G5<-------:novib --------:vib | G5 ~A5 ~G5 ~A5 ~G5 ~A5 ~G5 ~A5 ~G5------- | .... Bb5--- ~D6------- | C6 D6 C6 D6 C6 D6 C6 D6 C6--- .... |
 # 1:12, reveal: a flutter inside a held note, no new attack
 flute | C6---:flutter -------- Bb5- Ab5- |
+# 1:06.5, third tumbler: the trumpet alone, one breath from round to brassy and back
+horn  | D4 F#4 A4 C5 ~Eb5<>------- .... |
 ```
 
 Hand over the timestamps with the song: bar × beats × 60 / tempo, counted from the top with the intro.

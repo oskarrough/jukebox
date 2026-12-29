@@ -47,7 +47,8 @@ export function Guide() {
 				a note or split hold on that same breath with <code>&lt;</code> to swell, <code>&gt;</code> to taper, <code>&lt;&gt;</code> to bloom
 				and fade, <code>:novib</code> for straight tone, <code>:vib</code> for wider vibrato, and <code>:flutter</code> for a rolled
 				flutter-tongue. For example, <code>G5&lt;-------:novib --------:vib</code> swells straight into warm vibrato, as in{' '}
-				<a href="?song=the-fourth-tumbler">The Fourth Tumbler</a>.
+				<a href="?song=the-fourth-tumbler">The Fourth Tumbler</a>. On a <code>trumpet</code>, <code>&lt;</code>, <code>&gt;</code> and{' '}
+				<code>&lt;&gt;</code> are the breath alone: blown harder the note opens from round to brassy, and relaxes back.
 			</p>
 			<p>
 				Alone in a bar, <code>%</code> repeats the previous bar, <code>_</code> leaves it silent and <code>=</code> holds the last note

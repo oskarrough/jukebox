@@ -74,13 +74,14 @@ akick   | x... ...o x... .... | % | % | % | % | % | % | % |
 pattern A2 from A
 horn    | _ | .... .... .. D4 . G4 A4 ~Bb4- | _ | _ | _ | .... .... .... G4+D5 ... | _ | .... .... .... F#4 . A4+C5 . |
 
-# Third time: the trumpet answers on the flat nine. Then the clicks, and the longest silence.
+# Third time: the trumpet answers on the flat nine, one breath that swells round to brassy and back (<>).
+# Then the clicks, and the longest silence.
 # The fourth click is the flute's roll in the last beat, into the reveal.
 pattern tumbler2
 chords  | Gm6/9 | D7b9 | Gm6/9 | . |
 tick    | x..x............ | _ | x..x............ | _ |
 pin     | ......x......... | _ | ......x......... | _ |
-horn    | _ | D4 F#4 A4 C5 ~Eb5------- .... | _ | _ |
+horn    | _ | D4 F#4 A4 C5 ~Eb5<>------- .... | _ | _ |
 flute   | _ | _ | _ | .... .... .... G5 Ab5 G5 Ab5 |
 
 # The safe opens a tritone away: D flat lydian, G still in it as the sharp eleven, with a brief flutter on the C.

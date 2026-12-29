@@ -52,6 +52,22 @@ function getWasm() {
 
 const quant = (x, step) => Math.round(x / step)
 
+// A trumpet note's breath marks as one rise and one fall of mouth pressure, in seconds into the
+// sounding note: [riseFrom, riseTo, fallFrom, fallTo], or null for a note with no < or >. The first
+// < is the rise and the first > after it the fall; <> peaks halfway through its span.
+function trumpetBreath(breath, d) {
+	let rise = null
+	let fall = null
+	for (const s of breath || []) {
+		if (s.at >= d || fall) break
+		const end = Math.min(s.at + s.d, d)
+		const mid = s.shape === '<>' ? (s.at + end) / 2 : null
+		if (s.shape?.startsWith('<') && !rise) rise = [s.at, mid ?? end]
+		if (s.shape?.endsWith('>')) fall = [mid ?? s.at, end]
+	}
+	return rise || fall ? [...(rise || [0, 0]), ...(fall || [0, 0])] : null
+}
+
 const PHYSICAL = {
 	cello: {
 		key(sr, f, d, v, p) {
@@ -171,12 +187,15 @@ const PHYSICAL = {
 				quant(p.bright || 1, 0.05),
 				quant(p.att || 0.028, 0.01),
 				quant(p.rel || 0.1, 0.02),
+				...(trumpetBreath(p.breath, d) || []).map((x) => quant(x, 0.02)),
 			].join(':')
 		},
 		tail(f, p) {
 			return Math.min(1.5, Math.max(0.14, (p.rel || 0.1) * 2.2))
 		},
 		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
+			// a negative rise start is a note with no breath marks, played as it always was
+			const [riseFrom, riseTo, fallFrom, fallTo] = trumpetBreath(p.breath, dur) || [-1, 0, 0, 0]
 			return (
 				e.dsp_trumpet_note(
 					ptr,
@@ -191,6 +210,10 @@ const PHYSICAL = {
 					p.att || 0.028,
 					p.rel || 0.1,
 					seed,
+					riseFrom,
+					riseTo,
+					fallFrom,
+					fallTo,
 				) >>> 0
 			)
 		},
@@ -373,7 +396,7 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 		const vs = ev.vel / Math.sqrt(n)
 		ev.m.forEach((m, i) => {
 			const from = ev.g != null && i === n - 1 ? mtof(ev.g) : 0
-			const p = { bright: voice.bright, att: voice.att, rel: voice.rel, glide: voice.glide, from }
+			const p = { bright: voice.bright, att: voice.att, rel: voice.rel, glide: voice.glide, from, breath: ev.breath || null }
 			const f = mtof(m)
 			const baseKey = spec.key(S.ctx.sampleRate, f, ev.d, vs, p)
 			const slots = spec.variants > 1 ? spec.variants : 1
