@@ -3,6 +3,7 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { readFileSync } from 'node:fs'
 import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
+import { strikeHat } from '../src/dsp.js'
 import { Hat, bufferedHat } from '../src/hat.js'
 import { DSP_WASM_B64 } from '../src/dsp-wasm.js'
 import { ready } from '../jam/src/instruments/lib/sounds.js'
@@ -25,6 +26,20 @@ const rms = (y, a, b) => {
 	const w = y.slice(Math.round(a * rate), Math.round(b * rate))
 	return Math.sqrt(w.reduce((s, x) => s + x * x, 0) / w.length)
 }
+
+test('a hi-hat is ready before frame zero even when suspension cannot register in time', async () => {
+	const audio = new OfflineAudioContext(1, rate / 2, rate)
+	// The native renderer can finish before its thread registers suspend(0).
+	audio.suspend = () => new Promise(() => {})
+	const start = audio.startRendering
+	strikeHat(audio, audio.destination, 0, 0.8, 'open')
+	await Promise.resolve() // The foot can still arrive after a microtask checkpoint.
+	strikeHat(audio, audio.destination, 0.125, 0, 'foot')
+	const pcm = (await audio.startRendering()).getChannelData(0).slice()
+	expect(audio.startRendering).toBe(start)
+	expect(rms(pcm, 0, 0.02)).toBeGreaterThan(0.005)
+	expect(rms(pcm, 0.4, 0.5)).toBeLessThan(0.001)
+})
 
 test('the pedal closes its own pair and leaves an adjacent open track untouched', async () => {
 	const { audio, outs } = pair()

@@ -370,49 +370,56 @@ export function shareOfflineHat(input, take) {
 	offlineTakes.set(input, take)
 }
 
-// Offline contexts can outrun worklet messages. Hold frame zero until every scheduled
-// gesture is in, then run the very same stream through the track's real Web Audio graph.
+function renderOfflineHat(ctx, dest, events) {
+	const take = offlineTakes.get(dest)
+	offlineTakes.delete(dest)
+	// Compare every gesture before queue() links the events together. Bound the key as well as the audio.
+	const key = take && events.length <= 8192 ? JSON.stringify([ctx.sampleRate, ctx.length, events]) : null
+	const hat = new Hat(hatModule, ctx.sampleRate, hatSeed)
+	try {
+		for (const e of events) hat.queue(e)
+		const start = hat.next.frame
+		const end = Math.min(
+			ctx.length,
+			events.reduce((n, e) => Math.max(n, e.frame + e.tail), 0),
+		)
+		if (end > start) {
+			const source = ctx.createBufferSource()
+			const buffer = ctx.createBuffer(1, end - start, ctx.sampleRate)
+			let samples = key && take.get(key)
+			if (samples) take.clear() // solo consumes the mix’s copy
+			else {
+				samples = new Float32Array(end - start)
+				hat.read(samples, start)
+				if (key && !take.size && samples.byteLength + 2 * key.length <= 32 * 1024 * 1024) take.set(key, samples)
+			}
+			buffer.copyToChannel(samples, 0)
+			source.buffer = buffer
+			source.connect(dest)
+			source.start(start / ctx.sampleRate)
+		}
+	} finally {
+		hat.free()
+	}
+}
+
+// OfflineAudioContext has no before-render event. suspend(0) registers asynchronously
+// in Node and can miss the whole render. Flush the complete gesture list at the one
+// synchronous boundary, restoring this context's method before the native render.
 function offlineHat(ctx, out, event) {
 	let tracks = offline.get(ctx)
 	if (!tracks) {
 		tracks = new Map()
 		offline.set(ctx, tracks)
-		ctx.suspend(0).then(() => {
-			try {
-				for (const [dest, events] of tracks) {
-					const take = offlineTakes.get(dest)
-					offlineTakes.delete(dest)
-					// Compare every gesture before queue() links the events together. Bound the key as well as the audio.
-					const key = take && events.length <= 8192 ? JSON.stringify([ctx.sampleRate, ctx.length, events]) : null
-					const hat = new Hat(hatModule, ctx.sampleRate, hatSeed)
-					for (const e of events) hat.queue(e)
-					const start = hat.next.frame
-					const end = Math.min(
-						ctx.length,
-						events.reduce((n, e) => Math.max(n, e.frame + e.tail), 0),
-					)
-					if (end > start) {
-						const source = ctx.createBufferSource()
-						const buffer = ctx.createBuffer(1, end - start, ctx.sampleRate)
-						let samples = key && take.get(key)
-						if (samples) take.clear() // solo consumes the mix’s copy
-						else {
-							samples = new Float32Array(end - start)
-							hat.read(samples, start)
-							if (key && !take.size && samples.byteLength + 2 * key.length <= 32 * 1024 * 1024) take.set(key, samples)
-						}
-						buffer.copyToChannel(samples, 0)
-						source.buffer = buffer
-						source.connect(dest)
-						source.start(start / ctx.sampleRate)
-					}
-					hat.free()
-				}
-			} finally {
-				offline.delete(ctx)
-				ctx.resume()
-			}
-		})
+		const start = ctx.startRendering
+		const own = Object.hasOwn(ctx, 'startRendering')
+		ctx.startRendering = async () => {
+			if (own) ctx.startRendering = start
+			else delete ctx.startRendering
+			offline.delete(ctx)
+			for (const [dest, events] of tracks) renderOfflineHat(ctx, dest, events)
+			return start.call(ctx)
+		}
 	}
 	if (!tracks.has(out)) tracks.set(out, [])
 	tracks.get(out).push(event)
