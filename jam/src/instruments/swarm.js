@@ -209,9 +209,19 @@ export default {
 							const ym = (wr[1] + wr[3]) / 2
 							const deg = Math.round((1 - ym) * params.range) + (f.k % 3 === 0 ? 2 : 0)
 							const tt = t + (u * (dur * clock.steps)) / SLOTS
-							const freq = mtof(engine.degree(deg, 0))
+							const midi = engine.degree(deg, 0)
+							const freq = mtof(midi)
 							const form = FORMS[f.k % FORMS.length]
-							if (form === 'circle') {
+							if (ctx.playNote)
+								ctx.playNote({
+									midi,
+									time: tt,
+									duration: params.decay,
+									velocity: 0.6,
+									wire: wi,
+									fly: f.k,
+								})
+							else if (form === 'circle') {
 								engine.voices.tone(out, {
 									freq,
 									time: tt,
