@@ -11,13 +11,17 @@
 ///   matched to Steinway D inharmonicity `B(f0)` via bisection, placed on the nut side so
 ///   the strike-point comb filter `beta` (1/7..1/9.5) stays exact, with exact phase-delay tuning
 /// - Closed-form 1-pole IIR physical string loss (`b1 + b3*f^2`) + progressive felt damper drop
-/// - Spruce soundboard modal resonator bank + sympathetic duplex halo + wood reflection diffuser
+/// - Spruce soundboard modal resonator bank + sympathetic duplex halo
 namespace jukebox.dsp
 
 const MAX_DISP: u64 = 8
 
+/// Safety rails only: per-string felt force and travelling-wave ceilings, far above any real blow.
+const F_MAX: f64 = 80.0
+const WAVE_MAX: f64 = 48.0
+
 /// Spruce concert grand soundboard: 6 parallel wooden modes, sympathetic duplex/octave shimmer,
-/// procedural spruce early-reflection diffuser, keybed thump, and warm shelving.
+/// keybed thump, and warm shelving.
 pub struct Soundboard {
     m0: Biquad
     m1: Biquad
@@ -27,7 +31,6 @@ pub struct Soundboard {
     m5: Biquad
     sym_oct: SympatheticString
     sym_5th: SympatheticString
-    wood: WoodDiffuser
     hp: Biquad
     lp: Biquad
     thump: Biquad
@@ -47,7 +50,6 @@ priv fn soundboard_new(sr: f64, f0: f64, bright: f64, vel: f64) -> Soundboard {
         m5: biquad_bandpass(sr, 2850.0, 3.2, 0.34 * b * v_open),
         sym_oct: sympathetic_new(sr, f_oct, 56.0),
         sym_5th: sympathetic_new(sr, f_5th, 62.0),
-        wood: wood_diffuser_new(sr, 2.23, 3.89, 6.13, 0.38, 0.22),
         hp: biquad_highpass(sr, 26.0, 0.707),
         lp: biquad_lowpass(sr, (7800.0 * b * v_open).clamp(1500.0, 17000.0), 0.68),
         thump: biquad_lowpass(sr, 190.0, 1.0),
@@ -69,8 +71,10 @@ priv fn soundboard_tick(mut sb: Soundboard, bridge_sig: f64, hammer_thump: f64, 
     )
     let th = biquad_tick(mut sb.thump, hammer_thump)
     let box_in = 0.40 * bridge_sig + 0.56 * modes + sym + th
-    let diff = wood_diffuser_tick(mut sb.wood, box_in)
-    let raw = 0.72 * box_in + 0.28 * diff
+    // No allpass "wood diffuser" beside the direct path: 0.72 direct + 0.28 allpassed is a comb,
+    // 7 dB notches about every 66 Hz, which sank whichever fundamentals landed in one (C#5 and
+    // Eb5 sat 7 dB under D5). TUNED: 0.72 keeps the mean mf level over C2..E6 where it was.
+    let raw = 0.72 * box_in
     biquad_tick(mut sb.lp, biquad_tick(mut sb.hp, raw))
 }
 
@@ -116,6 +120,22 @@ priv fn solve_dispersion_c(b_target: f64, m: u64, f0: f64, fs2: f64) -> f64 {
         }
     }
     0.5 * (lo + hi)
+}
+
+/// TUNED level trim: the heavier, harder hammer puts more energy into the string, so the bridge
+/// signal is brought back to where each register sat before (mf, 20..300 ms RMS, A0..C6; held flat
+/// above, where the old hammer smothered the string). No acoustics here.
+priv fn hammer_level_trim(reg: f64) -> f64 {
+    let regs: [f64; 8] = [0.0, 0.17, 0.23, 0.30, 0.45, 0.60, 0.72, 1.0]
+    let cuts_db: [f64; 8] = [4.1, 2.8, 5.5, 7.0, 7.8, 9.9, 12.5, 13.5]
+    let cut = cuts_db[7]
+    for k in 0..7u64 {
+        if reg >= regs[k] && reg < regs[k + 1] {
+            let t = (reg - regs[k]) / (regs[k + 1] - regs[k])
+            cut = cuts_db[k] + t * (cuts_db[k + 1] - cuts_db[k])
+        }
+    }
+    (-cut * 0.1151292546497023).exp()
 }
 
 /// Render a physical concert grand piano note into `out`, returning the number of frames written.
@@ -212,13 +232,39 @@ pub fn render_piano_into(
     let inv_tau_c = ((1.0 / tau_prompt) - (1.0 / tau_after)).max(0.0)
     let gamma_bridge = ((1.0 - (-inv_tau_c / f0).exp()) / n_strings.to_f64()).clamp(0.00020, 0.022)
 
-    // Stulov (1995) hereditary hysteretic wool-felt hammer parameters (NO velocity-hacked F0!).
-    let p_felt = 2.35 + 0.40 * reg
+    // Stulov (1995) hereditary hysteretic wool-felt hammer (NO velocity-hacked F0!).
+    //
+    // MEASURED, and what the hammer is fitted to:
+    // - Contact time per C, ff / mf / pp (Askenfelt & Jansson, "From touch to string vibration",
+    //   Fig. 7): C1 2.3/3.9/4.6 ms, C2 2.8/3.0/4.0, C3 2.5/3.0/4.0, C4 2.0/2.15/2.9,
+    //   C5 1.25/1.45/2.3, C6 0.85/1.1/2.5, C7 0.6/0.7/0.95, C8 0.5/0.6/1.2. At C4 the comfortable
+    //   p..ff span is about +/-20 % around mf (their Fig. 6).
+    // - C4 string spectra by dynamic (Hall, "The hammer and the string", Fig. 15): at mf, modes
+    //   2..6 sit 5..16 dB under the fundamental and modes 9..13 about 28..35 dB under; pp falls
+    //   away far faster (mode 5 at -36 dB).
+    // - Mid-register hammer deceleration time m*c/(2T) is "typically 1 ms" (Hall, Fig. 7), with the
+    //   hammer still on the string when reflections return from the near end (Hall, Fig. 14);
+    //   hammers must get much harder toward the treble (Conklin, "The hammers", Fig. 10), and
+    //   the felt exponent rises toward the treble (Hall, Fig. 20).
+    //
+    // TUNED (model units, not measured): `m_scale`, `p_felt` and the `lg_f0` curve. The old
+    // hammer was about 3.5x too light against a three-string course from C3 up, so its contact
+    // time was being met with felt soft enough to give one smooth push with almost nothing above
+    // 1.5 kHz. The heavier hammer stays on the string by its mass, and the felt was then
+    // stiffened until mf contact time came back to Fig. 7: within 5 % at C3..C7 and inside the
+    // pp..ff bar at C1 and C2, in a JS port of this loop with v = 0.29 / 0.8 / 1.25 standing for
+    // pp / mf / ff. Stiffness is flat up to about C4 and climbs from there, where Conklin puts
+    // the start of the harder treble hammers. `eps0` and `tau0_ms` are as before, assumed.
+    let m_ramp_t = ((reg - 0.17) / 0.14).clamp(0.0, 1.0)
+    let m_ramp = m_ramp_t * m_ramp_t * (3.0 - 2.0 * m_ramp_t)
+    let m_scale = 1.75 + 1.75 * m_ramp
+    let p_felt = 3.0 + 1.5 * m_ramp
     let eps0 = (0.60 - 0.12 * reg).clamp(0.46, 0.62)
     let tau0_ms = (0.35 - 0.16 * reg).clamp(0.15, 0.40)
     let a_rel = (-dt_ms / tau0_ms).exp()
-    let m_h_ms = (1.55 - 1.10 * reg).clamp(0.30, 1.75)
-    let f0_hammer = (4.8 + 16.5 * reg.pow(1.6)) * br.pow(1.35)
+    let m_h_ms = (1.55 - 1.10 * reg).clamp(0.30, 1.75) * m_scale
+    let lg_f0 = (1.55 + 0.15 * m_ramp + 4.2 * (reg - 0.43).max(0.0)).min(3.5)
+    let f0_hammer = (lg_f0 * 2.302585092994046).exp() * br.pow(1.35)
     let adm = (0.28 + 0.24 * reg).clamp(0.24, 0.56)
     let v_impact = (0.28 + 1.55 * v_in * v_in.sqrt()) * (0.94 + 0.14 * reg)
 
@@ -241,6 +287,7 @@ pub fn render_piano_into(
     let n_norm = 1.0 / n_strings.to_f64()
     let reg_gain = 1.25 / (1.0 + 0.30 * reg)
     let out_scale = 0.88 * reg_gain
+    let hammer_trim = hammer_level_trim(reg)
 
     for i in 0..frames {
         let t = i.to_f64() * dt
@@ -317,7 +364,7 @@ pub fn render_piano_into(
                 if comp_a > 0.0 {
                     let up = comp_a.pow(p_felt)
                     mut_sa.q_hyst = a_rel * mut_sa.q_hyst + (1.0 - a_rel) * up
-                    mut_fa = ((f0_hammer * n_norm * 1.02) * (up - eps0 * mut_sa.q_hyst)).clamp(0.0, 12.0)
+                    mut_fa = ((f0_hammer * n_norm * 1.02) * (up - eps0 * mut_sa.q_hyst)).clamp(0.0, F_MAX)
                 } else {
                     mut_sa.q_hyst *= a_rel
                 }
@@ -327,7 +374,7 @@ pub fn render_piano_into(
                 if comp_b > 0.0 {
                     let up = comp_b.pow(p_felt)
                     mut_sb.q_hyst = a_rel * mut_sb.q_hyst + (1.0 - a_rel) * up
-                    mut_fb = ((f0_hammer * n_norm * 0.99) * (up - eps0 * mut_sb.q_hyst)).clamp(0.0, 12.0)
+                    mut_fb = ((f0_hammer * n_norm * 0.99) * (up - eps0 * mut_sb.q_hyst)).clamp(0.0, F_MAX)
                 } else {
                     mut_sb.q_hyst *= a_rel
                 }
@@ -337,7 +384,7 @@ pub fn render_piano_into(
                     if comp_c > 0.0 {
                         let up = comp_c.pow(p_felt)
                         mut_sc.q_hyst = a_rel * mut_sc.q_hyst + (1.0 - a_rel) * up
-                        mut_fc = ((f0_hammer * n_norm * 0.96) * (up - eps0 * mut_sc.q_hyst)).clamp(0.0, 12.0)
+                        mut_fc = ((f0_hammer * n_norm * 0.96) * (up - eps0 * mut_sc.q_hyst)).clamp(0.0, F_MAX)
                     } else {
                         mut_sc.q_hyst *= a_rel
                     }
@@ -362,23 +409,23 @@ pub fn render_piano_into(
 
             // 5. Write scattered velocity waves back into string waveguides.
             let next_wa = (wa + 1) & DELAY_MASK
-            mut_sa.bridge_buf[next_wa] = (in_right_a + adm * mut_fa).clamp(-8.0, 8.0)
-            mut_sa.nut_buf[next_wa] = (in_left_a + adm * mut_fa).clamp(-8.0, 8.0)
+            mut_sa.bridge_buf[next_wa] = (in_right_a + adm * mut_fa).clamp(-WAVE_MAX, WAVE_MAX)
+            mut_sa.nut_buf[next_wa] = (in_left_a + adm * mut_fa).clamp(-WAVE_MAX, WAVE_MAX)
             mut_sa.w_idx = next_wa
 
             let next_wb = (wb + 1) & DELAY_MASK
-            mut_sb.bridge_buf[next_wb] = (in_right_b + adm * mut_fb).clamp(-8.0, 8.0)
-            mut_sb.nut_buf[next_wb] = (in_left_b + adm * mut_fb).clamp(-8.0, 8.0)
+            mut_sb.bridge_buf[next_wb] = (in_right_b + adm * mut_fb).clamp(-WAVE_MAX, WAVE_MAX)
+            mut_sb.nut_buf[next_wb] = (in_left_b + adm * mut_fb).clamp(-WAVE_MAX, WAVE_MAX)
             mut_sb.w_idx = next_wb
 
             if n_strings == 3 {
                 let next_wc = (wc + 1) & DELAY_MASK
-                mut_sc.bridge_buf[next_wc] = (in_right_c + adm * mut_fc).clamp(-8.0, 8.0)
-                mut_sc.nut_buf[next_wc] = (in_left_c + adm * mut_fc).clamp(-8.0, 8.0)
+                mut_sc.bridge_buf[next_wc] = (in_right_c + adm * mut_fc).clamp(-WAVE_MAX, WAVE_MAX)
+                mut_sc.nut_buf[next_wc] = (in_left_c + adm * mut_fc).clamp(-WAVE_MAX, WAVE_MAX)
                 mut_sc.w_idx = next_wc
             }
 
-            let sig = 1.45 * n_norm * bridge_sum
+            let sig = 1.45 * n_norm * bridge_sum * hammer_trim
             mut_bridge_aa = 0.5 * (sig + aa_prev)
             aa_prev = sig
         }
@@ -474,7 +521,51 @@ test "piano intonation stays in tune across C2, C3, A4, and C6" {
         let expected_lag = (sr / target).round().to_u64()
         let min_lag = (expected_lag * 8) / 10
         let max_lag = (expected_lag * 12) / 10
-        let est = estimate_freq(buf, sr, 2500, 2400, min_lag, max_lag)
-        assert (est - target).abs() / target < 0.006
+        // Stretched partials pull an autocorrelation sharp (real inharmonicity, loudest at C2), so
+        // tune by the fundamental alone: two low-passes just above it.
+        let lp_a = biquad_lowpass(sr, target * 1.5, 0.707)
+        let lp_b = biquad_lowpass(sr, target * 1.5, 0.707)
+        let low: Vec<f32> = Vec.filled(28000, 0.0f32)
+        for i in 0..n.to_u64() {
+            low[i] = biquad_tick(mut lp_b, biquad_tick(mut lp_a, buf[i].to_f64())).to_f32()
+        }
+        let est = estimate_freq(low, sr, 2500, 2400, min_lag, max_lag)
+        assert (est - target).abs() / target < 0.003
     }
+}
+
+/// Share of a note's first 50 ms that lies above 2 kHz (two high-passes), as an RMS ratio.
+priv fn piano_attack_treble_share(freq: f32, vel: f32) -> f64 {
+    let buf: Vec<f32> = Vec.filled(22050, 0.0f32)
+    let n = render_piano_into(mut buf.slice_mut(0, 22050), 44100.0f32, freq, 0.3f32, vel, 1.0f32, 0.2f32, 11u32)
+    let hp_a = biquad_highpass(44100.0, 2000.0, 0.707)
+    let hp_b = biquad_highpass(44100.0, 2000.0, 0.707)
+    let high: Vec<f32> = Vec.filled(22050, 0.0f32)
+    for i in 0..n.to_u64() {
+        high[i] = biquad_tick(mut hp_b, biquad_tick(mut hp_a, buf[i].to_f64())).to_f32()
+    }
+    rms_slice(high, 220, 2426) / rms_slice(buf, 220, 2426)
+}
+
+test "piano G4 attack carries partials above 2 kHz, and far more of them when struck harder" {
+    let soft = piano_attack_treble_share(392.0f32, 0.48f32)
+    let mid = piano_attack_treble_share(392.0f32, 0.8f32)
+    let loud = piano_attack_treble_share(392.0f32, 1.0f32)
+    assert mid > 0.035
+    assert loud > soft * 2.2
+}
+
+test "piano neighbours C#5, D5 and Eb5 sound at one level" {
+    let freqs: [f64; 3] = [554.37, 587.33, 622.25]
+    let lo = 1.0e9
+    let hi = 0.0
+    for k in 0..3u64 {
+        let buf: Vec<f32> = Vec.filled(22050, 0.0f32)
+        let n = render_piano_into(mut buf.slice_mut(0, 22050), 44100.0f32, freqs[k].to_f32(), 0.4f32, 0.8f32, 1.0f32, 0.2f32, 5u32)
+        assert n > 13000
+        let body = rms_slice(buf, 882, 13230)
+        if body < lo { lo = body }
+        if body > hi { hi = body }
+    }
+    assert hi < lo * 1.26
 }
