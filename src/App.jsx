@@ -44,8 +44,15 @@ function useAsked() {
 function Machine() {
 	const asked = useAsked()
 	const faceplate = createMemo(() => asked().faceplate)
+	const navigate = useNavigate()
+	// On a link to a surface and sound, the address follows what you then choose by hand. A surface
+	// with a sound for each row has no such link, so there it's the plain address.
+	const picked = (pair) => {
+		if (!asked().pair) return
+		navigate(pair ? `/play/${pair.surface}/${pair.sound}` : '/', { replace: true, scroll: false, resolve: false })
+	}
 	return (
-		<Show when={!faceplate()} fallback={<Faceplate tracks={asked().tracks} pair={asked().pair} />}>
+		<Show when={!faceplate()} fallback={<Faceplate tracks={asked().tracks} pair={asked().pair} onPick={picked} />}>
 			<TopBar />
 			<SongList />
 			<Roll />
