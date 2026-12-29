@@ -3,7 +3,7 @@ import { marblesOf, parseMarbles } from '../jam/src/instruments/bell.js'
 import { W } from '../jam/src/instruments/tide.js'
 import { val } from '../jam/src/instruments/lib/util.js'
 import { HELD } from '../src/synth.js'
-import { stepPages } from './steps.js'
+import { onGrid, stepPages } from './steps.js'
 
 export const drumRows = [
 	{ mark: '●', name: 'Bottom', inst: 'kick' },
@@ -31,6 +31,9 @@ export const strumsOf = (hits) => [...new Map(hits.map(([slot, , , steel]) => [`
 // Host choices only. Jam owns each drawing, gesture, clock step, glyph and parameter spec.
 // A track uses one sound at a time (one per row on Drums and Gears), so leave Jam's per-mark inks out.
 const { hits, vel } = registry.get('drums').sample(64)
+// Kick on one, softer answers on two and three, a pickup into the next four bars.
+const waltzHits = Array.from({ length: 48 }, (_, i) => [1, 0, 4, 0, 2, 0, 4, 0, 2, 0, 4, 0][i % 12])
+waltzHits[47] = 2
 const { riff } = registry.get('bass').sample(64)
 const marbles = parseMarbles(registry.get('bell').sample(64).marbles)
 // Two hills, then a rising line. Two breaths, many pitches, three landings.
@@ -65,6 +68,7 @@ const sheets = {
 		rows: drumRows,
 		empty: { hits: hits.map(() => 0), vel },
 		example: { hits, vel },
+		waltz: { hits: waltzHits, vel: waltzHits.map((_, i) => [8, i === 47 ? 3 : 5, 4]) },
 		help: 'Tap for a hit. Higher hits harder. Drag to paint, Shift-drag to erase.',
 		what: 'hits',
 		count: (state) => drumLevels(state).flat().filter(Boolean).length,
@@ -297,12 +301,12 @@ export function createSurfaces({ swing = 0, playNote, previewNote, holdNote, int
 				holdNote: tag(holdNote),
 				interpretation: interpretation && (() => interpretation(id)),
 			}
-			const surface = id === 'steps' ? stepPages(create, host) : create(host)
+			const surface = onGrid(id) ? stepPages(create, host, id) : create(host)
 			surface.setState(structuredClone(start.empty))
 			function example() {
 				// Swarm keeps the flies you have.
 				if (id === 'swarm') surface.state.wires.push(...structuredClone(start.example.wires))
-				else if (id === 'steps' && ctx.clock.beats === 3) surface.setState(start.waltz)
+				else if (start.waltz && ctx.clock.beats === 3) surface.setState(start.waltz)
 				else surface.setState(start.example ? structuredClone(start.example) : sample(ctx.clock.steps))
 			}
 			const { help, what, trigger, controls, cutOnChange } = start

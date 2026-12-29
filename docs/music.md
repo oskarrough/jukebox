@@ -45,7 +45,7 @@ The jukebox opens on Surface with Midnight Octet; a link to a song opens on Scor
 
 Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, one meter, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay when you change songs.
 
-Every surface plays in 4/4. In 3/4, try Steps and Swarm together over Nocturne in G Minor. Steps repeats every twelve sixteenths. The flies take four bars to come round, crossing wires between steps. Other surfaces sit out until you return to 4/4.
+Every surface plays in 4/4. In 3/4, play Steps, Drums or Swarm over Nocturne in G Minor. Steps repeats every twelve sixteenths. The flies take four bars to come round, crossing wires between steps. Other surfaces sit out until you return to 4/4.
 
 ### Instruments
 
@@ -54,7 +54,7 @@ Open Instruments to browse 15 surfaces. Eleven play here; the other four open in
 - Swarm: a fly crossing a wire plays a note. Higher wires give higher pitches.
 - Steps: draw one bar of twelve steps in 3/4 or sixteen in 4/4. Each meter keeps its own drawing, with the same sound and swing. Hold for loudness, pull the knob for length. Fog makes a step play less often.
 - Strum: swipe six strings. They follow the backing chord, even if it changes mid-bar. No chord means silence, even with an unpitched sound. On the faceplate the guitar is six live strings: swipe one that’s still ringing and you pluck that same string again.
-- Drums: tap or drag to paint hits, higher in the row for louder. Shift-drag to erase. Each row has its own sound. Pitched sounds play the root, fifth and octave from bottom to top. Put cello on all three rows in D minor and a simultaneous hit plays D3, A3 and D4.
+- Drums: draw four bars, 48 steps in 3/4 or 64 in 4/4. Each meter keeps its own hits, with the same kit. Tap or drag to paint hits, higher in the row for louder. Shift-drag to erase. Each row has its own sound. Pitched sounds play the root, fifth and octave from bottom to top. Put cello on all three rows in D minor and a simultaneous hit plays D3, A3 and D4.
 - Bass: draw a riff, then pull the knot to stretch it or squeeze it.
 - Bell: drag up to drop a marble from higher. Each bounce sounds a little softer.
 - Orbits: place planets that play at twelve o’clock. Drag outward to grow one and lower its pitch.
@@ -100,7 +100,7 @@ Musical moments a player can't have yet, most wanted first. Placeholders so noth
 
 - [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today a kept loop lasts as long as the tab, and its copy is a separate song.
 - [ ] Play the four surfaces that still only open in Jam.
-- [ ] Give the other rhythm drawings the song’s meter. Drums still needs a 48-step page in 3/4.
+- [ ] Give the other rhythm drawings the song’s meter.
 - [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.
 - [ ] Share one song and one dial with other players, humans and robots, by sending gestures rather than sound. Today the sites keep separate clocks. The one exception is an experiment on the dev server: a score in a `test-…` Jam room follows that room's bar lines and sets its chords, between tabs of one browser, and nothing else travels.
 - [ ] Record everyday sounds and play them as a sound. An idea only.

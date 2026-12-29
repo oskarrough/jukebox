@@ -1,13 +1,16 @@
-// Steps keeps one bar per meter. Both pages use Jam's gestures and the same controls;
+// Steps draws one bar, Drums four. Both turn pages on the song's sixteenths.
+export const onGrid = (id) => id === 'steps' || id === 'drums'
+
+// Both pages use Jam's gestures and the same controls;
 // changing the song turns a page, never trims, stretches or replaces a drawing.
-export function stepPages(create, ctx) {
+export function stepPages(create, ctx, id) {
+	const cells = id === 'drums' ? 'hits' : 's'
 	const { clock } = ctx
 	const four = create(ctx)
 	// Use the score grid for both the absolute step (including fog rolls) and the glow.
 	const grid = {
-		get steps() {
-			return clock.gridSteps
-		},
+		// Jam sizes Drums when it opens, even if the song then playing is in four.
+		steps: 4 * 12,
 		get stepDur() {
 			return clock.gridDur
 		},
@@ -39,13 +42,13 @@ export function stepPages(create, ctx) {
 			const active = page()
 			active.frame(g, w, h, active === waltz ? grid : clock, shape)
 		},
-		drawn: () => four.state.s.some(Boolean) || waltz.state.s.some(Boolean),
+		drawn: () => four.state[cells].some(Boolean) || waltz.state[cells].some(Boolean),
 		// An older setup is the 4/4 page, even if it opens over a waltz.
 		snapshot() {
-			return waltz.state.s.some(Boolean) ? { ...four.state, waltz: waltz.state } : four.state
+			return waltz.state[cells].some(Boolean) ? { ...four.state, waltz: waltz.state } : four.state
 		},
 		setState(state) {
-			if (state?.s?.length === 12) return waltz.setState(state)
+			if (state?.[cells]?.length === waltz.state[cells].length) return waltz.setState(state)
 			four.setState(state)
 			if (state?.waltz) waltz.setState(state.waltz)
 		},

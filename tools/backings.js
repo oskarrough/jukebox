@@ -1,6 +1,7 @@
 import { DRY } from '../src/effects.js'
 import { begin } from '../src/player.js'
 import { compile, parse } from '../src/score.js'
+import { onGrid } from './steps.js'
 
 // In 3/4 a drawing spans 48 sixteenths but Swarm still flies 64 slices. Their boundaries
 // meet on a grid of 192 ticks: four per sixteenth, three per slice. In 4/4 all three coincide.
@@ -18,16 +19,17 @@ export function drawingTime({ tempo, beats, barDur }) {
 		gridDur: duration / gridSteps,
 		ticks,
 		tickDur: duration / ticks,
-		fits: (id) => beats === 4 || (beats === 3 && (id === 'swarm' || id === 'steps')),
+		fits: (id) => beats === 4 || (beats === 3 && (id === 'swarm' || onGrid(id))),
 	}
 }
 
 export function stepDrawing(clock, tick, { id, surface }) {
-	const steps = id === 'steps' ? clock.gridSteps : clock.steps
+	const grid = onGrid(id)
+	const steps = grid ? clock.gridSteps : clock.steps
 	const stride = clock.ticks / steps
 	if (tick % stride) return
 	const step = tick / stride
-	const dur = id === 'steps' ? clock.gridDur : clock.stepDur
+	const dur = grid ? clock.gridDur : clock.stepDur
 	surface.step(step % steps, clock.startTime + step * dur, dur)
 }
 

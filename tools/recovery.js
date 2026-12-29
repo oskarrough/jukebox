@@ -91,6 +91,12 @@ const stepBar = (state, size) =>
 				(n.length === 4 || int(n[4], 0, 3))),
 	)
 
+const drumLoop = (state, size) =>
+	tuple(state?.hits, size) &&
+	state.hits.every((m) => int(m, 0, 7)) &&
+	tuple(state.vel, size) &&
+	state.vel.every((a) => tuple(a, 3) && a.every((x) => int(x, 1, 9)))
+
 // setState accepts Jam's older formats too. Only feed it the shapes our sheets actually write.
 const valid = {
 	sweep: ({ auto }) => tuple(auto, 64) && auto.every((a) => a === null || (tuple(a, 2) && a.every(unit))),
@@ -136,8 +142,7 @@ const valid = {
 				flies.length <= 24 &&
 				flies.every((f) => tuple(f, 3) && int(f[0], 0, 23) && Number.isFinite(f[1]) && Number.isFinite(f[2])))),
 	steps: (state) => stepBar(state, 16) && (state.waltz === undefined || stepBar(state.waltz, 12)),
-	drums: ({ hits, vel }) =>
-		tuple(hits, 64) && hits.every((m) => int(m, 0, 7)) && tuple(vel, 64) && vel.every((a) => tuple(a, 3) && a.every((x) => int(x, 1, 9))),
+	drums: (state) => drumLoop(state, 64) && (state.waltz === undefined || drumLoop(state.waltz, 48)),
 	strum: ({ hits }) =>
 		Array.isArray(hits) &&
 		hits.length <= 96 &&

@@ -213,7 +213,7 @@ export function mountInspector(root, model) {
 			offsetY: y,
 			target: { clientWidth: w, clientHeight: h },
 		} = e
-		if (on() === 'drums') return go('Hit', drumCell(x / w, y / h, clock.steps))
+		if (on() === 'drums') return go('Hit', drumCell(x / w, y / h, clock.gridSteps))
 		if (on() === 'strum') {
 			const near = strumsOf(hand())
 				.map((s) => ({ ...s, far: Math.abs(x - (s.slot / 64) * w) }))
@@ -1138,7 +1138,8 @@ export function mountInspector(root, model) {
 					<h2>{surfaces()[id()].name}</h2>
 					<Show when={id() === 'drums'}>
 						<p>
-							Four bars, left to right, round and round. Higher hits harder. Pick a row to {id() === on() ? 'change' : 'inspect'} its sound.
+							{hits()[0].length} steps across four bars, left to right. Higher hits harder. Pick a row to{' '}
+							{id() === on() ? 'change' : 'inspect'} its sound.
 						</p>
 					</Show>
 					<Show when={id() === 'strum'}>
@@ -1527,7 +1528,12 @@ export function mountInspector(root, model) {
 			// So does a step that a shorter bar no longer has.
 			const { length } = surfaces().steps.surface.state.s
 			setTrail((path) =>
-				path.filter(({ page, item }) => !(item && ['Track', 'Sound', 'Note'].includes(page)) && !(page === 'Step' && item >= length)),
+				path.filter(
+					({ page, item }) =>
+						!(item && ['Track', 'Sound', 'Note'].includes(page)) &&
+						!(page === 'Step' && item >= length) &&
+						!(page === 'Hit' && item.step >= clock.gridSteps),
+				),
 			)
 			publish()
 		},

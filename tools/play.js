@@ -12,6 +12,7 @@ import { createScribbleSound } from './scribble-sound.js'
 import { loadSample } from './sample-sound.js'
 import { createKeptPlayer } from './keep-play.js'
 import { recover, recoverBare, remember } from './recovery.js'
+import { onGrid } from './steps.js'
 import { strumStrings } from './strum.js'
 import { createLiveStrum } from './live-blood/strum.js'
 import { createStrumSound } from './strum-sound.js'
@@ -115,7 +116,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 			strings: (step) => on.strings(step),
 			chord: (step) => bloomChord(on.strings(step), on.song.key),
 			previewHit(row, velocity) {
-				preview(track, { surface: 'drums', row, velocity, duration: clock.stepDur })
+				preview(track, { surface: 'drums', row, velocity, duration: clock.gridDur })
 			},
 			previewNote: (note) => preview(track, note),
 		})
@@ -199,7 +200,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		if (!load()) return
 		keptPlayer.stop()
 		// Release the old grid before a new meter puts a different page under the pointer.
-		if (editing.active.id === 'steps' && clock.beats !== (on.why ? 4 : on.sections[0].beats)) letGo()
+		if (onGrid(editing.active.id) && clock.beats !== (on.why ? 4 : on.sections[0].beats)) letGo()
 		const previous = clock.tickDur
 		tune()
 		// An edit can keep the transport but change the duration of a drawing.
@@ -606,7 +607,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 			g.fillStyle = INK_THEME.fg
 			instrument.rows.forEach((v, r) => {
 				const pitch = v.drum ? '' : ` · ${fromMidi(rowPitch(on.song.key, r), prefersFlats(on.song.key))}`
-				g.fillText(v.inst + pitch, w / clock.steps + 24, ((2 - r) * h) / 3 + 16)
+				g.fillText(v.inst + pitch, w / clock.gridSteps + 24, ((2 - r) * h) / 3 + 16)
 			})
 			return
 		}

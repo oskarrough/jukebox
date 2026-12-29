@@ -146,7 +146,7 @@ test('Swarm flies the same wire every twelve beats through the Nocturne intro, A
 	const track = createTrack('Your track', 'swarm', { audio: new OfflineAudioContext(1, 1, 22050), clock, playNote: (n) => heard.push(n) })
 	track.active.example()
 	const [wire] = track.active.surface.state.wires
-	expect(Object.keys(track.surfaces).filter(clock.fits)).toEqual(['swarm', 'steps'])
+	expect(Object.keys(track.surfaces).filter(clock.fits)).toEqual(['swarm', 'steps', 'drums'])
 	let first
 	for (const [lap, name] of ['intro', 'A', 'B', 'A'].entries()) {
 		const start = lap * flight

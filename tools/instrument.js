@@ -181,7 +181,8 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 		},
 		audition(key, sound, recent) {
 			const { id, params, surface } = track.active
-			const duration = rowLayout(id) ? ctx.clock.stepDur : (params.decay ?? 0.4)
+			const step = id === 'drums' ? (ctx.clock.gridDur ?? ctx.clock.stepDur) : ctx.clock.stepDur
+			const duration = rowLayout(id) ? step : (params.decay ?? 0.4)
 			let midi = recent?.event.m?.[0]
 			// Listen in the current register, not the one the last take was played in.
 			if (id === 'steps') {
