@@ -5,14 +5,14 @@ import { For, createEffect } from 'solid-js'
 import { jb } from './state.js'
 import './surface.css'
 
-const SURFACES = [
+export const SURFACES = [
 	['swarm', 'Swarm', 'Draw wires. Each fly that crosses one plays a note.'],
 	['steps', 'Steps', 'Draw notes on sixteen steps that repeat every bar.'],
 	['drums', 'Drums', 'Tap in three rows of hits over four bars.'],
 	['strum', 'Strum', 'Swipe six strings tuned to the song’s chords.'],
 ]
 
-export function Surface() {
+export function Surface(props) {
 	let root
 	let asked = false
 	createEffect(
@@ -20,7 +20,7 @@ export function Surface() {
 		(needed) => {
 			if (!needed || asked) return
 			asked = true
-			import('../../tools/play.js').then(({ mountSurface }) => mountSurface(root, jb))
+			import('../../tools/play.js').then(({ mountSurface }) => mountSurface(root, jb, props.onReady))
 		},
 	)
 	return (

@@ -10,6 +10,7 @@ import { SongList } from './ui/SongList.jsx'
 import { Roll } from './ui/Roll.jsx'
 import { Editor } from './ui/Editor.jsx'
 import { Surface } from './ui/Surface.jsx'
+import { Faceplate } from './ui/Faceplate.jsx'
 import { tooltips } from './ui/tooltips.js'
 import { GamePanel } from './ui/GamePanel.jsx'
 import { Guide } from './ui/Guide.jsx'
@@ -23,9 +24,11 @@ import './ui/kit.css'
 import './ui/corners.css'
 
 export default function App() {
+	// An experiment, in dev only: the bare address opens just the instrument. /jukebox and every ?link open the whole page.
+	const bare = import.meta.env.DEV && !location.search
 	onSettled(tooltips)
 	onSettled(() => {
-		const stopBoot = jb.boot()
+		const stopBoot = jb.boot(bare)
 		// Space plays outside inputs; ⌘↩ plays anywhere.
 		const keys = (e) => pageKeydown(e, jb.toggle)
 		// A brick dropped anywhere on the machine goes into the song.
@@ -54,20 +57,27 @@ export default function App() {
 		<main
 			class={{
 				app: true,
+				bare,
 				'songs-open': jb.songsOpen(),
 				live: jb.live(),
 				'view-surface': jb.view() === 'surface',
 				dragging: jb.dragging(),
 			}}
 		>
-			<TopBar />
-			<SongList />
-			<Roll />
-			<Editor />
-			<Surface />
-			<GamePanel />
-			<Guide />
-			<Feedback />
+			{bare ? (
+				<Faceplate />
+			) : (
+				<>
+					<TopBar />
+					<SongList />
+					<Roll />
+					<Editor />
+					<Surface />
+					<GamePanel />
+					<Guide />
+					<Feedback />
+				</>
+			)}
 		</main>
 	)
 }

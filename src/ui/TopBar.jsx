@@ -50,6 +50,38 @@ function show(id) {
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
+export function Play() {
+	return (
+		<span class="k play">
+			<button id="play" class="go" type="button" aria-label={jb.live() ? 'Stop (Space, ⌘↩)' : 'Play (Space, ⌘↩)'} onClick={jb.toggle}>
+				{jb.live() ? <StopIcon /> : <PlayIcon />}
+			</button>
+		</span>
+	)
+}
+
+export function Volume(props) {
+	return (
+		<span class="k volume">
+			<div
+				role="slider"
+				tabindex="0"
+				aria-label="Volume"
+				aria-description="Volume: drag up or down"
+				aria-valuemin="0"
+				aria-valuemax="100"
+				ref={(el) => createVolume(el, jb.setVolume, props.saveAs ?? 'jukebox:volume')}
+			>
+				<svg viewBox="0 0 20 20">
+					<path class="track" d="M4.34 15.66a8 8 0 1 1 11.32 0" />
+					<path class="arc" d="M4.34 15.66a8 8 0 1 1 11.32 0" pathLength="1" />
+					<path class="hand" d="M10 10V6" />
+				</svg>
+			</div>
+		</span>
+	)
+}
+
 export function TopBar() {
 	return (
 		<header class="top">
@@ -64,28 +96,8 @@ export function TopBar() {
 					<SidebarIcon />
 				</button>
 			</span>
-			<span class="k play">
-				<button id="play" class="go" type="button" aria-label={jb.live() ? 'Stop (Space, ⌘↩)' : 'Play (Space, ⌘↩)'} onClick={jb.toggle}>
-					{jb.live() ? <StopIcon /> : <PlayIcon />}
-				</button>
-			</span>
-			<span class="k volume">
-				<div
-					role="slider"
-					tabindex="0"
-					aria-label="Volume"
-					aria-description="Volume: drag up or down"
-					aria-valuemin="0"
-					aria-valuemax="100"
-					ref={(el) => createVolume(el, jb.setVolume, 'jukebox:volume')}
-				>
-					<svg viewBox="0 0 20 20">
-						<path class="track" d="M4.34 15.66a8 8 0 1 1 11.32 0" />
-						<path class="arc" d="M4.34 15.66a8 8 0 1 1 11.32 0" pathLength="1" />
-						<path class="hand" d="M10 10V6" />
-					</svg>
-				</div>
-			</span>
+			<Play />
+			<Volume />
 			<span class="seg view-switch" role="group" aria-label="View">
 				<For each={VIEWS}>
 					{([id, name, does]) => (

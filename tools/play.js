@@ -17,8 +17,9 @@ import { createTake, yours as roll } from './take.js'
 
 const QUIET = { events: [], sections: [], dur: 0 }
 
-// `root` is the pane's markup (src/ui/Surface.jsx); `jb` is the page's state.
-export function mountSurface(root, jb) {
+// `root` is the pane's markup (src/ui/Surface.jsx); `jb` is the page's state. `onReady` gets what
+// the bare instrument's own selectors need.
+export function mountSurface(root, jb, onReady) {
 	const $ = (id) => root.querySelector(`#${id}`)
 	const canvas = $('surface')
 	const g = canvas.getContext('2d')
@@ -102,9 +103,10 @@ export function mountSurface(root, jb) {
 	}
 	const draft = jb.recovery()
 	const setup = recover(draft?.song === on.name ? draft : null, newPart)
-	const { mine } = setup
-	let editing = setup.editing
-	const rememberHere = () => remember(jb.name(), mine, editing)
+	const mine = jb.bare() ? [newPart('Your part', 'strum')] : setup.mine
+	let editing = jb.bare() ? mine[0] : setup.editing
+	// The bare instrument leaves the drawing kept from the whole page alone.
+	const rememberHere = () => jb.bare() || remember(jb.name(), mine, editing)
 	window.addEventListener('pagehide', rememberHere)
 	function addPart() {
 		if (mine.length === 2) return
@@ -611,11 +613,15 @@ export function mountSurface(root, jb) {
 		canvas.setPointerCapture(e.pointerId)
 		point(e, 'down')
 	}
+	// Else a fast swipe counts as a fling, and the browser swallows the next tap, such as one on Play.
+	canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false })
 	canvas.onpointermove = (e) => {
 		if (press?.id === e.pointerId) point(e, 'move')
 	}
 	canvas.onpointerup = (e) => {
 		if (press?.id !== e.pointerId) return
+		// A finger only lets sound start once it lifts, so a first swipe is heard then.
+		audio.resume()
 		point(e, 'move')
 		point(e, 'up')
 		const { before } = press
@@ -645,6 +651,8 @@ export function mountSurface(root, jb) {
 		inspector.gesture(`Cleared ${what}`, `${count} removed`)
 	}
 	guide()
+	for (const part of mine) warm(part)
+	onReady?.({ select, audition, instrument: () => editing.instrument })
 
 	paint()
 	return () => {

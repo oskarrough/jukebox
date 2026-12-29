@@ -1,0 +1,158 @@
+/* The bare instrument: paper to the edges of the case, and one row of keys under it. */
+main.app.bare {
+	--face: 3rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	height: calc(100dvh - 2 * var(--gutter));
+	min-height: 0;
+	padding: 0.75rem;
+}
+.bare .surface {
+	flex: 1;
+	display: flex;
+	padding: 0;
+	overflow: hidden;
+}
+.bare .surface > .deck {
+	flex: 1;
+	min-height: 0;
+}
+.bare .surface .sheet {
+	flex: 1;
+	height: auto;
+	min-height: 0;
+}
+/* Still there and still running, just not showing. */
+.bare .surface :is(.strip, .readout, .tools, aside) {
+	display: none;
+}
+.faceplate {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+}
+.faceplate button {
+	font-size: 0.95rem;
+}
+.faceplate [popovertarget] {
+	grid-auto-flow: column;
+	justify-content: center;
+	gap: 0.6rem;
+	min-width: 7.5rem;
+	padding: 0 1rem;
+	white-space: nowrap;
+}
+.faceplate .play button {
+	width: 4.5rem;
+}
+.faceplate :is(.play, .volume) svg {
+	width: 1.6rem;
+	height: 1.6rem;
+}
+.bare .glyph {
+	width: 1.5rem;
+	height: 1.5rem;
+}
+.bare .glyph .f {
+	fill: currentColor;
+}
+/* One lamp a bar. */
+.bars {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	flex: 1;
+	padding-inline: 0.6rem;
+}
+.bars i {
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 50%;
+	background: var(--panel);
+	box-shadow: var(--well);
+}
+.bars .lit {
+	background: var(--orange);
+}
+.bare .pick {
+	inset: auto auto calc(var(--gutter) + 5rem) calc(var(--gutter) + 0.75rem);
+	max-width: calc(100vw - 2 * var(--gutter) - 1.5rem);
+}
+/* Over the key that opened it. */
+@supports (position-area: top) {
+	.bare .pick {
+		inset: auto;
+		margin: 0 0 0.6rem;
+		position-area: top span-right;
+	}
+}
+.pick .seg {
+	flex-wrap: wrap;
+}
+#pick-surface button {
+	grid-auto-flow: row;
+	gap: 0.25rem;
+	width: 5rem;
+	height: 5rem;
+}
+#pick-sound {
+	--face: 2.2rem;
+	width: 36rem;
+	max-height: min(60dvh, 32rem);
+}
+#pick-sound:popover-open {
+	display: flex;
+	flex-direction: column;
+	gap: 0.7rem;
+}
+#pick-sound .rows {
+	flex: none;
+	align-self: start;
+}
+#pick-sound .sounds {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+#pick-sound h3 {
+	margin: 0.9rem 0 0.35rem;
+	font: 600 0.75rem var(--sans);
+	color: var(--dim);
+}
+#pick-sound h3:first-child {
+	margin-top: 0;
+}
+/* Phones: what you play with on one row, the transport under the thumb on the next. */
+@media (max-width: 720px) {
+	.faceplate {
+		flex-wrap: wrap;
+	}
+	.faceplate .k:has([popovertarget]) {
+		flex: 1 0 45%;
+	}
+	.faceplate [popovertarget] {
+		flex: 1;
+	}
+	.faceplate .bars {
+		order: 1;
+		justify-content: center;
+	}
+	.faceplate .play {
+		order: 2;
+	}
+	.bare .pick {
+		inset: auto 0.75rem 8.6rem;
+		margin: 0;
+		position-area: none;
+		width: auto;
+	}
+	#pick-surface .seg {
+		display: flex;
+		flex-wrap: nowrap;
+	}
+	#pick-surface button {
+		flex: 1;
+		width: auto;
+		min-width: 0;
+	}
+}

@@ -54,6 +54,20 @@ export function store(key, value) {
 let editor = null
 export const useEditor = (e) => (editor = e)
 
+// What the bare instrument plays over: chords for the strings and a clock, and no voices, so there's
+// nothing to hear but you. It isn't in the song list, and drafts never include it.
+const BARE = 'bare-instrument'
+const BARE_SONG = `title Bare instrument
+key Dm
+tempo 96
+reverb 0.38
+
+pattern A
+chords | Dm9 | Gm9 | C13 | Fmaj9 A7b9 |
+
+loop A
+`
+
 export const jb = createRoot(() => {
 	// What's in music/, as last saved; the page's edits are drafts on top.
 	const [files, setFiles] = createSignal({ ...SONGS })
@@ -872,8 +886,12 @@ export const jb = createRoot(() => {
 	)
 
 	// Starts the page: reads the address, plays what it asks for, and keeps
-	// the audio fed. Returns the cleanup.
-	function boot() {
+	// the audio fed. Returns the cleanup. `alone` is the bare instrument: no
+	// song behind it, and nothing written to the address or the browser.
+	const [bare, setBare] = createSignal(false)
+	function boot(alone = false) {
+		setBare(alone)
+		if (alone) setTexts((s) => void (s[BARE] = BARE_SONG))
 		const asked = new URLSearchParams(location.search)
 		setFx((s) => {
 			if (SOURCES.some((src) => src.id === asked.get('kind'))) s.source.kind = asked.get('kind')
@@ -889,7 +907,7 @@ export const jb = createRoot(() => {
 		narrow.addEventListener('change', fit)
 		// The bare address opens a song to play over.
 		const first = asked.has('song') ? asked.get('song') : 'midnight-octet'
-		const wanted = names().includes(first) ? first : null
+		const wanted = alone ? BARE : names().includes(first) ? first : null
 		// A reload can reopen the player's drawings even on Score. Wait for Play in that case.
 		const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
 		setRecovery(reload && wanted ? surfaceDraft(wanted) : null)
@@ -905,7 +923,7 @@ export const jb = createRoot(() => {
 				if (context.state === 'running') play()
 			})
 		if (import.meta.env.DEV && asked.has('room')) sit((roomAsked = asked.get('room')))
-		setBooted(true)
+		setBooted(!alone)
 		const timer = setInterval(tick, 50)
 		return () => {
 			clearInterval(timer)
@@ -1018,5 +1036,6 @@ export const jb = createRoot(() => {
 		undo,
 		gone,
 		boot,
+		bare,
 	}
 })
