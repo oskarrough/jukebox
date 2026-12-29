@@ -1,12 +1,18 @@
 // 04 Sweep: a held chord pad you play only through its filter.
 // Height is cutoff, left/right is resonance; the gesture records and loops.
-// A host with its own sound can pass holdNote(note); then we make no sound, only the filter its chord goes through.
+// A host with its own sound can pass these, all optional; with any of the note ones we make no sound, only the filter
+// its sound goes through. It sounds for as long as there's a finger down or moves to replay.
+//   interpretation()   how its sound is swept, asked as it goes; 'held' if there's a holdNote, else 'struck'
+//     'held'    the chord's three notes, one note each: a move is only ever the filter, and a new chord bends them
+//     'struck'  the chord again on every beat, where the pump would be
+//     'hits'    a drum has no pitch: one hit a beat
 //   holdNote({ time, midi, glide, velocity, tone, through }) → { set(changes, time), end(time) }, see lib/held.js.
-//     Three held notes, the chord's, for as long as there's a finger down or moves to replay: a move is only ever the
-//     filter, and a new chord bends them. tone is 1, wide open, so our filter is the one you hear.
-//     through   { input, output }: play the note into input, and connect output to where the note would have gone
-//   chord(absStep)     the host's harmony, { tones: [root, third, fifth, …] } in midi, or null for a rest
-//   interpretation()   anything but 'held', the default, holds nothing: there's no filter to sweep over a struck sound yet
+//     tone is 1, wide open, so our filter is the one you hear.
+//   playNote({ interpretation, midi, time, duration, velocity, step, x, y, through })   a hit has no midi
+//   previewNote(note)   the same as you press with the clock stopped; while it runs, a press waits for the beat
+//   chord(absStep)      the host's harmony, { tones: [root, third, fifth, …] } in midi, or null for a rest
+//   through   { input, output }: play the note into input, and connect output to where the note would have gone.
+//             Ours alone, and a new one after every silence, Stop or change of sound, so it never joins two sounds.
 // For a host: pause() lets go of everything, for Stop or a change of sound; the next step takes it up again.
 import { heldNotes } from './lib/held.js'
 import { kit } from './lib/kit.js'
@@ -54,7 +60,9 @@ export default {
 		const th = theme(ctx)
 		const size = [1, 1]
 		const state = { auto: Array(SLOTS).fill(null) }
-		const held = ctx.holdNote && heldNotes(ctx.holdNote)
+		const hosted = !!(ctx.holdNote || ctx.playNote || ctx.previewNote)
+		const interpretation = () => ctx.interpretation?.() ?? (ctx.holdNote ? 'held' : 'struck')
+		const held = hosted && heldNotes((note) => ctx.holdNote?.(note))
 		function filter() {
 			const filt = audio.createBiquadFilter()
 			filt.type = 'lowpass'
@@ -64,7 +72,7 @@ export default {
 			filt.connect(pump)
 			return { filt, pump }
 		}
-		// under a host there's a filter only while there's a chord to go through it
+		// under a host there's a filter only while there's something to go through it
 		let chain = held ? null : filter()
 		const amp = held ? null : audio.createGain()
 		const oscs = []
@@ -100,15 +108,19 @@ export default {
 			chain.filt.Q.setTargetAtTime(qOf(x), time, 0.03)
 		}
 
-		// for a host: hold the chord while there's something to play, and let go of it when there isn't
+		// for a host: hold the chord, or have a filter ready to strike it through, while there's something to play
 		const PARTS = [0, 1, 2] // of the chord
+		const VELOCITY = 0.6
+		const chordAt = (abs) => (ctx.chord ? ctx.chord(abs)?.tones : engine.chord(abs).notes)
+		const midiOf = (chord, n) => chord[n] + 12 * params.octave
 		function hold(time = audio.currentTime, abs = Math.floor(absNow(clock))) {
+			const as = interpretation()
+			const chord = chordAt(abs)
 			const wanted = live || ((clock.playing ?? true) && state.auto.some(Boolean))
-			const as = ctx.interpretation?.() ?? 'held'
-			const chord = ctx.chord ? ctx.chord(abs)?.tones : engine.chord(abs).notes
-			if (!wanted || as !== 'held' || !chord) return letGo(time)
+			if (!wanted || (as === 'held' && !chord)) return letGo(time)
+			if (chain && chain.as !== as) letGo(time)
 			if (!chain) {
-				chain = filter()
+				chain = { ...filter(), as }
 				chain.through = { input: chain.filt, output: chain.pump }
 				// start where the sweep is, not on the way there
 				const slot = Math.floor(((abs % clock.steps) * SLOTS) / clock.steps)
@@ -116,18 +128,43 @@ export default {
 				chain.filt.frequency.value = cutoffOf(y)
 				chain.filt.Q.value = qOf(x)
 			}
+			if (as !== 'held') return
 			const { through } = chain
 			held.tend(
 				PARTS,
 				(n) => ({
-					midi: chord[n] + 12 * params.octave,
+					midi: midiOf(chord, n),
 					glide: 0.12,
-					velocity: 0.6 / Math.sqrt(PARTS.length),
+					velocity: VELOCITY / Math.sqrt(PARTS.length),
 					tone: 1,
 					through,
 				}),
 				time,
 			)
+		}
+		let struck = -Infinity // when the last strike was, in seconds
+		function strike(send, time, abs, stepDur) {
+			const as = interpretation()
+			const chord = chordAt(abs)
+			if (!chain || as === 'held' || (as === 'struck' && !chord)) return
+			// a press just before Play is that beat's strike
+			if (time >= struck && time - struck < 2 * stepDur) return
+			struck = time
+			const step = abs % clock.steps
+			const [y, x] = live ? [live.y, live.x] : lastMove(Math.floor((step * SLOTS) / clock.steps))
+			const note = {
+				interpretation: as,
+				time,
+				velocity: VELOCITY,
+				step,
+				x,
+				y,
+				through: chain.through,
+			}
+			if (as === 'hits') return send?.({ ...note, duration: stepDur })
+			const velocity = VELOCITY / Math.sqrt(PARTS.length)
+			for (const n of PARTS)
+				send?.({ ...note, velocity, midi: midiOf(chord, n), duration: 4 * stepDur })
 		}
 		// the move in force at a slot: the last one recorded, round the loop
 		function lastMove(slot) {
@@ -192,6 +229,8 @@ export default {
 				if (e.type === 'down') {
 					lastRec = null
 					applyLive(e)
+					if (held && clock.playing === false)
+						strike(ctx.previewNote, audio.currentTime, Math.floor(absNow(clock)), clock.stepDur)
 				} else if (e.type === 'move' && e.pressed && (live || !held)) applyLive(e)
 				else if (e.type === 'up' || e.type === 'cancel') {
 					live = null
@@ -205,12 +244,14 @@ export default {
 				if (held) {
 					hold(time, abs)
 					if (!chain) return
+					if (i % 4 === 0) strike(ctx.playNote, time, abs, dur)
 				} else {
 					amp.gain.setTargetAtTime(live || state.auto.some(Boolean) ? params.level : 0, time, 0.05)
 					if (i % engine.barSteps() === 0) retune(abs, time)
 				}
 				const { pump } = chain
-				if (i % 4 === 0 && params.pump > 0) {
+				// a strike is its own pulse: ducking it would only take off its attack
+				if (i % 4 === 0 && params.pump > 0 && !(held && chain.as !== 'held')) {
 					pump.gain.setValueAtTime(1 - params.pump, time)
 					pump.gain.setTargetAtTime(1, time + 0.01, dur * 0.9)
 				}
@@ -264,6 +305,7 @@ export default {
 			// a finger still down has to press again
 			pause() {
 				live = lastRec = null
+				struck = -Infinity
 				if (held) letGo()
 			},
 			dispose() {

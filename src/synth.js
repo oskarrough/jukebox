@@ -1797,9 +1797,22 @@ function pump(voices, ev, t) {
 // The sounds session.hold can hold.
 const HELD = Object.keys(INST).filter((name) => INST[name].cutoff)
 
+// Where a voice's note goes: straight into its channel, or first through a surface's own { input, output } filter.
+// The filter's output is only ever joined to the channel last played through it, so volume, pan and reverb come after.
+function into(S, c, through) {
+	if (!through) return c.input
+	const { input, output } = through
+	if (S.joined.get(output) !== c.input) {
+		output.disconnect()
+		output.connect(c.input)
+		S.joined.set(output, c.input)
+	}
+	return input
+}
+
 // One note with no end yet, for a hand that's still on it. A change of pitch bends the oscillators already sounding.
 // tone, 0..1, is how many of the note's harmonics get through, 1 to 64; without one the sound keeps its own colour.
-function holdSound(S, c, { time, midi, velocity = 0.6, glide = 0.25, tone = null, pan = null, level = 1 }, gone) {
+function holdSound(S, c, { time, midi, velocity = 0.6, glide = 0.25, tone = null, pan = null, level = 1, through }, gone) {
 	const { ctx } = S
 	const { def, v } = c
 	const cutoff = (now) => {
@@ -1811,7 +1824,7 @@ function holdSound(S, c, { time, midi, velocity = 0.6, glide = 0.25, tone = null
 	const place = pan != null && ctx.createStereoPanner ? ctx.createStereoPanner() : null
 	if (place) place.pan.value = pan
 	const last = place ? out.connect(place) : out
-	last.connect(c.input)
+	last.connect(into(S, c, through))
 	const voice = def.play(S, out, time, Infinity, mtof(midi), velocity, { bright: v.bright, att: v.att, rel: v.rel, glide, from: null })
 	voice.filter.frequency.value = cutoff(now)
 	// in cents, over whatever detune and vibrato the sound has of its own
@@ -1850,7 +1863,7 @@ function holdSound(S, c, { time, midi, velocity = 0.6, glide = 0.25, tone = null
 	}
 }
 
-const soundState = (ctx) => ({ ctx, nyq: ctx.sampleRate / 2, waves: {}, ks: new Map(), noise: makeNoise(ctx, 3) })
+const soundState = (ctx) => ({ ctx, nyq: ctx.sampleRate / 2, waves: {}, ks: new Map(), noise: makeNoise(ctx, 3), joined: new WeakMap() })
 
 // One note of one melodic sound into `out`, without a song, a mix or a room. Jam plays through this.
 // `db` trims it; `p` takes what a voice line would: bright, att, rel, glide, drive.
@@ -1991,17 +2004,19 @@ function createSynth(ctx, dest, opts = {}) {
 				bus,
 				sendBus,
 				ch,
-				play(ev, t) {
+				// `through` is a surface's own filter for the note, see into().
+				play(ev, t, through) {
 					const c = ch[ev.v]
-					if (!c) return
+					if (!c || (through && stopped)) return
 					try {
+						const to = into(S, c, through)
 						if (c.echo && ev.sd) c.echo.at(c.v.echo, ev.sd, t)
 						if (pumping.length && c.v.inst === 'kick') pump(pumping, ev, t)
 						// A slurred note already sounds if the phrase was started before it.
 						const s = ev.slur
 						if (s && c.slur?.run === s.run && Math.abs(c.slur.t + ev.t - t) < 0.05) return
 						if (c.v.drum) {
-							c.def.hit(S, c.input, t, ev.vel, c.v)
+							c.def.hit(S, to, t, ev.vel, c.v)
 							return
 						}
 						let d = ev.d
@@ -2021,14 +2036,14 @@ function createSynth(ctx, dest, opts = {}) {
 						}
 						ev.m.forEach((m, i) => {
 							p.from = ev.g != null && i === n - 1 ? mtof(ev.g) : null
-							c.def.play(S, c.input, t, d, mtof(m), vs, p)
+							c.def.play(S, to, t, d, mtof(m), vs, p)
 						})
 					} catch (e) {
 						if (opts.strict) throw e
 						/* keep the music going if one note fails */
 					}
 				},
-				// A note on voice i for as long as a hand is on it: { time, midi, velocity, glide, tone, pan, level } gives
+				// A note on voice i for as long as a hand is on it: { time, midi, velocity, glide, tone, pan, level, through } gives
 				// { set(changes, time), end(time) }, or null for a sound that isn't in HELD.
 				hold(note, i = 0) {
 					const c = ch[i]
