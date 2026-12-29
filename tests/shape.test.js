@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { parseKey } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
+import { drawingTime } from '../tools/backings.js'
 import { createPart, sounds } from '../tools/instrument.js'
 import { madeBy } from '../tools/surfaces.js'
 import { createStrumSound } from '../tools/strum-sound.js'
@@ -140,4 +141,66 @@ test('Embers plays the chosen sound on each spark, even after changing it from a
 	expect(next.inst).toBe('kick')
 	expect(next.event.m).toBeUndefined()
 	expect(madeBy(next)).toEqual(madeBy(first))
+})
+
+test('zero Crackle leaves the chosen sound on throws, fans and four-bar repeats', () => {
+	const notes = [],
+		previews = [],
+		noise = []
+	const time = { ...clock, ...drawingTime({ tempo: 96, beats: 4, barDur: 2.5 }), playing: false }
+	const part = createPart('Fire', 'embers', {
+		audio: new OfflineAudioContext(1, 1, rate),
+		clock: time,
+		playNote: (n) => notes.push(part.note(n, key)),
+		previewNote: (n) => previews.push(part.note(n, key)),
+		playFire: (n) => noise.push(n.kind),
+	})
+	part.instrument = part.instrument.change({ sound: { inst: 'marimba' } })
+	const { surface } = part.active
+	function fan() {
+		for (const [type, y] of [
+			['down', 0.8],
+			['move', 0.3],
+			['up', 0.3],
+		])
+			surface.pointer({ type, x: 0.5, y, w: 800, h: 400 })
+	}
+	part.setControl('embers.crackle', 0)
+	fan()
+	expect(previews.map((n) => n.inst)).toEqual(['marimba'])
+	time.playing = true
+	fan()
+	for (let i = 0; i < 6 * 64; i++) surface.step(i % 64, i * time.stepDur, time.stepDur)
+	expect(noise).toEqual([])
+	expect(notes.every((n) => n.inst === 'marimba')).toBe(true)
+	// The live spark lands once now and returns four times. The preview starts its four repeats on Play.
+	const times = (id) => notes.filter((n) => n.ember === id).map((n) => n.time)
+	expect(times(previews[0].ember)).toEqual([0.3125, 10.3125, 20.3125, 30.3125])
+	expect(times(notes[0].ember)).toEqual([0.3125, 10.3125, 20.3125, 30.3125, 40.3125])
+	part.setControl('embers.crackle', 0.35)
+	surface.pointer({ type: 'down', x: 0.5, y: 0.8, w: 800, h: 400 })
+	expect(noise).toEqual(['pop'])
+})
+
+test('silencing fire catches queued and scheduled noise without cutting the voice channel', async () => {
+	const { audio, part } = setup('embers', 2)
+	const input = audio.createGain()
+	input.connect(audio.destination)
+	const noise = { kind: 'pop', freq: 2500, q: 2, gain: 0.35, d: 0.07 }
+	// The first has already gone to Web Audio; the second is waiting in the host queue.
+	part.fire(input, { ...noise, time: 0.1 })
+	part.setControl('embers.crackle', 0)
+	part.fire(input, { ...noise, time: 0.4, kind: 'crackle' })
+	part.fire(input, { ...noise, time: 0.6, kind: 'gust' })
+	const voice = audio.createOscillator()
+	voice.connect(input)
+	voice.start(0.9)
+	voice.stop(1)
+	part.setControl('embers.crackle', 0.35)
+	part.fire(input, { ...noise, time: 1.3 })
+	const samples = (await audio.startRendering()).getChannelData(0)
+	const peak = (start, end) => samples.slice(start * rate, end * rate).reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+	expect(peak(0, 0.8)).toBe(0)
+	expect(peak(0.9, 1)).toBeGreaterThan(0.5)
+	expect(peak(1.3, 1.5)).toBeGreaterThan(0.001)
 })

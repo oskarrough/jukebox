@@ -1,6 +1,5 @@
 // Jam's playing surfaces over the song that's open, on its clock and through its synth.
 import { createSignal, flush } from 'solid-js'
-import { fireSound } from '../jam/src/instruments/embers.js'
 import { clamp, playhead } from '../jam/src/instruments/lib/util.js'
 import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
@@ -210,7 +209,7 @@ export function mountSurface(root, jb, onReady) {
 		audio.resume()
 		const { reverb } = on.song
 		if (!part.hand || part.hand.reverb !== reverb) {
-			if (part.hand) end(part.hand, audio, 0.005)
+			if (part.hand) stopHand(part)
 			part.hand = playDry(synth, audio, { voices: part.voices, reverb, intro: QUIET, loop: QUIET }, audio.currentTime)
 			part.hand.reverb = reverb
 			level(part, true)
@@ -228,9 +227,10 @@ export function mountSurface(root, jb, onReady) {
 	function fire(part, noise) {
 		if (part.muted || !part.level) return
 		const v = sounds.indexOf(part.instrument.sound())
-		fireSound(audio, yours(part).ch[v].input, noise)
+		part.fire(yours(part).ch[v].input, noise)
 	}
 	function stopHand(part) {
+		part.cutFire()
 		if (part.hand) end(part.hand, audio, 0.005)
 		part.hand = null
 	}
@@ -273,7 +273,11 @@ export function mountSurface(root, jb, onReady) {
 		partButtons: $('hands'),
 		mine,
 		editing,
-		rememberHere,
+		rememberHere() {
+			// Inspector sliders edit the drawing's parameters directly.
+			if (!editing.surfaces.embers.params.crackle) editing.cutFire()
+			rememberHere()
+		},
 		addPart,
 		focus,
 		clock,

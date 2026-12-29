@@ -1,3 +1,4 @@
+import { fireSound } from '../jam/src/instruments/embers.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
@@ -75,6 +76,7 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 			return INK[tone.guitar.pick].bright
 		},
 	})
+	const fireInputs = new Map()
 	const part = {
 		name,
 		instrument,
@@ -84,11 +86,29 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 		erase: false,
 		surfaces: createSurfaces({
 			...ctx,
+			playFire(noise) {
+				if (part.surfaces.embers.params.crackle) ctx.playFire?.(noise)
+			},
 			playNote(note) {
 				if (note.surface === 'swarm') note.line = part.surfaces.swarm.surface.state.wires[note.wire]
 				playNote({ ...note, part })
 			},
 		}),
+		// A throw can be in flight when Crackle reaches zero. Check again on landing,
+		// and give fire alone a path we can cut even after Web Audio has the strike.
+		fire(input, noise) {
+			if (!part.surfaces.embers.params.crackle) return
+			if (!fireInputs.has(input)) {
+				const bus = ctx.audio.createGain()
+				bus.connect(input)
+				fireInputs.set(input, bus)
+			}
+			fireSound(ctx.audio, fireInputs.get(input), noise)
+		},
+		cutFire() {
+			for (const bus of fireInputs.values()) bus.disconnect()
+			fireInputs.clear()
+		},
 		get active() {
 			return part.surfaces[part.instrument.surface]
 		},
@@ -112,6 +132,7 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 			if (!c || value === c.value || !validSetting(value, c)) return false
 			const params = c.owner === 'surface' ? part.active.params : tone[part.instrument.sound().inst]
 			params[c.name] = value
+			if (id === 'embers.crackle' && !value) part.cutFire()
 			return true
 		},
 		get steel() {
