@@ -136,7 +136,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	// Key these snapshots by id. Reads follow the current track immediately; a selection, a
 	// control edit or a drag on the sheet tells Solid to read again. Audition is opt-in.
 	const [revision, revise] = createSignal(0)
-	const controlsChanged = () => onReady && revise((n) => n + 1)
+	const controlsChanged = () => revise((n) => n + 1)
 	function controls() {
 		revision()
 		return editing.controls()
@@ -474,6 +474,8 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		focus,
 		clock,
 		select,
+		controls,
+		setControl,
 		degree: kit(audio).degree,
 		audition,
 		atOnset,

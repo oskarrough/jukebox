@@ -8,6 +8,7 @@ import { isPhysical } from '../src/dsp.js'
 import { GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
+import { InstrumentControls } from '../src/ui/instrument-controls.jsx'
 import { Glyph, SurfacePicker } from '../src/ui/surface-picker.jsx'
 import { jamUrl } from '../src/ui/jam.js'
 import { slug } from '../src/ui/slug.js'
@@ -466,6 +467,10 @@ export function mountInspector(root, model) {
 		settle()
 		model.select(changes)
 	}
+	function setTone(id, value) {
+		settle()
+		model.setControl(id, value)
+	}
 	const store = createShelf()
 	function Named() {
 		const [shelf, setShelf] = createSignal(store.read())
@@ -560,7 +565,7 @@ export function mountInspector(root, model) {
 												if (!e.repeat) hold(n)
 											}}
 											onKeyUp={(e) => pressed(e) && letGo()}
-											onBlur={letGo}
+											onBlur={() => want?.n === n && letGo()}
 										>
 											{n.name}
 										</button>
@@ -1458,6 +1463,7 @@ export function mountInspector(root, model) {
 				<Show when={layout()} fallback={<Link to="Sound">{soundName(sound())}</Link>}>
 					<RowSounds surface={on()} />
 				</Show>
+				<InstrumentControls controls={model.controls().filter((c) => c.owner === 'sound')} set={setTone} />
 				<Named />
 				<Link to="Instruments">
 					{instruments.length} surfaces · {sounds.length} sounds
