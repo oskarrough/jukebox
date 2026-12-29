@@ -242,11 +242,12 @@ export function recoverBare(newTrack, tab, preview = false) {
 		editing,
 		home,
 		remember(edited, track) {
-			if (edited && link && track === link.track && look(track) !== link.look) link = null
+			// A clip isn't in what's kept, but dropping one is a change all the same.
+			if (edited && link && track === link.track && (look(track) !== link.look || track.instrument.sample !== link.sample)) link = null
 			store.save(setup(), at(track), edited)
 		},
 		// A link chose the surface and sound, not the player: nothing to keep yet.
-		opened: (track) => (link = { track, look: look(track) }),
+		opened: (track) => (link = { track, look: look(track), sample: track.instrument.sample }),
 		get linked() {
 			return link?.track ?? null
 		},

@@ -151,8 +151,11 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 	function rememberHere() {
 		clearTimeout(resting)
 		resting = null
-		if (bare) bare.remember(true, editing)
-		else remember(on.name, mine, editing)
+		if (bare) {
+			bare.remember(true, editing)
+			// You changed something there yourself, so there's no going back to the clip.
+			if (aside && bare.linked !== aside.track) dropAside()
+		} else remember(on.name, mine, editing)
 	}
 	// Not your doing: a spark died, or the page is closing.
 	function keepUp() {
@@ -745,7 +748,11 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 		else if (reinterpret && cutOnChange) track.active.surface.pause()
 		const leftStrings = liveStrings && track.active.id === 'strum' && selected.surface !== 'strum'
 		if (leftStrings || track.instrument.sound('strum') !== selected.sound('strum')) stopStrings(track)
-		if (track.instrument.sample !== selected.sample) track.instrument.sample?.dispose()
+		const { sample } = track.instrument
+		if (sample && sample !== selected.sample) {
+			if (sample === aside?.sample) sample.stop()
+			else sample.dispose()
+		}
 		track.instrument = selected
 		if (reinterpret && clock.playing && !on.why && clock.fits(id) && !(cutOnChange && silent(track))) {
 			// Re-read only this track's unsounded steps inside the scheduler's lookahead, not the clock.
@@ -781,9 +788,17 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 		}
 	}
 
+	// The clip a link's sound took the place of, only in memory, for when the link is left untouched.
+	let aside = null
+	function dropAside() {
+		aside?.sample.dispose()
+		aside = null
+	}
 	// A link's surface and sound go to the track you hold. The other keeps its own.
 	function open(changes) {
 		if (bare.linked !== editing) home()
+		const { sample } = editing.instrument
+		if (sample) aside = { track: editing, sample }
 		select(changes, true)
 		bare.opened(editing)
 	}
@@ -791,10 +806,19 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 	function home() {
 		const track = bare.linked
 		if (!track) return
-		const kept = bare.home(track)
+		const kept = bare.home(track).change({ sample: aside?.sample })
 		bare.left()
 		const now = track.instrument
-		if (kept.surface === now.surface && kept.row === now.row && kept.chosen === now.chosen && kept.rows.every((v, i) => v === now.rows[i]))
+		// Unless what it goes back to has no place for a clip.
+		if (kept.sample) aside = null
+		else dropAside()
+		if (
+			kept.sample === now.sample &&
+			kept.surface === now.surface &&
+			kept.row === now.row &&
+			kept.chosen === now.chosen &&
+			kept.rows.every((v, i) => v === now.rows[i])
+		)
 			return
 		select({ surface: kept.surface, instrument: kept }, true, track)
 	}
@@ -935,6 +959,7 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 		clearInterval(timer)
 		cancelAnimationFrame(frame)
 		keptPlayer.stop()
+		dropAside()
 		for (const track of mine) {
 			track.instrument.sample?.dispose()
 			track.strings.dispose()

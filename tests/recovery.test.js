@@ -426,3 +426,18 @@ test("a link shows on one track; drawing on the other keeps neither the link nor
 	remember(true, one)
 	expect(JSON.parse(here.data.get(here.key)).tracks[0]).toMatchObject({ surface: 'contour', sound: 'flute' })
 })
+
+test('a clip dropped on a link makes the link yours, and never reaches what is kept', () => {
+	const here = browser()
+	const { mine, remember, opened, ...bare } = recoverBare(newTrack, here)
+	const [one] = mine
+	one.instrument = one.instrument.change({ surface: 'contour', sound: sound('flute') })
+	opened(one)
+	remember(true, one)
+	expect(here.data.size).toBe(0)
+	one.instrument = one.instrument.change({ sample: { name: 'private.wav' } })
+	remember(true, one)
+	expect(JSON.parse(here.data.get(here.key)).tracks[0]).toMatchObject({ surface: 'contour', sound: 'flute' })
+	expect(here.data.get(here.key)).not.toContain('private')
+	expect(bare.home(one).sample).toBe(null)
+})

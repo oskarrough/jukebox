@@ -106,7 +106,7 @@ This is one temporary setup per tab. It follows you when you change songs in the
 
 The faceplate has two tracks, 1 and 2, which play together. Whichever you hold is the one you draw on and change; the other keeps going. Drop an audio clip of up to five seconds on a track to play it on a pitched surface. The clip never leaves the page and is gone after a reload.
 
-The faceplate keeps one setup of its own in this browser, even after you close it: both tracks, each with its surface, sounds, drawings and controls. It opens as you left it, silent until Play. With two tabs open, the last edit wins. A link such as `/play/contour/flute` shows on the track you hold and isn’t kept until you change something there.
+The faceplate keeps one setup of its own in this browser, even after you close it: both tracks, each with its surface, sounds, drawings and controls. It opens as you left it, silent until Play. With two tabs open, the last edit wins. A link such as `/play/contour/flute` shows on the track you hold and isn’t kept until you change something there. Leave it untouched and Back returns what that track had, a dropped clip included.
 
 ### Jam
 
