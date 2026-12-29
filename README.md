@@ -1,6 +1,12 @@
 # Jukebox
 
-Oskar's jukebox: the place to compose music for his games. Songs are plain-text `.song` files in `music/`, played live by a small Web Audio synth (no samples). The page lists every song, plays it, and lets you edit it while it plays: it replays as you type, shows what doesn't parse, draws a scrolling piano roll tied to the score that you can draw on (the bar you're writing lights up on the roll; click to add a note, drag to move or stretch it, double-click to delete; a note clicked on the roll puts the caret on it; the loop button loops the pattern you're in), suggests sounds, options, parts and patterns as you type, nudges notes and numbers with ⌥↑/↓, has step pads for drum lines and a computer-keyboard piano, and makes each part's name its channel: it lights while the part plays, a click mutes it, ⌥-click or a long press solos it. Save in the menu writes into `music/` while the dev server runs; unsaved edits wait in the browser. Loop bricks (after Dance eJay) drop a bar of drums, bass, chords or melody into the song as a new part: drag one in or tap it. You can also hear a song the way a game would place it: as a Späti radio, a bar door, an open window, a passing car, a wedding convoy or your own car radio, at any distance.
+Oskar's jukebox: the place to compose music for his games. Songs are plain-text `.song` files in `music/`, played live by a small Web Audio synth (no samples). Surface and Score share one song, clock and piano roll. Switch between playing over the song and writing it without stopping.
+
+On Surface, press Try an example, then Play. Open Instruments to browse 15 surfaces. Swarm, Steps, Drums and Strum work here; the rest open in Jam. Pair any of the four with any of 88 sounds, in either order. Your take appears on the roll in both views. Pick one of your notes to trace it back to the drawing in Surface’s inspector. Only the score can be saved.
+
+On Score, the song replays as you type. The bar you're writing lights up on the roll. Click to add a note, drag to move or stretch it, double-click to delete. Click a score note to put the caret on it. The loop button loops the pattern you're in.
+
+The editor shows what doesn't parse, suggests sounds, options, parts and patterns as you type, and nudges notes and numbers with ⌥↑/↓. There are step pads for drum lines and a computer-keyboard piano. Each part's name is its channel: it lights while the part plays, a click mutes it, ⌥-click or a long press solos it. Save in the menu writes into `music/` while the dev server runs; unsaved edits wait in the browser. Loop bricks (after Dance eJay) drop a bar of drums, bass, chords or melody into the song as a new part: drag one in or tap it. You can also hear a song the way a game would place it: as a Späti radio, a bar door, an open window, a passing car, a wedding convoy or your own car radio, at any distance.
 
 It started as the jukebox in [NK GTA](https://github.com/oskarrough/nkgta), with its history carried over.
 
@@ -10,13 +16,13 @@ Where it is heading, alongside [Jam](jam/README.md): [the shared music model](do
 
 ```sh
 bun install
-bun run dev      # http://localhost:5173: the jukebox at /, straight to the score at /jukebox, and Jam at /jam
+bun run dev      # http://localhost:5173/ for Surface, /?view=score for Score, /jam for Jam
 bun run build    # lint + format check, then a static build in dist/client/
 bun test         # every song compiles and loops, plus the format and playback rules
 bun run render konvoi --seconds 20  # offline WAV and levels, no audio device needed
 ```
 
-Links open a song placed just so, `/?song=konvoi&kind=convoy&d=20&car=1`, and play straight away if the browser allows it; otherwise the play button waits. The address bar always links to what's playing.
+`/` opens Midnight Octet on Surface, stopped. A song link like `/?song=konvoi` opens Score; add `&view=surface` to open Surface instead. The address bar keeps the song, view and game placement, for example `/?song=konvoi&kind=convoy&d=20&car=1`. Song links play straight away if the browser allows it, except in development.
 
 ## Writing songs
 
@@ -38,12 +44,12 @@ A song's head can have `tags`, any words you like (`tags nkgta wip`), and the so
 - `src/player.js`: plays a compiled song as a source of some kind at some distance, picked up wherever it has got to: `begin`, `feed`, `tune`, `shape`, `end`, `synthFor`.
 - `src/effects.js`: the Ableton-style device chain (Source, Distance, Inferno). `runChain(state)` is what `shape()` uses; add a device by appending to `EFFECTS`.
 - `src/key.js`: song key, transposing a score, and writing a new song or brick in that key.
-- `src/roll.js`: the scrolling piano roll.
+- `src/roll.js`: draws the score and the live take together. `src/ui/Roll.jsx` sends clicks on your take to the inspector and score edits to the editor.
 - `src/bricks.js`: the loop bricks, and `addBrick(text, brick)`, which adds one to a song's text in the song's key.
-- `jam/`: [Jam](jam/README.md), a site of its own at https://jam.0sk.ar, with its own pnpm packages, checks and deploy. It plays the sounds in `src/synth.js`; the jukebox page imports nothing from it.
-- `tools/`: the surface you play on under the roll (`play.js`, mounted by `src/ui/Surface.jsx`), and pages for development only. Play Jam's Swarm, Steps, Drums or Strum over the song that's open; `backings.js` says what a drawing can play over. On Drums, pick a sound for each row and follow a hit from the score back to its step.
+- `jam/`: [Jam](jam/README.md), a site of its own at https://jam.0sk.ar, with its own pnpm packages, checks and deploy. Jam uses the jukebox synth; the jukebox imports playing surfaces from `jam/src/instruments/`.
+- `tools/`: `src/ui/Surface.jsx` loads `play.js` under the roll. `surfaces.js` takes gestures from Jam’s surfaces, `instrument.js` pairs them with sounds, `take.js` keeps what played for the roll, and `inspector.jsx` traces it back to the gesture. `backings.js` checks which songs and patterns fit. Only the separate HTML tools are development pages.
 - `src/songs.js`: every song in `music/` as text, via Vite's `import.meta.glob`.
-- `src/App.jsx`, `src/Document.jsx`, `src/App.css` and `src/ui/`: the jukebox page, in [Solid 2](https://v2.solidjs.com) through `@solidjs/vite-plugin`'s start mode (no `index.html`). `src/ui/state.js` holds the page's state and actions; each part of the page is a component beside it: `TopBar`, `SongList`, `Roll`, `ChordPad`, `Bricks`, `Editor`, `GamePanel`, `Guide`. The score (`Editor`) is CodeMirror: `cm/look.js` draws it and `cm/controls.js` finds the numbers to drag and what the pointer is over; `paint.js` colours the score, `lint.js` places its mistakes, `link.js` ties it to the roll, `nudge.js` nudges notes, numbers and drum steps, `complete.js` suggests names, `keyboard.js` makes the keyboard a piano. After Teenage Engineering, Ableton, Logic and Dance eJay: the songs on the left, filtered by tag; a black screen with the piano roll, and under it the chord pad or the loop bricks, one at a time like the OP-1's modes; the score below, its voices' names as channels; the game's sound and the guide a click away.
+- `src/App.jsx`, `src/Document.jsx`, `src/App.css` and `src/ui/`: the jukebox page, in [Solid 2](https://v2.solidjs.com) through `@solidjs/vite-plugin`'s start mode (no `index.html`). `src/ui/state.js` holds the page's state and actions; each part of the page is a component beside it: `TopBar`, `SongList`, `Roll`, `Surface`, `ChordPad`, `Bricks`, `Editor`, `GamePanel`, `Guide`. The score (`Editor`) is CodeMirror: `cm/look.js` draws it and `cm/controls.js` finds the numbers to drag and what the pointer is over; `paint.js` colours the score, `lint.js` places its mistakes, `link.js` ties it to the roll, `nudge.js` nudges notes, numbers and drum steps, `complete.js` suggests names, `keyboard.js` makes the keyboard a piano. After Teenage Engineering, Ableton, Logic and Dance eJay: the songs on the left, filtered by tag; a black screen with the piano roll, and under it the chord pad or the loop bricks, one at a time like the OP-1's modes; the surface or score below; the game's sound and the guide a click away.
 
 The page depends on `solid-js` and `@solidjs/web`; what games import (`score`, `synth`, `player`, `roll`, `songs`) depends on nothing. Vite, oxlint, oxfmt and the offline audio renderer are dev tools.
 

@@ -1,10 +1,8 @@
 # Shared music model
 
-Where this is heading, not how to build it. One song, two views: a shared performance ([Jam](https://jam.0sk.ar)) and a score (this jukebox). Each keeps its own design and deploys on its own.
+The jukebox lets you play over a song on Surface and write it on Score. The longer aim is to share a song with [Jam](https://jam.0sk.ar), where people play together.
 
-## Proposed words
-
-These are our working words, not a universal standard.
+## Working words
 
 - **Player**: a human or robot who makes gestures.
 - **Gesture**: one action on a playing surface.
@@ -17,7 +15,7 @@ These are our working words, not a universal standard.
 - **Clock**: shared musical time.
 - **Mix**: levels, pan, effects and placement.
 
-A part keeps whatever is needed to reproduce it. For Swarm that's wires, fly paths and seed; for Steps, each step's pitch, length, loudness and fog, plus the swing. For Strum, where each swipe landed, which strings it crossed and how hard. For Drums in Flip it's the sound of each row and the position and loudness of each hit. Keeping the drawing isn't the same as recording the resulting notes.
+A part keeps whatever is needed to reproduce it. For Swarm that's wires, fly paths and seed; for Steps, each step's pitch, length, loudness and fog, plus the swing. For Strum, where each swipe landed, which strings it crossed and how hard. For Drums it's the sound of each row and the position and loudness of each hit. Keeping the drawing isn't the same as recording the resulting notes.
 
 "Voice" doesn't mean sound: in synth polyphony, a four-note chord normally uses four voices.
 
@@ -29,18 +27,38 @@ The Guide and the editor's hints use the words above. `.song` files and saved Ja
 | ------------------------------ | ----------------------------------------------- |
 | `voice bass upright part=root` | part `bass`, sound `upright`, chord role `root` |
 
-- **Shared sounds**: Jam plays the jukebox's sounds from the same code, `src/synth.js`, Blood's physical ones included. Change a sound and it changes in both. Some Jam instruments also have sounds of their own.
-- **Surface and Score**: the jukebox opens on a surface under the roll, over Midnight Octet to begin with. Play Swarm, Steps, Drums or Strum over the song. Only the chosen surface plays. Change surface or sound mid-take: all four drawings stay, and earlier notes and hits keep their sound. Press Score to write the song where the surface was, and Surface to come back: the music plays on, your drawings with it, and an edit is heard at once, unsaved or not. A link to a song opens its score. What you play shows on the roll in both views, in lanes after the song's, each note until the music comes round to it again; pick one to see what on your surface made it, or read your part bar by bar in the inspector. A take can't be saved, and pressing Play starts a new one.
-- **Choosing a song**: pick one in the list. It plays whole, intro and then loop; loop one pattern to repeat just that. Tempo, key, swing and chords follow; your drawings stay. Surfaces start empty, so you hear only the song until you draw or press Try an example. Harmony and Strum's strings follow each section. A voice muted on the surface is muted in the score too; a fader moved there lasts until you reload and is never written into the score. A drawing is four bars, so it comes round twice in an eight-bar pattern. Drawings play over patterns of four bars, eight or any multiple of four, with four beats a bar and four steps a beat, in songs with a `key`. Over anything else the song plays alone and the surface says what doesn't fit. The whole song also needs every section to fit, in one tempo and key; Close Shave's two-bar intro doesn't.
-- **Strum**: swipe across six strings where you want a strum. They're tuned to the chord the backing has at that moment, changes mid-bar included, and a passage with no chord there leaves them quiet. It starts on acoustic guitar. Inspect a strum to see its notes each time it comes round.
-- **Drums**: tap to add or remove a hit. Higher in the row hits harder. Drag sideways to paint, Shift-drag to erase. Pick a row in Sound to change just that row. Swarm and Steps keep their shared pitched sound.
-- **Live inspection**: pick a note or hit in the readout or score to see what made it: a fly and a wire, a step, or a drum row and step. Or press Inspect, then tap a wire, fly, step, hit or control to look at it without changing it. Fog has a page too: it lists the notes on Steps that play only some of the time.
+### Surface and Score
 
-Jam and the jukebox are still two sites with their own pages, clocks and saved formats. Jam lives in [`jam/`](../jam/README.md).
+The jukebox opens on Surface with Midnight Octet. Switch to Score under the same roll to edit the song while it plays. Both views share the clock and mix. Unsaved score edits are heard too. Muting a part in one view mutes it in the other; the inspector’s faders don’t write to the score.
+
+Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four beats per bar, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay when you change songs.
+
+### Instruments
+
+Open Instruments to browse 15 surfaces. Four play here; the other 11 open in Jam. Pair any of the four with any of 88 sounds, in either order. The inspector shows the result under Instrument and links it to Your part. In Sound, preview without choosing or filter by family or Physical.
+
+- Swarm: a fly crossing a wire plays a note. Higher wires give higher pitches.
+- Steps: draw on sixteen steps that repeat every bar. Hold for loudness, pull the knob for length. Fog makes a step play less often.
+- Strum: swipe six strings. They follow the backing chord, even if it changes mid-bar. No chord means silence, even with an unpitched sound.
+- Drums: tap or drag to paint hits, higher in the row for louder. Shift-drag to erase. Each row has its own sound. Pitched sounds play the root, fifth and octave from bottom to top. Put cello on all three rows in D minor and a simultaneous hit plays D3, A3 and D4.
+
+Swarm and Steps start on vibraphone, Strum on guitar, Drums on kick, snare and hat. Once you choose a sound it follows you between surfaces. On Drums it goes to the selected row only. Selecting another row picks up that row’s sound. Unpitched sounds keep the timing and loudness of each strike but ignore pitch and length: strum a kick and each string triggers one hit, in swipe order.
+
+### Drawings and takes
+
+All four surfaces start empty. Press Try an example to fill the current one. Only the selected surface plays; switching keeps the others and doesn’t change what you already played.
+
+The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and by sound elsewhere. Click a note or hit to see its source in Surface’s inspector, or open Notes to read your part by bar. Inspect a control or drawing to look inside without changing it.
+
+Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be saved to the score or shared by link. Reloading clears both.
+
+### Jam
+
+[Jam](../jam/README.md) and the jukebox share playing surfaces and sounds, including Blood’s physical ones. A sound changed in `src/synth.js` changes in both. Jam also has sounds of its own. The sites have separate clocks, saved formats and deployments.
 
 ## Roadmap
 
-1. **The program explains itself**, begun with Swarm, Steps and Drums, and growing. No separate wiki or manual: the words above are ways into the running program, and each opens the real thing, where you can play it, look inside it and change it. Next, more of the words, and following any of them further in. Two influences: Emacs, where you can ask any part of the running system what it is, and Bret Victor, where you change a thing and see at once what it does.
+1. **The program explains itself**, begun with Swarm, Steps, Drums and Strum. No separate wiki or manual: the words above are ways into the running program, and each opens the real thing, where you can play it, look inside it and change it. Next, more of the words, and following any of them further in. Two influences: Emacs, where you can ask any part of the running system what it is, and Bret Victor, where you change a thing and see at once what it does.
 2. **Surface and Score**: playing over a whole song or one pattern, and writing it, in one program works. Keeping a take comes later.
 3. Play with both, then generalise.
 
