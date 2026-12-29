@@ -1,16 +1,16 @@
 # Jukebox
 
-Oskar's jukebox: the place to compose music for his games. Songs are plain-text `.song` files in `music/`, played live by a small Web Audio synth (no samples). The page lists every song, plays it, and lets you edit it while it plays: it replays as you type, shows what doesn't parse, draws a scrolling piano roll tied to the score that you can draw on (the bar you're writing lights up on the roll; click to add a note, drag to move or stretch it, double-click to delete; a note clicked on the roll puts the caret on it; the loop button loops the pattern you're in), suggests instruments, options, voices and patterns as you type, nudges notes and numbers with ⌥↑/↓, has step pads for drum lines and a computer-keyboard piano, and makes each voice's name its channel: it lights while the voice plays, a click mutes it, ⌥-click or a long press solos it. Save in the menu writes into `music/` while the dev server runs; unsaved edits wait in the browser. Loop bricks (after Dance eJay) drop a bar of drums, bass, chords or melody into the song as a new voice: drag one in or tap it. You can also hear a song the way a game would place it: as a Späti radio, a bar door, an open window, a passing car, a wedding convoy or your own car radio, at any distance.
+Oskar's jukebox: the place to compose music for his games. Songs are plain-text `.song` files in `music/`, played live by a small Web Audio synth (no samples). The page lists every song, plays it, and lets you edit it while it plays: it replays as you type, shows what doesn't parse, draws a scrolling piano roll tied to the score that you can draw on (the bar you're writing lights up on the roll; click to add a note, drag to move or stretch it, double-click to delete; a note clicked on the roll puts the caret on it; the loop button loops the pattern you're in), suggests sounds, options, parts and patterns as you type, nudges notes and numbers with ⌥↑/↓, has step pads for drum lines and a computer-keyboard piano, and makes each part's name its channel: it lights while the part plays, a click mutes it, ⌥-click or a long press solos it. Save in the menu writes into `music/` while the dev server runs; unsaved edits wait in the browser. Loop bricks (after Dance eJay) drop a bar of drums, bass, chords or melody into the song as a new part: drag one in or tap it. You can also hear a song the way a game would place it: as a Späti radio, a bar door, an open window, a passing car, a wedding convoy or your own car radio, at any distance.
 
 It started as the jukebox in [NK GTA](https://github.com/oskarrough/nkgta), with its history carried over.
 
-Where it is heading, alongside [Jam](jam/README.md): [the shared music model](docs/music.md).
+Where it is heading, alongside [Jam](jam/README.md): [the shared music model](docs/music.md), which also says what the words mean. A part is written `voice` in a `.song` file.
 
 ## Run it
 
 ```sh
 bun install
-bun run dev      # the jukebox at http://localhost:5173
+bun run dev      # http://localhost:5173: Swarm and score, with /jukebox and /jam
 bun run build    # lint + format check, then a static build in dist/client/
 bun test         # every song compiles and loops, plus the format and playback rules
 bun run render konvoi --seconds 20  # offline WAV and levels, no audio device needed
@@ -20,7 +20,7 @@ Links open a song placed just so, `/?song=konvoi&kind=convoy&d=20&car=1`, and pl
 
 ## Writing songs
 
-The format is Simon Willison's [Scrimshaw](https://tools.simonwillison.net/scrimshaw-jukebox), with some additions: quarter tones (`Eq4`), many more instruments, `drive=` dirt on an 808, a log drum or a guitar, and `lead@3 | … |` in a `from` pattern to patch one bar. The page's "Guide" lists every instrument and option; the same in plain text is [`.agents/skills/compose-song/reference.md`](.agents/skills/compose-song/reference.md), with every instrument and how it sounds in `src/instruments.js`. A `key G` or `key Dm` line in the head sets the song's key; the key switch transposes what you wrote, and loop bricks land in that key.
+The format is Simon Willison's [Scrimshaw](https://tools.simonwillison.net/scrimshaw-jukebox), with some additions: quarter tones (`Eq4`), many more sounds, `drive=` dirt on an 808, a log drum or a guitar, and `lead@3 | … |` in a `from` pattern to patch one bar. The page's "Guide" lists every sound and option; the same in plain text is [`.agents/skills/compose-song/reference.md`](.agents/skills/compose-song/reference.md), with every sound described in `src/instruments.js`. A `key G` or `key Dm` line in the head sets the song's key; the key switch transposes what you wrote, and loop bricks land in that key.
 
 To add a song, click "New", write it, click "Export" (downloads the current song as a `.song` file, the same format `music/` and `bun test` already use), and put it in `music/`. It shows up on its own, and `bun test` checks it compiles and loops.
 
@@ -33,14 +33,15 @@ A song's head can have `tags`, any words you like (`tags nkgta wip`), and the so
 ## Code
 
 - `src/score.js`: parses a `.song` text into a song: voices, a timeline of notes for the intro and the loop, and any errors. `compile(text)`.
-- `src/synth.js`: the Web Audio synth that plays them. `createSynth(context, destination)`.
-- `dsp/`, `src/dsp.js`, `src/dsp-wasm.js`: physical instruments (`cello`, `piano`, `upright`, `guitar`, `trumpet`, `sax`, `vibes`, `akick`, `asnare`, `atom`) written in [Blood](https://github.com/anomalyco/blood) and compiled into one zero-import WebAssembly module (`bun run build:dsp`).
+- `src/synth.js`: the Web Audio synth that plays them. `createSynth(context, destination)` plays songs; `playSound` plays one note without a song, which is how Jam uses it.
+- `dsp/`, `src/dsp.js`, `src/dsp-wasm.js`: physical sounds (`cello`, `piano`, `upright`, `guitar`, `trumpet`, `sax`, `vibes`, `akick`, `asnare`, `atom`) written in [Blood](https://github.com/anomalyco/blood) and compiled into one zero-import WebAssembly module (`bun run build:dsp`).
 - `src/player.js`: plays a compiled song as a source of some kind at some distance, picked up wherever it has got to: `begin`, `feed`, `tune`, `shape`, `end`, `synthFor`.
 - `src/effects.js`: the Ableton-style device chain (Source, Distance, Inferno). `runChain(state)` is what `shape()` uses; add a device by appending to `EFFECTS`.
 - `src/key.js`: song key, transposing a score, and writing a new song or brick in that key.
 - `src/roll.js`: the scrolling piano roll.
 - `src/bricks.js`: the loop bricks, and `addBrick(text, brick)`, which adds one to a song's text in the song's key.
-- `jam/`: [Jam](jam/README.md), a site of its own at https://jam.0sk.ar, with its own pnpm packages, checks and deploy. Nothing in the jukebox imports it.
+- `jam/`: [Jam](jam/README.md), a site of its own at https://jam.0sk.ar, with its own pnpm packages, checks and deploy. It plays the sounds in `src/synth.js`; the jukebox page imports nothing from it.
+- `tools/`: pages for development only. `play.html` is what the dev server opens: Swarm from Jam over four bars of a song, and its score.
 - `src/songs.js`: every song in `music/` as text, via Vite's `import.meta.glob`.
 - `src/App.jsx`, `src/Document.jsx`, `src/App.css` and `src/ui/`: the jukebox page, in [Solid 2](https://v2.solidjs.com) through `@solidjs/vite-plugin`'s start mode (no `index.html`). `src/ui/state.js` holds the page's state and actions; each part of the page is a component beside it: `TopBar`, `SongList`, `Roll`, `ChordPad`, `Bricks`, `Editor`, `GamePanel`, `Guide`. The score (`Editor`) is CodeMirror: `cm/look.js` draws it and `cm/controls.js` finds the numbers to drag and what the pointer is over; `paint.js` colours the score, `lint.js` places its mistakes, `link.js` ties it to the roll, `nudge.js` nudges notes, numbers and drum steps, `complete.js` suggests names, `keyboard.js` makes the keyboard a piano. After Teenage Engineering, Ableton, Logic and Dance eJay: the songs on the left, filtered by tag; a black screen with the piano roll, and under it the chord pad or the loop bricks, one at a time like the OP-1's modes; the score below, its voices' names as channels; the game's sound and the guide a click away.
 

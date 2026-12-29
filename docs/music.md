@@ -23,20 +23,22 @@ A part keeps whatever is needed to reproduce it. For Swarm that's wires, fly pat
 
 ## Today
 
-The jukebox's UI and `.song` files still use the current words.
+The Guide and the editor's hints use the words above. `.song` files and saved Jam parts keep their old ones, and nothing needs migrating:
 
-| Today                          | Proposed                                        |
+| In a `.song` file              | Means                                           |
 | ------------------------------ | ----------------------------------------------- |
 | `voice bass upright part=root` | part `bass`, sound `upright`, chord role `root` |
-| instrument (Guide, picker)     | sound                                           |
-| keyboard, chord pad, step pads | playing surfaces                                |
 
-Nothing is renamed or migrated yet. Jam lives in [`jam/`](../jam/README.md) and shares no code with the jukebox yet.
+- **Shared sounds**: Jam plays the jukebox's sounds from the same code, `src/synth.js`, Blood's physical ones included. Change a sound and it changes in both. Some Jam instruments also have sounds of their own.
+- **Flip**: `bun run dev` opens it at <http://localhost:5173>, in development only. Swarm plays over four bars of Midnight Octet; flip to the score to read the last four bars you played, and back, without stopping playback. The score is read only: a take can't be edited or saved, and pressing Play starts a new one.
+- **Live inspection**: beside Swarm you can open its playing surface, sound and part, change the first two and see which fly and wire made each note.
+
+Jam and the jukebox are still two sites with their own pages, clocks and saved formats. Jam lives in [`jam/`](../jam/README.md).
 
 ## Roadmap
 
-1. **The program explains itself**, next. No separate wiki or manual: the words above are ways into the running program, and each opens the real thing, where you can play it, look inside it and change it. Open Playing surface, then Swarm, draw some wires, change its sound from vibraphone to cello, see the notes it makes, and follow any word further in. Two influences: Emacs, where you can ask any part of the running system what it is, and Bret Victor, where you change a thing and see at once what it does.
-2. **Flip**. Loop four bars of Midnight Octet in the score, flip to Swarm, play the Blood vibraphone over the loop, then flip back and see what you played. Playback never restarts.
+1. **The program explains itself**, begun with Swarm and growing. No separate wiki or manual: the words above are ways into the running program, and each opens the real thing, where you can play it, look inside it and change it. Next, more of the words, and following any of them further in. Two influences: Emacs, where you can ask any part of the running system what it is, and Bret Victor, where you change a thing and see at once what it does.
+2. **Flip**: four bars, read only, works. Editing and keeping a take come later.
 3. Play with both, then generalise.
 
 Each step shares only the sounds, clock, parts and UI it needs.
