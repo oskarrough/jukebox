@@ -16,6 +16,7 @@ const LAB = [
 ]
 const instruments = LAB.map((id) => all.find((m) => m.id === id)).filter(Boolean)
 import { THEME } from '../src/instruments/lib/util.js'
+import { openSurface } from '../src/track.js'
 
 const $ = (s) => document.querySelector(s)
 const STORE = 'roughjam.lab.v1'
@@ -56,17 +57,14 @@ function boot() {
 	engine.master.gain.value = ui.master
 
 	seats = instruments.map((mod, idx) => {
-		const params = Object.fromEntries(Object.entries(mod.params).map(([k, d]) => [k, d.value]))
 		const s = saved?.seats?.[mod.id]
-		if (s?.params) for (const k in s.params) if (k in params) params[k] = s.params[k]
+		const kept = Object.entries(s?.params ?? {}).filter(([k]) => k in mod.params)
 		const { out, send } = engine.seat()
-		const inst = mod.create({
-			audio: engine.audio,
-			out,
-			clock,
-			params,
-			theme: { ...THEME, sheet: { ink: THEME.fg } },
-		})
+		const { params, surface: inst } = openSurface(
+			mod,
+			{ audio: engine.audio, out, clock, theme: { ...THEME, sheet: { ink: THEME.fg } } },
+			Object.fromEntries(kept),
+		)
 		if (s?.state)
 			try {
 				inst.setState(s.state)

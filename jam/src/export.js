@@ -2,11 +2,11 @@
 // encode it. m4a (AAC) where the browser encodes it natively, WAV everywhere else. Phones get the share sheet.
 
 import { registry } from './instruments/index.js'
-import { val } from './instruments/lib/util.js'
 import { kit } from './instruments/lib/kit.js'
 import { ready } from './instruments/lib/sounds.js'
 import { mixBus, seatStrip, setTone, readMix, trimOf, MIX, SEAT_COLORS } from './engine.js'
 import { INK_THEME } from './palette.js'
+import { openSurface } from './track.js'
 
 const RATE = 48000
 const LEAD = 0.05 // s of air before the downbeat
@@ -77,15 +77,15 @@ export async function renderRecording(rec, seatIds) {
 		if (mod !== L.mod) {
 			L.inst?.dispose?.()
 			L.mod = mod
-			L.params = Object.fromEntries(Object.entries(mod.params || {}).map(([k, p]) => [k, val(p)]))
-			L.inst = mod.create({
+			const opened = openSurface(mod, {
 				audio,
 				out: L.out,
 				clock: clockOf(L),
-				params: L.params,
 				color: L.color,
 				theme: INK_THEME,
 			})
+			L.params = opened.params
+			L.inst = opened.surface
 		}
 		if (data.params) Object.assign(L.params, data.params)
 		L.inst.setState(data.state)

@@ -2,8 +2,8 @@
 // Talks to a transport (local.js or sync/sync.js, same API) and to instruments (see instruments/index.js).
 
 import { registry } from './instruments/index.js'
-import { val } from './instruments/lib/util.js'
 import { kit } from './instruments/lib/kit.js'
+import { openSurface } from './track.js'
 
 import { SEAT_COLORS, INK_THEME } from './palette.js'
 export { SEAT_COLORS }
@@ -126,17 +126,20 @@ export function createEngine(transport, { seatIds, instruments }) {
 		const mod = registry.get(id) || registry.values().next().value
 		if (L.instance) L.instance.dispose?.()
 		L.module = mod
-		L.params = Object.fromEntries(Object.entries(mod.params || {}).map(([k, p]) => [k, val(p)]))
-		if (params) Object.assign(L.params, params)
-		L.instance = mod.create({
-			audio,
-			out: L.out,
-			clock: L.clock,
-			setLen: (n) => setLen(L, n),
-			params: L.params,
-			color: L.color,
-			theme: INK_THEME,
-		})
+		const opened = openSurface(
+			mod,
+			{
+				audio,
+				out: L.out,
+				clock: L.clock,
+				setLen: (n) => setLen(L, n),
+				color: L.color,
+				theme: INK_THEME,
+			},
+			params,
+		)
+		L.params = opened.params
+		L.instance = opened.surface
 		if (state !== undefined) L.instance.setState(state)
 		applyMix(L)
 		emit('seats')

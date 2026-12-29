@@ -3,6 +3,7 @@
 // Silent: the instance's out goes nowhere. One instance per instrument, made on first hover; only the shown one draws.
 
 import { INK, INK_THEME } from './palette.js'
+import { openSurface } from './track.js'
 
 const PW = 264, // the preview's size in CSS px; the instrument draws into exactly this
 	PH = 164,
@@ -33,15 +34,14 @@ export function createPreview({ engine, registry, el }) {
 			t = { id, mod }
 		made.set(id, t)
 		try {
-			t.inst = mod.create({
+			t.inst = openSurface(mod, {
 				audio: engine.audio,
 				out: sink,
 				clock: engine.iclock,
-				params: Object.fromEntries(Object.entries(mod.params || {}).map(([k, p]) => [k, p.value])),
 				color,
 				theme: INK_THEME,
 				setLen() {},
-			})
+			}).surface
 			const d = mod.demo
 			t.strokes = d ? (typeof d === 'function' ? d('sheet', PW / PH) : d).filter((s) => s.length) : []
 			t.seed = (SEEDED.has(id) || !t.strokes.length) && mod.sample ? mod.sample(engine.iclock.steps) : null

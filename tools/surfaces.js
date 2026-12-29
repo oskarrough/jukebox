@@ -1,7 +1,7 @@
 import { registry } from '../jam/src/instruments/index.js'
 import { marblesOf, parseMarbles } from '../jam/src/instruments/bell.js'
 import { W } from '../jam/src/instruments/tide.js'
-import { val } from '../jam/src/instruments/lib/util.js'
+import { openSurface } from '../jam/src/track.js'
 import { HELD } from '../src/synth.js'
 import { onGrid, stepPages } from './steps.js'
 
@@ -287,22 +287,21 @@ export function validSetting(x, spec) {
 // under your hand; strings(step) tunes Strum and Tide to the backing.
 export function createSurfaces({ swing = 0, playNote, previewNote, holdNote, interpretation, ...ctx }) {
 	return Object.fromEntries(
-		playable.map(({ id, name, params: specs, create, sample, how, playhead }) => {
+		playable.map((mod) => {
+			const { id, name, params: specs, create, sample, how, playhead } = mod
 			const start = sheets[id]
-			const params = Object.fromEntries(Object.entries(specs).map(([key, spec]) => [key, val(spec)]))
-			Object.assign(params, start.params)
-			if ('swing' in params) params.swing = Math.min(swing, specs.swing.max)
+			const settings = { ...start.params, ...(specs.swing && { swing: Math.min(swing, specs.swing.max) }) }
 			// Jam’s grains give a location and length, not an attack strength. Use the same default as a track note.
 			const tag = (send) => send && ((note) => send({ ...(id === 'scribble' && { velocity: 0.6 }), ...note, surface: id }))
 			const host = {
 				...ctx,
-				params,
 				playNote: tag(playNote),
 				previewNote: tag(previewNote),
 				holdNote: tag(holdNote),
 				interpretation: interpretation && (() => interpretation(id)),
 			}
-			const surface = onGrid(id) ? stepPages(create, host, start.count) : create(host)
+			const pages = onGrid(id) ? (host) => stepPages(create, host, start.count) : undefined
+			const { params, surface } = openSurface(mod, host, settings, pages)
 			if (surface.restore) surface.restore(structuredClone(start.empty))
 			else surface.setState(structuredClone(start.empty))
 			function example() {

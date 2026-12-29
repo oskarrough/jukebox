@@ -19,7 +19,7 @@ Issues tagged `player-feedback` with an `inkast:` marker are raw feedback from s
 ## The machine
 
 - README.md is the vision, for people. It never repeats the code: no params, no file tours, no how-it-works. The code and its comments say how.
-- Words: **seat** (a place at the machine), **ring** (its drawing on the dial), **playing surface** (how you play it), **sound** (what you hear), **instrument** (surface plus sound). The rest are in the README.
+- Words: **seat** (a place at the machine: who plays a track, never how it sounds), **track** (a playing surface, its settings and its sound; `src/track.js`, shared with the jukebox), **ring** (its drawing on the dial), **playing surface** (how you play it), **sound** (what you hear), **instrument** (surface plus sound). The rest are in the README.
 - New instrument: `pnpm new-instrument <name>`; the contract is `src/instruments/README.md`.
 - Controls: the drawing is the control. Where it can't be, a chip in the strip inside the sheet's bottom edge. `d` holds every param of the whole machine anyway, so it's never where a control gets moved to. Full rule under Controls in `src/instruments/README.md`.
 - Desktop first. The phone only has to not break.
