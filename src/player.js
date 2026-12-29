@@ -8,6 +8,10 @@ import { KINDS } from './effects.js'
 
 export { HEAR, KINDS, reach, shape, runChain, EFFECTS, effectState } from './effects.js'
 export const AHEAD = 0.3 // seconds of notes scheduled ahead
+// The time constant a song fades in with as it's tuned, in seconds.
+const RISE = 0.15
+// The soonest a note can be scheduled and still start on time, in seconds.
+const SOONEST = 0.005
 
 // Where a song has got to after `elapsed` seconds: which timeline, the index of
 // the next note and that timeline's start, in seconds from the song's start.
@@ -59,8 +63,9 @@ export function synthFor(context, master) {
 }
 
 // Starts a source's song through its own level, lowpass and pan, silent until
-// tuned, picking it up wherever it has got to.
-export function begin(synth, context, src, song) {
+// tuned, picking it up wherever it has got to: from the first note `lead`
+// seconds from now, which leaves time to schedule it.
+export function begin(synth, context, src, song, lead = 0.05) {
 	const kind = KINDS[src.kind]
 	const level = context.createGain()
 	level.gain.value = 0
@@ -72,16 +77,34 @@ export function begin(synth, context, src, song) {
 	const wet = context.createGain()
 	wet.gain.value = 0
 	wet.connect(synth.verbIn)
-	const at = join(song, src.since, context.currentTime + 0.05)
+	const at = join(song, src.since, context.currentTime + lead)
 	synth.warm(song, at.cue)
 	return { src, song, level, tone, pan, wet, session: synth.session(song, level, wet), ...at }
 }
 
 export function tune(p, { level, wet, cutoff }, pan, now) {
-	p.level.gain.setTargetAtTime(level, now, 0.15)
-	p.wet.gain.setTargetAtTime(wet, now, 0.15)
+	p.level.gain.setTargetAtTime(level, now, RISE)
+	p.wet.gain.setTargetAtTime(wet, now, RISE)
 	p.tone.frequency.setTargetAtTime(cutoff, now, 0.15)
 	p.pan.pan.setTargetAtTime(pan, now, 0.1)
+}
+
+// An edit while the song plays: `song` takes over from `p` on the same clock,
+// at the level `chain` gives (as tune takes it). The notes `p` had already
+// scheduled can't be taken back, so both play them, `p` fading as fast as the
+// new one rises: each is heard once, at its own level. A note already
+// sounding is `p`'s alone and fades with it, never struck again.
+export function handoff(p, synth, context, song, chain) {
+	const now = context.currentTime
+	end(p, context, RISE)
+	const next = begin(synth, context, p.src, song, SOONEST)
+	tune(next, chain, 0, now)
+	// Starting it took a moment. A note too close to be on time by now is left to `p`: late, it would be
+	// heard twice. The rest are scheduled now, not at the next tick, when more would be too close.
+	const ready = context.currentTime
+	next.cue = cueAt(song, ready + SOONEST - next.start)
+	feed(next, ready + AHEAD, ready)
+	return next
 }
 
 // Fades a source out and lets go of its nodes. `fade` is the fade's time

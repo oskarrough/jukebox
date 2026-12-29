@@ -13,7 +13,7 @@ import { addPad, barsIn, followers, harmonyVoice, writeChord } from './pad.js'
 import { roll } from './dice.js'
 import { slug } from './slug.js'
 import { voiceColors } from '../roll.js'
-import { AHEAD, begin, end, feed, synthFor, tune } from '../player.js'
+import { AHEAD, begin, end, feed, handoff, synthFor, tune } from '../player.js'
 import { NAMES, SONGS } from '../songs.js'
 
 // Hearing the song as written: every device bypassed.
@@ -243,10 +243,25 @@ export const jb = createRoot(() => {
 	let roomAsked = null
 	function start(s) {
 		// In a room the pattern plays on the room's bar lines, wherever Play or a seek would have put it.
+		// An edit keeps the place it has there; the slip is taken up between notes (keepTime).
 		const at = room?.anchor(context)
-		if (at != null) since = -at
-		if (playing) end(playing, context)
-		playing = begin(synth, context, { kind: untrack(srcKind), since }, s)
+		const off = adrift()
+		if (at != null && !(off !== null && Math.abs(off) < 0.005)) since = -at
+		// An edit, on the same clock and the same source: the new score takes over without a seam.
+		// Anything else (Play, a seek, another song, another source) starts afresh.
+		const kind = untrack(srcKind)
+		if (playing && playing.src.kind === kind && Math.abs(-since - playing.start) < 1e-4)
+			playing = handoff(
+				playing,
+				synth,
+				context,
+				s,
+				untrack(() => runChain(inGame() ? fx : DRY)),
+			)
+		else {
+			if (playing) end(playing, context)
+			playing = begin(synth, context, { kind, since }, s)
+		}
 		hush()
 	}
 
