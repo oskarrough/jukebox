@@ -68,6 +68,7 @@
 }
 #surface-picker button {
 	grid-auto-flow: row;
+	align-content: center;
 	gap: 0.25rem;
 	padding: 0.6rem 0;
 	height: 5rem;
