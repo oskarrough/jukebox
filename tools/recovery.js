@@ -18,7 +18,9 @@ function snapshot({ instrument, surfaces, level, muted }) {
 		rows: rows.map((v) => v.inst),
 		level,
 		muted,
-		drawings: Object.fromEntries(Object.values(surfaces).map(({ id, surface, params }) => [id, { state: surface.state, params }])),
+		drawings: Object.fromEntries(
+			Object.values(surfaces).map(({ id, surface, params }) => [id, { state: surface.snapshot?.() ?? surface.state, params }]),
+		),
 	}
 }
 
@@ -35,6 +37,11 @@ const sound = (name) => sounds.find((v) => v.inst === name)
 
 // setState accepts Jam's older formats too. Only feed it the shapes our sheets actually write.
 const valid = {
+	embers: ({ sparks }) =>
+		Array.isArray(sparks) &&
+		sparks.length <= 48 &&
+		sparks.every((sp) => int(sp?.s, 0, 63) && unit(sp.x) && unit(sp.y) && sp.y <= 0.85 && int(sp.born, -1e9, -1) && int(sp.id, 1, 1e9)) &&
+		new Set(sparks.map((sp) => sp.id)).size === sparks.length,
 	gears: ({ gears }) => tuple(gears, 3) && gears.every((g) => int(g?.k, 0, 16) && int(g.rot, 0, 15)),
 	tide: ({ tide, ink }) => typeof tide === 'string' && tide.length === W && /^[.0-9a-zA-Z]+$/.test(tide) && ink === '0'.repeat(W),
 	bass: ({ riff, ink, len }) =>

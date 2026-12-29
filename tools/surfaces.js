@@ -132,6 +132,20 @@ const sheets = {
 			full: `${gearRows[n.row].name} gear · Tooth ${n.tooth + 1} · Step ${n.step + 1}`,
 		}),
 	},
+	embers: {
+		sound: 'celesta',
+		empty: { sparks: [] },
+		help: 'Tap or drag to throw sparks. Flick up to fan them back to life. Shift-drag to erase.',
+		how: 'Sparks pop on the beat grid and come back each loop. Life sets how many loops they last. Set it to zero to keep them alight.',
+		what: 'sparks',
+		trigger: 'spark',
+		count: ({ sparks }) => sparks.length,
+		controls: ['life', 'range', 'crackle'],
+		source: (n) => ({
+			short: `E${n.ember}`,
+			full: `Spark ${n.ember} · Step ${n.step + 1} · ${Math.round(n.x * 100)}% across, ${Math.round((1 - n.y) * 100)}% up`,
+		}),
+	},
 }
 
 // Both pickers show exactly the modules we can play, in the same order.
@@ -140,6 +154,9 @@ export const rowLayout = (id) => sheets[id].rows
 export const rowLabel = (id, r) => `${rowLayout(id)[r].name} ${id === 'gears' ? 'gear' : 'row'}`
 export const surfaceHelp = (id) => sheets[id].help
 export const defaultSound = (id) => sheets[id].sound ?? 'vibes'
+
+// Only pitch and note length disappear for an unpitched sound. Timing and the fire still matter.
+export const controlFits = (name, sound) => !sound.drum || !['octave', 'range', 'decay'].includes(name)
 
 export function validSetting(x, spec) {
 	if (typeof spec.value === 'boolean') return typeof x === 'boolean'
@@ -168,7 +185,7 @@ export function createSurfaces({ swing = 0, playNote, previewNote, ...ctx }) {
 			}
 			const { help, what, trigger, controls } = start
 			const count = () => start.count(surface.state, params)
-			return [id, { id, name, specs, params, surface, example, how, help, what, trigger, controls, count, playhead }]
+			return [id, { id, name, specs, params, surface, example, how: start.how ?? how, help, what, trigger, controls, count, playhead }]
 		}),
 	)
 }

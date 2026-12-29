@@ -12,7 +12,7 @@ import { Glyph, SurfacePicker } from '../src/ui/SurfacePicker.jsx'
 import { jamUrl } from '../src/ui/jam.js'
 import { chordAtStep, placeAt, WHOLE } from './backings.js'
 import { rowPitch } from './instrument.js'
-import { drumLevels, drumRows, madeBy, playable, rowLayout, rowLabel, strumsOf } from './surfaces.js'
+import { controlFits, drumLevels, drumRows, madeBy, playable, rowLayout, rowLabel, strumsOf } from './surfaces.js'
 import './inspector.css'
 
 const percent = (v) => `${Math.round(v * 100)}%`
@@ -34,6 +34,8 @@ const labels = {
 	outer: 'Outer teeth',
 	middle: 'Middle teeth',
 	inner: 'Inner teeth',
+	life: 'Life (loops)',
+	crackle: 'Crackle',
 }
 const settingsOf = (sheets) => Object.fromEntries(Object.values(sheets).map(({ id, params, count }) => [id, { ...params, drawn: count() }]))
 
@@ -194,7 +196,7 @@ export function mountInspector(root, model) {
 					onInput={(e) => change(props.surface, props.name, e.currentTarget.valueAsNumber)}
 				/>
 				<output>
-					{settings()[props.surface][props.name]}
+					{props.name === 'life' && !settings()[props.surface].life ? '∞' : settings()[props.surface][props.name]}
 					{props.name === 'decay' ? ' s' : ''}
 				</output>
 			</label>
@@ -639,7 +641,8 @@ export function mountInspector(root, model) {
 					{groove().chords.length
 						? 'These chords tune Strum’s strings and Tide’s threads.'
 						: `${groove().name} has no chords written down, so Strum and Tide stay quiet.`}{' '}
-					Swarm, Steps, Bass, Bell and Orbits use {song().key.letter + song().key.acc} {song().key.minor ? 'minor' : 'major'} pentatonic.
+					Swarm, Steps, Bass, Bell, Embers and Orbits use {song().key.letter + song().key.acc} {song().key.minor ? 'minor' : 'major'}{' '}
+					pentatonic.
 				</p>
 				<For each={groove().chords}>
 					{(chord) => (
@@ -988,7 +991,7 @@ export function mountInspector(root, model) {
 						<p>{surfaces()[id()].how}</p>
 						<For each={surfaces()[id()].controls}>
 							{(name) => (
-								<Show when={rowLayout(id()) || name === 'snap' || !sound(id()).drum}>
+								<Show when={controlFits(name, sound(id()))}>
 									<Show when={name === 'snap'} fallback={<Range surface={id()} name={name} label={labels[name]} />}>
 										<label data-inspect="Playing surface">
 											<input
@@ -1357,6 +1360,7 @@ export function mountInspector(root, model) {
 			setGesture(yourPart().gesture)
 			publish()
 		},
+		drawing: publish,
 		instrument: setSelection,
 		picking,
 	}

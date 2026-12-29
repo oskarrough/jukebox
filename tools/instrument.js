@@ -3,7 +3,7 @@ import { INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { parse } from '../src/score.js'
 import { INK } from './strum-guitar.js'
-import { createSurfaces, defaultSound, drumRows, rowLayout, validSetting } from './surfaces.js'
+import { controlFits, createSurfaces, defaultSound, drumRows, rowLayout, validSetting } from './surfaces.js'
 
 // Your part's channels stay put even when the score gains or loses a voice.
 export const sounds = parse(INSTRUMENTS.map(({ name }) => `voice your_${name} ${name}`).join('\n')).song.voices
@@ -92,13 +92,14 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 		get active() {
 			return part.surfaces[part.instrument.surface]
 		},
-		// Only Jam parameters that reach host notes. For a hit only the rhythm matters.
+		// Only Jam parameters that affect the chosen sound or the drawing itself.
 		controls() {
 			const { id, params, specs, controls } = part.active
-			const { inst, drum } = part.instrument.sound()
+			const sound = part.instrument.sound()
+			const { inst } = sound
 			const names = id === 'steps' ? ['swing', 'octave'] : (controls ?? [])
 			const list = names
-				.filter((name) => !drum || rowLayout(id) || name === 'swing' || name === 'snap')
+				.filter((name) => controlFits(name, sound))
 				.map((name) => ({ ...specs[name], id: `${id}.${name}`, owner: 'surface', target: 'next-note', name, value: params[name] }))
 			for (const [name, value] of Object.entries(tone[inst] ?? {})) {
 				const options = Object.keys(name === 'breath' ? breath : INK)

@@ -48,22 +48,28 @@ Every surface plays in 4/4. In 3/4, try Swarm over Nocturne in G Minor. A flight
 
 ### Instruments
 
-Open Instruments to browse 15 surfaces. Four play here; the other 11 open in Jam. Pair any of the four with any of 88 sounds, in either order. The inspector shows the result under Instrument and links it to Your part. In Sound, preview without choosing or filter by family or Physical.
+Open Instruments to browse 15 surfaces. Ten play here; the other five open in Jam. Pair any of the ten with any of 88 sounds, in either order. The inspector shows the result under Instrument and links it to Your part. In Sound, preview without choosing or filter by family or Physical.
 
 - Swarm: a fly crossing a wire plays a note. Higher wires give higher pitches.
 - Steps: draw on sixteen steps that repeat every bar. Hold for loudness, pull the knob for length. Fog makes a step play less often.
 - Strum: swipe six strings. They follow the backing chord, even if it changes mid-bar. No chord means silence, even with an unpitched sound.
 - Drums: tap or drag to paint hits, higher in the row for louder. Shift-drag to erase. Each row has its own sound. Pitched sounds play the root, fifth and octave from bottom to top. Put cello on all three rows in D minor and a simultaneous hit plays D3, A3 and D4.
+- Bass: draw a riff, then pull the knot to stretch it or squeeze it.
+- Bell: drag up to drop a marble from higher. Each bounce sounds a little softer.
+- Orbits: place planets that play at twelve o’clock. Drag outward to grow one and lower its pitch.
+- Tide: draw a wave. Each thread it crosses plays a note of the backing chord.
+- Gears: tap a dot to add a pulse. Turn a gear to shift the rhythm, drag in or out to change the number of pulses.
+- Embers: tap or drag to throw sparks. Each plays your sound with a crack of fire. Flick up to revive fading sparks. Life counts loops; zero keeps them alight. Crackle sets the hiss between sparks.
 
-Swarm and Steps start on vibraphone, Strum on guitar, Drums on kick, snare and hat. Once you choose a sound it follows you between surfaces. On Drums it goes to the selected row only. Selecting another row picks up that row’s sound. Unpitched sounds keep the timing and loudness of each strike but ignore pitch and length: strum a kick and each string triggers one hit, in swipe order.
+Swarm and Steps start on vibraphone, Strum on guitar, Bass on synbass, Bell on glockenspiel, Orbits on marimba, Tide on Rhodes and Embers on celesta. Drums and Gears share a kit: kick, snare and hat. Once you choose a sound it follows you between surfaces. On Drums and Gears it goes to the selected row or gear only. Selecting another row picks up that row’s sound. Unpitched sounds keep the timing and loudness of each strike but ignore pitch and length: strum a kick and each string triggers one hit, in swipe order.
 
 ### Drawings and takes
 
-Start with one part and four empty surfaces. Draw, or press Try an example. Switching surfaces changes which drawing that part plays and keeps the others for later.
+Start with one part and ten empty surfaces. Draw, or press Try an example. Switching surfaces changes which drawing that part plays and keeps the others for later.
 
 To play two parts together, draw a beat on Drums, press Add part below the drawing and draw on Steps. The new part starts silent. Pick either part below the drawing to edit it while both play. Each has its own drawings, instrument, row sounds, mute and level.
 
-The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and by sound elsewhere. Click a note or hit to return to its part and see its source in Surface’s inspector, or open Notes to read your part by bar. Inspect a control or drawing to look inside without changing it.
+The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and Gears and by sound elsewhere. Click a note or hit to return to its part and see its source in Surface’s inspector, or open Notes to read your part by bar. Inspect a control or drawing to look inside without changing it.
 
 Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be saved to the score or shared by link.
 
@@ -80,7 +86,7 @@ This is one temporary setup per tab. It follows you when you change songs in the
 Musical moments a player can't have yet, most wanted first. Placeholders so nothing is forgotten; none appears as a control before it works.
 
 - [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today only the drawing plays.
-- [ ] Play the 11 surfaces that still only open in Jam.
+- [ ] Play the five surfaces that still only open in Jam.
 - [ ] Give rhythm drawings the song’s meter. Steps needs twelve cells per bar in 3/4, with a way back to all sixteen in 4/4 without losing notes.
 - [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.
 - [ ] Share one song and one dial with other players, humans and robots, by sending gestures rather than sound. Today the sites keep separate clocks. The one exception is an experiment on the dev server: a score in a `test-…` Jam room follows that room's bar lines and sets its chords, between tabs of one browser, and nothing else travels.

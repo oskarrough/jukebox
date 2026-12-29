@@ -44,7 +44,7 @@ test('reload restores both parts, including hidden drawings, sound defaults vers
 	remember('a', [one, two], two, here)
 	const draft = surfaceDraft('a', here)
 	expect(JSON.stringify(draft)).not.toContain('not the drawing')
-	// Eighteen example drawings, including Tide’s 256 points each, fit in a quarter of the tab limit.
+	// Twenty example drawings, including Tide’s 256 points each, fit in a quarter of the tab limit.
 	expect(JSON.stringify(draft).length).toBeLessThan(8192)
 	const { mine, editing } = recover(draft, newPart)
 	expect(editing).toBe(mine[1])
@@ -99,6 +99,7 @@ test('a broken drawing cannot break the other part; unknown sounds and malformed
 	remember('a', [one, two], one, here)
 	for (const corrupt of [
 		(p) => delete p.drawings.strum,
+		(p) => p.drawings.embers.state.sparks.push({ s: 0, x: 0.5, y: 0.25, born: 1, id: 1 }),
 		(p) => (p.drawings.gears.state.gears[0].k = 17),
 		(p) => (p.drawings.tide.state.tide = 'broken'),
 		(p) => (p.drawings.bass.state.len = 0),
@@ -157,4 +158,35 @@ test('earlier four-sheet drafts start with the new drawings empty', () => {
 	expect(editing.active.id).toBe('steps')
 	expect(editing.active.count()).toBe(4)
 	for (const sheet of Object.values(editing.surfaces)) if (sheet !== editing.active) expect(sheet.count()).toBe(0)
+})
+
+test('a hidden fire resumes with each spark’s own age and number', () => {
+	const here = tab()
+	const clock = { steps: 64, stepDur: 0.125, startTime: 0, playing: true }
+	const notes = []
+	const make = (name, id) => createPart(name, id, { audio, clock, playNote: (n) => notes.push(n) })
+	const part = make('Your part', 'embers')
+	const fire = part.active.surface
+	fire.setState({
+		sparks: [
+			{ s: 0, x: 0.6, y: 0.3, born: -2, id: 4 },
+			{ s: 0, x: 0.3, y: 0.2, born: -1, id: 7 },
+		],
+	})
+	part.setControl('embers.life', 3)
+	for (const i of [9, 10]) fire.step(0, 8 * i)
+	part.instrument = part.instrument.change({ surface: 'bass' })
+	remember('a', [part], part, here)
+	const { editing } = recover(surfaceDraft('a', here), make)
+	const restored = editing.surfaces.embers.surface
+	expect(restored.snapshot().sparks.map((s) => s.born)).toEqual([-3, -2])
+	notes.length = 0
+	for (const i of [0, 1, 2]) restored.step(0, i * 8)
+	expect(notes.map((n) => [n.ember, n.time])).toEqual([
+		[4, 0],
+		[7, 0],
+		[7, 8],
+	])
+	remember('a', [editing], editing, here)
+	expect(surfaceDraft('a', here)).toBeNull()
 })

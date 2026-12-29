@@ -3,6 +3,7 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { parseKey } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { createPart, sounds } from '../tools/instrument.js'
+import { madeBy } from '../tools/surfaces.js'
 import { createStrumSound } from '../tools/strum-sound.js'
 
 const rate = 44100
@@ -122,4 +123,21 @@ test('steel brightens the picker audition and the real Strum worker without chan
 	} finally {
 		strings.dispose()
 	}
+})
+
+test('Embers plays the chosen sound on each spark, even after changing it from a pitch to a hit', () => {
+	const { part, step, select } = setup('embers')
+	const controls = () => part.controls().map((c) => c.id)
+	expect(controls()).toEqual(['embers.life', 'embers.range', 'embers.crackle'])
+	expect(part.setControl('embers.tone', 1)).toBe(false)
+	part.active.surface.setState({ sparks: [{ s: 1, x: 0.5, y: 0.25, born: -1 }] })
+	const first = step(1)
+	expect(first.inst).toBe('celesta')
+	expect(madeBy(first).full).toContain('Spark 1 · Step 2')
+	select('kick')
+	expect(controls()).toEqual(['embers.life', 'embers.crackle'])
+	const next = step(65)
+	expect(next.inst).toBe('kick')
+	expect(next.event.m).toBeUndefined()
+	expect(madeBy(next)).toEqual(madeBy(first))
 })
