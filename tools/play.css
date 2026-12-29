@@ -263,7 +263,12 @@ input[type='checkbox'] {
 	font: 600 0.75rem var(--sans);
 	margin-bottom: 0.28rem;
 }
-/* Eight bars or more take two rows or more. */
+/* Two rows show; the rest of a longer song scrolls, following the bar you're in. */
+#bars:has(> :nth-child(5)) {
+	height: 6.84rem;
+	overflow: auto;
+	scrollbar-width: thin;
+}
 #bars:has(> :nth-child(5)) div {
 	height: 3.3rem;
 }
@@ -279,10 +284,15 @@ input[type='checkbox'] {
 	border-radius: 0.2rem;
 }
 @media (max-width: 510px) {
-	/* The song on the first line, its key and tempo under it. */
+	/* The song and passage, then the key and tempo under them. */
 	header {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto auto;
+	}
+	/* A line of its own, so a longer section name never moves the page while a song plays. */
+	#passage::before {
+		content: '\A';
+		white-space: pre;
 	}
 	#tempo {
 		grid-row: 2;
