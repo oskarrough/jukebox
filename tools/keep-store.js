@@ -1,6 +1,7 @@
 // Kept loops through a reload, in this tab only. Beside the drawings' draft (src/ui/surfaceDraft.js), not in
 // it: a long loop must never cost you your drawings. Each track's draft names its loops by id (recovery.js).
 import { sounds } from './instrument.js'
+import { joinBreaths } from './keep.js'
 import { toScore } from './keep-score.js'
 
 const KEY = 'jukebox:kept'
@@ -86,6 +87,13 @@ function whole(loop) {
 		)
 		const named = Number.isInteger(id) && typeof name === 'string' && typeof passage === 'string'
 		if (!named || !plays || !sounding || !turn.events.length || intro.events.length || !seconds(intro.dur)) return []
+		joinBreaths(take)
+		// Each note of a breath takes over from the one before.
+		const touching = ({ slur, t, v }) => {
+			const from = slur?.run[slur.i - 1]
+			return !from || (from.v === v && Math.abs(from.t + from.d - t) < 1e-6)
+		}
+		if (!turn.events.every(touching)) return []
 		return [{ id, name, passage, take, crackle: crackle === true, score: toScore(take) }]
 	} catch {
 		return []

@@ -33,14 +33,42 @@ export function whyNotKeep(take, track, song) {
 	if (!heard.length) return 'Nothing heard from this track in the loop yet.'
 	if (heard.some((n) => n.surface === 'scribble')) return 'Keep can’t copy Scribble’s grains. Your drawing still plays them.'
 	if (heard.some((n) => n.surface === 'sweep')) return 'Keep can’t copy Sweep’s moving filter yet. Your drawing still plays it.'
-	// One breath over many notes can cross the seam, where a kept copy would have to strike again.
-	if (heard.some((n) => n.event.slur)) return 'Contour’s flute plays a line in one breath, which can’t be kept yet. Try another sound.'
+	return whyNotBreath(heard, song)
+}
+
+// A flute plays an unbroken line in one breath, begun at its first note. Only a whole one can be kept: a copy
+// of any less would have to strike again where the flute didn't.
+function whyNotBreath(heard, { intro, loop }) {
+	for (const run of new Set(heard.map((n) => n.event.slur?.run).filter(Boolean))) {
+		const [first, last] = [run[0], run.at(-1)]
+		const turn = Math.floor((first.t - intro.dur + HAIR) / loop.dur)
+		if (turn < 0 || last.t + last.d > intro.dur + (turn + 1) * loop.dur + HAIR)
+			return 'Contour’s flute holds one breath across the start of the loop, which can’t be kept. Leave a gap in the line there.'
+		// Its later notes join the take as they sound, and an edit or Stop cuts what's left of it short.
+		const notes = heard.filter((n) => n.event.slur?.run === run)
+		const planned = new Map(run.map((e, i) => [e, notes[0].notes[i].duration]))
+		if (notes.some((n) => n.event.d < planned.get(n.event) - HAIR))
+			return 'Contour’s flute was cut off in a breath. Let the line play through once, then keep it.'
+		if (notes.length < run.length)
+			return 'Contour’s flute is part way through a breath. Press again on the line’s last note, or in the gap after it.'
+	}
 	return null
+}
+
+// Notes with the same `run` are one breath. The synth knows a breath by the slur its notes share, which can't be
+// copied or saved with them, so it's put back here, as score.js makes one.
+export function joinBreaths(take) {
+	const runs = Map.groupBy(
+		take.loop.events.filter((e) => e.run != null),
+		(e) => e.run,
+	)
+	for (const run of runs.values()) run.forEach((e, i) => Object.defineProperty(e, 'slur', { value: { run, i } }))
+	return take
 }
 
 // Answers a song like compile's, silent through `song`'s intro, so on the same clock every note falls where it
 // was heard. It shares nothing with the take, the track or the song; null if whyNotKeep has a reason.
-// A guitar string Strum plucked also has its `string` and `steel`, for tools/strum-sound.js.
+// Notes of one breath share a `run`. A guitar string Strum plucked also has its `string` and `steel`, for tools/strum-sound.js.
 export function keep(take, track, song) {
 	if (whyNotKeep(take, track, song)) return null
 	const { intro, loop } = song
@@ -56,15 +84,19 @@ export function keep(take, track, song) {
 		if (!byMix.has(mix)) byMix.set(mix, voices.push({ ...voice, vol, bright }) - 1)
 		return byMix.get(mix)
 	}
+	const breaths = [...new Set(heard.map((n) => n.event.slur?.run))].filter((run) => run?.length > 1)
 	const events = heard.map((n) => {
 		const into = (((n.event.t - intro.dur) % loop.dur) + loop.dur) % loop.dur
 		const t = loop.dur - into < HAIR ? 0 : into
 		const s = loop.sections.findLastIndex(({ start }) => start <= t + HAIR)
 		const event = { ...n.event, v: voiceOf(n), t, s }
+		if (breaths.includes(n.event.slur?.run)) event.run = breaths.indexOf(n.event.slur.run)
 		if (n.surface === 'strum' && n.inst === 'guitar') Object.assign(event, { string: n.string, steel: !!n.steel })
 		return event
 	})
 	events.sort((a, b) => a.t - b.t)
 	const { tempo, beats, steps, key, reverb } = song
-	return structuredClone({ tempo, beats, steps, key, reverb, voices, intro: { ...intro, events: [] }, loop: { ...loop, events } })
+	return joinBreaths(
+		structuredClone({ tempo, beats, steps, key, reverb, voices, intro: { ...intro, events: [] }, loop: { ...loop, events } }),
+	)
 }

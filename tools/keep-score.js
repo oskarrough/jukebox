@@ -52,7 +52,9 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 		const lanes = []
 		for (const { event, step } of events) {
 			const len = voice.drum ? 1 : lengthOf(event, step, gate)
-			let lane = lanes.find((l) => l.end <= step)
+			// The rest of a breath stays on the track that began it, each note slurred to the one before.
+			const slurred = event.slur?.i > 0
+			let lane = lanes.find((l) => (slurred ? l.events.at(-1) === event.slur.run[event.slur.i - 1] : l.end <= step))
 			if (!lane) lanes.push((lane = { events: [], cells: Array(total).fill('.') }))
 			lane.end = step + len
 			lane.events.push(event)
@@ -60,7 +62,7 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 			else {
 				const name = event.m.length === 1 && nameOf('', event.m[0], key)
 				if (!name) return no('a pitch has no name in the score')
-				lane.cells[step] = name + nearest(MARKS, event.vel) + (event.breath?.[0].shape ?? '')
+				lane.cells[step] = (slurred ? '~' : '') + name + nearest(MARKS, event.vel) + (event.breath?.[0].shape ?? '')
 				lane.cells.fill('-', step + 1, step + len)
 			}
 		}
@@ -140,6 +142,10 @@ function compare(text, tracks, dur) {
 			if (voice.drum) continue
 			if (Math.abs(e.d - event.d) > HAIR) change('length', event.d, e.d)
 			if (!sameBreath(e.breath, event.breath)) change('breath', event.breath, e.breath)
+			// One breath is written whole and unchanged, or not at all.
+			const [is, was] = [e.slur, event.slur]
+			if (is?.i !== was?.i || is?.run.length !== was?.run.length || (was && changes.some((c) => c.event === event)))
+				return no('it can’t hold the flute’s breath as you played it')
 		}
 	}
 	return { text, why: null, changes: changes.sort((a, b) => a.event.t - b.event.t) }
