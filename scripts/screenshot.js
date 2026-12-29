@@ -1,0 +1,115 @@
+// node scripts/screenshot.js /play/steps/piano --click 'text=+1' --tap .3 .6
+// Or import { screenshot } and pass an async Playwright callback for drags, keys, assertions, etc.
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { launch } from '../jam/scripts/lib/browser.js'
+import { read } from '../src/ui/address.js'
+
+// The canvas is in the DOM before its player has even loaded. Both the roll and
+// the surface resize their backing store and paint on animation frames.
+async function painted(page) {
+	await page.waitForFunction(() => {
+		const canvases = [...document.querySelectorAll('#roll, #surface')].filter((c) => c.clientWidth && c.clientHeight)
+		return (
+			canvases.length &&
+			canvases.every((c) => {
+				if (c.width !== c.clientWidth || c.height !== c.clientHeight) return false
+				return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean)
+			})
+		)
+	})
+	await page.evaluate(async () => {
+		await document.fonts.ready
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+	})
+}
+
+async function open(page, url) {
+	const response = await page.goto(url.href)
+	// Use the original request (after HTTP redirects), not a fallback the router wrote later.
+	const { pathname, search } = new URL(response.url())
+	const { faceplate, pair, song, view } = read(pathname, search, true)
+	if (!pair && !/^\/(?:song\/[^/]+\/?)?$/.test(pathname)) throw new Error(`Unknown Jukebox path ${pathname}`)
+	await page.locator(faceplate || view === 'surface' ? '#surface' : '.cm-content').waitFor()
+	if (pair) {
+		await page.locator(`[data-surface="${pair.surface}"][aria-pressed=true]`).waitFor({ state: 'attached' })
+		await page.getByRole('button', { name: pair.sound, exact: true }).waitFor()
+	}
+	if (!faceplate) {
+		await page.locator(`[data-name=${JSON.stringify(song)}] .song.on`).waitFor({ state: 'attached' })
+		if (view === 'surface') await page.locator('#inspector select').waitFor()
+	}
+	await painted(page)
+}
+
+export async function screenshot(address = '/', act) {
+	const start = performance.now()
+	let cacheDir, server, browser
+	try {
+		// A path gets a private dev server; a full loopback URL uses the one you named.
+		if (address.startsWith('/')) {
+			const { createServer } = await import('vite')
+			cacheDir = await mkdtemp(join(tmpdir(), 'jukebox-vite-'))
+			server = await createServer({
+				cacheDir,
+				logLevel: 'error',
+				server: { host: '127.0.0.1', port: 0, strictPort: true, hmr: false, watch: null },
+			})
+			await server.listen()
+			address = `http://127.0.0.1:${server.httpServer.address().port}${address}`
+		}
+		const url = new URL(address)
+		if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))
+			throw new Error('Use a local dev URL or path')
+		browser = await launch()
+		const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' })
+		page.setDefaultTimeout(7500)
+		const context = page.context()
+		await context.routeWebSocket('**/*', (ws) => ws.close())
+		await context.route('**/*', (route) => {
+			const req = route.request()
+			return new URL(req.url()).origin === url.origin && req.method() === 'GET' ? route.continue() : route.abort()
+		})
+		const errors = []
+		page.on('pageerror', (error) => errors.push(error))
+		await open(page, url)
+		const opened = performance.now()
+		if (act) {
+			await act(page)
+			await painted(page)
+		}
+		if (errors.length) throw errors[0]
+		const ready = performance.now()
+		const path = join(await mkdtemp(join(tmpdir(), 'jukebox-')), 'screen.png')
+		await page.screenshot({ path })
+		console.error(
+			`Open ${Math.round(opened - start)}ms, interact ${Math.round(ready - opened)}ms, capture ${Math.round(performance.now() - ready)}ms`,
+		)
+		return path
+	} finally {
+		await browser?.close()
+		await server?.close()
+		if (cacheDir) await rm(cacheDir, { recursive: true, force: true })
+	}
+}
+
+if (import.meta.main) {
+	const [address, ...actions] = process.argv.slice(2)
+	console.log(
+		await screenshot(address, async (page) => {
+			while (actions.length) {
+				const action = actions.shift()
+				if (action === '--click') await page.locator(actions.shift()).click()
+				else if (action === '--select') await page.locator(actions.shift()).selectOption(actions.shift())
+				else if (action === '--wait') await page.locator(actions.shift()).waitFor()
+				else if (action === '--tap') {
+					const surface = page.locator('#surface')
+					const { width, height } = await surface.boundingBox()
+					await surface.click({ position: { x: width * Number(actions.shift()), y: height * Number(actions.shift()) } })
+				} else
+					throw new Error(`Unknown action ${action}. Use --click selector, --select selector value, --wait selector or --tap x y (0–1)`)
+			}
+		}),
+	)
+}
