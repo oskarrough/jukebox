@@ -40,7 +40,7 @@ const VIEWS = [
 	['score', 'Score', 'Write the song. The music keeps going.'],
 ]
 
-// Surface always opens on the instrument, and pressed again it comes back up from the inspector.
+// Bring the instrument keys back into reach on a small screen.
 function show(id) {
 	jb.setView(id)
 	flush()
@@ -213,6 +213,7 @@ function Title() {
 		<input
 			class="title"
 			aria-label="Title"
+			data-inspect="Song"
 			aria-description="Rename the song"
 			spellcheck="false"
 			value={shown()}

@@ -8,7 +8,6 @@ import { isPhysical } from '../src/dsp.js'
 import { GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
-import { InstrumentControls } from '../src/ui/instrument-controls.jsx'
 import { SoundKind, soundKind } from '../src/ui/sound-kind.jsx'
 import { Glyph } from '../src/ui/surface-picker.jsx'
 import { jamUrl } from '../src/ui/jam.js'
@@ -23,7 +22,7 @@ import { createAside } from './keep-aside.js'
 import { readKept, writeKept } from './keep-store.js'
 import { createWait } from './keep-wait.js'
 import { differences, toScore } from './keep-score.js'
-import { controlFits, drumLevels, drumRows, madeBy, playable, rowLayout, rowLabel, strumsOf } from './surfaces.js'
+import { drumLevels, drumRows, madeBy, playable, rowLayout, rowLabel, strumsOf } from './surfaces.js'
 import { yours } from './take.js'
 import './inspector.css'
 import './keep.css'
@@ -236,10 +235,8 @@ export function mountInspector(root, model) {
 	const HOME = 'Playing surface'
 	// The pages an address can open, ?panel=notes: each by its own name in small letters.
 	const pageNamed = (panel) => Object.keys(pages).find((page) => !ABOUT_ONE.includes(page) && slug(page) === panel) ?? HOME
-	const panelOf = (page) => (page === HOME || ABOUT_ONE.includes(page) ? null : slug(page))
+	const panelOf = (page) => (!page || ABOUT_ONE.includes(page) ? null : slug(page))
 	const opened = (page, track) => ({ page, item: page === 'Track' ? track : undefined })
-	const [trail, setTrail] = createSignal([{ page: HOME }])
-	const current = () => trail().at(-1)
 	const beat = () => beatAt(now())
 	const flies = () => fliesOf(surfaces().swarm.surface.state, settings().swarm.seed, settings().swarm.count)
 	const drawn = () => cells().flatMap((st, k) => (st ? [k] : []))
@@ -288,45 +285,15 @@ export function mountInspector(root, model) {
 	const [query, setQuery] = createSignal('')
 	const [family, setFamily] = createSignal('')
 	const [modelled, setModelled] = createSignal(false)
-	let panel
+	let panel, source
 	function go(page, item, hint) {
 		if (page === 'Track') {
 			item ??= yourTrack()
 			if (item.instrument) model.focus(item)
 		}
 		setPicking(false)
-		setTrail((path) => [...path.slice(-30), { page, item, hint }])
-		panel.scrollTop = 0
-		onSettled(() => {
-			const { top } = root.getBoundingClientRect()
-			if (top < 0 || top > innerHeight / 2) root.scrollIntoView({ block: 'start' })
-		})
-	}
-	function change(id, name, value) {
-		surfaces()[id].params[name] = value
-		model.rememberHere()
-		publish()
-	}
-	function Range(props) {
-		const spec = () => surfaces()[props.surface].specs[props.name]
-		return (
-			<label data-inspect={props.page ?? 'Playing surface'} aria-description={props.hint}>
-				{props.label}
-				<input
-					type="range"
-					id={props.name}
-					min={spec().min}
-					max={spec().max}
-					step={spec().step}
-					value={settings()[props.surface][props.name]}
-					onInput={(e) => change(props.surface, props.name, e.currentTarget.valueAsNumber)}
-				/>
-				<output>
-					{props.name === 'life' && !settings()[props.surface].life ? '∞' : settings()[props.surface][props.name]}
-					{props.name === 'decay' ? ' s' : ''}
-				</output>
-			</label>
-		)
+		const inside = root.matches(':popover-open')
+		setTrail((path) => [...(inside ? path.slice(-30) : []), { page, item, hint }])
 	}
 	function Link(props) {
 		return (
@@ -530,7 +497,6 @@ export function mountInspector(root, model) {
 		}
 		return (
 			<>
-				<h3>Named instruments</h3>
 				<Show when={shelf() && !store.kept}>
 					<p>This browser won’t hold them: they last until you reload.</p>
 				</Show>
@@ -874,15 +840,6 @@ export function mountInspector(root, model) {
 							: 'Higher is higher in pitch.'}{' '}
 					To look at one without changing it, press Inspect, then tap it.
 				</p>
-				<Range
-					surface="steps"
-					label="Swing"
-					name="swing"
-					hint="Play the offbeats later, by this much of a step. It starts at the song’s swing."
-				/>
-				<Show when={!sound('steps').drum}>
-					<Range surface="steps" label="Octave" name="octave" hint="Move every note on Steps up or down by octaves." />
-				</Show>
 				<Link to="Fog">{count(foggy().length)}</Link>
 			</>
 		)
@@ -1137,9 +1094,11 @@ export function mountInspector(root, model) {
 						</>
 					}
 				>
-					<p>The track keeps what you drew on each surface, not just its notes.</p>
+					<Fader track={track} />
+					<Keep />
+					<Link to="Notes">{yourTrack().name} by bar</Link>
 					<Link to="Instrument">{instrument()}</Link>
-					<For each={Object.values(surfaces())}>
+					<For each={Object.values(surfaces()).filter(({ id }) => id === on() || settings()[id].drawn)}>
 						{({ id, name }) => (
 							<Link to="Playing surface" item={id} label={name}>
 								{counts(id)}
@@ -1147,7 +1106,7 @@ export function mountInspector(root, model) {
 						)}
 					</For>
 				</Show>
-				<Show when={track.instrument || backing().includes(track)}>
+				<Show when={!track.instrument && backing().includes(track)}>
 					<Fader track={track} />
 				</Show>
 				<Link to="Mix">{!track.instrument && !mix().backing ? 'Backing off' : 'All levels'}</Link>
@@ -1195,7 +1154,6 @@ export function mountInspector(root, model) {
 							)}
 						</For>
 					</Show>
-					<Link to="Notes">{yourTrack().name} by bar</Link>
 				</Show>
 			</>
 		),
@@ -1403,37 +1361,10 @@ export function mountInspector(root, model) {
 					<Show when={id() === 'swarm'}>
 						<Show when={!sound('swarm').drum} fallback={<p>Every crossing triggers a hit, whatever the wire’s height.</p>}>
 							<p>A fly crossing a wire plays a note. Higher wires play higher notes.</p>
-							<Range surface="swarm" label="Pitch range" name="range" hint="Spread the wire heights across more or fewer scale steps." />
 						</Show>
-						<Range surface="swarm" label="Seed" name="seed" hint="Choose a repeatable set of flight paths. Wires stay put." />
-						<label data-inspect="Playing surface" aria-description="Show or hide the trails without changing what plays.">
-							<input
-								type="checkbox"
-								id="trails"
-								checked={settings().swarm.trails}
-								onChange={(e) => change('swarm', 'trails', e.currentTarget.checked)}
-							/>
-							Show flight paths
-						</label>
 					</Show>
 					<Show when={surfaces()[id()].controls}>
 						<p>{surfaces()[id()].how}</p>
-						<For each={surfaces()[id()].controls}>
-							{(name) => (
-								<Show when={controlFits(name, sound(id()), id())}>
-									<Show when={name === 'snap'} fallback={<Range surface={id()} name={name} label={labels[name]} />}>
-										<label data-inspect="Playing surface">
-											<input
-												type="checkbox"
-												checked={settings()[id()].snap}
-												onChange={(e) => change(id(), 'snap', e.currentTarget.checked)}
-											/>{' '}
-											Snap to steps
-										</label>
-									</Show>
-								</Show>
-							)}
-						</For>
 					</Show>
 					<Show when={id() !== on()}>
 						<span class="k">
@@ -1465,20 +1396,13 @@ export function mountInspector(root, model) {
 		Instrument: () => (
 			<>
 				<h2>{instrument()}</h2>
-				<p>
-					Pick a surface and a sound in either order. Your sound follows you to the next surface. Drums and Gears share one kit. Your sound
-					goes to the selected row or gear.
-				</p>
+				<Named />
+
 				<Link to="Playing surface">{surfaceName()}</Link>
 				<Show when={layout()} fallback={<Link to="Sound">{soundName(sound())}</Link>}>
 					<RowSounds surface={on()} />
 				</Show>
-				<InstrumentControls controls={model.controls().filter((c) => c.owner === 'sound')} set={model.setControl} />
-				<Named />
-				<Link to="Instruments">
-					{instruments.length} surfaces · {sounds.length} sounds
-				</Link>
-				<Link to="Player">You</Link>
+
 				<Link to="Track" label={yourTrack().name}>
 					{counts()}
 				</Link>
@@ -1520,15 +1444,6 @@ export function mountInspector(root, model) {
 								</Show>
 								<Show when={on() === 'steps' && (!voice().drum || voice().inst === 'brush')}>
 									<p>On Steps, pull a note’s knob to change its length.</p>
-								</Show>
-								<Show when={on() === 'swarm' && !voice().drum}>
-									<Range
-										surface="swarm"
-										label="Note length"
-										page="Sound"
-										name="decay"
-										hint="Set how long future Swarm notes last, in seconds."
-									/>
 								</Show>
 								<Show when={on() === 'strum' && !voice().drum}>
 									<p>A string is cut where the chord changes; long-ringing sounds, like harp, carry over.</p>
@@ -1638,25 +1553,50 @@ export function mountInspector(root, model) {
 			)
 		},
 	}
-	// The address opens a page, and names the page you turn to, so the link you copy opens what you see.
-	// `told` is what the inspector last said itself: anything else in the address is someone asking.
-	let told = panelOf(HOME)
-	if (untrack(jb.panel)) setTrail([opened(pageNamed(untrack(jb.panel)), model.editing)])
+	// The card belongs to the thing you asked about. A link can open it too,
+	// without a pointer: use the corresponding control as its starting point.
+	let told = home ? null : untrack(jb.panel)
+	const [trail, setTrail] = createSignal(told ? [opened(pageNamed(told), model.editing)] : [])
+	const current = () => trail().at(-1)
+	function place(page) {
+		const here = root.parentElement
+		const anchor =
+			source ??
+			[...here.querySelectorAll(`[data-inspect="${page}"]`)].find((el) => el.offsetWidth && !root.contains(el)) ??
+			here.querySelector('[popovertarget="surface-picker"]') ??
+			here.querySelector('.faceplate')
+		const box = anchor instanceof DOMRect ? anchor : anchor?.getBoundingClientRect()
+		const above = box && box.top > innerHeight / 2
+		root.style.setProperty('--x', `${box ? box.left + box.width / 2 : innerWidth / 2}px`)
+		root.style.setProperty('--edge-y', `${(above ? innerHeight - box.top : (box?.bottom ?? 0)) + 8}px`)
+		root.classList.toggle('above', !!above)
+	}
 	function Inspector() {
 		createEffect(
-			() => panelOf(current().page),
-			(panel) => {
-				told = panel
-				if (!home) jb.setPanel(panel)
+			() => [trail(), jb.view()],
+			([path, view]) => {
+				const route = path.at(-1)
+				if (route && view === 'surface') {
+					place(path[0].page)
+					if (!root.matches(':popover-open')) {
+						root.showPopover({ source: source instanceof HTMLElement ? source : undefined })
+					}
+					panel.scrollTop = 0
+				} else {
+					setPicking(false)
+					if (root.matches(':popover-open')) root.hidePopover()
+				}
+				const next = panelOf(route?.page)
+				if (!home && told !== next) jb.setPanel((told = next))
 			},
 		)
 		createEffect(
 			() => [jb.panel(), yourTrack()],
 			([panel, track]) => {
-				if (panel === told) return
+				if (home || panel === told) return
 				told = panel
-				if (panel) model.onInspect?.()
-				setTrail([opened(pageNamed(panel), track)])
+				source = null
+				setTrail(panel ? [opened(pageNamed(panel), track)] : [])
 			},
 			{ defer: true },
 		)
@@ -1669,52 +1609,53 @@ export function mountInspector(root, model) {
 				if (e.type === 'keydown' && !['Enter', ' '].includes(e.key) && !(e.target.type === 'range' && e.key.startsWith('Arrow'))) return
 				e.preventDefault()
 				e.stopPropagation()
-				if (e.type === 'click' && el.id === 'surface') return pickSurface(e)
+				source = e.target.closest('[aria-description]') ?? el
+				if (e.type === 'click' && el.id === 'surface') {
+					source = new DOMRect(e.clientX, e.clientY)
+					return pickSurface(e)
+				}
 				if (e.type === 'click' || e.type === 'keydown')
-					go(el.dataset.inspect, el.dataset.surface ?? sounds.find((v) => v.inst === el.dataset.sound), el.ariaDescription ?? el.ariaLabel)
+					go(
+						el.dataset.inspect,
+						el.dataset.surface ?? sounds.find((v) => v.inst === el.dataset.sound),
+						source.ariaDescription ?? el.ariaLabel,
+					)
 			}
+			function closed(e) {
+				if (e.newState !== 'closed' || root.matches(':popover-open')) return
+				source = null
+				setTrail([])
+				letGo()
+			}
+			// A deep link can open before the track keys mount; the faceplate also wraps on resize.
+			const size = new ResizeObserver(() => {
+				if (root.matches(':popover-open')) place(trail()[0]?.page)
+			})
+			size.observe(root.parentElement.querySelector('.faceplate'))
+			root.addEventListener('toggle', closed)
 			const types = ['pointerdown', 'mousedown', 'click', 'keydown']
 			for (const type of types) document.addEventListener(type, pick, true)
 			return () => {
+				size.disconnect()
+				root.removeEventListener('toggle', closed)
 				for (const type of types) document.removeEventListener(type, pick, true)
 			}
 		})
 		return (
 			<>
-				<nav aria-label="Inspector">
-					<span class="k">
-						<button
-							aria-label="Back"
-							disabled={trail().length === 1}
-							onClick={() => {
-								setPicking(false)
-								setTrail((path) => path.slice(0, -1))
-								panel.scrollTop = 0
-							}}
-						>
+				<header data-page={current()?.page}>
+					<Show when={trail().length > 1}>
+						<button type="button" aria-label="Back" onClick={() => setTrail((path) => path.slice(0, -1))}>
 							←
 						</button>
-					</span>
-					<select aria-label="Inspect object" value={current().page} onChange={(e) => go(e.currentTarget.value)}>
-						<For each={Object.keys(pages)}>{(page) => <option hidden={ABOUT_ONE.includes(page)}>{page}</option>}</For>
-					</select>
-					<span class="k">
-						<button
-							id="inspect"
-							aria-pressed={String(picking())}
-							aria-description="Pick a control to see what it does"
-							onClick={() => setPicking(!picking())}
-						>
-							{picking() ? 'Cancel' : 'Inspect'}
-						</button>
-					</span>
-				</nav>
-				<section ref={panel}>
-					<Show when={picking() || current().hint}>
-						<p class="hint" role="status">
-							{picking() ? 'Pick a control to inspect it. Esc cancels.' : current().hint}
-						</p>
 					</Show>
+					<strong id="detail-title">{current()?.page === 'Instrument' ? 'Named instruments' : current()?.page}</strong>
+					<button type="button" aria-label="Close details" onClick={() => root.hidePopover()}>
+						×
+					</button>
+				</header>
+				<section ref={panel}>
+					<Show when={current()?.hint}>{(hint) => <p class="hint">{hint()}</p>}</Show>
 					<Show when={current()} keyed>
 						{(route) => pages[route.page](route.item)}
 					</Show>
@@ -1725,14 +1666,11 @@ export function mountInspector(root, model) {
 	const dispose = render(() => <Inspector />, root)
 	return {
 		dispose,
-		go(page, item) {
-			model.onInspect?.()
+		go(page, item, anchor) {
+			source = anchor
 			go(page, item)
 		},
-		close() {
-			setPicking(false)
-			letGo()
-		},
+		toggle: () => setPicking((p) => !p),
 		tick(time, level) {
 			update(time)
 			setPeak(level)
@@ -1786,7 +1724,8 @@ export function mountInspector(root, model) {
 			setGesture(track.gesture ?? null)
 			publish(track.surfaces)
 			// Don't carry a wire, step or note from one track into the other one's history.
-			const page = current().page
+			const page = current()?.page
+			if (!page) return
 			setTrail([{ page: ['Mix', 'Tracks', 'Instrument', 'Sound', 'Notes'].includes(page) ? page : 'Playing surface' }])
 			panel.scrollTop = 0
 		},

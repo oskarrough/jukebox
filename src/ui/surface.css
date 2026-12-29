@@ -1,5 +1,4 @@
-/* The surface pane: what you play on at the left, what it's made of at the right. It takes the
-   score's place under the roll. */
+/* The playing surface fills the space under the roll. */
 .surface {
 	grid-area: editor;
 	min-height: 0;
@@ -10,11 +9,6 @@
 	padding: 0.2rem 0 0.3rem;
 	line-height: 1.5;
 }
-@media (min-width: 941px) {
-	.surface:has(aside:not([hidden])) {
-		grid-template-columns: minmax(0, 1fr) 19.5rem;
-	}
-}
 .surface[hidden],
 .view-surface .editor {
 	display: none;
@@ -23,15 +17,14 @@
 .view-surface #roll {
 	height: clamp(96px, 15vh, 160px);
 }
-.surface .deck,
-.surface aside {
+.surface .deck {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
 	min-height: 0;
 }
 /* :where, so the ids in it don't outrank the rules below */
-.surface :where(.readout, #notes, #notes button, aside label) {
+.surface :where(.readout, #notes, #notes button, #inspector label) {
 	display: flex;
 	align-items: center;
 	gap: 0.55rem;
@@ -46,7 +39,7 @@
 	width: 17rem;
 	max-width: 100%;
 }
-#surface-picker button {
+#surface-picker .seg button {
 	grid-auto-flow: row;
 	align-content: center;
 	gap: 0.25rem;
@@ -89,8 +82,8 @@
 		inset 0 2px 3px color-mix(in lab, var(--c-sepia) 18%, transparent);
 }
 #position {
-	font-size: 0.95rem;
-	min-width: 2.6rem;
+	font: 0.95rem var(--score);
+	min-width: 2.2rem;
 }
 .surface #notes {
 	overflow: hidden;
@@ -149,41 +142,19 @@
 .surface .tools .k:has(> [hidden]:only-child) {
 	display: none;
 }
-.surface aside h2 {
+#inspector h2 {
 	font-size: 1rem;
 	margin: 0;
 }
-.surface aside section {
-	padding: 0.95rem 0.3rem;
+#inspector section {
+	padding: 0.6rem 0.3rem 0;
 }
-.surface aside p {
+#inspector p {
 	font-size: 0.87rem;
 	margin: 0.5rem 0 1rem;
 }
-.surface aside label {
-	min-height: 2.5rem;
-	font-weight: 550;
-}
-.surface aside label:has(input[type='range']) {
-	display: grid;
-	grid-template-columns: 5rem 1fr auto;
-}
-.surface aside label input[type='range'] {
-	min-width: 3rem;
-}
-.surface aside label output {
-	font: 0.8rem var(--score);
-	min-width: 3.4rem;
-	text-align: right;
-}
-.surface aside input[type='checkbox'] {
-	accent-color: var(--ink);
-	width: 1rem;
-	height: 1rem;
-	margin: 0;
-}
 /* Every instrument: its glyph, its name and how you play it. */
-.surface aside h3 {
+#inspector h3 {
 	margin: 1.1rem 0 0.3rem;
 	font: 650 0.8rem var(--sans);
 }
@@ -245,7 +216,7 @@
 	margin-block: 0.6rem;
 	font-weight: 550;
 }
-/* On a small screen the inspector is the next page down. */
+/* Leave space to draw when the controls wrap. */
 @media (max-width: 940px) {
 	.surface {
 		display: flex;
@@ -254,16 +225,6 @@
 	}
 	.surface > .deck {
 		flex: 1 0 14rem;
-	}
-	.surface > aside {
-		flex: none;
-		height: 75%;
-	}
-	.surface:has(aside:not([hidden])) > .deck {
-		flex-basis: clamp(15rem, 45dvh, 28rem);
-	}
-	.surface aside section {
-		padding: 0.65rem 0.25rem;
 	}
 }
 @media (max-width: 720px) {
@@ -294,8 +255,70 @@
 		min-width: 2.5rem;
 	}
 }
-@media (pointer: coarse) {
-	.surface aside input[type='range'] {
-		height: 2.5rem;
+
+.readout > button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	border: none;
+	background: none;
+	font: 600 0.82rem var(--sans);
+	padding: 0 0.3rem;
+	height: 100%;
+}
+.readout > button:hover {
+	color: var(--blue);
+}
+.readout > button:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: -3px;
+}
+
+.readout > [role='status'] {
+	flex: 1;
+	font: 600 0.8rem var(--sans);
+}
+.surface:has(#inspect[aria-pressed='true']) #notes {
+	display: none;
+}
+@media (max-width: 520px) {
+	.surface meter {
+		display: none;
+	}
+}
+
+.readout #inspect[aria-pressed='true'] {
+	background: var(--ink);
+	color: var(--key);
+}
+.readout svg {
+	width: 1rem;
+	height: 1rem;
+}
+@media (max-width: 425px) {
+	.readout:has([role='status']) > :not(#inspect, [role='status']) {
+		display: none;
+	}
+}
+
+.readout .backing::before {
+	content: '';
+	width: 0.45rem;
+	height: 0.45rem;
+	border: 1px solid currentColor;
+	border-radius: 50%;
+}
+.readout .backing[aria-pressed='true']::before {
+	background: currentColor;
+}
+@media (max-width: 520px) {
+	.readout #inspect:not([aria-pressed='true']) span {
+		display: none;
+	}
+	.readout > button {
+		padding-inline: 0.18rem;
+		gap: 0.18rem;
+		min-width: 2rem;
 	}
 }

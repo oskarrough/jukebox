@@ -226,9 +226,9 @@ export function Roll() {
 		// Anything else you press on the roll puts the step in hand down.
 		if (!hit.yours) yours.letGo?.()
 		if (hit.yours) {
-			// The inspector opens as it always has. A Steps note that is still what its sheet holds is
+			// Open the note where it was pressed. A Steps note still on its sheet is
 			// in hand too: while the roll has the keyboard, ↑ and ↓ move its step.
-			yours.pick?.(hit.yours)
+			yours.pick?.(hit.yours, new DOMRect(e.clientX, e.clientY))
 			if (yours.hold?.(hit.yours)) canvas.focus({ preventScroll: true })
 			else yours.letGo?.()
 			return

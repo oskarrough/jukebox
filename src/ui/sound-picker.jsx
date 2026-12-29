@@ -21,10 +21,11 @@ export function SoundPicker(props) {
 		const kinds = layout() ? props.instrument.rows.map((v) => `${v.inst}: ${soundKind(v.inst)}`).join(', ') : soundKind(sound())
 		return `${kinds}. Change sound`
 	}
+	let picker
 	return (
 		<>
 			<span class="k">
-				<button type="button" popovertarget="sound-picker" data-inspect="Sound" aria-description={description()}>
+				<button ref={picker} type="button" popovertarget="sound-picker" data-inspect="Sound" aria-description={description()}>
 					<Show
 						when={props.instrument?.sample}
 						fallback={
@@ -61,6 +62,17 @@ export function SoundPicker(props) {
 				onToggle={(e) => e.currentTarget.querySelector('.sounds [aria-pressed="true"]')?.scrollIntoView({ block: 'center' })}
 			>
 				<div class="sound-options">
+					<button
+						type="button"
+						class="more-about"
+						aria-haspopup="dialog"
+						onClick={(e) => {
+							e.currentTarget.closest('[popover]').hidePopover()
+							props.inspect('Sound', undefined, picker)
+						}}
+					>
+						Find and preview sounds ›
+					</button>
 					<Show when={props.loadClip && !layout()}>
 						<div class="clip">
 							<input ref={input} hidden type="file" accept="audio/*" onChange={choose} />

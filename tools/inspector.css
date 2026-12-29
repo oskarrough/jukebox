@@ -1,10 +1,49 @@
-#inspector nav {
-	display: flex;
-	gap: 0.4rem;
+/* A single detail card, opened at the control or mark that asked for it. */
+#inspector {
+	--width: min(23rem, 100vw - 1.5rem);
+	width: var(--width);
+	max-height: min(34rem, 100dvh - var(--edge-y) - 0.75rem);
+	inset: var(--edge-y) auto auto clamp(0.75rem, var(--x) - var(--width) / 2, 100vw - var(--width) - 0.75rem);
+	padding: 0.5rem 0.75rem 0.8rem;
 }
-#inspector nav button:disabled {
-	opacity: 0.45;
-	cursor: default;
+#inspector.above {
+	top: auto;
+	bottom: var(--edge-y);
+}
+#inspector:popover-open {
+	display: flex;
+	flex-direction: column;
+}
+#inspector header {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 0.35rem;
+	border-bottom: 1px solid var(--line);
+	padding-bottom: 0.4rem;
+	font-size: 0.85rem;
+}
+#inspector header strong {
+	flex: 1;
+}
+#inspector header button {
+	width: var(--face);
+	height: var(--face);
+	border: none;
+	background: none;
+	font: 500 1.35rem/1 var(--sans);
+	border-radius: 50%;
+}
+#inspector header button:hover {
+	background: var(--panel);
+}
+@media (max-width: 720px) {
+	#inspector,
+	#inspector.above {
+		inset: auto 0.75rem 0.75rem;
+		width: auto;
+		max-height: 65dvh;
+	}
 }
 #inspector select {
 	flex: 1;
@@ -91,7 +130,7 @@
 	border-radius: 0.4rem;
 	background: var(--c-naples-yellow);
 }
-.surface:has(#inspect[aria-pressed='true']) [data-inspect]:hover {
+.app:has(#inspect[aria-pressed='true']) [data-inspect]:hover {
 	outline: 2px solid var(--orange);
 	outline-offset: -2px;
 	cursor: help;

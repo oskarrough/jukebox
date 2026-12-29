@@ -58,8 +58,10 @@ export function Faceplate(props) {
 								data-track={i}
 								aria-label={`Track ${i + 1}: ${registry.get(track().surface).name}`}
 								aria-pressed={String(track().focused)}
-								aria-description="Play and change this track. Other tracks keep going."
-								onClick={() => props.hands.focus(i)}
+								aria-description={track().focused ? 'Level, mute and kept loops' : 'Play and change this track. Other tracks keep going.'}
+								aria-haspopup={track().focused ? 'dialog' : undefined}
+								data-inspect={track().focused ? 'Track' : undefined}
+								onClick={(e) => (track().focused ? props.hands.inspect('Track', undefined, e.currentTarget) : props.hands.focus(i))}
 							>
 								<Glyph of={registry.get(track().surface)} />
 								{i + 1}
@@ -86,15 +88,30 @@ export function Faceplate(props) {
 				</div>
 			</Show>
 			<div class="group">
-				<SurfacePicker surface={instrument().surface} select={select} />
+				<SurfacePicker surface={instrument().surface} select={select} inspect={props.hands.inspect} />
 				<InstrumentControls controls={owned('surface')} set={set} />
 			</div>
 			<div class="group">
-				<SoundPicker instrument={instrument()} select={select} loadClip={props.loadClip} />
+				<SoundPicker instrument={instrument()} select={select} loadClip={props.loadClip} inspect={props.hands.inspect} />
 				<Show when={props.error}>
 					<output role="alert">{props.error}</output>
 				</Show>
 				<InstrumentControls controls={owned('sound')} set={set} />
+				<span class="k wobbly name-instrument">
+					<button
+						type="button"
+						aria-label="Named instruments"
+						aria-description="Name this instrument or try one you saved"
+						aria-haspopup="dialog"
+						data-inspect="Instrument"
+						onClick={(e) => props.hands.inspect('Instrument', undefined, e.currentTarget)}
+					>
+						<svg viewBox="0 0 20 20">
+							<path d="M2.5 3h7l8 8-6.5 6.5-8.5-8z" />
+							<circle cx="6.4" cy="6.6" r="1.1" />
+						</svg>
+					</button>
+				</span>
 			</div>
 		</>
 	)

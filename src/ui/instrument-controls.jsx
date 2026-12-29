@@ -10,6 +10,8 @@ const words = {
 	octave: { label: 'Octave', does: 'Move the notes up or down by octaves', show: (v) => (v > 0 ? `+${v}` : `${v}`.replace('-', '−')) },
 	range: { label: 'Range', does: 'Spread the pitches over more or fewer scale steps' },
 	decay: { label: 'Length', does: 'How long each note lasts', show: (v) => `${v.toFixed(2)} s` },
+	seed: { label: 'Seed', does: 'Change the flight paths without moving the wires' },
+	trails: { label: 'Trails', does: 'Show the flight paths without changing what plays' },
 	snap: { label: 'Snap', does: 'Keep the notes on the steps' },
 	outer: { label: 'Outer', does: 'Teeth on the outer gear' },
 	middle: { label: 'Middle', does: 'Teeth on the middle gear' },
@@ -194,7 +196,12 @@ function Control(props) {
 export function InstrumentControls(props) {
 	return (
 		<Show when={props.controls.length}>
-			<div class="instrument-controls" data-inspect="Instrument" role="group" aria-label="Shape the next note">
+			<div
+				class="instrument-controls"
+				data-inspect={props.controls[0].owner === 'surface' ? 'Playing surface' : 'Sound'}
+				role="group"
+				aria-label={props.controls[0].owner === 'surface' ? 'Surface controls' : 'Sound controls'}
+			>
 				<For each={props.controls} keyed={(c) => c.id}>
 					{(c) => <Control of={c()} set={(value) => props.set(c().id, value)} />}
 				</For>

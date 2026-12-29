@@ -231,7 +231,7 @@
 		flex: 1 1 auto;
 		gap: 0.6rem;
 	}
-	.group > .k {
+	.group > .k:not(.name-instrument) {
 		flex: 1 0 6rem;
 	}
 	.group:has(> .instrument-controls) > .k {
@@ -295,5 +295,59 @@
 		text-align: center;
 		min-height: var(--face);
 		height: auto;
+	}
+}
+
+.picker .more-about {
+	padding: 0.45rem 0.3rem;
+	border: 0;
+	background: none;
+	color: var(--blue);
+	font-weight: 600;
+}
+.picker .more-about:hover {
+	text-decoration: underline;
+}
+#surface-picker .more-about {
+	margin-bottom: 0.35rem;
+}
+.faceplate .tracks [aria-pressed='true']::after {
+	content: '';
+	border: 0.22rem solid transparent;
+	border-top: 0.26rem solid currentColor;
+	margin-top: 0.28rem;
+}
+@media (max-width: 720px) {
+	.faceplate .name-instrument {
+		align-self: center;
+	}
+}
+
+/* Leave room for the sound alongside a bank of sliders. */
+.instrument-controls:has(> :nth-child(3)) {
+	column-gap: 0.6rem;
+}
+.instrument-controls:has(> :nth-child(3)) .control:has(.slide) {
+	flex-direction: column;
+	gap: 0.15rem;
+	font-size: 0.72rem;
+	align-items: stretch;
+}
+.instrument-controls:has(> :nth-child(3)) .slide {
+	width: 6.4rem;
+	min-width: 0;
+}
+.instrument-controls:has(> :nth-child(3)) > .k {
+	align-self: end;
+}
+@media (max-width: 720px) {
+	.instrument-controls:has(> :nth-child(3)) .control:has(.slide) {
+		flex: 1 1 6rem;
+	}
+	.instrument-controls:has(> :nth-child(3)) .slide {
+		width: auto;
+	}
+	.group .name-instrument {
+		flex: none;
 	}
 }

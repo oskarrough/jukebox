@@ -29,8 +29,8 @@ const QUIET = { events: [], sections: [], dur: 0 }
 let homeClips = null
 
 // `root` is the pane's markup (src/ui/surface.jsx); `jb` is the page's state. `onReady` gets what
-// the shared keys need. `legacy` identifies an old Home setup, `onInspect` reveals the inspector.
-export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
+// the shared keys need. `legacy` identifies an old Home setup.
+export function mountSurface(root, jb, onReady, legacy = false) {
 	const $ = (id) => root.querySelector(`#${id}`)
 	const canvas = $('surface')
 	const g = canvas.getContext('2d')
@@ -290,11 +290,11 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 	function onRoll() {
 		take.show(on.song.voices.length, clock.playing)
 	}
-	roll.pick = (note) => {
+	roll.pick = (note, point) => {
 		if (!mine.includes(note.track)) return
 		jb.setView('surface')
 		focus(note.track)
-		inspector.go(note.surface === 'strum' ? 'Strum' : 'Note', note.head ?? note)
+		inspector.go(note.surface === 'strum' ? 'Strum' : 'Note', note.head ?? note, point)
 	}
 	// A played Steps note taken in hand on the roll, then moved a scale degree at a time (step-in-hand.js).
 	const inHand = createStepInHand({
@@ -493,7 +493,6 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 		score: () => jb.setView('score'),
 		choose,
 		sounds,
-		onInspect,
 		mine,
 		editing,
 		rememberHere() {
@@ -505,8 +504,6 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 		focus,
 		clock,
 		select,
-		controls,
-		setControl,
 		degree: kit(audio).degree,
 		audition,
 		atOnset,
@@ -670,7 +667,7 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 		from.textContent = madeBy(note).short
 		el.append(from)
 		el.ariaDescription = `${strummed ? `Strum at step ${note.step + 1}` : madeBy(note).full} · ${note.inst}`
-		el.onclick = () => (strummed ? inspector.go('Strum', note) : inspector.go('Note', note))
+		el.onclick = () => inspector.go(strummed ? 'Strum' : 'Note', note, el)
 		return el
 	}
 	function showNote(note) {
@@ -1097,7 +1094,8 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 			select(changes)
 		},
 		inspect: inspector.go,
-		closeInspector: inspector.close,
+		picking: inspector.picking,
+		toggleInspect: inspector.toggle,
 		open,
 		home,
 		audition,

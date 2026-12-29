@@ -8,15 +8,27 @@ export const Glyph = (props) => <svg class="glyph" viewBox="0 0 32 32" aria-hidd
 // How you play, beside the controls for this surface.
 export function SurfacePicker(props) {
 	const current = () => registry.get(props.surface)
+	let picker
 	return (
 		<>
 			<span class="k">
-				<button type="button" popovertarget="surface-picker" data-inspect="Playing surface" aria-description="Change surface">
+				<button ref={picker} type="button" popovertarget="surface-picker" data-inspect="Playing surface" aria-description="Change surface">
 					<Glyph of={current()} />
 					<span>{current().name}</span>
 				</button>
 			</span>
 			<div id="surface-picker" class="pop picker" popover>
+				<button
+					type="button"
+					class="more-about"
+					aria-haspopup="dialog"
+					onClick={(e) => {
+						e.currentTarget.closest('[popover]').hidePopover()
+						props.inspect('Playing surface', undefined, picker)
+					}}
+				>
+					How to play {current().name} ›
+				</button>
 				<div class="seg moulded" role="group" aria-label="Surface">
 					<For each={playable}>
 						{(it) => (

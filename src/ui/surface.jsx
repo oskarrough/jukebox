@@ -8,24 +8,12 @@ import './surface.css'
 export function Surface(props) {
 	let root
 	const [hands, setHands] = createSignal(null)
-	const [inspecting, setInspecting] = createSignal(() => !props.home)
+	const picking = () => hands()?.picking() ?? false
 	// A failed drop only applies to that instrument, not to the next track or sound.
 	const [error, setError] = createSignal(() => {
 		hands()?.instrument()
 		return ''
 	})
-	function inspect() {
-		setInspecting(true)
-		onSettled(() => {
-			if (matchMedia('(max-width: 940px)').matches) root.querySelector('aside').scrollIntoView({ block: 'nearest' })
-		})
-	}
-	function toggleInspector() {
-		if (!inspecting()) return inspect()
-		hands()?.closeInspector()
-		if (!props.home) jb.setPanel(null)
-		setInspecting(false)
-	}
 	async function loadClip(files) {
 		setError('')
 		try {
@@ -51,7 +39,7 @@ export function Surface(props) {
 			if (!needed || asked) return
 			asked = true
 			import('../../tools/play.js').then(({ mountSurface }) => {
-				if (!gone) unmount = mountSurface(root, jb, setHands, props.tracks, inspect)
+				if (!gone) unmount = mountSurface(root, jb, setHands, props.tracks)
 			})
 		},
 	)
@@ -76,22 +64,8 @@ export function Surface(props) {
 					)}
 				</Show>
 				<span class="k options">
-					<Show when={jb.song()?.voices.length}>
-						<button
-							type="button"
-							data-inspect="Mix"
-							aria-pressed={String(jb.backing())}
-							aria-description="Turn the song’s own tracks on or off."
-							onClick={() => jb.setBacking((on) => !on)}
-						>
-							Backing
-						</button>
-					</Show>
 					<button type="button" popovertarget="edit" aria-description="Drawing tools and help">
 						Tools
-					</button>
-					<button type="button" aria-pressed={String(inspecting())} aria-controls="inspector" onClick={toggleInspector}>
-						Inspector
 					</button>
 				</span>
 				<div class="tools pop" id="edit" popover>
@@ -135,7 +109,7 @@ export function Surface(props) {
 							data-inspect="Instruments"
 							onClick={(e) => {
 								e.currentTarget.closest('[popover]').hidePopover()
-								hands()?.inspect('Instruments')
+								hands()?.inspect('Instruments', undefined, root.querySelector('[popovertarget=edit]'))
 							}}
 						>
 							Instruments ›
@@ -148,13 +122,74 @@ export function Surface(props) {
 				<div class="sheet">
 					<canvas id="surface" data-inspect="Playing surface" />
 					<div class="readout">
-						<output id="position" data-inspect="Clock & beat" aria-description="The bar and beat you’re on." aria-live="off" />
+						<button
+							type="button"
+
+							aria-label="Song and pattern"
+							aria-description="Choose a song or pattern to play over"
+							aria-haspopup="dialog"
+							data-inspect="Song"
+							onClick={(e) => hands()?.inspect('Song', undefined, e.currentTarget)}
+						>
+							<span id="position" aria-live="off" />
+							<svg viewBox="0 0 20 20" aria-hidden="true">
+								<path d="M5 12l5-5 5 5" />
+							</svg>
+						</button>
 						<div id="notes" />
-						<meter id="level" data-inspect="Mix" aria-label="Level" aria-description="How loud everything is together." value="0" />
+						<Show when={picking()}>
+							<span role="status">Pick a mark or control</span>
+						</Show>
+						<button
+							type="button"
+							id="inspect"
+							aria-label={picking() ? 'Cancel' : 'Inspect'}
+							aria-pressed={String(picking())}
+							aria-description="Pick a control or mark to look inside it"
+							onClick={() => hands()?.toggleInspect()}
+						>
+							<svg viewBox="0 0 20 20" aria-hidden="true">
+								<circle cx="8" cy="8" r="5.5" />
+								<path d="m12.2 12.2 5 5" />
+							</svg>
+							<span>{picking() ? 'Cancel' : 'Inspect'}</span>
+						</button>
+						<button
+							type="button"
+							aria-description="Keep a loop or see the notes you played"
+							aria-haspopup="dialog"
+							data-inspect="Notes"
+							onClick={(e) => hands()?.inspect('Notes', undefined, e.currentTarget)}
+						>
+							Notes
+						</button>
+						<Show when={jb.song()?.voices.length}>
+							<button
+								type="button"
+								class="backing"
+								data-inspect="Mix"
+								aria-pressed={String(jb.backing())}
+								aria-description="Turn the song’s own tracks on or off."
+								onClick={() => jb.setBacking((on) => !on)}
+							>
+								Backing
+							</button>
+						</Show>
+						<button
+							type="button"
+							aria-label="Mix"
+							aria-description="Adjust levels or mute tracks"
+							aria-haspopup="dialog"
+							data-inspect="Mix"
+							onClick={(e) => hands()?.inspect('Mix', undefined, e.currentTarget)}
+						>
+							Mix
+							<meter id="level" aria-label="Level" value="0" />
+						</button>
 					</div>
 				</div>
 			</div>
-			<aside hidden={!inspecting()} id="inspector" aria-label="Inspector" />
+			<div class="pop" popover id="inspector" role="dialog" aria-labelledby="detail-title" />
 		</section>
 	)
 }
