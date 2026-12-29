@@ -29,7 +29,7 @@ export const START = {
 }
 
 export const HINTS = {
-	// voice options
+	// part options
 	vol: 'How loud',
 	pan: 'Left to right',
 	rev: 'How much room',
@@ -45,7 +45,7 @@ export const HINTS = {
 	echo: 'Steps between echoes',
 	tail: 'How long echoes last',
 	pump: 'Dips with the kick',
-	part: 'Which notes an x plays',
+	part: 'Chord role: which notes an x plays',
 	// settings, in the head or on a pattern
 	tempo: 'Beats a minute',
 	beats: 'Beats to a bar',
@@ -55,9 +55,10 @@ export const HINTS = {
 	key: "The song's key",
 	tags: 'The first tag sets the song’s folder',
 	// lines
-	chords: 'The chords, bar by bar, that voices written in x steps play',
+	voice: 'A part: its name, then its sound',
+	chords: 'The chords, bar by bar, that parts written in x steps play',
 	from: 'Starts as a copy of that pattern',
-	mute: 'Drops voices',
+	mute: 'Drops parts',
 	play: 'Plays once, before the loop',
 	loop: 'Repeats forever: *2 plays a pattern twice, +5 or -2 transposes it',
 }
