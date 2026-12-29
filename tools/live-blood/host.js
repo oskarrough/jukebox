@@ -8,6 +8,7 @@ export const guitarControls = {
 	touch: { id: 2, min: 0, max: 1 },
 	touchPos: { id: 3, min: 0.01, max: 0.99 }, // fraction of length from bridge
 	bright: { id: 4, min: 0.25, max: 3 },
+	ring: { id: 5, min: 0.25, max: 4 }, // decay time multiplier
 }
 
 function clamp(value, min, max) {

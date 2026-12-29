@@ -66,6 +66,19 @@ test('damping one ringing string spares the other, whose vibration carries throu
 	stopped.dispose()
 })
 
+test('lengthening the ring after the attack sustains the open string', async () => {
+	const tail = async (ring) => {
+		const g = await guitar()
+		g.pluck(110)
+		g.render(4800)
+		g.set({ ring })
+		const sound = g.render(48000)
+		g.dispose()
+		return rms(sound.slice(-4800))
+	}
+	expect(await tail(3)).toBeGreaterThan((await tail(1)) * 2)
+})
+
 test('a gesture at frame 4095 sounds identical across irregular, short and oversized blocks', async () => {
 	const play = async (block, touchPos) => {
 		const g = await guitar(44100)
