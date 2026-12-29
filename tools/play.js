@@ -813,7 +813,7 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 		controlsChanged()
 		const { active, instrument, erase } = editing
 		const help =
-			active.id === 'steps' && instrument.sound().drum
+			active.id === 'steps' && instrument.sound().drum && instrument.sound().inst !== 'brush'
 				? 'Tap or drag to draw hits. Hold for loudness. Each step triggers one hit.'
 				: hasPalm()
 					? `${active.help} Hold D or touch the blue strip to damp all six strings, lightly on the left, firmly on the right.`

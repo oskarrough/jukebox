@@ -218,7 +218,7 @@ function readDrums(src, n, { drum, inst }) {
 	if (s === '_') return Array(n).fill('.')
 	const pair = inst === 'hat' || inst === 'ohat'
 	if (s.length !== n || [...s].some((c) => !'.oxX-'.includes(c) && !(pair && HAT_MARKS[c]))) return null
-	return [...(drum ? s.replace(/-/g, '.') : s)]
+	return [...(drum && inst !== 'brush' ? s.replace(/-/g, '.') : s)]
 }
 const STEPS = /^[xXo.\-\s]*[xXo][xXo.\-\s]*$/
 function writeDrums(src, hits, beat) {

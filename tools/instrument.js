@@ -98,6 +98,7 @@ const hat = { name: 'articulation', initial: 'closed', choices: { closed: 'close
 const tones = {
 	hat,
 	ohat: { ...hat, initial: 'open' },
+	brush: { name: 'stroke', initial: 'tap', choices: { tap: false, sweep: true } },
 	flute: breath,
 	trumpet: breath,
 	sax: breath,
@@ -204,9 +205,15 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 			if (spec?.field) {
 				const voice = voices[note.event.v]
 				if (voice[spec.field] !== note.voice[spec.field]) note.voice = { ...voice }
-			} else if (spec && gesture.surface !== 'scribble') {
+			} else if (spec && (gesture.surface ?? source.surface) !== 'scribble') {
 				const value = spec.choices[setting(note.inst)]
-				if (spec.name === 'articulation') {
+				if (note.inst === 'brush') {
+					if (value) {
+						note.event.sweep = true
+						note.event.d = gesture.duration ?? note.event.d
+						note.title = note.label = 'brush sweep'
+					}
+				} else if (spec.name === 'articulation') {
 					// Gears can open one tooth. A foot stroke never strikes with the stick.
 					const how = value === 'foot' ? value : (gesture.hat ?? value)
 					if (how !== spec.initial) {
@@ -242,6 +249,8 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 		...ctx,
 		interpretation(id) {
 			const sound = track.instrument.sound(id)
+			// Like a breath, a sweep runs from one gap to the next without restarting at every dip.
+			if (id === 'contour' && sound.inst === 'brush' && tone.brush.stroke === 'sweep') return 'breath'
 			if (id === 'contour') return interpretationOf(sound)
 			if (sound.drum) return 'hits'
 			return ctx.holdNote && HELD.includes(sound.inst) ? 'held' : 'struck'

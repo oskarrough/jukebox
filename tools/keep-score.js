@@ -21,8 +21,12 @@ const no = (why) => ({ text: null, why, changes: [] })
 // `what` its 'length' in seconds, its 'loudness' or its 'breath'. No changes means it plays back the same.
 export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 	const { loop, key, reverb } = kept
-	const [{ tempo, beats, steps }] = loop.sections
-	if (loop.sections.some((s) => s.tempo !== tempo || s.beats !== beats || s.steps !== steps)) return no('the tempo or meter changes')
+	const [{ tempo, beats, steps: grid }] = loop.sections
+	if (loop.sections.some((s) => s.tempo !== tempo || s.beats !== beats || s.steps !== grid)) return no('the tempo or meter changes')
+	// Give a sweep on the last step room for its dash without extending the pattern or moving its attack.
+	const last = loop.dur - 60 / tempo / grid
+	const split = grid <= 6 && loop.events.some((e) => e.sweep && Math.abs(e.t - last) < HAIR)
+	const steps = split ? 2 * grid : grid
 	const bar = beats * steps
 	const stepDur = 60 / tempo / steps
 	const total = Math.round(loop.dur / stepDur)
@@ -49,11 +53,14 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 		const events = loop.events.flatMap((event, i) => (event.v === v ? [{ event, step: places[i] }] : []))
 		// tools/strum-sound.js plays these; the score's guitar is another sound.
 		if (events.some(({ event }) => event.string != null)) return no('Strum’s guitar strings aren’t a sound in the score')
-		const gate = voice.drum ? 1 : Number(gateOf(events).toFixed(6))
+		// Brush taps ring out on their own. A sweep needs a hold, even if its gate cuts it to one step.
+		const held = voice.drum ? events.filter(({ event }) => event.sweep) : events
+		const gate = held.length ? Number(gateOf(held).toFixed(6)) : 1
 		// A track plays one note at a time: one struck while another rings goes to a second track.
 		const lanes = []
 		for (const { event, step } of events) {
-			const len = voice.drum ? 1 : lengthOf(event, step, gate)
+			if (event.sweep && step + 2 > total) return no('a brush sweep needs a hold after the last step')
+			const len = voice.drum && !event.sweep ? 1 : lengthOf(event, step, gate)
 			// The rest of a breath stays on the track that began it, each note slurred to the one before.
 			const slurred = event.slur?.i > 0
 			let lane = lanes.find((l) => (slurred ? l.events.at(-1) === event.slur.run[event.slur.i - 1] : l.end <= step))
@@ -65,8 +72,8 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 				const name = event.m.length === 1 && nameOf('', event.m[0], key)
 				if (!name) return no('a pitch has no name in the score')
 				lane.cells[step] = (slurred ? '~' : '') + name + nearest(MARKS, event.vel) + (event.breath?.[0].shape ?? '')
-				lane.cells.fill('-', step + 1, step + len)
 			}
+			if (len > 1) lane.cells.fill('-', step + 1, step + len)
 		}
 		// A second lane would be another pair of cymbals: the foot could no longer stop both.
 		if (lanes.length > 1 && (voice.inst === 'hat' || voice.inst === 'ohat')) return no('two hits play the same hi-hat on one step')
@@ -75,7 +82,7 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 	// How much of its written steps a track's notes sound for: whatever fits them best together.
 	function gateOf(events) {
 		const gates = events.map(
-			({ event, step }) => event.d / (at(step + Math.max(1, Math.ceil(event.d / stepDur - swing - HAIR))) - at(step)),
+			({ event, step }) => event.d / (at(step + Math.max(event.sweep ? 2 : 1, Math.ceil(event.d / stepDur - swing - HAIR))) - at(step)),
 		)
 		const miss = (gate) =>
 			events.reduce((sum, { event, step }) => sum + Math.abs(heldFor(step, lengthOf(event, step, gate), gate) - event.d), 0)
@@ -84,8 +91,8 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 	function heldFor(step, len, gate) {
 		return (at(step + len) - at(step)) * gate
 	}
-	function lengthOf({ d }, step, gate) {
-		let len = 1
+	function lengthOf({ d, sweep }, step, gate) {
+		let len = sweep ? 2 : 1
 		const off = (n) => Math.abs(heldFor(step, n, gate) - d)
 		while (step + len < total && off(len + 1) < off(len)) len++
 		return len
@@ -143,8 +150,8 @@ function compare(text, tracks, dur) {
 			if (e.hat !== event.hat) return no('the hi-hat would play a different stroke')
 			const change = (what, heard, written) => changes.push({ event, inst: voice.inst, what, heard, written })
 			if (Math.abs(e.vel - event.vel) > HAIR) change('loudness', event.vel, e.vel)
-			// A drum rings as long as it rings.
-			if (voice.drum) continue
+			if (!!e.sweep !== !!event.sweep) return no('the brush would play a different stroke')
+			if (voice.drum && !event.sweep) continue
 			if (Math.abs(e.d - event.d) > HAIR) change('length', event.d, e.d)
 			if (!sameBreath(e.breath, event.breath)) change('breath', event.breath, e.breath)
 			// One breath is written whole and unchanged, or not at all.

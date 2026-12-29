@@ -867,8 +867,12 @@ export function mountInspector(root, model) {
 			<>
 				<p>
 					{cells().length} steps, left to right, repeat every bar.{' '}
-					{sound('steps').drum ? 'Each step triggers a hit, regardless of height or length.' : 'Higher is higher in pitch.'} To look at one
-					without changing it, press Inspect, then tap it.
+					{sound('steps').inst === 'brush'
+						? 'Pull a note’s knob to set the length of a sweep. A tap ignores length.'
+						: sound('steps').drum
+							? 'Each step triggers a hit, regardless of height or length.'
+							: 'Higher is higher in pitch.'}{' '}
+					To look at one without changing it, press Inspect, then tap it.
 				</p>
 				<Range
 					surface="steps"
@@ -1241,8 +1245,9 @@ export function mountInspector(root, model) {
 						<>
 							<p>
 								Loudness {st()[2]} of 9.{' '}
-								<Show when={!sound('steps').drum}>
-									Held for {st()[1]} {st()[1] === 1 ? 'step' : 'steps'}, or until the next note plays.
+								<Show when={!sound('steps').drum || sound('steps').inst === 'brush'}>
+									{sound('steps').inst === 'brush' ? 'Sweep' : 'Held'} for {st()[1]} {st()[1] === 1 ? 'step' : 'steps'}, or until the next
+									note plays.
 								</Show>
 							</p>
 							<Link to="Fog">Plays {odds(st())} of the time</Link>
@@ -1510,10 +1515,10 @@ export function mountInspector(root, model) {
 											: `The ${rowLabel(on(), row()).toLowerCase()} plays ${pitch(rowPitch(song().key, row()))}. ${on() === 'gears' ? 'Inside out' : 'Bottom to top'}: root, fifth, octave.`}
 									</p>
 								</Show>
-								<Show when={!layout() && voice().drum}>
+								<Show when={!layout() && voice().drum && voice().inst !== 'brush'}>
 									<p>One hit per {surfaces()[on()].trigger}, without pitch.</p>
 								</Show>
-								<Show when={on() === 'steps' && !voice().drum}>
+								<Show when={on() === 'steps' && (!voice().drum || voice().inst === 'brush')}>
 									<p>On Steps, pull a note’s knob to change its length.</p>
 								</Show>
 								<Show when={on() === 'swarm' && !voice().drum}>
@@ -1582,7 +1587,7 @@ export function mountInspector(root, model) {
 					</h2>
 					<p>
 						{n.track ? 'From take start' : whole() ? 'From song start' : 'From pattern start'} ·{' '}
-						{voice().drum ? 'Hit' : `${seconds(event.d)} long`} · velocity {percent(event.vel)}
+						{voice().drum && !event.sweep ? 'Hit' : `${seconds(event.d)} long`} · velocity {percent(event.vel)}
 					</p>
 					<Show when={n.line}>
 						<Link to="Wire" item={n.line} label={`Wire ${n.wire + 1}`}>

@@ -166,7 +166,7 @@ const sheets = {
 		empty: { ys: Array(64).fill(null) },
 		example: { ys: hills },
 		help: 'Draw left to right over four bars. Leave gaps for rests. Shift-drag to erase.',
-		how: 'Flute takes one breath per line. Other pitched sounds strike each new pitch. Drums hit at the start and at the bottom of each hill.',
+		how: 'One flute breath or brush sweep per line. Other pitched sounds strike each new pitch. Drums tap at the start and at the bottom of each hill.',
 		what: 'lines',
 		trigger: 'line start or landing',
 		count: lines,
@@ -174,7 +174,9 @@ const sheets = {
 		source(n) {
 			const step = `Step ${n.slot + 1}`
 			let from = n.interpretation === 'landings' ? 'Landing' : 'Note'
-			if (n.interpretation === 'breath') from = n.notes[0].slot === n.slot ? 'Breath starts' : `Breath from step ${n.notes[0].slot + 1}`
+			if (n.event?.sweep) from = 'Brush sweep'
+			else if (n.interpretation === 'breath')
+				from = n.notes[0].slot === n.slot ? 'Breath starts' : `Breath from step ${n.notes[0].slot + 1}`
 			return { short: `L${n.slot + 1}`, full: `${from} · ${step} · ${Math.round((1 - n.y) * 100)}% up` }
 		},
 	},

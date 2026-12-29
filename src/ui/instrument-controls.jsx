@@ -62,6 +62,11 @@ const words = {
 		does: 'Where the stick lands on the head',
 		options: { centre: 'Middle of the head', normal: 'The original strike', rim: 'By the rim, more ring' },
 	},
+	stroke: {
+		label: 'Stroke',
+		does: 'How the wire brush touches the drumhead',
+		options: { tap: 'Tap and lift', sweep: 'Sweep once for the length of the note' },
+	},
 	articulation: {
 		label: 'Hi-hat',
 		does: 'How to play the next hit on this pair of cymbals',
