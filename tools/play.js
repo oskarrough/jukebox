@@ -7,7 +7,7 @@ import { fromMidi, prefersFlats } from '../src/key.js'
 import { end } from '../src/player.js'
 import { backings, drawingTime, loadBacking, placeAt, playDry, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
 import { cutContour, playContour } from './contour.js'
-import { createTrack, rowPitch, sounds } from './instrument.js'
+import { bloomChord, createTrack, rowPitch, sounds } from './instrument.js'
 import { createKeptPlayer } from './keep-play.js'
 import { recover, recoverBare, remember } from './recovery.js'
 import { strumStrings } from './strum.js'
@@ -111,6 +111,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 				else fire(track, noise)
 			},
 			strings: (step) => on.strings(step),
+			chord: (step) => bloomChord(on.strings(step), on.song.key),
 			previewHit(row, velocity) {
 				preview(track, { surface: 'drums', row, velocity, duration: clock.stepDur })
 			},
@@ -560,8 +561,8 @@ export function mountSurface(root, jb, onReady, two = false) {
 		g.restore()
 		if (!fits) return
 		if (active.playhead !== false && active.id !== 'drums' && active.id !== 'strum') {
-			// Contour spans the sheet; the other drawings inset each end by 3%.
-			const inset = active.id === 'contour' ? 0 : 0.03 * w
+			// The lines span the sheet; the other drawings inset each end by 3%.
+			const inset = active.id === 'contour' || active.id === 'bloom' ? 0 : 0.03 * w
 			g.save()
 			g.translate(inset, 0)
 			playhead.over(g, w - 2 * inset, h, clock, { color: SEAT_COLORS[4], ink: INK_THEME.fg })
@@ -655,7 +656,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		const what = on.passage === WHOLE ? 'song' : 'pattern'
 		const fog = active.id === 'steps' && active.surface.ink === 'fog'
 		const rub = active.id === 'steps' && erase
-		const untuned = (active.id === 'strum' || active.id === 'tide') && !on.sections.some((s) => s.chords.length)
+		const untuned = (active.id === 'strum' || active.id === 'tide' || active.id === 'bloom') && !on.sections.some((s) => s.chords.length)
 		const unfit = on.why
 			? `Your drawings can’t play over this ${what}: ${on.why}.`
 			: !clock.fits(active.id) && `${active.name} sits out in 3/4. Your drawing stays here.`
@@ -769,7 +770,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 			if (JSON.stringify(before.state) === JSON.stringify(after.state)) return
 			const added = after.count > before.count,
 				erased = after.count < before.count
-			if (active.id === 'contour') {
+			if (active.id === 'contour' || active.id === 'bloom') {
 				const rubbed = after.state.ys.some((y, i) => y === null && before.state.ys[i] !== null)
 				inspector.gesture(rubbed ? 'Erased part of the line' : 'Drew a line', `${after.count} ${after.count === 1 ? 'line' : 'lines'}`)
 			} else if (active.id === 'bass' && before.state.len !== after.state.len) {

@@ -37,6 +37,7 @@ const hills = Array.from({ length: 64 }, (_, s) => {
 	if (s < 40) return +(0.5 + 0.3 * Math.cos((s / 10) * Math.PI)).toFixed(3)
 	return s < 46 || s > 61 ? null : +(0.75 - (s - 46) * 0.03).toFixed(3)
 })
+const lines = ({ ys }) => ys.filter((y, s) => y !== null && ys.at(s - 1) === null).length || Number(ys[0] !== null)
 const sheets = {
 	swarm: {
 		params: { seed: 1, count: 6 },
@@ -162,7 +163,7 @@ const sheets = {
 		how: 'Flute takes one breath per line. Other pitched sounds strike each new pitch. Drums hit at the start and at the bottom of each hill.',
 		what: 'lines',
 		trigger: 'line start or landing',
-		count: ({ ys }) => ys.filter((y, s) => y !== null && ys.at(s - 1) === null).length || Number(ys[0] !== null),
+		count: lines,
 		controls: ['octave', 'range'],
 		source(n) {
 			const step = `Step ${n.slot + 1}`
@@ -192,6 +193,21 @@ const sheets = {
 			short: `D${n.step + 1}`,
 			full: `Stone ${Math.round(n.x * 100)}% across, ${Math.round((1 - n.y) * 100)}% up · Step ${n.step + 1}`,
 		}),
+	},
+	bloom: {
+		sound: 'strings',
+		sustains: true,
+		empty: { ys: Array(64).fill(null) },
+		example: {
+			ys: Array.from({ length: 64 }, (_, i) => (i % 32 >= 29 ? null : +(0.86 - 0.79 * Math.sin((Math.PI * (i % 32)) / 30)).toFixed(2))),
+		},
+		help: 'Draw across the chords. Rise through the lines to add a seventh, a ninth and a high fifth. Shift-drag to erase.',
+		how: 'Strings and plain waves hold the chord and bend into the next. Other notes strike on entry and each chord change, then only as new tones open. Drums hit once for each opening. Only strikes go into the take.',
+		what: 'lines',
+		trigger: 'chord opening',
+		count: lines,
+		controls: ['octave'],
+		source: (n) => ({ short: `B${n.slot + 1}`, full: `Bloom · ${n.chord} · Step ${n.step + 1} · ${Math.round((1 - n.y) * 100)}% open` }),
 	},
 }
 

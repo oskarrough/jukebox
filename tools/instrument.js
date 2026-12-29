@@ -2,8 +2,8 @@ import { breathEvents, interpretationOf } from '../jam/src/instruments/lib/conto
 import { fireSound } from '../jam/src/instruments/embers.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { INSTRUMENTS } from '../src/instruments.js'
-import { fromMidi, prefersFlats } from '../src/key.js'
-import { parse } from '../src/score.js'
+import { fromMidi, prefersFlats, scaleOf } from '../src/key.js'
+import { parse, parseChord } from '../src/score.js'
 import { HELD } from '../src/synth.js'
 import { INK } from './strum-guitar.js'
 import { controlFits, createSurfaces, defaultSound, drumRows, rowLayout, validSetting } from './surfaces.js'
@@ -15,6 +15,24 @@ const named = (inst) => sounds.find((v) => v.inst === inst)
 // Drums from bottom to top, Gears from inside out: root, fifth and octave, in the same register as Jam’s kit.
 const root = (key) => ROOTS.C + (key?.pc ?? 0)
 export const rowPitch = (key, row) => root(key) + [0, 7, 12][row]
+
+// Bloom opens the backing chord in Jam's register: root, third, fifth, seventh, ninth.
+// A written colour wins (A7b9 keeps its Bb); fill missing upper tones from the song's key.
+export function bloomChord(tuning, key) {
+	if (!tuning) return null
+	const { chord, midi } = tuning
+	const { root: pc, bass, ivs } = parseChord(chord)
+	// The low string includes any transposition, and is the bass, not always the root.
+	const base = root(key)
+	const shifted = midi[0] - (bass ?? pc) + pc
+	const low = base + ((((shifted - base) % 12) + 12) % 12)
+	const scale = scaleOf(key)
+	const third = ivs.find((i) => i >= 2 && i <= 5) ?? (ivs.includes(17) ? 5 : 0)
+	const fifth = ivs.find((i) => i >= 6 && i <= 8)
+	const seventh = ivs.find((i) => i >= 9 && i <= 11) ?? (scale.has((low + 10) % 12) ? 10 : 11)
+	const ninth = ivs.find((i) => i >= 13 && i <= 15) ?? (scale.has((low + 14) % 12) ? 14 : 13)
+	return { chord, tones: [0, third, fifth, seventh, ninth].map((i) => low + i) }
+}
 
 // One selection per track. Until you choose a sound, each surface starts as it did on its own.
 export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map(({ inst }) => named(inst)), chosen = null) {

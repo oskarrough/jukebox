@@ -2,7 +2,9 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { HELD } from '../src/synth.js'
-import { createTrack, sounds } from '../tools/instrument.js'
+import { compile, CHORDS, parseKey } from '../src/score.js'
+import { stringsFor, strumStrings } from '../tools/strum.js'
+import { bloomChord, createTrack, sounds } from '../tools/instrument.js'
 import { recoverBare } from '../tools/recovery.js'
 import { madeBy } from '../tools/surfaces.js'
 
@@ -112,5 +114,43 @@ test('Drift: drums use position for time and have no pitch controls', () => {
 	expect(track.controls()).toEqual([])
 	expect(held).toEqual([])
 	expect(kept.map((n) => n.step)).toEqual([16, 48])
+	expect(kept[0].event.vel).toBeGreaterThan(kept[1].event.vel)
 	expect(kept.every((n) => n.inst === 'kick' && !n.event.m)).toBe(true)
+})
+
+test('Bloom: colour comes from the actual chord, including the half-bar under the bare instrument', () => {
+	const key = parseKey('Dm')
+	const chords = 'chords | Dm9 | Gm9 | C13 | Fmaj9 A7b9 |'
+	const at = strumStrings(compile(`key Dm\npattern A\n${chords}\nloop A`).loop.sections)
+	const chord = (i) => bloomChord(at(i), key)
+	expect(chord(0)).toEqual({ chord: 'Dm9', tones: [50, 53, 57, 60, 64] })
+	expect(chord(32).tones).toEqual([60, 64, 67, 70, 74])
+	expect(chord(48).tones).toEqual([53, 57, 60, 64, 67])
+	expect(chord(56).tones).toEqual([57, 61, 64, 67, 70])
+	expect(chord(64)).toEqual(chord(0))
+	expect(bloomChord(null, key)).toBeNull()
+	expect(bloomChord({ chord: 'Dm/A', midi: stringsFor('Dm/A') }, key).tones).toEqual(chord(0).tones)
+	for (const kind of Object.keys(CHORDS)) {
+		const chord = 'F#' + kind
+		expect(bloomChord({ chord, midi: stringsFor(chord) }, key).tones.every(Number.isFinite)).toBe(true)
+	}
+})
+
+test('Bloom: re-read one line as bends, piano chords, then single hits, never writing held events into the take', () => {
+	const { track, held, kept, select, play } = setup('bloom')
+	track.active.surface.setState({ ys: Array(64).fill(0.1) })
+	play(18)
+	expect(held).toHaveLength(7)
+	expect(held.every((n) => n.voice === 'strings' && n.changes.some((c) => 'midi' in c))).toBe(true)
+	expect(kept).toEqual([])
+	select('piano')
+	play(18)
+	expect(held.every((n) => n.ends.length === 1)).toBe(true)
+	expect(kept).toHaveLength(14)
+	expect(kept.map((n) => n.step)).toEqual([...Array(7).fill(0), ...Array(7).fill(16)])
+	expect(madeBy(kept[7]).full).toContain('Bloom')
+	select('kick')
+	play(18)
+	expect(kept.slice(14).map((n) => n.step)).toEqual([0, 16])
+	expect(kept[14].event.m).toBeUndefined()
 })
