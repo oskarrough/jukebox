@@ -24,7 +24,8 @@
 	min-width: 0;
 	min-height: 0;
 }
-.surface :is(.strip, .readout, .tools, #notes, #notes button, label) {
+/* :where, so the ids in it don't outrank the rules below */
+.surface :where(.strip, .readout, .tools, #notes, #notes button, label) {
 	display: flex;
 	align-items: center;
 	gap: 0.55rem;
@@ -166,6 +167,69 @@
 	height: 1rem;
 	margin: 0;
 }
+/* Every instrument: its glyph, its name and how you play it. */
+.surface aside h3 {
+	margin: 1.1rem 0 0.3rem;
+	font: 650 0.8rem var(--sans);
+}
+#inspector h3 + p {
+	margin: 0 0 0.5rem;
+	color: var(--dim);
+	font-size: 0.8rem;
+}
+#inspector .instrument {
+	display: grid;
+	grid-template-columns: 2rem minmax(0, 1fr);
+	column-gap: 0.6rem;
+	width: 100%;
+	padding: 0.55rem 0.25rem;
+	border: 0;
+	border-top: 1px solid var(--line);
+	background: none;
+	color: inherit;
+	text-align: left;
+	text-decoration: none;
+}
+#inspector .instrument:hover {
+	background: var(--panel);
+}
+#inspector .instrument:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: -2px;
+}
+#inspector .instrument[aria-pressed='true'] strong {
+	color: var(--blue);
+}
+#inspector .instrument span {
+	color: var(--dim);
+	line-height: 1.4;
+}
+#inspector .glyph {
+	grid-row: span 2;
+	width: 2rem;
+	height: 2rem;
+}
+#inspector .glyph .f {
+	fill: currentColor;
+}
+/* Search on its own line, then what narrows it. */
+#inspector .filters {
+	flex-wrap: wrap;
+}
+#inspector .filters > input[type='search'] {
+	flex: 1 0 100%;
+}
+#inspector .filters > .k {
+	height: auto;
+}
+#inspector .places {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.3rem 0.6rem;
+	margin-block: 0.6rem;
+	font-weight: 550;
+}
 /* Narrow: the surface first, at a size worth drawing on, and what it's made of under it. */
 @media (max-width: 940px) {
 	.surface {
@@ -233,9 +297,13 @@
 	.surface .strip {
 		margin-bottom: 0.4rem;
 	}
-	/* Fog, Erase, the example and Clear on one row. */
-	.surface .tools .k > button {
+	/* Instruments, Sound and Backing on one row; Fog, Erase, the example and Clear on another. */
+	.surface :is(.strip, .tools) .k > button {
 		padding: 0 0.5rem;
+	}
+	/* One scroll, not a list scrolling inside a scrolling pane. */
+	#inspector .sound-list {
+		max-height: none;
 	}
 	.surface #help {
 		flex: 1 0 100%;

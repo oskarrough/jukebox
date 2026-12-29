@@ -2,6 +2,7 @@ import { render } from '@solidjs/web'
 import { createMemo, createSignal, For, Show, onSettled } from 'solid-js'
 import { drumCell } from '../jam/src/instruments/drums.js'
 import { segDist } from '../jam/src/instruments/lib/util.js'
+import { instruments } from '../jam/src/instruments/index.js'
 import { fliesOf, flyPos } from '../jam/src/instruments/swarm.js'
 import { isPhysical } from '../src/dsp.js'
 import { GROUPS, INSTRUMENTS } from '../src/instruments.js'
@@ -17,6 +18,17 @@ const coords = (line) => line.map((v) => v.toFixed(2)).join(', ')
 const wire = (line) => `${coords(line.slice(0, 2))} → ${coords(line.slice(2))}`
 const info = (voice) => INSTRUMENTS.find((i) => i.name === voice.inst)
 const soundName = (voice) => (voice.inst === 'vibes' ? 'vibraphone' : voice.inst)
+
+const physical = INSTRUMENTS.filter(({ name }) => isPhysical(name))
+
+// Jam's instruments you can play here, each by its gesture. The rest open in Jam, a site of its own.
+const HERE = {
+	drums: 'Tap in hits on three rows. Higher in a row hits harder.',
+	steps: 'Tap or drag in notes on sixteen steps. Higher is higher in pitch.',
+	strum: 'Swipe six strings tuned to the song’s chords.',
+	swarm: 'Drag wires across the paths of flies. Each crossing plays a note.',
+}
+const inJam = (id) => `${import.meta.env.DEV ? '/jam' : 'https://jam.0sk.ar/'}?instrument=${id}`
 
 // The engine owns the clock, the parts and their sound. Only publish changes
 // here, never schedule music (or redraw the inspector on every canvas frame).
@@ -129,6 +141,10 @@ export function mountInspector(root, model) {
 		if (id === 'steps') return `${count(drawn().length)} · ${foggy().length} in fog`
 		return `${wires().length} / 8 wires · ${flies().length} / ${swarm.specs.count.max} flies`
 	}
+	// What the sound list shows, kept while you look at one sound and come back. Drums starts on its own family.
+	const [query, setQuery] = createSignal('')
+	const [family, setFamily] = createSignal(null)
+	const [modelled, setModelled] = createSignal(false)
 	let panel
 	function go(page, item, hint) {
 		setPicking(false)
@@ -249,6 +265,51 @@ export function mountInspector(root, model) {
 		else if (on() === 'strum') setGuitar(voice)
 		else setMelody(voice)
 	}
+	// From a sound to somewhere that plays it: a surface, or one of Drums' rows.
+	function playOn(voice, id, r) {
+		model.select(id)
+		model.use(voice, r)
+		if (id === 'drums') {
+			setRow(r)
+			setRows(model.rows.slice())
+		} else if (id === 'strum') setGuitar(voice)
+		else setMelody(voice)
+	}
+	function Places(props) {
+		const places = () =>
+			props.voice.drum
+				? [2, 1, 0].map((r) => ({ id: 'drums', r, name: `${drumRows[r].mark} ${drumRows[r].name}`, inst: rows()[r].inst }))
+				: ['swarm', 'steps', 'strum'].map((id) => ({ id, name: surfaces[id].name, inst: pitched(id).inst }))
+		return (
+			<div class="places">
+				<span>{props.voice.drum ? 'Play on Drums' : 'Play on'}</span>
+				<span class="seg" role="group" aria-label={props.voice.drum ? 'Play on a Drums row' : 'Play on a surface'}>
+					<For each={places()} keyed={(p) => p.name}>
+						{(p) => (
+							<button
+								data-inspect="Instrument"
+								aria-pressed={String(on() === p().id && p().inst === props.voice.inst)}
+								aria-description="Go to it with this sound. Your drawings and earlier notes stay."
+								onClick={() =>
+									playOn(
+										sounds.find((v) => v.inst === props.voice.inst),
+										p().id,
+										p().r,
+									)
+								}
+							>
+								{p().name}
+							</button>
+						)}
+					</For>
+				</span>
+			</div>
+		)
+	}
+	function Glyph(props) {
+		// oxlint-disable-next-line solid/no-innerhtml -- the glyphs are Jam's own source
+		return <svg class="glyph" viewBox="0 0 32 32" aria-hidden="true" innerHTML={props.of.glyph} />
+	}
 	function RowSound(props) {
 		const r = () => props.row
 		return (
@@ -286,16 +347,16 @@ export function mountInspector(root, model) {
 		)
 	}
 	function Picker() {
-		const [query, setQuery] = createSignal('')
-		const [group, setGroup] = createSignal('')
+		const group = () => family() ?? (drumming() ? 'Drums' : '')
+		// Other sounds are here to hear; their page says where they play.
+		const fits = (voice) => voice.drum === drumming()
 		const matches = () => {
 			const words = query().trim().toLowerCase().split(/\s+/)
 			return sounds.filter((voice) => {
-				if (voice.drum !== drumming()) return false
 				const { group: family, sound } = info(voice)
-				const blood = isPhysical(voice.inst) ? 'Blood' : ''
-				if (group() && group() !== family && group() !== blood) return false
-				const text = `${voice.inst} ${family} ${blood} ${sound}`.toLowerCase()
+				if (modelled() && !isPhysical(voice.inst)) return false
+				if (group() && group() !== family) return false
+				const text = `${soundName(voice)} ${voice.inst} ${family} ${isPhysical(voice.inst) ? 'physical' : ''} ${sound}`.toLowerCase()
 				return words.every((word) => text.includes(word))
 			})
 		}
@@ -311,17 +372,20 @@ export function mountInspector(root, model) {
 						value={query()}
 						onInput={(e) => setQuery(e.currentTarget.value)}
 					/>
-					<select
-						aria-label="Sound family"
-						data-inspect="Sound"
-						aria-description="Filter by family or choose Blood for physically modelled sounds."
-						value={group()}
-						onChange={(e) => setGroup(e.currentTarget.value)}
-					>
-						<option value="">{drumming() ? 'All drums' : 'All pitched'}</option>
-						<option>Blood</option>
-						<For each={GROUPS.filter(([name]) => !drumming() && name !== 'Drums')}>{([family]) => <option>{family}</option>}</For>
+					<select aria-label="Sound family" data-inspect="Sound" value={group()} onChange={(e) => setFamily(e.currentTarget.value)}>
+						<option value="">All {sounds.length}</option>
+						<For each={GROUPS}>{([family]) => <option>{family}</option>}</For>
 					</select>
+					<span class="k">
+						<button
+							data-inspect="Physical sounds"
+							aria-pressed={String(modelled())}
+							aria-description="Show only sounds modelled on how a real instrument moves."
+							onClick={() => setModelled(!modelled())}
+						>
+							Physical
+						</button>
+					</span>
 				</div>
 				<div class="sound-list">
 					<For each={matches()} fallback={<p>No matches. Try a different family or tone.</p>}>
@@ -331,21 +395,24 @@ export function mountInspector(root, model) {
 								<button
 									data-inspect="Sound"
 									data-sound={voice.inst}
-									aria-pressed={String(voice === active())}
-									aria-description={
-										voice.drum
-											? `Use for future hits on the ${drumRows[row()].name.toLowerCase()} row.`
-											: 'Use this sound for new notes. Earlier notes keep their sound.'
-									}
-									onClick={() => choose(voice)}
+									aria-pressed={fits(voice) ? String(voice === active()) : undefined}
+									aria-description={`${info(voice).sound}. ${
+										!fits(voice)
+											? 'See where it plays.'
+											: voice.drum
+												? `Use for future hits on the ${drumRows[row()].name.toLowerCase()} row.`
+												: 'Use for new notes.'
+									}`}
+									onClick={() => (fits(voice) ? choose(voice) : go('Sound', voice))}
 								>
 									<strong>
 										{soundName(voice)}
 										{voice === active() ? ' ✓' : ''}
 									</strong>
 									<span>
-										{isPhysical(voice.inst) ? 'Blood · ' : ''}
+										{isPhysical(voice.inst) ? 'Physical · ' : ''}
 										{info(voice).group}
+										{fits(voice) ? '' : ' ›'}
 									</span>
 								</button>
 							</div>
@@ -438,6 +505,60 @@ export function mountInspector(root, model) {
 	const refs = (list) =>
 		list.map(({ name, trans, times }) => `${name}${trans > 0 ? '+' : ''}${trans || ''}${times > 1 ? ` ×${times}` : ''}`).join(' → ')
 	const pages = {
+		Instruments: () => (
+			<>
+				<h2>{instruments.length} instruments</h2>
+				<Link to="Sound" label="Sounds">
+					{sounds.length}, {physical.length} physical
+				</Link>
+				<h3>Play here</h3>
+				<For each={instruments.filter(({ id }) => HERE[id])}>
+					{(it) => (
+						<button
+							class="instrument"
+							data-inspect="Playing surface"
+							data-surface={it.id}
+							aria-pressed={String(on() === it.id)}
+							onClick={() => model.select(it.id)}
+						>
+							<Glyph of={it} />
+							<strong>
+								{it.name}
+								{on() === it.id ? ' ✓' : ''}
+							</strong>
+							<span>{HERE[it.id]}</span>
+						</button>
+					)}
+				</For>
+				<h3>In Jam, not here yet</h3>
+				<p>Each opens in a new tab. Your song and drawings stay in this one.</p>
+				<For each={instruments.filter(({ id }) => !HERE[id])}>
+					{(it) => (
+						<a class="instrument" href={inJam(it.id)} target="_blank" rel="noopener">
+							<Glyph of={it} />
+							<strong>{it.name} ↗</strong>
+							<span>{it.how}</span>
+						</a>
+					)}
+				</For>
+			</>
+		),
+		'Physical sounds': () => (
+			<>
+				<h2>{physical.length} physical sounds</h2>
+				<p>
+					Each is worked out from how the real thing moves: a bowed string, a struck drumhead, breath in a horn. The other sounds are made
+					more simply, mostly from oscillators, noise and filters.
+				</p>
+				<For each={sounds.filter(({ inst }) => isPhysical(inst))}>
+					{(voice) => (
+						<Link to="Sound" item={voice} label={soundName(voice)}>
+							{info(voice).group}
+						</Link>
+					)}
+				</For>
+			</>
+		),
 		Song: () => (
 			<>
 				<h2>{song().title}</h2>
@@ -855,25 +976,28 @@ export function mountInspector(root, model) {
 				<Show when={drumming()} fallback={<Link to="Sound">{soundName(pitched())}</Link>}>
 					<RowSounds />
 				</Show>
+				<Link to="Instruments">All {instruments.length}</Link>
 				<Link to="Player">You</Link>
 				<Link to="Part">{yourPart.name}</Link>
 			</>
 		),
 		Sound: (pinned) => {
 			const voice = () => pinned ?? active()
-			const part = pinned && parts().find((p) => p.voice === pinned)
+			const part = () => pinned && parts().find((p) => p.voice === pinned)
 			return (
 				<>
 					<div class="sound-title">
-						<h2>
-							{isPhysical(voice().inst) ? 'Blood · ' : ''}
-							{soundName(voice())}
-						</h2>
+						<h2>{soundName(voice())}</h2>
 						<Preview voice={voice()} />
 					</div>
 					<p class="timbre">
 						{info(voice()).group} · {info(voice()).sound}
 					</p>
+					<Show when={isPhysical(voice().inst)}>
+						<Link to="Physical sounds" label="Physical">
+							What that means
+						</Link>
+					</Show>
 					<Show
 						when={pinned}
 						fallback={
@@ -904,35 +1028,23 @@ export function mountInspector(root, model) {
 								<Show when={on() === 'strum'}>
 									<p>Strum’s own sound. A string is cut where the chord changes; long-ringing sounds, like harp, carry over.</p>
 								</Show>
-								<Show when={drumming() ? 'drums' : 'pitched'} keyed>
-									{() => <Picker />}
-								</Show>
+								<Picker />
 								<Link to="Instrument">{instrument()}</Link>
 							</>
 						}
 					>
-						<Show when={part}>
+						<Show when={part()}>
 							<p>
 								Pan {voice().pan} · Reverb send {percent(voice().rev ?? (voice().drum ? DRUM : INST)[voice().inst].rev)}
 							</p>
 						</Show>
-						<Show when={voice().drum === drumming() && voice().inst !== active().inst}>
-							<span class="k">
-								<button
-									data-inspect="Instrument"
-									aria-description="Switch the sound for future notes."
-									onClick={() => choose(sounds.find((v) => v.inst === pinned.inst))}
-								>
-									{drumming() ? `Use on ${drumRows[row()].name.toLowerCase()} row` : 'Use this sound'}
-								</button>
-							</span>
-						</Show>
+						<Places voice={voice()} />
 						<Link to="Sound" label="Your sound">
 							{soundLabel()}
 						</Link>
 					</Show>
-					<Link to="Part" item={part ?? yourPart}>
-						{part?.name ?? yourPart.name}
+					<Link to="Part" item={part() ?? yourPart}>
+						{part()?.name ?? yourPart.name}
 					</Link>
 					<Link to="Mix">All levels</Link>
 				</>
@@ -1081,7 +1193,7 @@ export function mountInspector(root, model) {
 		() => (
 			<button
 				data-inspect="Sound"
-				aria-description="Choose a sound for future notes or preview one without changing the part."
+				aria-description={`${isPhysical(active().inst) ? 'Physical. ' : ''}Choose from ${sounds.length} sounds, or hear one first.`}
 				onClick={() => go('Sound')}
 			>
 				Sound · {soundLabel()} ›
@@ -1089,6 +1201,10 @@ export function mountInspector(root, model) {
 		),
 		model.soundButton,
 	)
+	root
+		.closest('.surface')
+		.querySelector('#instruments')
+		.addEventListener('click', () => go('Instruments'))
 	render(() => <Inspector />, root)
 	return {
 		go,
@@ -1115,7 +1231,10 @@ export function mountInspector(root, model) {
 			setGesture({ action, detail, at: spot(clock.elapsed()) })
 			publish()
 		},
-		surface: setOn,
+		surface(id) {
+			setOn(id)
+			setFamily(null)
+		},
 		picking,
 	}
 }

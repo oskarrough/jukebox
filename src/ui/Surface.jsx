@@ -36,6 +36,11 @@ export function Surface() {
 							)}
 						</For>
 					</span>
+					<span class="k">
+						<button type="button" id="instruments" data-inspect="Instruments" aria-description="See every instrument, here and in Jam.">
+							Instruments ›
+						</button>
+					</span>
 					<span class="k" id="sounds" />
 					<span class="k">
 						<button
