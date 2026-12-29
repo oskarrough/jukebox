@@ -1,0 +1,13 @@
+title    Hat
+about    Two clipped accents and an open ring. The foot cuts it short the second time, then takes over the rhythm.
+tempo    120
+tags     demo physical
+game     demo
+
+voice pair hat vol=1.1 rev=0.07
+
+pattern pedal
+pair | X.oX O... .... p..o | X.oX O.p. .xoX ..oo |
+pair | XooX ooX. O.p. O.p. | O..p ..O. p... x.oo |
+
+loop pedal
