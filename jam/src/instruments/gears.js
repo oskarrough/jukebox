@@ -1,8 +1,22 @@
 // 03 Gears: three euclidean rhythms on concentric gears, each with its own length.
 // Gear lengths that differ from 16 drift against the loop (polymeter).
+//
+// A host with its own sound can pass, both optional:
+//   playNote(note) for scheduled hits, previewNote(note) for a pulse just put there by hand
+// note = { row, step, time, duration, velocity, gear, tooth }; row 0 is the inner (kick) gear, 2 the outer.
 import { rubbing } from './lib/erase.js'
 import { kit } from './lib/kit.js'
-import { isStrip, withPointer, view, absOf, theme, clamp, TAU, flashes } from './lib/util.js'
+import {
+	isStrip,
+	withPointer,
+	view,
+	absNow,
+	absOf,
+	theme,
+	clamp,
+	TAU,
+	flashes,
+} from './lib/util.js'
 import { tap, line, arc } from './lib/demo.js'
 
 const RADII = [1, 0.7, 0.42]
@@ -80,6 +94,26 @@ export default {
 		const ns = () => [params.outer, params.middle, params.inner]
 		let drag = null
 
+		const hitNote = (r, tooth, step, time, duration) => ({
+			row: 2 - r,
+			step,
+			time,
+			duration,
+			velocity: 0.6,
+			gear: r,
+			tooth,
+		})
+		// let a pulse you've just put there be heard, if the host can
+		const preview = (r, tooth) =>
+			ctx.previewNote?.(
+				hitNote(r, tooth, (absNow(clock) % clock.steps) | 0, audio.currentTime, clock.stepDur),
+			)
+		function tap(r, tooth) {
+			const n = ns()[r]
+			toggle(state.gears[r], n, tooth)
+			if (hit(tooth, n, state.gears[r].k, state.gears[r].rot)) preview(r, tooth)
+		}
+
 		function geom(e) {
 			const R = Math.min(e.w, e.h) * 0.44
 			const dx = e.px - e.w / 2,
@@ -104,7 +138,7 @@ export default {
 						steps = clock.steps
 					const start = Math.floor(view(clock).abs / steps) * steps,
 						s = clamp(Math.floor(e.x * steps), 0, steps - 1)
-					toggle(state.gears[drag.i], n, (((start + s) % n) + n) % n)
+					tap(drag.i, (((start + s) % n) + n) % n)
 				}
 				drag = null
 			}
@@ -192,12 +226,22 @@ export default {
 					if (!drag.mode && drag.moved > 8) drag.mode = along > out ? 'turn' : 'count'
 					if (drag.mode === 'turn')
 						gear.rot = (((drag.rot0 + Math.round((da / TAU) * n)) % n) + n) % n
-					if (drag.mode === 'count')
-						gear.k = clamp(drag.k0 + Math.round((r - drag.r0) / (drag.R * 0.05)), 0, n)
+					if (drag.mode === 'count') {
+						const k = clamp(drag.k0 + Math.round((r - drag.r0) / (drag.R * 0.05)), 0, n)
+						const more = k > gear.k
+						gear.k = k
+						// the pulse under your hand, or the gear's first if there's none there
+						if (more) {
+							const at = ((Math.round((drag.a0 / TAU) * n) % n) + n) % n
+							let tooth = at
+							while (!hit(tooth, n, k, gear.rot)) tooth = (tooth + 1) % n
+							preview(drag.i, tooth)
+						}
+					}
 				} else if (e.type === 'up' && drag) {
 					if (drag.moved < 8) {
 						const n = ns()[drag.i]
-						toggle(state.gears[drag.i], n, ((Math.round((drag.a0 / TAU) * n) % n) + n) % n)
+						tap(drag.i, ((Math.round((drag.a0 / TAU) * n) % n) + n) % n)
 					}
 					drag = null
 				}
@@ -208,11 +252,12 @@ export default {
 					const { k, rot } = state.gears[r]
 					const j = abs % n
 					if (!hit(j, n, Math.min(k, n), rot)) return
+					fx.hit(`${r}:${j}`, time)
+					if (ctx.playNote) return ctx.playNote(hitNote(r, j, i, time, dur))
 					const v = VOICES[r]
 					if (v === 'kick') voices.kick(out, { time, pitch: params.kickPitch })
 					else if (v === 'snare') voices.snare(out, { time, gain: 0.22 })
 					else voices.hat(out, { time, open: params.hatOpen && j % 4 === 2 })
-					fx.hit(`${r}:${j}`, time)
 				})
 			},
 			frame(g, w, h, clock, shape) {

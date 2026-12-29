@@ -6,6 +6,12 @@
 // (LEVELS of them, '0' the bottom). A string, so the engine's loop-length resize leaves it alone.
 // state.ink: the ink of each sample, one digit each, picked in the tool strip per stretch of water.
 // Parts from before inks have none: their water is all the seat's old voice.
+//
+// A host with its own sound and harmony can pass, all optional:
+//   playNote(note) for scheduled crossings, previewNote(note) for the ones under your hand
+//     note = { midi, time, duration, velocity, step, sample, chord }
+//     With playNote set every ink is only paint: the host's sound plays, and the water is drawn one way.
+//   strings(step) -> { chord, midi: [low to high] }, or null for silence: the threads are its pitch classes
 
 import { sound as jukebox } from './lib/sounds.js'
 import { voiced, head, dash } from './lib/voiced.js'
@@ -226,14 +232,52 @@ export default {
 		let wave = null
 		let last = null // last painted sample, so a fast drag leaves no holes
 		// A seat can start mid-bar. Resolve each bar once per draw or scheduling pass.
+		// A host's chords can change mid-bar; water re-enters there and at each bar line, as it does in Jam.
 		function barThreads(base, steps, barSteps) {
 			const bars = new Map()
 			const octave = val(ctx.params.octave)
 			return (j) => {
-				const bar = Math.floor((base + Math.floor((j * steps) / W)) / barSteps)
-				if (!bars.has(bar)) bars.set(bar, threads(harmony, bar * barSteps, octave))
-				return bars.get(bar)
+				const at = base + Math.floor((j * steps) / W)
+				const bar = Math.floor(at / barSteps)
+				const tuned = ctx.strings?.(at)
+				const key = ctx.strings ? `${bar}:${tuned?.midi.join()}` : bar
+				if (!bars.has(key))
+					bars.set(key, threads(ctx.strings ? hosted(tuned) : harmony, bar * barSteps, octave))
+				return bars.get(key)
 			}
+		}
+		// the host's chord, lowest string as its root, over the key's register
+		const hosted = (tuned) => ({
+			degree: harmony.degree,
+			chord: () => {
+				const notes = [...new Set((tuned?.midi ?? []).map((m) => m % 12))].map((pc) => pc + 48)
+				return { notes, root: notes[0] }
+			},
+		})
+
+		// The pen crossed a thread, or just landed: let the host sound it.
+		function preview(x, y, from) {
+			if (!ctx.previewNote) return
+			const steps = clock.steps
+			const j = Math.floor(x * W)
+			const base = Math.floor(absNow(clock) / steps) * steps
+			const th = barThreads(base, steps, harmony.barSteps())(j)
+			let hits =
+				from === null
+					? th
+					: th.filter((t) => (y > from ? t.y > from && t.y <= y : t.y < from && t.y >= y))
+			hits = [...hits].sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))
+			if (!hits.length) return
+			const step = Math.floor((j * steps) / W)
+			ctx.previewNote({
+				midi: hits[0].m,
+				time: ctx.audio.currentTime,
+				duration: clock.stepDur * 2,
+				velocity: from === null ? 0.75 : 0.62,
+				step,
+				sample: j,
+				chord: ctx.strings?.(base + step)?.chord ?? harmony.chord(base + step).name,
+			})
 		}
 
 		function paint(x, y, erase) {
@@ -293,6 +337,7 @@ export default {
 				if (e.type === 'down') {
 					last = null
 					paint(x, y, erase)
+					if (!erase) preview(x, y, null)
 					// a tap is a puddle: a sliver of water so it has somewhere to start
 					if (!erase) {
 						const j = Math.floor(x * W)
@@ -302,15 +347,19 @@ export default {
 								ks[j + i] = ink
 							}
 					}
-				} else if (e.type === 'move' && e.pressed) paint(x, y, erase)
-				else if (e.type === 'up' || e.type === 'cancel') last = null
+				} else if (e.type === 'move' && e.pressed) {
+					const from = last?.y
+					paint(x, y, erase)
+					if (!erase && from !== undefined) preview(x, y, from)
+				} else if (e.type === 'up' || e.type === 'cancel') last = null
 			}),
 			step(i, time, dur) {
 				const steps = clock.steps,
 					bs = harmony.barSteps(),
 					j0 = Math.ceil((i * W) / steps),
 					j1 = Math.ceil(((i + 1) * W) / steps)
-				const threadsAt = barThreads(absOf(clock, time) - i, steps, bs)
+				const loopStart = absOf(clock, time) - i
+				const threadsAt = barThreads(loopStart, steps, bs)
 				for (const c of crossings(ys, j0, j1, threadsAt)) {
 					const t = (c.at * steps) / W
 					// it rings until the water next crosses a thread, or dries, at most a bar
@@ -327,8 +376,20 @@ export default {
 							break
 					}
 					const d = Math.max(0.5, (end * steps) / W - t) * dur
-					V.fn(inkAt(c.at))(ctx, c.m, time + Math.max(0, t - i) * dur, d, c.entry ? 0.75 : 0.62)
-					fx.hit(c.m * 1000 + Math.round(c.at), time + Math.max(0, t - i) * dur)
+					const when = time + Math.max(0, t - i) * dur
+					const velocity = c.entry ? 0.75 : 0.62
+					if (ctx.playNote)
+						ctx.playNote({
+							midi: c.m,
+							time: when,
+							duration: d,
+							velocity,
+							step: i,
+							sample: Math.round(c.at) % W,
+							chord: ctx.strings?.(loopStart + i)?.chord ?? harmony.chord(loopStart + i).name,
+						})
+					else V.fn(inkAt(c.at))(ctx, c.m, when, d, velocity)
+					fx.hit(c.m * 1000 + Math.round(c.at), when)
 				}
 			},
 			frame(gx, w, h, clock, shape) {
@@ -347,10 +408,15 @@ export default {
 				gx.lineCap = 'round'
 				gx.lineJoin = 'round'
 				// threads, bar by bar
-				for (let b = -(base % bs); b < steps; b += bs) {
-					const j0 = Math.max(0, Math.round((b * W) / steps)),
-						j1 = Math.round((Math.min(steps, b + bs) * W) / steps)
-					for (const t of threadsAt(j0)) {
+				const runs = []
+				for (let s = 0; s < steps; s++) {
+					const th = threadsAt(Math.ceil((s * W) / steps))
+					if (runs.at(-1)?.th !== th) runs.push({ th, s })
+				}
+				for (const [n, { th, s }] of runs.entries()) {
+					const j0 = Math.round((s * W) / steps),
+						j1 = Math.round(((runs[n + 1]?.s ?? steps) * W) / steps)
+					for (const t of th) {
 						gx.strokeStyle = rgba(color, t.root ? 0.55 : 0.28)
 						gx.lineWidth = t.root ? 1.6 : 1
 						gx.beginPath()
@@ -359,6 +425,8 @@ export default {
 						gx.stroke()
 					}
 				}
+				// under a host's sound the inks mean nothing, so don't draw them apart
+				const markAt = (k) => V.mark(ctx.playNote ? 0 : k)
 				if (!wave || wave.w !== w || wave.h !== h) wave = { ...wavePaths(ys, ks, X, Y, h), w, h }
 				gx.fillStyle = rgba(color, strip ? 0.3 : 0.18)
 				gx.fill(wave.water)
@@ -369,7 +437,7 @@ export default {
 				gx.lineWidth = lw
 				gx.strokeStyle = color
 				for (const [k, e] of wave.edges) {
-					gx.setLineDash(dash(V.mark(k), lw))
+					gx.setLineDash(dash(markAt(k), lw))
 					gx.stroke(e)
 				}
 				gx.setLineDash([])
@@ -388,7 +456,7 @@ export default {
 					}
 					gx.fillStyle = glow > 0.3 ? INK : color
 					gx.strokeStyle = INK
-					head(gx, V.mark(inkAt(c.at)), x, y, r0 + glow * 2)
+					head(gx, markAt(inkAt(c.at)), x, y, r0 + glow * 2)
 				}
 			},
 			dispose() {},
