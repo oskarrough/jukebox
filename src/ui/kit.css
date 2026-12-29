@@ -1,6 +1,6 @@
-/* The controls. A key is a face sitting in a well, like one segment on its own;
-   a segment is several faces sharing a well; a chip is a small face in its
-   voice's ink. On is a black face. Nothing moves when it turns on. */
+/* The controls. A key on its own is cut paper; keys that belong together are moulded and share a tray.
+   Either look, and wobbly corners, can go on any of them (src/theme.css). A segment is a row of keys, one
+   of them on; a chip is a small face in its voice's ink. On is an ink face with no shadow. */
 :root {
 	--face: 1.85rem;
 	--chip: 1.4rem;
@@ -14,10 +14,13 @@
 .k,
 .seg {
 	display: inline-flex;
+	gap: 0.4rem;
+}
+/* moulded keys sit in a tray */
+:where(.k, .seg, .group).moulded {
 	gap: 3px;
 	padding: 3px;
-	--corner: 11px;
-	border-radius: var(--corner);
+	border-radius: 11px;
 	background: var(--panel);
 	box-shadow: var(--well);
 }
@@ -29,17 +32,15 @@
 	box-sizing: border-box;
 	display: inline-grid;
 	place-items: center;
-	height: var(--face);
-	min-width: var(--face);
+	height: calc(var(--face) + var(--lift));
+	min-width: calc(var(--face) + var(--lift));
 	padding: 0 0.7rem;
-	--corner: 8px;
-	border-radius: var(--corner);
-	font: 600 0.8rem var(--sans);
+	border: var(--rim);
+	border-radius: var(--corners);
+	font: 600 0.85rem var(--sans);
 	color: var(--t);
-	background: var(--sheen), var(--f);
-	box-shadow:
-		var(--hi),
-		0 1px 0 var(--edge);
+	background: var(--light), var(--f);
+	box-shadow: var(--cast);
 	cursor: pointer;
 }
 /* an icon key is square, the same size as every other */
@@ -58,7 +59,7 @@
 }
 .k > :is(button, a):active,
 .seg > button:active {
-	box-shadow: inset 0 1px 2px color-mix(in lab, var(--c-black) 30%, transparent);
+	box-shadow: var(--pressed);
 }
 .k > .on,
 .k > [aria-pressed='true'],
@@ -66,14 +67,15 @@
 .seg > [aria-pressed='true'] {
 	--f: var(--ink);
 	--t: var(--key);
-	box-shadow: inset 0 1px 2px color-mix(in lab, var(--c-black) 50%, transparent);
+	background: var(--f);
+	box-shadow: var(--pressed);
 }
 .k > .go {
-	--f: var(--c-chrome-yellow);
+	--f: var(--c-yellow-ochre);
 	--t: var(--ink);
 }
 .k > .go:hover {
-	--f: color-mix(in lab, var(--c-chrome-yellow) 85%, var(--c-chrome-yellow-deep));
+	--f: color-mix(in lab, var(--c-yellow-ochre) 85%, var(--c-lemon-yellow));
 }
 .chip {
 	all: unset;

@@ -41,7 +41,7 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 export function TopBar() {
 	return (
 		<header class="top">
-			<span class="k songs-toggle">
+			<span class="k wobbly songs-toggle">
 				<button
 					type="button"
 					aria-controls="songs"
@@ -54,7 +54,7 @@ export function TopBar() {
 			</span>
 			<Play />
 			<Volume />
-			<span class="seg view-switch" role="group" aria-label="View">
+			<span class="seg moulded view-switch" role="group" aria-label="View">
 				<For each={VIEWS}>
 					{([id, name, does]) => (
 						<button type="button" aria-pressed={String(jb.view() === id)} aria-description={does} onClick={() => show(id)}>
@@ -63,7 +63,7 @@ export function TopBar() {
 					)}
 				</For>
 			</span>
-			<span class="k loop-toggle">
+			<span class="k wobbly loop-toggle">
 				<button
 					type="button"
 					aria-pressed={String(jb.looping())}
@@ -73,7 +73,7 @@ export function TopBar() {
 					<LoopIcon />
 				</button>
 			</span>
-			<span class="k piano-toggle">
+			<span class="k wobbly piano-toggle">
 				<button
 					type="button"
 					aria-pressed={String(jb.piano())}
@@ -85,7 +85,7 @@ export function TopBar() {
 					<PianoIcon />
 				</button>
 			</span>
-			<span class="k pad-toggle">
+			<span class="k wobbly pad-toggle">
 				<button
 					type="button"
 					aria-pressed={String(jb.padOpen())}
@@ -95,7 +95,7 @@ export function TopBar() {
 					<ChordIcon />
 				</button>
 			</span>
-			<span class="k bricks-toggle">
+			<span class="k wobbly bricks-toggle">
 				<button
 					type="button"
 					aria-pressed={String(jb.bricksOpen())}
@@ -106,14 +106,14 @@ export function TopBar() {
 				</button>
 			</span>
 			<Display />
-			<span class="k more-toggle">
+			<span class="k wobbly more-toggle">
 				<button type="button" popovertarget="more" aria-label="Open key, download, Jam, guide and feedback">
 					<MoreIcon />
 				</button>
 			</span>
 			<div id="more" class="more pop" popover>
 				<KeyPicker />
-				<span class="k">
+				<span class="k wobbly">
 					<button
 						class={{ unsaved: jb.unsaved(jb.name()) }}
 						type="button"
@@ -123,7 +123,7 @@ export function TopBar() {
 						<DownloadIcon />
 					</button>
 				</span>
-				<span class="k jam">
+				<span class="k wobbly jam">
 					<a
 						href={jamUrl()}
 						target="_blank"
@@ -138,18 +138,18 @@ export function TopBar() {
 						<span>Jam · play together</span>
 					</a>
 				</span>
-				<span class="k guide-toggle">
+				<span class="k wobbly guide-toggle">
 					<button type="button" popovertarget="guide" aria-label="Open the song format guide">
 						<GuideIcon />
 					</button>
 				</span>
-				<span class="k feedback-toggle">
+				<span class="k wobbly feedback-toggle">
 					<button type="button" popovertarget="feedback" aria-label="Send feedback">
 						<FeedbackIcon />
 					</button>
 				</span>
 			</div>
-			<span class="k game-toggle">
+			<span class="k wobbly game-toggle">
 				<button class={{ on: jb.inGame() }} type="button" popovertarget="game" aria-label="Hear it the way the game places it">
 					<PlaceIcon />
 				</button>
@@ -210,7 +210,7 @@ function KeyPicker() {
 					{root()}
 				</button>
 			</span>
-			<div id="roots" class="seg" popover>
+			<div id="roots" class="seg moulded" popover>
 				<For each={KEY_ROOTS}>
 					{(r) => (
 						<button
@@ -227,7 +227,7 @@ function KeyPicker() {
 					)}
 				</For>
 			</div>
-			<span class="seg key-mode">
+			<span class="seg moulded key-mode">
 				<For each={['maj', 'min']}>
 					{(m) => (
 						<button

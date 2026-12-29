@@ -1,4 +1,4 @@
-// Where Jam's files are on disk. All are in jam/, except the jukebox's synth and what it imports: Jam asks for
+// Where Jam's files are on disk. All are in jam/, except the look they share (theme.css) and the jukebox's synth with what it imports: Jam asks for
 // those at /src/ (see src/instruments/lib/sounds.js) and they come from the repo's own src/, never a kept copy.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,7 +10,7 @@ const JUKEBOX = join(ROOT, '../src')
 // the relative paths a module imports
 export const importsOf = (code) =>
 	[...code.matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+)'/g)].map((m) => m[1])
-const names = new Set(['synth.js'])
+const names = new Set(['synth.js', 'theme.css'])
 for (const name of names)
 	for (const path of importsOf(readFileSync(join(JUKEBOX, name), 'utf8'))) names.add(path.slice(2))
 

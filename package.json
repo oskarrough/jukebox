@@ -34,6 +34,8 @@
 		"@codemirror/lint": "^6.9.8",
 		"@codemirror/state": "^6.7.6",
 		"@codemirror/view": "^6.44.5",
+		"@fontsource-variable/bricolage-grotesque": "^6.0.2",
+		"@fontsource-variable/fraunces": "^6.0.2",
 		"@fontsource-variable/inter": "^6.0.1",
 		"@fontsource/ia-writer-mono": "^6.0.0",
 		"@solidjs/router": "2.0.1",

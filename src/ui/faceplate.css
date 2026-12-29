@@ -37,10 +37,9 @@ main.app.view-faceplate {
 	display: flex;
 	gap: 0.9rem;
 	min-width: 0;
-	padding: 3px;
-	border-radius: 11px;
-	background: var(--panel);
-	box-shadow: var(--well);
+}
+.group.moulded {
+	gap: 0.9rem;
 }
 /* One well each, so the keys in it have none of their own. */
 .group > .k,
@@ -52,7 +51,7 @@ main.app.view-faceplate {
 }
 .group > .k > button {
 	height: auto;
-	min-height: var(--face);
+	min-height: calc(var(--face) + var(--lift));
 }
 /* Smaller keys than the picker's, which stands as tall as one of them with its name over it. */
 .instrument-controls {
@@ -105,15 +104,15 @@ main.app.view-faceplate {
 	place-items: center;
 	width: var(--w);
 	height: var(--face);
-	border-radius: 8px;
-	font-variant-numeric: tabular-nums;
-	background: var(--sheen), var(--key);
-	box-shadow:
-		var(--hi),
-		0 1px 0 var(--edge);
+	border: var(--rim);
+	border-radius: var(--corners);
+	font: italic 500 1.05rem/1 var(--display);
+	font-variant-numeric: tabular-nums lining-nums;
+	background: var(--light), var(--key);
+	box-shadow: var(--cast);
 }
 .slide:hover .face {
-	background: var(--sheen), color-mix(in lab, var(--key) 90%, var(--grey));
+	background: var(--light), color-mix(in lab, var(--key) 90%, var(--grey));
 }
 .slide input:focus-visible + .face {
 	outline: 2px solid var(--ink);

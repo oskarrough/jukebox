@@ -111,7 +111,7 @@ function Control(props) {
 			<Match when={choices(props.of)}>
 				<div class="control" role="group" aria-label={word().label} aria-description={word().does}>
 					<span aria-hidden="true">{word().label}</span>
-					<span class="seg">
+					<span class="seg moulded">
 						<For each={choices(props.of)}>
 							{(v) => (
 								<button

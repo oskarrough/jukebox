@@ -1101,7 +1101,6 @@ export function createView(
 	}
 	function applyCss(g0 = G) {
 		const r = document.documentElement.style
-		r.setProperty('--paper', g0.paper)
 		r.setProperty('--sky', g0.sky[0])
 		r.setProperty('--title', g0.dark ? g0.paper : '#211a2e')
 		document.documentElement.dataset.ground = Object.keys(GROUNDS).find((k) => GROUNDS[k] === g0)

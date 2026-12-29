@@ -17,7 +17,7 @@ export function GamePanel() {
 	const lit = (id) => jb.inGame() && jb.fx.source.kind === id
 	return (
 		<div id="game" class={{ pop: true, on: jb.inGame() }} popover>
-			<div class="pads seg">
+			<div class="pads seg moulded">
 				<For each={SOURCES}>
 					{(src) => (
 						<button

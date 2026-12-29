@@ -86,7 +86,10 @@ export default {
 		function hand(send, j, vel, time, at, slot, steel) {
 			const tuned = ctx.strings
 				? ctx.strings(Math.floor(at))
-				: { midi: notes(Math.floor(at)), left: engine.barSteps() - (Math.floor(at) % engine.barSteps()) }
+				: {
+						midi: notes(Math.floor(at)),
+						left: engine.barSteps() - (Math.floor(at) % engine.barSteps()),
+					}
 			if (!tuned) return
 			send?.({
 				midi: tuned.midi[j],
@@ -211,7 +214,7 @@ export default {
 					cur = { s: slotAt(e.x), dir: 0, fresh: true }
 					const j = clamp(Math.round(e.y * STRINGS - 0.5), 0, STRINGS - 1)
 					// a press on a string plucks it; the swipe that follows doesn't pluck it twice
-					if (Math.abs(e.y - yOf(j)) < 0.04) liveHit(j, 0.6), (cur.plucked = j)
+					if (Math.abs(e.y - yOf(j)) < 0.04) (liveHit(j, 0.6), (cur.plucked = j))
 					lastY = e.y
 					lastT = now
 				} else if (e.type === 'move' && e.pressed && lastY !== null) {
@@ -287,7 +290,8 @@ export default {
 					const age = t.now - ring[j].t
 					const amp = ring[j].t >= 0 && age >= 0 ? ring[j].v * Math.exp(-age * 3.5) * h * 0.012 : 0
 					const xs = []
-					for (let x = 0; x <= w; x += 8) xs.push(x)
+					for (let x = 0; x < w; x += 8) xs.push(x)
+					xs.push(w)
 					for (const [bx] of bumps[j]) xs.push(bx - spread, bx, bx + spread)
 					xs.sort((p, q) => p - q)
 					g.strokeStyle = amp > h * 0.003 ? th.accent : th.dim

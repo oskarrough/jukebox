@@ -309,7 +309,7 @@ export function mountInspector(root, model) {
 	}
 	function Rows(props) {
 		return (
-			<span class="seg" role="group" aria-label={`Choose a sound on ${surfaces()[props.surface].name}`}>
+			<span class="seg moulded" role="group" aria-label={`Choose a sound on ${surfaces()[props.surface].name}`}>
 				<For each={[2, 1, 0]}>
 					{(r) => (
 						<button

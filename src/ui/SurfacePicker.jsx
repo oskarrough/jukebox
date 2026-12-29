@@ -17,7 +17,7 @@ export function SurfacePicker(props) {
 				</button>
 			</span>
 			<div id="surface-picker" class="pop picker" popover>
-				<div class="seg" role="group" aria-label="Surface">
+				<div class="seg moulded" role="group" aria-label="Surface">
 					<For each={playable}>
 						{(it) => (
 							<button

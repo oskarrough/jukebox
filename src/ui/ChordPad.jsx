@@ -46,7 +46,7 @@ export function ChordPad() {
 	return (
 		<div class="chord-pad" onPointerLeave={jb.stopSample}>
 			<Show when={chorded() && !jb.harmony()}>
-				<span class="k offer">
+				<span class="k moulded offer">
 					<button type="button" aria-description="Add a pad to play these chords" onClick={jb.addChordVoice}>
 						+ pad
 					</button>
@@ -62,7 +62,7 @@ export function ChordPad() {
 					)}
 				</For>
 			</div>
-			<div class="mods seg">
+			<div class="mods seg moulded">
 				<For each={MODS}>
 					{([m, tip]) => (
 						<button

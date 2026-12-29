@@ -6,7 +6,7 @@ import { jb } from './state.js'
 
 export function Play() {
 	return (
-		<span class="k play">
+		<span class="k wobbly play">
 			<button id="play" class="go" type="button" aria-label={jb.live() ? 'Stop (Space, ⌘↩)' : 'Play (Space, ⌘↩)'} onClick={jb.toggle}>
 				{jb.live() ? <StopIcon /> : <PlayIcon />}
 			</button>
@@ -16,7 +16,7 @@ export function Play() {
 
 export function Volume(props) {
 	return (
-		<span class="k volume">
+		<span class="k wobbly volume">
 			<div
 				role="slider"
 				tabindex="0"

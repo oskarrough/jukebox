@@ -155,7 +155,7 @@ export function Sections() {
 
 	return (
 		<>
-			<div class={{ sections: true, seg: true, holding: !!held() }} ref={strip}>
+			<div class={{ sections: true, seg: true, moulded: true, holding: !!held() }} ref={strip}>
 				<For each={shown()} keyed={(s) => (s.copy ? 'copy' : s.i)}>
 					{(s, k) => (
 						<button
@@ -227,7 +227,7 @@ export function Sections() {
 					<i class={{ away: true, on: !!held()?.state.away }} />
 				</Show>
 			</div>
-			<span class="k add-section">
+			<span class="k moulded add-section">
 				<button
 					type="button"
 					disabled={fixed() || !shown().length}

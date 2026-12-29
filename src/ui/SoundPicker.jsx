@@ -22,7 +22,7 @@ export function SoundPicker(props) {
 				onToggle={(e) => e.currentTarget.querySelector('.sounds [aria-pressed="true"]')?.scrollIntoView({ block: 'center' })}
 			>
 				<Show when={layout()}>
-					<div class="seg rows">
+					<div class="seg moulded rows">
 						<For each={[2, 1, 0]}>
 							{(row) => (
 								<button
@@ -42,7 +42,7 @@ export function SoundPicker(props) {
 						{([group, list]) => (
 							<>
 								<h3>{group}</h3>
-								<div class="seg">
+								<div class="seg moulded">
 									<For each={list}>
 										{([inst, does]) => (
 											<button
