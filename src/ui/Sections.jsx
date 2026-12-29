@@ -171,7 +171,7 @@ export function Sections() {
 							}}
 							style={{ '--x': s().left, '--w': s().width }}
 							aria-label={label(s())}
-							title={fixed() ? `Play ${label(s())}` : `Play ${label(s())}; drag to move, ⌥-drag to copy, drag off to remove`}
+							aria-description={fixed() ? `Play ${label(s())}` : `Play ${label(s())}. Drag to move, ⌥-drag to copy, drag down to remove.`}
 							onPointerDown={(e) => press(e, s())}
 							onClick={(e) => {
 								// from the keyboard, its start
@@ -203,7 +203,7 @@ export function Sections() {
 								)}
 							</For>
 							<Show when={!fixed()}>
-								<i class="edge" title={`Drag to repeat ${label(s())}`} />
+								<i class="edge" aria-description={`Drag to repeat ${label(s())}`} />
 							</Show>
 						</button>
 					)}
@@ -211,7 +211,7 @@ export function Sections() {
 				<Show when={!held()}>
 					<i
 						class="head"
-						title="Drag to move through the song"
+						aria-description="Drag to move through the song"
 						style={{ '--x': head() / total() }}
 						onPointerDown={take}
 						onPointerMove={scrub}
@@ -231,7 +231,7 @@ export function Sections() {
 				<button
 					type="button"
 					disabled={fixed() || !shown().length}
-					title="Add a pattern that starts as a copy of the one you’re in"
+					aria-label="Add a new pattern based on this one"
 					onClick={jb.addSection}
 				>
 					<PlusIcon />

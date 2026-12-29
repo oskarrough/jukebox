@@ -585,7 +585,8 @@ export function Editor() {
 					<button
 						type="button"
 						aria-pressed={String(plain())}
-						title={plain() ? 'Show pads and controls in the score' : 'Show the score as plain text'}
+						aria-label="Plain text"
+						aria-description={plain() ? 'Show drum pads and controls in the score' : 'Show the score as plain text'}
 						onClick={togglePlain}
 					>
 						{'{}'}

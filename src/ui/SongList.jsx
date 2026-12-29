@@ -60,7 +60,7 @@ export function SongList() {
 			}}
 		>
 			<span class="k add">
-				<button type="button" title="Start a new song" onClick={make}>
+				<button type="button" aria-label="New song" onClick={make}>
 					<PlusIcon />
 				</button>
 			</span>
@@ -93,7 +93,7 @@ export function SongList() {
 										<button
 											type="button"
 											class={{ song: true, on: s().name === jb.name(), unsaved: jb.unsaved(s().name) }}
-											title={s().song?.about || `Open ${s().name}`}
+											aria-description={s().song?.about || `Play ${s().song?.title || s().name}`}
 											onClick={(e) => {
 												e.currentTarget.focus()
 												jb.pick(s().name)
@@ -108,7 +108,7 @@ export function SongList() {
 											<button
 												type="button"
 												class="drop"
-												title={
+												aria-label={
 													s().made
 														? 'Discard browser draft (⌫)'
 														: jb.unsaved(s().name)
@@ -133,7 +133,7 @@ export function SongList() {
 			</div>
 			<Show when={jb.gone()}>
 				<span class="k undo">
-					<button type="button" title="Bring the song back (⌘Z)" onClick={jb.undo}>
+					<button type="button" aria-description="Restore the song (⌘Z)" onClick={jb.undo}>
 						Undo
 					</button>
 				</span>

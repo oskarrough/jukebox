@@ -21,11 +21,12 @@ import { Bricks } from './Bricks.jsx'
 import { Piano } from './Piano.jsx'
 
 const TIPS = {
-	note: 'Find in the score; drag to move or stretch, double-click to delete',
-	hit: 'Switch this step on or off',
-	jump: 'Jump here, and to the pattern in the score',
-	tape: 'Drag to move through the song; click to jump here',
-	chord: 'Pick a chord for this bar on the pad; drag up or down to change it',
+	note: 'Find this note in the score. Drag to move, double-click to delete.',
+	end: 'Drag to change the note’s length',
+	hit: 'Add or erase a hit. Drag across steps to change several.',
+	jump: 'Jump here and find the pattern in the score',
+	tape: 'Click to jump here or drag to scrub',
+	chord: 'Open the chord pad. Drag up or down to change the chord.',
 	broken: 'Fix this bar in the score to draw here',
 }
 
@@ -159,13 +160,13 @@ export function Roll() {
 		if (!song) return say('default', '')
 		const hit = hitAt(e, song)
 		if (hit.tape) return say('grab', TIPS.tape)
-		if (!cur) return say('pointer', 'Jump here, and to the note in the score')
+		if (!cur) return say('pointer', hit.event ? 'Jump here and find the note in the score' : TIPS.jump)
 		if (hit.bar) return say('pointer', TIPS.chord)
 		const other = otherVoice(cur.song, hit)
 		if (other) return say('copy', `Draw with ${other.name}`)
 		if (ownEvent(cur.song, hit)) {
-			const drum = cur.song.voices[hit.event.v].drum
-			return say(drum ? 'pointer' : hit.end ? 'ew-resize' : 'grab', drum ? TIPS.hit : TIPS.note)
+			if (cur.song.voices[hit.event.v].drum) return say('pointer', TIPS.hit)
+			return hit.end ? say('ew-resize', TIPS.end) : say('grab', TIPS.note)
 		}
 		if (hit.lane != null) {
 			const place = placeAt(cur.text, cur.song, hit.t)
@@ -180,7 +181,7 @@ export function Roll() {
 		if (!add) return say('pointer', TIPS.jump)
 		if (add.blocked) return refuse(cur, add.place, v)
 		ghost = add.ghost
-		say('crosshair', `Add a note to ${v.name}`)
+		say('crosshair', `Add a note to ${v.name}. Drag to set its length.`)
 		brush.hidden = false
 		brush.style.setProperty('--p', jb.colors()[cur.song.voices.indexOf(v)])
 	}
@@ -191,7 +192,7 @@ export function Roll() {
 	function say(cursor, tip) {
 		brush.hidden = true
 		canvas.style.cursor = cursor
-		if (canvas.title !== tip) canvas.title = tip
+		if (canvas.ariaDescription !== tip) canvas.ariaDescription = tip
 	}
 
 	// The old click: jump to the moment, and to the note or pattern in the score.
@@ -360,8 +361,8 @@ export function Roll() {
 			<canvas
 				id="roll"
 				ref={canvas}
-				aria-label="The notes as they play"
-				title={TIPS.jump}
+				aria-label="Piano roll"
+				aria-description={TIPS.jump}
 				onPointerDown={press}
 				onPointerMove={move}
 				onPointerUp={release}

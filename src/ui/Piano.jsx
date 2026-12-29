@@ -18,7 +18,7 @@ function VoicePicker() {
 						hidden={voice().drum}
 						style={{ '--c': jb.colors()[i()] }}
 						aria-pressed={String(jb.activeVoice() === voice().name)}
-						title={`Draw and play ${voice().name}`}
+						aria-description={`Draw and play notes for ${voice().name}`}
 						onClick={() => jb.chooseVoice(voice().name)}
 					>
 						{voice().name}
@@ -134,13 +134,13 @@ export function Piano() {
 			<VoicePicker />
 			<div class="piano-controls">
 				<span class="k">
-					<button type="button" title="Play an octave lower (Z)" onClick={() => shift(-1)}>
+					<button type="button" aria-label="One octave lower (Z)" onClick={() => shift(-1)}>
 						−
 					</button>
 				</span>
 				<output>{register()}</output>
 				<span class="k">
-					<button type="button" title="Play an octave higher (X)" onClick={() => shift(1)}>
+					<button type="button" aria-label="One octave higher (X)" onClick={() => shift(1)}>
 						+
 					</button>
 				</span>
@@ -152,7 +152,7 @@ export function Piano() {
 							type="button"
 							class={['piano-key', { above: key().above, held: lit().has(key().code) }]}
 							style={{ '--column': key().column }}
-							title={`Play ${key().note} (${keyLabel(key().code)})`}
+							aria-description={jb.live() ? 'Hold to record this note' : 'Write this note for one beat'}
 							aria-pressed={String(lit().has(key().code))}
 							onPointerDown={(e) => {
 								if (e.button !== 0) return

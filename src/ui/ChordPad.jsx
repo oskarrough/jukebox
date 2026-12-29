@@ -31,7 +31,7 @@ export function ChordPad() {
 				type="button"
 				class={{ home: props.home, on: jb.chordNow() === props.sym }}
 				data-far={props.far}
-				title={`Write ${props.sym} into ${where()}`}
+				aria-description={`Write ${props.sym} into ${where()}`}
 				onPointerEnter={(e) => {
 					if (e.pointerType === 'mouse') jb.hearChord(props.sym)
 				}}
@@ -47,7 +47,7 @@ export function ChordPad() {
 		<div class="chord-pad" onPointerLeave={jb.stopSample}>
 			<Show when={chorded() && !jb.harmony()}>
 				<span class="k offer">
-					<button type="button" title="Add a pad that plays these chords" onClick={jb.addChordVoice}>
+					<button type="button" aria-description="Add a pad to play these chords" onClick={jb.addChordVoice}>
 						+ pad
 					</button>
 				</span>
@@ -68,7 +68,7 @@ export function ChordPad() {
 						<button
 							type="button"
 							aria-pressed={String(jb.mod() === m)}
-							title={jb.mod() === m ? 'Play plain chords again' : tip}
+							aria-description={jb.mod() === m ? 'Play plain chords again' : tip}
 							onClick={() => jb.setMod((on) => (on === m ? null : m))}
 						>
 							{m}
