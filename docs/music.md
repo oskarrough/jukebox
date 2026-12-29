@@ -48,9 +48,11 @@ Swarm and Steps start on vibraphone, Strum on guitar, Drums on kick, snare and h
 
 ### Drawings and takes
 
-All four surfaces start empty. Press Try an example to fill the current one. Only the selected surface plays; switching keeps the others and doesn’t change what you already played.
+Start with one part and four empty surfaces. Draw, or press Try an example. Switching surfaces changes which drawing that part plays and keeps the others for later.
 
-The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and by sound elsewhere. Click a note or hit to see its source in Surface’s inspector, or open Notes to read your part by bar. Inspect a control or drawing to look inside without changing it.
+To play two parts together, draw a beat on Drums, press Add part below the drawing and draw on Steps. The new part starts silent. Pick either part below the drawing to edit it while both play. Each has its own drawings, instrument, row sounds, mute and level.
+
+The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and by sound elsewhere. Click a note or hit to return to its part and see its source in Surface’s inspector, or open Notes to read your part by bar. Inspect a control or drawing to look inside without changing it.
 
 Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be saved to the score or shared by link. Reloading clears both.
 
@@ -62,7 +64,6 @@ Each Play starts a new take. Loop notes stay until the music comes round again; 
 
 Musical moments a player can't have yet, most wanted first. Placeholders so nothing is forgotten; none appears as a control before it works.
 
-- [ ] Play two parts at once, each on its own surface and sound, instead of only the selected surface. In progress.
 - [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today only the drawing plays and nothing is saved.
 - [ ] Switch songs, switch surfaces or reload without losing a playing part's draft. Today reloading clears drawings and takes.
 - [ ] Play the 11 surfaces that still only open in Jam.
