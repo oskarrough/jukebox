@@ -1,7 +1,8 @@
 // node scripts/screenshot.js /play/steps/piano --click 'text=+1' --tap .3 .6
 // Or import { screenshot } and pass an async Playwright callback for drags, keys, assertions, etc.
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { setTimeout as delay } from 'node:timers/promises'
 import { join } from 'node:path'
 import { launch } from '../jam/scripts/lib/browser.js'
 import { read } from '../src/ui/address.js'
@@ -46,9 +47,22 @@ async function open(page, url) {
 		throw new Error(`Inspector did not open on ${panel}`)
 }
 
+// Only log catalogue slugs, never draft names, page text or the query string.
+async function navigationAtFailure(page) {
+	const files = await readdir(new URL('../music/', import.meta.url))
+	const safe = (name) => (/^[a-z0-9-]+$/.test(name) && files.includes(`${name}.song`) ? name : '[other]')
+	const { pathname, selected } = await page.evaluate(() => ({
+		pathname: location.pathname,
+		selected: [...document.querySelectorAll('#songs [data-name] .song.on')].map((row) => row.closest('[data-name]').dataset.name),
+	}))
+	const song = /^\/song\/([^/]+)\/?$/.exec(pathname)
+	const route = song ? `/song/${safe(song[1])}` : pathname === '/' ? '/' : '[other]'
+	console.error(`Navigation: route ${route}, selected ${selected.map(safe).join(', ') || '[none]'}`)
+}
+
 export async function screenshot(address = '/', act) {
 	const start = performance.now()
-	let cacheDir, server, browser
+	let cacheDir, server, browser, page
 	try {
 		// A path gets a private dev server; a full loopback URL uses the one you named.
 		if (address.startsWith('/')) {
@@ -66,7 +80,7 @@ export async function screenshot(address = '/', act) {
 		if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))
 			throw new Error('Use a local dev URL or path')
 		browser = await launch()
-		const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' })
+		page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' })
 		page.setDefaultTimeout(7500)
 		const context = page.context()
 		await context.routeWebSocket('**/*', (ws) => ws.close())
@@ -90,6 +104,9 @@ export async function screenshot(address = '/', act) {
 			`Open ${Math.round(opened - start)}ms, interact ${Math.round(ready - opened)}ms, capture ${Math.round(performance.now() - ready)}ms`,
 		)
 		return path
+	} catch (error) {
+		if (page) await Promise.race([navigationAtFailure(page), delay(500, null, { ref: false })]).catch(() => {})
+		throw error
 	} finally {
 		await browser?.close()
 		await server?.close()
