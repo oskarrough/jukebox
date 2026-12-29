@@ -136,6 +136,15 @@ main.app.view-faceplate {
 .faceplate .glyph .f {
 	fill: currentColor;
 }
+/* Which track you hold, by what it plays on. */
+.keys .tracks > button {
+	grid-auto-flow: column;
+	justify-content: center;
+	gap: 0.5rem;
+	height: var(--face);
+	min-width: 4.4rem;
+	font: italic 500 1.3rem/1 var(--display);
+}
 /* It takes the room the pickers leave. */
 .transport {
 	display: flex;
@@ -246,6 +255,13 @@ main.app.view-faceplate {
 		flex: 1 1 auto;
 		min-width: 0;
 		padding-inline: 0.4rem;
+	}
+	.tracks {
+		--face: 2.6rem;
+		flex: 1 0 100%;
+	}
+	.keys .tracks > button {
+		flex: 1;
 	}
 	.transport {
 		--face: 3rem;

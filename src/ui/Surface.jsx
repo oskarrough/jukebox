@@ -15,7 +15,7 @@ export function Surface(props) {
 			if (!needed || asked) return
 			asked = true
 			import('../../tools/play.js').then(({ mountSurface }) => {
-				if (!gone) unmount = mountSurface(root, jb, props.onReady)
+				if (!gone) unmount = mountSurface(root, jb, props.onReady, props.tracks)
 			})
 		},
 	)
