@@ -76,7 +76,7 @@ export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map
 			if (gesture.interpretation === 'breath' && voice.inst === 'flute') event = breathEvents(gesture, event)[0]
 			else if (voice.drum) {
 				// A long wire or string makes a single hit, not a held note.
-				if (!rowLayout(id)) event.d = 0.1
+				if (!rowLayout(id) && id !== 'scribble') event.d = 0.1
 			} else {
 				event.m = [rowLayout(id) ? rowPitch(key, r) : (gesture.midi ?? root(key) + 12)]
 				// Give even a slow attack at least an eighth note to speak.
@@ -139,9 +139,10 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 			const { inst } = sound
 			const names = id === 'steps' ? ['swing', 'octave'] : (controls ?? [])
 			const list = names
-				.filter((name) => controlFits(name, sound))
+				.filter((name) => controlFits(name, sound, id))
 				.map((name) => ({ ...specs[name], id: `${id}.${name}`, owner: 'surface', target: 'next-note', name, value: params[name] }))
 			for (const [name, value] of Object.entries(tone[inst] ?? {})) {
+				if (id === 'scribble' && name === 'breath') continue
 				list.push({ id: `${inst}.${name}`, owner: 'sound', target: 'next-note', name, options: toneOptions(name), value })
 			}
 			return list
@@ -171,7 +172,7 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 		note(gesture, key, startTime, source = track.instrument) {
 			const note = source.note(gesture, key, startTime)
 			const shape = breath[tone[note.inst]?.breath]
-			if (shape)
+			if (shape && gesture.surface !== 'scribble')
 				for (const event of note.event.slur?.run ?? [note.event])
 					event.breath = [{ at: 0, d: event.d, shape, vel: 1, vib: null, flutter: false }]
 			if (note.inst === 'guitar' && track.steel) note.steel = true

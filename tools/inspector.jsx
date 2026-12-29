@@ -721,17 +721,19 @@ export function mountInspector(root, model) {
 						</button>
 					)}
 				</For>
-				<h3>In Jam, not here yet</h3>
-				<p>Each opens in a new tab. Your song and drawings stay in this one.</p>
-				<For each={inJam}>
-					{(it) => (
-						<a class="instrument" href={jamUrl(it.id)} target="_blank" rel="noopener">
-							<Glyph of={it} />
-							<strong>{it.name} ↗</strong>
-							<span>{it.how}</span>
-						</a>
-					)}
-				</For>
+				<Show when={inJam.length > 0}>
+					<h3>In Jam, not here yet</h3>
+					<p>Each opens in a new tab. Your song and drawings stay in this one.</p>
+					<For each={inJam}>
+						{(it) => (
+							<a class="instrument" href={jamUrl(it.id)} target="_blank" rel="noopener">
+								<Glyph of={it} />
+								<strong>{it.name} ↗</strong>
+								<span>{it.how}</span>
+							</a>
+						)}
+					</For>
+				</Show>
 			</>
 		),
 		'Physical sounds': () => (
@@ -1170,7 +1172,7 @@ export function mountInspector(root, model) {
 						<p>{surfaces()[id()].how}</p>
 						<For each={surfaces()[id()].controls}>
 							{(name) => (
-								<Show when={controlFits(name, sound(id()))}>
+								<Show when={controlFits(name, sound(id()), id())}>
 									<Show when={name === 'snap'} fallback={<Range surface={id()} name={name} label={labels[name]} />}>
 										<label data-inspect="Playing surface">
 											<input

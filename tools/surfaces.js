@@ -175,7 +175,7 @@ const sheets = {
 	},
 	drift: {
 		sound: 'strings',
-		sustains: true,
+		cutOnChange: true,
 		empty: { stones: [] },
 		example: {
 			stones: [
@@ -197,7 +197,7 @@ const sheets = {
 	},
 	bloom: {
 		sound: 'strings',
-		sustains: true,
+		cutOnChange: true,
 		empty: { ys: Array(64).fill(null) },
 		example: {
 			ys: Array.from({ length: 64 }, (_, i) => (i % 32 >= 29 ? null : +(0.86 - 0.79 * Math.sin((Math.PI * (i % 32)) / 30)).toFixed(2))),
@@ -212,7 +212,7 @@ const sheets = {
 	},
 	sweep: {
 		sound: 'saw',
-		sustains: true,
+		cutOnChange: true,
 		empty: { auto: Array(64).fill(null) },
 		example: {
 			auto: Array.from({ length: 64 }, (_, i) =>
@@ -230,6 +230,29 @@ const sheets = {
 			full: `Sweep · Step ${n.step + 1} · ${Math.round((1 - n.y) * 100)}% open · ${Math.round(n.x * 100)}% resonance`,
 		}),
 	},
+	scribble: {
+		sound: 'piano',
+		cutOnChange: true,
+		empty: { pts: [] },
+		example: {
+			pts: Array.from({ length: 96 }, (_, i) => {
+				const t = i / 95
+				const x = 0.1 + 0.8 * t + 0.07 * Math.sin(10 * Math.PI * t)
+				const y = 0.5 + 0.32 * Math.sin(6 * Math.PI * t)
+				return [+x.toFixed(3), +y.toFixed(3), ...(i === 0 ? [1, 0.2] : i === 48 ? [1, 0.04] : [0])]
+			}),
+		},
+		help: 'Draw through one sound, left to right from attack to tail. Higher plays faster and higher. Quick strokes make shorter grains. Shift-drag to erase.',
+		how: 'The drawing plays in stroke order. Even a drum hit changes pitch. Keep can’t copy the grains yet.',
+		what: 'strokes',
+		trigger: 'grain',
+		count: ({ pts }) => pts.filter((p) => p[2]).length,
+		controls: ['octave', 'range'],
+		source: (n) => ({
+			short: `G${Math.round(n.scan * 100)}%`,
+			full: `Grain · ${Math.round(n.scan * 100)}% into the sound · ${Math.round(n.duration * 1000)} ms`,
+		}),
+	},
 }
 
 // Both pickers show exactly the modules we can play, in the same order.
@@ -240,7 +263,9 @@ export const surfaceHelp = (id) => sheets[id].help
 export const defaultSound = (id) => sheets[id].sound ?? 'vibes'
 
 // Sweep ducks held notes on the beat. A strike is its own pulse.
-export function controlFits(name, sound) {
+export function controlFits(name, sound, id) {
+	// Scribble transposes a recording, even when it’s a drum hit.
+	if (id === 'scribble') return true
 	if (name === 'pump') return HELD.includes(sound.inst)
 	return !sound.drum || !['octave', 'range', 'decay'].includes(name)
 }
@@ -262,7 +287,8 @@ export function createSurfaces({ swing = 0, playNote, previewNote, holdNote, int
 			const params = Object.fromEntries(Object.entries(specs).map(([key, spec]) => [key, val(spec)]))
 			Object.assign(params, start.params)
 			if ('swing' in params) params.swing = Math.min(swing, specs.swing.max)
-			const tag = (send) => send && ((note) => send({ ...note, surface: id }))
+			// Jam’s grains give a location and length, not an attack strength. Use the same default as a track note.
+			const tag = (send) => send && ((note) => send({ ...(id === 'scribble' && { velocity: 0.6 }), ...note, surface: id }))
 			const host = {
 				...ctx,
 				params,
@@ -279,11 +305,11 @@ export function createSurfaces({ swing = 0, playNote, previewNote, holdNote, int
 				else if (id === 'steps' && ctx.clock.beats === 3) surface.setState(start.waltz)
 				else surface.setState(start.example ? structuredClone(start.example) : sample(ctx.clock.steps))
 			}
-			const { help, what, trigger, controls, sustains } = start
+			const { help, what, trigger, controls, cutOnChange } = start
 			const count = () => start.count(surface.state, params)
 			return [
 				id,
-				{ id, name, specs, params, surface, example, how: start.how ?? how, help, what, trigger, controls, count, playhead, sustains },
+				{ id, name, specs, params, surface, example, how: start.how ?? how, help, what, trigger, controls, count, playhead, cutOnChange },
 			]
 		}),
 	)

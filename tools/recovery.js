@@ -12,6 +12,37 @@ function drawn({ surfaces }) {
 // Loops kept from a track are worth as much as its drawings, which you may have cleared since.
 const worthKeeping = (track) => drawn(track) || !!track.kept?.length
 
+// Two 400-point scribbles in a 32 KiB draft. Each point is 12 bytes (16 characters):
+// keep y exact, even a hair either side of a pitch boundary. x, the scan into a clip of
+// at most 5 s, loses at most 0.25 µs. A stroke head carries its grain in whole ms;
+// 1 is a head using the default, 0 a continuation. Never save the scanned audio.
+const SCANS = 10_000_001
+function pack(pts) {
+	const bytes = new Uint8Array(pts.length * 12)
+	const data = new DataView(bytes.buffer)
+	pts.forEach(([x, y, head, grain], i) => {
+		const ms = head ? (grain == null ? 1 : Math.round(grain * 1000)) : 0
+		data.setUint32(i * 12, ms * SCANS + Math.round(x * (SCANS - 1)))
+		data.setFloat64(i * 12 + 4, y)
+	})
+	return btoa(String.fromCharCode(...bytes))
+}
+function unpack(text) {
+	if (typeof text !== 'string' || text.length > 6400 || text.length % 16 || /[^A-Za-z0-9+/]/.test(text)) return null
+	const bytes = Uint8Array.from(atob(text), (s) => s.charCodeAt(0))
+	const data = new DataView(bytes.buffer)
+	const pts = []
+	for (let i = 0; i < bytes.length; i += 12) {
+		const code = data.getUint32(i)
+		const x = (code % SCANS) / (SCANS - 1),
+			y = data.getFloat64(i + 4),
+			ms = Math.floor(code / SCANS)
+		if (!unit(y) || (!ms && !i) || (ms > 1 && !int(ms, 22, 320))) return null
+		pts.push(ms > 1 ? [x, y, 1, ms / 1000] : [x, y, ms])
+	}
+	return { pts }
+}
+
 function snapshot({ instrument, surfaces, level, muted, tones, resting, kept }) {
 	const { surface, chosen, row, rows } = instrument
 	return {
@@ -26,7 +57,10 @@ function snapshot({ instrument, surfaces, level, muted, tones, resting, kept }) 
 		...(kept?.length && { kept }),
 		tones,
 		drawings: Object.fromEntries(
-			Object.values(surfaces).map(({ id, surface, params }) => [id, { state: surface.snapshot?.() ?? surface.state, params }]),
+			Object.values(surfaces).map(({ id, surface, params }) => [
+				id,
+				{ state: id === 'scribble' ? { pts: pack(surface.state.pts) } : (surface.snapshot?.() ?? surface.state), params },
+			]),
 		),
 	}
 }
@@ -128,12 +162,13 @@ function restore(track, data) {
 		const saved = drawings?.[id]
 		// Earlier drafts contain only the original four drawings. A missing active drawing is never valid.
 		if (saved === undefined && id !== data.surface && !['swarm', 'steps', 'drums', 'strum'].includes(id)) continue
-		if (!saved?.state || !valid[id](saved.state)) return false
+		const state = id === 'scribble' ? unpack(saved?.state?.pts) : saved?.state
+		if (!state || (id !== 'scribble' && !valid[id](state))) return false
 		for (const [key, spec] of Object.entries(specs)) {
 			const x = saved.params?.[key]
 			if (validSetting(x, spec)) params[key] = x
 		}
-		surface.setState(saved.state)
+		surface.setState(state)
 	}
 	track.instrument = createInstrument(surface, row, rows.map(sound), chosen)
 	track.level = level
