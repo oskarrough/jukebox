@@ -91,6 +91,7 @@ const sheets = {
 		sound: 'synbass',
 		empty: { riff: '.'.repeat(64), ink: '0'.repeat(64) },
 		example: { riff, ink: '0'.repeat(riff.length) },
+		waltz: { riff: ['0.....3.5...', '2...5.....2.', '3.....2.3...', '3...3.....53'].join(''), ink: '0'.repeat(48) },
 		help: 'Draw a riff. Pull the knot to stretch it or squeeze it. Tap a note to remove it.',
 		what: 'notes',
 		trigger: 'riff note',
@@ -301,7 +302,7 @@ export function createSurfaces({ swing = 0, playNote, previewNote, holdNote, int
 				holdNote: tag(holdNote),
 				interpretation: interpretation && (() => interpretation(id)),
 			}
-			const surface = onGrid(id) ? stepPages(create, host, id) : create(host)
+			const surface = onGrid(id) ? stepPages(create, host, start.count) : create(host)
 			if (surface.restore) surface.restore(structuredClone(start.empty))
 			else surface.setState(structuredClone(start.empty))
 			function example() {

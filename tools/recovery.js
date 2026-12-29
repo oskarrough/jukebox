@@ -102,6 +102,14 @@ const strumLoop = (state, size) =>
 	state.hits.length <= 96 &&
 	state.hits.every((h) => (tuple(h, 3) || (tuple(h, 4) && h[3] === 1)) && int(h[0], 0, size - 1) && int(h[1], 0, 5) && unit(h[2]))
 
+// The knot changes len without changing the written cells until the next stroke.
+const bassLoop = (state, size) =>
+	typeof state?.riff === 'string' &&
+	state.riff.length <= size &&
+	/^[.0-7]+$/.test(state.riff) &&
+	state.ink === '0'.repeat(state.riff.length) &&
+	(state.len === undefined || int(state.len, 1, size))
+
 // setState accepts Jam's older formats too. Only feed it the shapes our sheets actually write.
 const valid = {
 	sweep: ({ auto }) => tuple(auto, 64) && auto.every((a) => a === null || (tuple(a, 2) && a.every(unit))),
@@ -115,13 +123,7 @@ const valid = {
 		new Set(sparks.map((sp) => sp.id)).size === sparks.length,
 	gears: ({ gears }) => tuple(gears, 3) && gears.every((g) => int(g?.k, 0, 16) && int(g.rot, 0, 15)),
 	tide: ({ tide, ink }) => typeof tide === 'string' && tide.length === W && /^[.0-9a-zA-Z]+$/.test(tide) && ink === '0'.repeat(W),
-	bass: ({ riff, ink, len }) =>
-		typeof riff === 'string' &&
-		/^[.0-7]{1,64}$/.test(riff) &&
-		typeof ink === 'string' &&
-		ink.length === riff.length &&
-		/^0+$/.test(ink) &&
-		(len === undefined || int(len, 1, 64)),
+	bass: (state) => bassLoop(state, 64) && (state.waltz === undefined || bassLoop(state.waltz, 48)),
 	bell: ({ marbles }) => {
 		if (typeof marbles !== 'string') return false
 		if (!marbles) return true

@@ -829,7 +829,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 				const rubbed = after.state.ys.some((y, i) => y === null && before.state.ys[i] !== null)
 				inspector.gesture(rubbed ? 'Erased part of the line' : 'Drew a line', `${after.count} ${after.count === 1 ? 'line' : 'lines'}`)
 			} else if (active.id === 'bass' && before.state.len !== after.state.len) {
-				inspector.gesture('Stretched the riff', `${after.state.len ?? clock.steps} steps`)
+				inspector.gesture('Stretched the riff', `${after.state.len ?? clock.gridSteps} steps`)
 			} else {
 				const action = erased ? 'Erased' : added ? 'Drew' : 'Changed'
 				inspector.gesture(`${action} ${active.what}`, `${active.name} · ${after.count} drawn`)

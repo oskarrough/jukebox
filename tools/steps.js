@@ -1,10 +1,9 @@
-// Steps draws one bar, Drums and Strum four. All turn pages on the song's sixteenths.
-export const onGrid = (id) => id === 'steps' || id === 'drums' || id === 'strum'
+// Steps draws one bar, Drums, Strum and Bass four. All turn pages on the song's sixteenths.
+export const onGrid = (id) => id === 'steps' || id === 'drums' || id === 'strum' || id === 'bass'
 
 // Both pages use Jam's gestures and the same controls;
 // changing the song turns a page, never trims, stretches or replaces a drawing.
-export function stepPages(create, ctx, id) {
-	const cells = id === 'steps' ? 's' : 'hits'
+export function stepPages(create, ctx, count) {
 	const { clock } = ctx
 	const four = create(ctx)
 	// Use the score grid for both the absolute step (including fog rolls) and the glow.
@@ -42,16 +41,18 @@ export function stepPages(create, ctx, id) {
 			const active = page()
 			active.frame(g, w, h, active === waltz ? grid : clock, shape)
 		},
-		drawn: () => four.state[cells].some(Boolean) || waltz.state[cells].some(Boolean),
+		drawn: () => count(four.state) > 0 || count(waltz.state) > 0,
 		// An older setup is the 4/4 page, even if it opens over a waltz.
 		snapshot() {
-			return waltz.state[cells].some(Boolean) ? { ...four.state, waltz: waltz.state } : four.state
+			const state = waltz.state
+			return count(state) ? { ...four.state, waltz: state } : four.state
 		},
-		// Strum is sparse: the number of hits says nothing about the meter.
+		// Neither Strum’s hit count nor Bass’s riff length identifies the page.
 		setState: (state) => page().setState(state),
 		restore(state) {
 			four.setState(state)
 			if (state?.waltz) waltz.setState(state.waltz)
+			else waltz.clear() // Bass opens with a sample in Jam.
 		},
 	}
 }
