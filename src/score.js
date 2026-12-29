@@ -687,9 +687,14 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 			return
 		}
 		let pos = start
-		for (const tok of trimmed.split(/\s+/)) {
+		const tokens = trimmed.split(/\s+/)
+		const counts = []
+		let markedHold = false
+		for (const tok of tokens) {
+			const before = pos
 			let m
 			if ((m = T_HOLD.exec(tok))) {
+				if (m[1] || m[3]) markedHold = true
 				const marks = parseMarks(m[1] + m[3], err)
 				const len = m[2].length
 				if (last && last.step + last.len === pos) {
@@ -732,10 +737,14 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 			} else {
 				err(noteMsg(tok), { kind: 'note', word: tok })
 			}
+			counts.push(pos - before)
 		}
 		const used = pos - start
 		if (used !== barSteps) {
-			err(`${steps(used)}, needs ${barSteps}`, { kind: 'steps', used, need: barSteps })
+			// A hold like ---> takes three steps. Show the actual counts, not a guess about which token to change.
+			let msg = `${steps(used)}, needs ${barSteps}`
+			if (markedHold) msg += ': ' + tokens.map((tok, i) => `${tok} = ${counts[i]}`).join(', ')
+			err(msg, { kind: 'steps', used, need: barSteps, markedHold })
 			// clip anything spilling into the next bar so later bars stay aligned
 			for (const e of events) if (e.step >= start + barSteps) e.len = 0
 			if (last && last.step + last.len > start + barSteps && used > barSteps) {
@@ -922,6 +931,7 @@ function compile(text, only) {
 	}
 
 	const compiled = {}
+	const wrongLengths = new Set()
 	function compilePattern(name) {
 		if (compiled[name]) return compiled[name]
 		const r = resolve(name, [])
@@ -939,6 +949,12 @@ function compile(text, only) {
 		const placed = (name, lines) => ({
 			err: (m, about) => {
 				const w = where[name][about.bar]
+				// A bar inherited by several patterns still has one count, unless their meters differ.
+				if (w && about.kind === 'steps') {
+					const key = `${w.ln}:${w.k}:${about.need}`
+					if (wrongLengths.has(key)) return
+					wrongLengths.add(key)
+				}
 				err(w ? w.ln : lines[0].ln, m, { ...about, bar: w?.k })
 			},
 		})

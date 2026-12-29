@@ -55,6 +55,33 @@ describe('errors speak composer', () => {
 		expect(fixed(HEAD + 'pattern A\nkick | x.x |').text).toBe(HEAD + 'pattern A\nkick | x.x. |')
 		expect(fixed(HEAD + 'pattern A\nkick | x.x.x |')).toMatchObject({ msg: '5 steps, needs 4', text: HEAD + 'pattern A\nkick | x.x. |' })
 	})
+	test('Intermittent’s two short cello bars show the count once per written bar, not once per pattern', () => {
+		const text = `voice cello cello
+pattern slow
+cello | _ | --> ...... G3<>----- A3<- | ---> B3<>----------- |
+cello | _ | --> ...... C4<>----- A3<- | ---> F#3<>----- D#3<>----- |
+pattern again from slow
+pattern last from slow
+loop slow again last`
+		const { errors } = compile(text)
+		expect(errors).toMatchObject([
+			{ line: 3, bar: 2, kind: 'steps', used: 15, need: 16, msg: '15 steps, needs 16: ---> = 3, B3<>----------- = 12' },
+			{ line: 4, bar: 2, kind: 'steps', used: 15, need: 16, msg: '15 steps, needs 16: ---> = 3, F#3<>----- = 6, D#3<>----- = 6' },
+		])
+		expect(at(text)).toEqual([
+			{ ln: 3, word: '---> B3<>-----------', fix: null },
+			{ ln: 4, word: '---> F#3<>----- D#3<>-----', fix: null },
+		])
+		expect(compile(text.replaceAll('| ---> ', '| ----> ')).errors).toEqual([])
+	})
+	test('marks on either side of a hold add no steps, even in an overfull bar', () => {
+		const text = HEAD + 'pattern A\nlead | C4 <---:vib -> . |\npattern B from A beats=2\nloop A B'
+		expect(compile(text).errors.map((e) => e.msg)).toEqual([
+			'6 steps, needs 4: C4 = 1, <---:vib = 3, -> = 1, . = 1',
+			'6 steps, needs 8: C4 = 1, <---:vib = 3, -> = 1, . = 1',
+		])
+		expect(fixed(text).text).toBeNull()
+	})
 	test('every kind of slip has a short message and, where obvious, a fix', () => {
 		const cases = [
 			['voice lead flute vol 0.5', 'Missing =', 'voice lead flute vol=0.5'],

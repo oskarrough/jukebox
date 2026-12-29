@@ -218,6 +218,8 @@ const FIX = {
 	},
 	steps: (ctx) => {
 		const { e, bar, body, song } = ctx
+		// A marked hold might need a longer stroke, not a rest or a cut at the end of the bar.
+		if (e.markedHold) return null
 		const voice = song.voiceMap[MUSIC.exec(body)?.[1]]
 		if (!bar || !voice) return null
 		const lead = bar.text.match(/^\s*/)[0]
