@@ -1,81 +1,87 @@
 <!doctype html>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Flip · Jam + Jukebox</title>
-<script type="module" src="/tools/play.js"></script>
-<main>
-	<header>
-		<h1 id="title"></h1>
-		<span class="k"><a href="/jam">Jam ↗</a></span>
-		<span class="k"><a href="/jukebox">Jukebox ↗</a></span>
-	</header>
-	<div class="strip">
-		<span class="k"><button id="transport" class="go">▶ Play</button></span>
-		<span class="seg" id="views" role="group" aria-label="Flip">
-			<button aria-pressed="true" aria-controls="swarm edit">Swarm</button>
-			<button aria-pressed="false" aria-controls="roll take">Score</button>
-		</span>
-		<span class="k"><button id="backing" aria-pressed="true" title="Mute or restore the groove">Backing</button></span>
-		<span class="seg" id="sounds" role="group" aria-label="Sound"><button>Vibraphone</button><button>Cello</button></span>
-		<div class="clock"><span id="tempo"></span><output id="position"></output></div>
-	</div>
-	<div class="instrument">
-		<section>
-			<div class="sheet">
-				<canvas id="swarm" aria-label="Swarm. Drag to draw a wire, tap a wire to cut it."></canvas>
-				<canvas id="roll" hidden aria-label="Midnight Octet and your Swarm notes, read only"></canvas>
-				<div class="readout">
-					<div id="notes">Play to hear the crossings</div>
-					<meter id="level" aria-label="Peak level" value="0"></meter>
+<html lang="en">
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<link
+		rel="icon"
+		href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ff5a1f'/><circle cx='16' cy='16' r='7' fill='%23111'/></svg>"
+	/>
+	<title>Flip · Jam + Jukebox</title>
+	<script type="module" src="/tools/play.js"></script>
+	<main>
+		<header>
+			<h1 id="title"></h1>
+			<span class="k"><a href="/jam">Jam ↗</a></span>
+			<span class="k"><a href="/jukebox">Jukebox ↗</a></span>
+		</header>
+		<div class="strip">
+			<span class="k"><button id="transport" class="go" title="Play or stop (Space)">▶ Play</button></span>
+			<span class="seg" id="views" role="group" aria-label="Flip">
+				<button aria-pressed="true" aria-controls="swarm edit">Swarm</button>
+				<button aria-pressed="false" aria-controls="roll take">Score</button>
+			</span>
+			<span class="k"><button id="backing" aria-pressed="true" title="Mute or restore the groove">Backing</button></span>
+			<span class="seg" id="sounds" role="group" aria-label="Sound"><button>Vibraphone</button><button>Cello</button></span>
+			<div class="clock"><span id="tempo"></span><output id="position" aria-live="off"></output></div>
+		</div>
+		<div class="instrument">
+			<section>
+				<div class="sheet">
+					<canvas id="swarm" aria-label="Swarm. Drag to draw a wire, tap a wire to cut it."></canvas>
+					<canvas id="roll" hidden aria-label="Midnight Octet and your Swarm notes, read only"></canvas>
+					<div class="readout">
+						<div id="notes">Play to hear the crossings</div>
+						<meter id="level" aria-label="Peak level" value="0"></meter>
+					</div>
 				</div>
-			</div>
-			<div id="take" hidden>
-				<div class="tools">Swarm · last four bars <span>Read only</span></div>
-				<div id="bars"></div>
-			</div>
-			<div class="tools" id="edit">
-				Drag to draw a wire. Tap a wire to cut it.<span class="k"><button id="clear">Clear wires</button></span>
-			</div>
-		</section>
-		<aside aria-label="Live inspection">
-			<div class="seg" id="inspect">
-				<button aria-controls="surface" aria-pressed="true">Playing surface</button>
-				<button aria-controls="sound" aria-pressed="false">Sound</button>
-				<button aria-controls="part" aria-pressed="false">Part</button>
-			</div>
-			<section id="surface">
-				<h2>Swarm</h2>
-				<p>
-					A firefly crossing a wire plays a note. Higher wires play higher notes. Tap empty space to release a fly, or tap one to catch it.
-				</p>
-				<label>Pitch range<input type="range" id="range" /><output></output></label>
-				<label>Seed<input type="range" id="seed" /><output></output></label>
-				<label><input type="checkbox" id="trails" checked />Show flight paths</label>
+				<div id="take" hidden>
+					<div class="tools">Swarm · last four bars <span>Read only</span></div>
+					<div id="bars"></div>
+				</div>
+				<div class="tools" id="edit">
+					Drag to draw a wire, tap one to cut it. Tap empty space to release a fly, tap a fly to catch it.<span class="k"
+						><button id="clear">Clear wires</button></span
+					>
+				</div>
 			</section>
-			<section id="sound" hidden>
-				<h2 id="voice"></h2>
-				<p id="description"></p>
-				<label>Note length<input type="range" id="decay" /><output></output></label>
-				<p>Switch sounds without moving the wires.</p>
-			</section>
-			<section id="part" hidden>
-				<h2>Four-bar loop</h2>
-				<p>The part keeps the wires and flight paths, not just the notes. Wire endpoints run from 0 to 1 across and down the surface.</p>
-				<output id="counts"></output>
-				<div id="wires"></div>
-			</section>
-			<output id="event">No crossings yet</output>
-		</aside>
-	</div>
-	<footer>
-		<h2>Roadmap</h2>
-		<ol>
-			<li><strong>Live inspection</strong> Change the wires, flight paths and sound while you play.</li>
-			<li>
-				<strong>Flip</strong> Switch between Swarm and Score over four bars of <a href="/?song=midnight-octet">Midnight Octet</a>. The loop
-				keeps playing.
-			</li>
-			<li><strong>Not yet</strong> Edit or save a take. Pressing Play starts a fresh take with your wires.</li>
-		</ol>
-	</footer>
-</main>
+			<aside aria-label="Live inspection">
+				<div class="seg" id="inspect">
+					<button aria-controls="surface" aria-pressed="true">Playing surface</button>
+					<button aria-controls="sound" aria-pressed="false">Sound</button>
+					<button aria-controls="part" aria-pressed="false">Part</button>
+				</div>
+				<section id="surface">
+					<h2>Swarm</h2>
+					<p>A firefly crossing a wire plays a note. Higher wires play higher notes.</p>
+					<label>Pitch range<input type="range" id="range" /><output></output></label>
+					<label>Seed<input type="range" id="seed" /><output></output></label>
+					<label><input type="checkbox" id="trails" checked />Show flight paths</label>
+				</section>
+				<section id="sound" hidden>
+					<h2 id="voice"></h2>
+					<p id="description"></p>
+					<label>Note length<input type="range" id="decay" /><output></output></label>
+					<p>Switch sounds without moving the wires.</p>
+				</section>
+				<section id="part" hidden>
+					<h2>Four-bar loop</h2>
+					<p>The part keeps the wires and flight paths, not just the notes. Wire endpoints run from 0 to 1 across and down the surface.</p>
+					<output id="counts"></output>
+					<div id="wires"></div>
+				</section>
+				<output id="event" aria-live="off">No crossings yet</output>
+			</aside>
+		</div>
+		<footer>
+			<h2>Roadmap</h2>
+			<ol>
+				<li><strong>Live inspection</strong> Change the wires, flight paths and sound while you play.</li>
+				<li>
+					<strong>Flip</strong> Switch between Swarm and Score over four bars of <a href="/?song=midnight-octet">Midnight Octet</a>. The
+					loop keeps playing.
+				</li>
+				<li><strong>Not yet</strong> Edit or save a take. Pressing Play starts a fresh take with your wires.</li>
+			</ol>
+		</footer>
+	</main>
+</html>

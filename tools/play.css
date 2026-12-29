@@ -64,7 +64,17 @@ h2 {
 	grid-template-columns: minmax(0, 1fr) 19.5rem;
 	gap: 1rem;
 }
+/* One height for both views, so nothing moves when you flip. */
+.instrument > section {
+	display: flex;
+	flex-direction: column;
+	height: calc(clamp(17rem, 45vh, 26rem) + 6.5rem);
+}
 .sheet {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
 	overflow: hidden;
 	border-radius: var(--r);
 	background: color-mix(in lab, var(--key) 85%, var(--c-naples-yellow));
@@ -73,7 +83,8 @@ h2 {
 canvas {
 	display: block;
 	width: 100%;
-	height: clamp(17rem, 45vh, 26rem);
+	flex: 1;
+	min-height: 0;
 	touch-action: none;
 	cursor: crosshair;
 }
@@ -111,6 +122,9 @@ meter {
 	justify-content: space-between;
 	margin-top: 0.5rem;
 	color: var(--dim);
+}
+.tools .k {
+	flex: none;
 }
 #inspect {
 	display: flex;
@@ -193,8 +207,8 @@ footer strong {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0.65rem;
 	}
-	canvas {
-		height: clamp(13rem, 35vh, 21rem);
+	.instrument > section {
+		height: calc(clamp(13rem, 35vh, 21rem) + 6.5rem);
 	}
 	footer ol {
 		grid-template-columns: 1fr;
@@ -213,7 +227,9 @@ footer strong {
 #roll {
 	cursor: default;
 	touch-action: auto;
-	height: clamp(13rem, 32vh, 20rem);
+	height: auto;
+	--corner: 0px;
+	border-radius: 0;
 }
 #bars {
 	display: grid;
@@ -229,9 +245,8 @@ footer strong {
 	padding: 0.4rem;
 	border-top: 3px solid var(--edge);
 	background: var(--panel);
-	max-height: 7rem;
+	height: 4.9rem;
 	overflow: auto;
-	min-height: 4.7rem;
 }
 #bars strong {
 	width: 100%;
@@ -288,5 +303,10 @@ footer strong {
 	}
 	#sounds {
 		min-width: 9rem;
+	}
+}
+@media (pointer: coarse) {
+	input[type='range'] {
+		height: 2.5rem;
 	}
 }

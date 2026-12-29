@@ -2,12 +2,14 @@ import '@fontsource-variable/inter'
 import '@fontsource/ia-writer-mono/400.css'
 import '../src/App.css'
 import '../src/ui/kit.css'
+import '../src/ui/corners.css'
 import './play.css'
 import swarm from '../jam/src/instruments/swarm.js'
 import { val, clamp } from '../jam/src/instruments/lib/util.js'
 import { INK_THEME } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { fromMidi } from '../src/key.js'
+import { pageKeydown } from '../src/ui/shortcuts.js'
 import { compile, parse } from '../src/score.js'
 import { AHEAD, cueAt, feed, synthFor } from '../src/player.js'
 import score from '../music/midnight-octet.song?raw'
@@ -124,7 +126,11 @@ function stop() {
 	$('level').value = 0
 	$('transport').textContent = '▶ Play'
 }
-$('transport').onclick = () => (clock.playing ? stop() : start())
+const toggle = () => (clock.playing ? stop() : start())
+$('transport').onclick = toggle
+document.addEventListener('keydown', (e) => {
+	if (!e.repeat) pageKeydown(e, toggle)
+})
 window.addEventListener('pagehide', (e) => {
 	stop()
 	if (!e.persisted) {
