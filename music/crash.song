@@ -1,6 +1,6 @@
 title    Crash
 about    A soft stroke, then an accent. Two taps catch the cymbal while it’s still ringing.
-tempo    120
+tempo    80
 steps    4
 beats    4
 tags     demo physical
@@ -10,6 +10,6 @@ reverb   0
 voice arc crash vol=1.42 rev=0
 
 pattern A
-arc | o... .... .... .... | .... .... X... .... | .... .... .... .... | x... .... o... o... | X... .... .... .... | _ |
+arc | o... .... .... .... | X... .... .... .... | x... .... o.o. X... | _ |
 
 loop A

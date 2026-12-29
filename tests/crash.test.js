@@ -56,13 +56,14 @@ test('a crash after the full decay starts as it would on a fresh track', () => {
 test('the crash demo opens with the two exposed strokes, then a short phrase', () => {
 	const song = compile(readFileSync('music/crash.song', 'utf8'))
 	expect(song.errors).toEqual([])
+	expect(song.loop.dur).toBe((4 * song.beats * 60) / song.tempo)
 	expect(song.voices.map((v) => v.inst)).toEqual(['crash'])
 	expect(song.loop.events.map((e) => [e.t, e.vel])).toEqual([
 		[0, 0.42],
 		[3, 1.05],
 		[6, 0.8],
-		[7, 0.42],
 		[7.5, 0.42],
-		[8, 1.05],
+		[7.875, 0.42],
+		[8.25, 1.05],
 	])
 })
