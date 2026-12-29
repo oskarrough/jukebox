@@ -42,7 +42,7 @@ test('a kept loop comes back exactly as heard, with the way back from its copy; 
 	for (const surface of ['steps', 'drums']) {
 		const here = tab()
 		const { loop } = played(surface)
-		expect(writeKept({ loops: [loop], copy }, here)).toBe(true)
+		expect(writeKept({ loops: [loop], copy }, here)).toEqual([3])
 		expect(readKept(here)).toEqual({ loops: [{ ...loop, score: toScore(loop.take) }], copy })
 		expect(readKept(tab())).toEqual(none)
 		writeKept({ loops: [], copy: null }, here)
@@ -50,22 +50,16 @@ test('a kept loop comes back exactly as heard, with the way back from its copy; 
 	}
 })
 
-test('blocked, full, older or damaged storage keeps nothing rather than something wrong', () => {
+test('blocked, older or damaged storage keeps nothing rather than something wrong', () => {
 	const { loop } = played()
 	const blocked = {
 		get sessionStorage() {
 			throw new Error('denied')
 		},
 	}
-	expect(writeKept({ loops: [loop], copy: null }, blocked)).toBe(false)
+	expect(writeKept({ loops: [loop], copy: null }, blocked)).toEqual([])
 	expect(readKept(blocked)).toEqual(none)
 	const here = tab()
-	writeKept({ loops: [loop], copy: null }, here)
-	here.sessionStorage.setItem = () => {
-		throw new Error('quota')
-	}
-	expect(writeKept({ loops: [loop, loop], copy: null }, here)).toBe(false)
-	expect(readKept(here)).toEqual(none)
 	for (const raw of ['{', 'null', '[]', '{"v":2,"loops":[]}', '{"v":1}']) {
 		here.data.set('jukebox:kept', raw)
 		expect(readKept(here)).toEqual(none)
@@ -88,6 +82,39 @@ test('blocked, full, older or damaged storage keeps nothing rather than somethin
 	const back = readKept(other)
 	expect(back.loops.map((l) => l.take)).toEqual([good.take])
 	expect(back.copy).toBeNull()
+})
+
+test('a full tab: a loop that doesn’t fit costs no other, is told apart, and never comes back once discarded', () => {
+	const { loop } = played()
+	const [one, two, three] = [1, 2, 3].map((id) => ({ ...loop, id }))
+	const size = JSON.stringify(loop).length
+	const here = tab()
+	let limit = Infinity
+	const { setItem } = here.sessionStorage
+	here.sessionStorage.setItem = (key, value) => {
+		let used = value.length
+		for (const [k, v] of here.data) if (k !== key) used += v.length
+		if (used > limit) throw new Error('quota')
+		setItem(key, value)
+	}
+	const ids = () => readKept(here).loops.map((l) => l.id)
+	expect(writeKept({ loops: [one, two], copy: null }, here)).toEqual([1, 2])
+	// Room for a third, but then not for the drawings' next draft.
+	limit = 32768 + 2.5 * size
+	expect(writeKept({ loops: [one, two, three], copy: null }, here)).toEqual([1, 2])
+	expect(ids()).toEqual([1, 2])
+	expect([...here.data.keys()]).toEqual(['jukebox:kept'])
+	here.sessionStorage.setItem('jukebox:surface', 'x'.repeat(32768))
+	// Discarding one that was saved makes room for the one that wasn't.
+	limit = 2 * 32768 + 2.5 * size
+	expect(writeKept({ loops: [two, three], copy: null }, here)).toEqual([2, 3])
+	expect(ids()).toEqual([2, 3])
+	// Not a character to spare: the loops saved stay, and what's discarded still goes.
+	limit = 0
+	expect(writeKept({ loops: [two, three, one], copy }, here)).toEqual([2, 3])
+	expect(ids()).toEqual([2, 3])
+	expect(writeKept({ loops: [three], copy: null }, here)).toEqual([])
+	expect(ids()).toEqual([])
 })
 
 test('the drawings’ draft names a track’s loops, even with its drawing cleared, and never saves a mute that wasn’t yours', () => {

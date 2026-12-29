@@ -127,13 +127,13 @@ export function mountInspector(root, model) {
 	})
 	for (const track of model.mine) track.kept = held.filter((k) => k.track === track).map((k) => k.id)
 	const [kept, setKept] = createSignal(held)
-	// True if a reload will bring them back.
+	// The ids a reload will bring back.
+	const [safe, setSafe] = createSignal(held.map((k) => k.id))
 	function holdOn(loops = held) {
 		setKept((held = loops))
 		for (const track of model.mine) track.kept = loops.filter((k) => k.track === track).map((k) => k.id)
-		const safe = writeKept({ loops, copy: aside.record })
+		setSafe(writeKept({ loops, copy: aside.record }))
 		model.rememberHere()
-		return safe
 	}
 	const [said, say] = createSignal(null)
 	const keptHere = createMemo(() => kept().find((k) => k.track === yourTrack() && k.name === tune().name && k.passage === tune().passage))
@@ -147,8 +147,9 @@ export function mountInspector(root, model) {
 		const sparks = yours.take.events.some(({ source: n }) => n.track === track && n.surface === 'embers')
 		const crackle = sparks && track.surfaces.embers.params.crackle > 0
 		const score = toScore(take)
-		const id = 1 + Math.max(0, ...held.map((k) => k.id))
-		if (!holdOn([...held, { id, track, name, passage, take, score, crackle }])) say('This browser won’t hold it through a reload.')
+		// Never one used before in this tab, by a loop you discarded or a page since reloaded.
+		const id = Math.max(Date.now(), ...held.map((k) => k.id + 1))
+		holdOn([...held, { id, track, name, passage, take, score, crackle }])
 	}
 	function hear({ track, take }) {
 		say(null)
@@ -400,7 +401,11 @@ export function mountInspector(root, model) {
 					{(k) => (
 						<>
 							<h3>Kept loop · {count(k().take.loop.events.length)}</h3>
-							<p>As you heard it, until you discard it or close this tab.{k().crackle ? ' Embers’ crackle isn’t in it.' : ''}</p>
+							<p>
+								As you heard it, until you discard it or{' '}
+								{safe().includes(k().id) ? 'close this tab.' : 'reload: this browser has no room to hold it for longer.'}
+								{k().crackle ? ' Embers’ crackle isn’t in it.' : ''}
+							</p>
 							<div class="keep-actions">
 								<span class="k">
 									<button

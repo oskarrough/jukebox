@@ -5,9 +5,25 @@ import { toScore } from './keep-score.js'
 
 const KEY = 'jukebox:kept'
 
+// The most a drawings' draft can be (surfaceDraft.js), in characters. A new loop has to leave it that much.
+const ROOM = 'x'.repeat(32768)
+
 // `loops` are { id, name, passage, take, crackle }, and `copy` what keep-aside.js needs to put things back.
-// False if the browser won't hold them. Then it holds none: an old one mustn't outlive its Discard.
+// Answers the ids a reload will bring back. A loop there's no room for is left out, never at the cost of one
+// already saved; one that isn't in `loops` any more was discarded, and goes even if that takes the rest.
 export function writeKept({ loops, copy }, tab = globalThis) {
+	const before = savedIds(tab)
+	const saved = loops.filter((k) => before.includes(k.id))
+	// A write that fails leaves what was there.
+	if (!put(saved, copy, tab) && saved.length < before.length) {
+		put([], null, tab)
+		put(saved, copy, tab)
+	}
+	for (const loop of loops) if (!saved.includes(loop) && hasRoom(() => put([...saved, loop], copy, tab), tab)) saved.push(loop)
+	return savedIds(tab)
+}
+
+function put(loops, copy, tab) {
 	try {
 		if (!loops.length && !copy) tab.sessionStorage.removeItem(KEY)
 		else {
@@ -16,10 +32,28 @@ export function writeKept({ loops, copy }, tab = globalThis) {
 		}
 		return true
 	} catch {
-		try {
-			tab.sessionStorage.removeItem(KEY)
-		} catch {}
 		return false
+	}
+}
+
+// Whether `write` succeeds with ROOM to spare.
+function hasRoom(write, tab) {
+	const key = `${KEY}-room`
+	try {
+		tab.sessionStorage.setItem(key, ROOM)
+		const fits = write()
+		tab.sessionStorage.removeItem(key)
+		return fits
+	} catch {
+		return false
+	}
+}
+
+function savedIds(tab) {
+	try {
+		return JSON.parse(tab.sessionStorage.getItem(KEY)).loops.map((k) => k.id)
+	} catch {
+		return []
 	}
 }
 
