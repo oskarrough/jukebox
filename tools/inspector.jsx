@@ -216,7 +216,7 @@ export function mountInspector(root, model) {
 		if (on() === 'drums') return go('Hit', drumCell(x / w, y / h, clock.gridSteps))
 		if (on() === 'strum') {
 			const near = strumsOf(hand())
-				.map((s) => ({ ...s, far: Math.abs(x - (s.slot / 64) * w) }))
+				.map((s) => ({ ...s, far: Math.abs(x - (s.slot / clock.gridSteps) * w) }))
 				.sort((a, b) => a.far - b.far)[0]
 			if (near?.far < 14) go('Strum', near)
 			else go('Playing surface')
@@ -924,7 +924,7 @@ export function mountInspector(root, model) {
 					<Show when={on() === 'strum'}>
 						<For each={strumsOf(hand())} fallback={<p>No strums yet.</p>}>
 							{(s) => (
-								<Link to="Strum" item={s} label={`Step ${Math.floor((s.slot * clock.steps) / 64) + 1}`}>
+								<Link to="Strum" item={s} label={`Step ${s.slot + 1}`}>
 									{hand().filter(([slot, , , steel]) => slot === s.slot && !!steel === s.steel).length} strings
 								</Link>
 							)}
@@ -1029,15 +1029,15 @@ export function mountInspector(root, model) {
 		),
 		// One drawn strum: the strings it crosses, and what they're tuned to each time it comes round.
 		Strum: (item) => {
-			const step = Math.floor((item.slot * clock.steps) / 64)
+			const step = item.slot
 			const voice = () => item.voice ?? sound('strum')
 			// A chip is clickable from the first string; the rest of the swipe may still be on its way.
 			const played = () => (notes().includes(item) ? item.strings.slice() : item.strings)
 			const crossed = () => hand().filter(([slot, , , steel]) => slot === item.slot && !!steel === item.steel)
 			const laps = () =>
 				tune().sections.flatMap((section) =>
-					Array.from({ length: (section.bars * section.beats * section.steps) / clock.steps }, (_, k) => {
-						const at = k * clock.steps + step
+					Array.from({ length: (section.bars * section.beats * section.steps) / clock.gridSteps }, (_, k) => {
+						const at = k * clock.gridSteps + step
 						return { at: named(section, Math.floor(at / section.steps)), tuned: tune().strings(section.step + at) }
 					}),
 				)
@@ -1532,7 +1532,8 @@ export function mountInspector(root, model) {
 					({ page, item }) =>
 						!(item && ['Track', 'Sound', 'Note'].includes(page)) &&
 						!(page === 'Step' && item >= length) &&
-						!(page === 'Hit' && item.step >= clock.gridSteps),
+						!(page === 'Hit' && item.step >= clock.gridSteps) &&
+						!(page === 'Strum' && (item.strings || item.slot >= clock.gridSteps)),
 				),
 			)
 			publish()
