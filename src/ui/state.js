@@ -199,6 +199,11 @@ export const jb = createRoot(() => {
 	const transport = () => playing
 	// The song's own voices, heard or held back while you play over them.
 	const [backing, setBacking] = createSignal(true)
+	// A fader moved while playing along: how loud a voice plays here, over
+	// what the score says, and never written into it. By song, then voice.
+	const [faders, setFaders] = createStore({})
+	const levelOf = (v) => faders[name()]?.[v] ?? null
+	const setLevel = (v, level) => setFaders((s) => void ((s[name()] ??= {})[v] = level))
 	// When the song started on the audio clock, kept across edits so a change
 	// replays from where you are.
 	let since = 0
@@ -224,7 +229,11 @@ export const jb = createRoot(() => {
 		const off = untrack(mutedSet)
 		const all = !untrack(backing)
 		for (const c of playing.session.ch)
-			c.input.gain.setTargetAtTime(all || off.has(c.v.name) ? 0 : c.v.vol * c.def.level, context.currentTime, 0.02)
+			c.input.gain.setTargetAtTime(
+				all || off.has(c.v.name) ? 0 : (untrack(() => levelOf(c.v.name)) ?? c.v.vol) * c.def.level,
+				context.currentTime,
+				0.02,
+			)
 	}
 
 	function start(s) {
@@ -315,7 +324,7 @@ export const jb = createRoot(() => {
 		},
 	)
 	createEffect(
-		() => mutedSet().size + name() + backing(),
+		() => mutedSet().size + name() + backing() + JSON.stringify(faders[name()] ?? 0),
 		() => {
 			if (playing) hush()
 		},
@@ -812,12 +821,14 @@ export const jb = createRoot(() => {
 		})
 		setInGame(asked.has('kind') || asked.has('d') || asked.has('car'))
 		// A link to a song opens its score, as it always has.
-		if (asked.get('view') === 'surface') setView('surface')
+		if (asked.get('view') === 'surface' || !asked.has('song')) setView('surface')
 		const narrow = window.matchMedia('(max-width: 720px)')
 		const fit = () => setSongsOpen(!narrow.matches)
 		fit()
 		narrow.addEventListener('change', fit)
-		const wanted = names().includes(asked.get('song')) ? asked.get('song') : null
+		// The bare address opens a song to play over.
+		const first = asked.has('song') ? asked.get('song') : 'midnight-octet'
+		const wanted = names().includes(first) ? first : null
 		// After the page has settled: picking a song flushes, which can't happen
 		// while it settles. It only plays if the browser lets sound start
 		// before a click; otherwise it waits on the play button. The dev server
@@ -825,7 +836,7 @@ export const jb = createRoot(() => {
 		if (wanted)
 			queueMicrotask(() => {
 				pick(wanted)
-				if (import.meta.env.DEV) return
+				if (import.meta.env.DEV || !asked.has('song')) return
 				context ??= new AudioContext()
 				if (context.state === 'running') play()
 			})
@@ -905,6 +916,9 @@ export const jb = createRoot(() => {
 		transport,
 		backing,
 		setBacking,
+		levelOf,
+		setLevel,
+		texts: () => Object.fromEntries(names().map((n) => [n, texts[n]])),
 		loop,
 		bricksOpen,
 		toggleBricks,
