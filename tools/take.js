@@ -1,9 +1,11 @@
 import { drawRoll, hitRoll, voiceColors } from '../src/roll.js'
+import { chordAtStep } from './backings.js'
 import { madeBy } from './surfaces.js'
 
 // A projection only: these notes never go back to the scheduler. Keep one lap
 // of your part on the page even when you flip just after a loop boundary.
-export function liveScore(song, channels, rows, canvas, bars, inspect) {
+// Each backing has its own, so the take you played over one waits while you try another.
+export function liveScore(song, channels, rows, canvas, inspect) {
 	const { loop } = song
 	const section = loop.sections[0]
 	// Only three drum lanes, one per row, even if the sound changes mid-take.
@@ -15,10 +17,10 @@ export function liveScore(song, channels, rows, canvas, bars, inspect) {
 	const cells = Array.from({ length: section.bars }, (_, i) => {
 		const bar = document.createElement('div')
 		const label = document.createElement('strong')
-		const chords = section.chords.filter((c) => Math.floor(c.step / (section.beats * section.steps)) === i)
-		label.textContent = `${i + 1} · ${chords.map((c) => c.sym).join(' ')}`
+		const from = i * section.beats * section.steps
+		const steps = Array.from({ length: section.beats * section.steps }, (_, k) => chordAtStep(section, from + k))
+		label.textContent = [i + 1, [...new Set(steps)].flatMap((c) => c?.sym ?? []).join(' ')].filter(Boolean).join(' · ')
 		bar.append(label)
-		bars.append(bar)
 		return bar
 	})
 	let roll, lap, drawnAt
@@ -63,11 +65,15 @@ export function liveScore(song, channels, rows, canvas, bars, inspect) {
 		const bar = Math.floor((at % loop.dur) / section.barDur)
 		cells.forEach((cell, i) => cell.classList.toggle('here', i === bar))
 	}
-	canvas.onclick = (e) => {
+	function pick(e) {
 		if (!roll) return
 		const { event, bar, tape } = hitRoll(canvas, roll, drawnAt, e.offsetX, e.offsetY)
 		if (event) inspect('Note', event.source)
 		else inspect(bar ? 'Harmony' : tape ? 'Pattern' : 'Score')
 	}
-	return { add, reset: () => trim(Infinity), draw }
+	function show(bars) {
+		bars.replaceChildren(...cells)
+		canvas.onclick = pick
+	}
+	return { add, reset: () => trim(Infinity), draw, show }
 }

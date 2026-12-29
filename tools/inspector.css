@@ -49,6 +49,17 @@
 	content: '›';
 	color: var(--dim);
 }
+#inspector .choose {
+	display: grid;
+	grid-template-columns: 4rem minmax(0, 1fr);
+}
+#inspector .choose select {
+	height: var(--face);
+}
+#inspector .choose select:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
 #inspector .chord-step {
 	font: 0.75rem/2 var(--score);
 }

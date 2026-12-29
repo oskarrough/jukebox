@@ -10,7 +10,11 @@
 	<script type="module" src="/tools/play.js"></script>
 	<main>
 		<header>
-			<h1 id="title" data-inspect="Song" title="The song playing here is a loop from this score."></h1>
+			<h1>
+				<button id="song" data-inspect="Song" title="Choose the song and passage you play over.">
+					<span id="title"></span> <small id="passage"></small>
+				</button>
+			</h1>
 			<span class="k"><a href="/jam" data-inspect="Instrument" title="Open Jam to play with others.">Jam ↗</a></span>
 			<span class="k"><a href="/jukebox" data-inspect="Song" title="Open the Jukebox score editor.">Jukebox ↗</a></span>
 		</header>
@@ -69,12 +73,7 @@
 			<section>
 				<div class="sheet">
 					<canvas id="surface" data-inspect="Playing surface"></canvas>
-					<canvas
-						id="roll"
-						title="Pick a note, chord row or pattern to inspect it."
-						hidden
-						aria-label="Midnight Octet and your notes, read only"
-					></canvas>
+					<canvas id="roll" title="Pick a note, chord row or pattern to inspect it." hidden></canvas>
 					<div class="readout">
 						<div id="notes">Play to hear your part</div>
 						<meter id="level" data-inspect="Mix" title="Peak of the combined output." aria-label="Peak level" value="0"></meter>
@@ -109,9 +108,8 @@
 			<ol>
 				<li><strong>Live inspection</strong> Pick a note, or press Inspect and tap a control to see what it does.</li>
 				<li>
-					<strong>Flip</strong> Switch between your surface and Score over four bars of
-					<a href="/?song=midnight-octet" data-inspect="Song" title="Open the full score in Jukebox.">Midnight Octet</a>. The loop keeps
-					playing.
+					<strong>Flip</strong> Switch between your surface and Score over four bars of a song, now
+					<a id="full" data-inspect="Song" title="Open the full score in Jukebox."></a>. The loop keeps playing.
 				</li>
 				<li><strong>Not yet</strong> Edit or save a take. Pressing Play starts a fresh take with your drawings.</li>
 			</ol>

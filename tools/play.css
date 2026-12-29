@@ -27,6 +27,26 @@ h1 {
 	font-size: 1.48rem;
 	letter-spacing: -0.05em;
 }
+h1 button {
+	padding: 0;
+	border: 0;
+	background: none;
+	font-weight: inherit;
+	letter-spacing: inherit;
+	text-align: left;
+}
+h1 button:hover #title {
+	text-decoration: underline;
+}
+h1 button::after {
+	content: '›';
+	color: var(--dim);
+}
+h1 small {
+	color: var(--dim);
+	font-size: 0.6em;
+	letter-spacing: 0;
+}
 h1::before {
 	content: '';
 	display: inline-block;
