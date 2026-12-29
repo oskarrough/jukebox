@@ -1,5 +1,10 @@
 // Bloom: the room's chord, held. Draw how open it is across the loop: low is a dark hum of the triad,
 // high opens the filter, swells, and flowers the 7th, the 9th and a shimmer on top. Gaps are silent.
+// With ctx.holdNote the host plays the chord, not our oscillators. Each part of the voicing is one
+// held note (lib/held.js). The host can supply chord(absStep) → { tones: [root, third, fifth, seventh,
+// ninth] } in ascending MIDI like kit.chord, or null for a rest. Without it use the room's harmony.
+// A stopped press auditions the chord under the pen. Call pause() on Stop, seek or a sound change.
+import { heldNotes } from './lib/held.js'
 import { kit } from './lib/kit.js'
 import { withPointer, absOf, view, theme, rgba, SLOTS, clamp, subSlots } from './lib/util.js'
 import { line } from './lib/demo.js'
@@ -13,7 +18,16 @@ const VOICES = [
 	[3, 1, 'triangle', 0.3],
 	[4, 1, 'triangle', 0.5],
 	[2, 2, 'sine', 0.72],
-]
+].map(([tone, oct, type, at]) => ({
+	tone,
+	oct,
+	type,
+	at,
+	// Saws are bright and doubled; keep them under the sines.
+	trim: type === 'sawtooth' ? 0.32 : type === 'sine' ? 0.7 : 0.4,
+}))
+const FILTER = [0, 1, 2].map((tone) => ({ tone, oct: 0, filter: true }))
+const swell = (o) => 0.45 + 0.75 * o
 const cutoffOf = (o) => 160 * Math.pow(2, o * 5.6)
 // the filter ink: sweep's cutoff, y = 0 bright
 const sweepOf = (y) => 60 * Math.pow(2, (1 - y) * 7.5)
@@ -86,54 +100,52 @@ export default {
 		let ink = 'glow'
 		let live = null // the filter ink under your hand, heard at once
 
-		const filt = audio.createBiquadFilter()
-		filt.type = 'lowpass'
-		filt.Q.value = 0.9
-		filt.frequency.value = cutoffOf(params.rest)
-		const amp = audio.createGain()
-		amp.gain.value = 0
-		filt.connect(amp).connect(out)
-		const voices = VOICES.map(([tone, oct, type, at]) => {
-			const g = audio.createGain()
-			g.gain.value = at === 0 ? 1 : 0
-			g.connect(filt)
-			const oscs = (type === 'sawtooth' ? [-1, 1] : [0]).map((d) => {
-				const o = audio.createOscillator()
-				o.type = type
-				o.detune.value = d * params.detune
-				o.connect(g)
-				o.start()
-				return { o, d }
+		const held = ctx.holdNote && heldNotes(ctx.holdNote)
+		const midiOf = (ch, tone, oct) => ch.tones[tone] + 12 * (oct + params.octave)
+		function native() {
+			const filt = audio.createBiquadFilter()
+			filt.type = 'lowpass'
+			filt.Q.value = 0.9
+			filt.frequency.value = cutoffOf(params.rest)
+			const amp = audio.createGain()
+			amp.gain.value = 0
+			filt.connect(amp).connect(out)
+			const voices = VOICES.map(({ tone, oct, type, at, trim }) => {
+				const g = audio.createGain()
+				g.gain.value = at === 0 ? 1 : 0
+				g.connect(filt)
+				const oscs = (type === 'sawtooth' ? [-1, 1] : [0]).map((d) => {
+					const o = audio.createOscillator()
+					o.type = type
+					o.detune.value = d * params.detune
+					o.connect(g)
+					o.start()
+					return { o, d }
+				})
+				return { tone, oct, at, g, oscs, trim }
 			})
-			// saws are bright and doubled; keep them under the sines
-			return {
-				tone,
-				oct,
-				at,
-				g,
-				oscs,
-				trim: type === 'sawtooth' ? 0.32 : type === 'sine' ? 0.7 : 0.4,
-			}
-		})
 
-		// the filter ink's pad: the triad in doubled saws through a resonant lowpass, pumped on the beat
-		const fFilt = audio.createBiquadFilter()
-		fFilt.type = 'lowpass'
-		fFilt.frequency.value = 400
-		fFilt.Q.value = params.res
-		const fPump = audio.createGain()
-		const fAmp = audio.createGain()
-		fAmp.gain.value = 0
-		fFilt.connect(fPump).connect(fAmp).connect(out)
-		const fOscs = []
-		for (let n = 0; n < 3; n++)
-			for (const d of [-1, 1]) {
-				const o = audio.createOscillator()
-				o.type = 'sawtooth'
-				o.connect(fFilt)
-				o.start()
-				fOscs.push({ o, n, d })
-			}
+			// the filter ink's pad: the triad in doubled saws through a resonant lowpass, pumped on the beat
+			const fFilt = audio.createBiquadFilter()
+			fFilt.type = 'lowpass'
+			fFilt.frequency.value = 400
+			fFilt.Q.value = params.res
+			const fPump = audio.createGain()
+			const fAmp = audio.createGain()
+			fAmp.gain.value = 0
+			fFilt.connect(fPump).connect(fAmp).connect(out)
+			const fOscs = []
+			for (let n = 0; n < 3; n++)
+				for (const d of [-1, 1]) {
+					const o = audio.createOscillator()
+					o.type = 'sawtooth'
+					o.connect(fFilt)
+					o.start()
+					fOscs.push({ o, n, d })
+				}
+			return { filt, amp, voices, fFilt, fPump, fAmp, fOscs }
+		}
+		const { filt, amp, voices, fFilt, fPump, fAmp, fOscs } = held ? {} : native()
 		const fLevel = () => params.level * 1.2
 
 		let chordKey = ''
@@ -148,7 +160,7 @@ export default {
 			const fresh = chordKey !== ''
 			chordKey = key
 			for (const v of voices) {
-				const f = 440 * Math.pow(2, (ch.tones[v.tone] + 12 * (v.oct + params.octave) - 69) / 12)
+				const f = 440 * Math.pow(2, (midiOf(ch, v.tone, v.oct) - 69) / 12)
 				for (const { o, d } of v.oscs) {
 					if (glide) o.frequency.setTargetAtTime(f, time, 0.05)
 					else o.frequency.setValueAtTime(f, time)
@@ -156,7 +168,7 @@ export default {
 				}
 			}
 			for (const { o, n, d } of fOscs) {
-				const f = 440 * Math.pow(2, (ch.tones[n] + 12 * params.octave - 69) / 12)
+				const f = 440 * Math.pow(2, (midiOf(ch, n, 0) - 69) / 12)
 				if (glide) o.frequency.setTargetAtTime(f, time, 0.04)
 				else o.frequency.setValueAtTime(f, time)
 				o.detune.setTargetAtTime(d * (params.detune + 2), time, 0.1)
@@ -174,7 +186,45 @@ export default {
 			Math.floor((((abs % clock.steps) + clock.steps) % clock.steps) * (SLOTS / clock.steps))
 		const drawnAt = (abs) => state.ys[slotAt(abs)] != null
 		const openAt = (abs) => (drawnAt(abs) ? 1 - state.ys[slotAt(abs)] : params.rest)
-		const levelOf = (o) => params.level * (0.45 + 0.75 * o)
+		const levelOf = (o) => params.level * swell(o)
+
+		// The marks here are the parts of the chord, not the slots. Crossing a thread adds or
+		// sheds just that part. A chord change bends the same notes, even across a loop seam.
+		const chordAt = ctx.chord ?? engine.chord
+		function hold(abs, s, time) {
+			const ch = chordAt(abs)
+			const y = state.ys[s],
+				f = state.fs[s]
+			const o = y == null ? 0 : 1 - y
+			// Compare on the drawn side of the threshold: 1 - 0.7 is just above 0.3.
+			const marks = ch && y != null ? VOICES.filter((v) => !v.at || y < 1 - v.at) : []
+			if (ch && f != null) marks.push(...FILTER)
+			const key = ch?.tones.join() ?? ''
+			if (chordKey && key && key !== chordKey && marks.length) changedAt = time
+			chordKey = key
+			held.tend(
+				marks,
+				(v) => ({
+					midi: midiOf(ch, v.tone, v.oct),
+					glide: v.filter ? 0.12 : 0.15, // three time constants, as in retune
+					tone: v.filter ? 1 - f : o,
+					// Share the headroom of one chord; level carries the swell and the opening of each thread.
+					velocity: v.filter ? 0.17 : 0.4 * v.trim * (v.type === 'sawtooth' ? 2 : 1),
+					level: v.filter ? 1 : (swell(o) / swell(1)) * bloomOf(o, v.at),
+				}),
+				time,
+			)
+		}
+		function release() {
+			chordKey = ''
+			held.tend([], null, audio.currentTime)
+		}
+		function pause() {
+			if (!held) return
+			lastSlot = null
+			release()
+		}
+		const blank = () => !state.ys.some((y) => y != null) && !state.fs.some((y) => y != null)
 
 		// an undrawn slot is silent, like every other empty ring
 		function shape(o, t, tc, drawn) {
@@ -195,6 +245,12 @@ export default {
 				else (ink === 'glow' ? state.ys : state.fs)[i] = v
 			}
 			lastSlot = s
+			if (held) {
+				if (erase && blank()) release()
+				else if (clock.playing === false)
+					hold(Math.floor((s * clock.steps) / SLOTS), s, audio.currentTime)
+				return
+			}
 			if (ink === 'filter' && !erase) {
 				live = y
 				const now = audio.currentTime
@@ -203,8 +259,10 @@ export default {
 			}
 		}
 
-		retune(0, audio.currentTime, false)
-		for (const v of voices) v.g.gain.value = bloomOf(params.rest, v.at) * v.trim
+		if (!held) {
+			retune(0, audio.currentTime, false)
+			for (const v of voices) v.g.gain.value = bloomOf(params.rest, v.at) * v.trim
+		}
 
 		return {
 			state,
@@ -218,14 +276,21 @@ export default {
 				if (e.type === 'down') {
 					lastSlot = null
 					paint(e.x, e.y, e.alt)
-				} else if (e.type === 'move' && e.pressed) paint(e.x, e.y, e.alt)
+				} else if (e.type === 'move' && e.pressed && (!held || lastSlot != null))
+					paint(e.x, e.y, e.alt)
 				else if (e.type === 'up' || e.type === 'cancel') {
 					lastSlot = null
 					live = null
+					if (held && clock.playing === false) pause()
 				}
 			}),
 			step(i, time, dur) {
 				const abs = absOf(clock, time)
+				if (held) {
+					// A long loop may change chords halfway through a slot.
+					if (clock.steps >= SLOTS) return hold(abs, slotAt(abs), time)
+					return subSlots(i, time, dur, clock.steps, (s, t) => hold(abs, s, t))
+				}
 				retune(abs, time, true)
 				subSlots(i, time, dur, clock.steps, (s, t) => {
 					const y = state.ys[s]
@@ -260,7 +325,7 @@ export default {
 				open += ((y0 == null ? params.rest : 1 - y0) - open) * 0.12
 				// the voices as threads: each lights as it flowers
 				if (sheet)
-					for (const v of voices) {
+					for (const v of VOICES) {
 						if (!v.at) continue
 						const y = (1 - v.at) * h
 						g.fillStyle = rgba(th.accent, 0.08 + 0.5 * bloomOf(open, v.at))
@@ -311,8 +376,10 @@ export default {
 						if (y != null) g.fillRect((s + 0.5) * sw - 0.5, y * h + 3, 1, 5)
 					})
 					// the filter's cutoff where the ear is, a thin level line while it sounds
-					const fy = clamp(1 - Math.log2(fFilt.frequency.value / 60) / 7.5, 0, 1) * h
-					if (fAmp.gain.value > 0.002) {
+					if (held ? t.playing && state.fs[now] != null : fAmp.gain.value > 0.002) {
+						const fy = held
+							? state.fs[now] * h
+							: clamp(1 - Math.log2(fFilt.frequency.value / 60) / 7.5, 0, 1) * h
 						g.strokeStyle = rgba(th.fg, 0.35)
 						g.lineWidth = 1
 						g.beginPath()
@@ -335,10 +402,13 @@ export default {
 				const norm = (ys) => (ys || []).map((y) => (y == null ? null : clamp(+y, 0, 1)))
 				state.ys = norm(s.ys)
 				state.fs = s.fs ? norm(s.fs) : Array(state.ys.length).fill(null)
+				if (held && blank()) pause()
 			},
+			pause,
 			clear() {
 				state.ys.fill(null)
 				state.fs.fill(null)
+				if (held) return pause()
 				fAmp.gain.setTargetAtTime(0, audio.currentTime, 0.05)
 				amp.gain.cancelScheduledValues(audio.currentTime)
 				amp.gain.setTargetAtTime(0, audio.currentTime, 0.05)
@@ -347,6 +417,7 @@ export default {
 				this.setState(gen())
 			},
 			dispose() {
+				if (held) return pause()
 				amp.gain.cancelScheduledValues(audio.currentTime)
 				amp.gain.setTargetAtTime(0, audio.currentTime, 0.08)
 				fAmp.gain.setTargetAtTime(0, audio.currentTime, 0.05)
