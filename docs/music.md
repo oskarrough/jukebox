@@ -56,12 +56,18 @@ Each Play starts a new take. Loop notes stay until the music comes round again; 
 
 [Jam](../jam/README.md) and the jukebox share playing surfaces and sounds, including Blood’s physical ones. A sound changed in `src/synth.js` changes in both. Jam also has sounds of its own. The sites have separate clocks, saved formats and deployments.
 
-## Roadmap
+## Unfinished
 
-1. **The program explains itself**, begun with Swarm, Steps, Drums and Strum. No separate wiki or manual: the words above are ways into the running program, and each opens the real thing, where you can play it, look inside it and change it. Next, more of the words, and following any of them further in. Two influences: Emacs, where you can ask any part of the running system what it is, and Bret Victor, where you change a thing and see at once what it does.
-2. **Surface and Score**: playing over a whole song or one pattern, and writing it, in one program works. Keeping a take comes later.
-3. Play with both, then generalise.
+Musical moments a player can't have yet, most wanted first. These are placeholders so nothing is forgotten: none is designed, promised or scheduled, and none should appear as a control before it works.
 
-Each step shares only the sounds, clock, parts and UI it needs.
+- [ ] Play two parts at once, each on its own surface and sound, instead of only the selected surface. In progress.
+- [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today only the drawing plays and nothing is saved.
+- [ ] Switch songs, switch surfaces or reload without losing a playing part's draft. Today reloading clears drawings and takes.
+- [ ] Play the 11 surfaces that still only open in Jam.
+- [ ] Play over songs outside the four-bar grid of 4/4 in sixteenths, such as Nocturne in G minor in 3/4. Today such a song plays alone.
+- [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.
+- [ ] Share one song and one dial with other players, humans and robots, by sending gestures rather than sound. Today the sites keep separate clocks. The one exception is an experiment on the dev server: a score in a `test-…` Jam room follows that room's bar lines and sets its chords, between tabs of one browser, and nothing else travels.
+- [ ] Record everyday sounds and play them as a sound. An idea only.
+- [ ] More of the working words open the real thing they name, to play, look inside and change, as Swarm, Steps, Drums and Strum do. No separate manual.
 
 Ekko Sound stays as it is.
