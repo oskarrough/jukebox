@@ -134,3 +134,43 @@ test('Strings changes the attack of the same chord without a jump in level', asy
 	expect(steel.edge).toBeGreaterThan(nylon.edge * 1.1)
 	expect(Math.abs(20 * Math.log10(steel.level / nylon.level))).toBeLessThan(2)
 })
+
+test('a held palm reaches queued strokes, then lifts for the next one', async () => {
+	const open = await strum()
+	const palm = await strum()
+	for (const g of [open, palm]) {
+		g.pluck(hit(2, 1000))
+		g.pluck(hit(3, 18000))
+	}
+	palm.damp(1, 0.01)
+	palm.damp(null, 0.32)
+	const free = open.render(30000)
+	const touched = palm.render(30000)
+	expect(rms(touched.slice(1000, 2000))).toBeGreaterThan(0.001)
+	expect(rms(touched.slice(12000, 15000))).toBeLessThan(rms(free.slice(12000, 15000)) / 10)
+	expect(rms(touched.slice(-2000))).toBeGreaterThan(rms(free.slice(-2000)) / 3)
+	open.dispose()
+	palm.dispose()
+})
+
+test('lifting after a chord ends cannot reopen it; stopping under a hand cannot damp the next chord', async () => {
+	const g = await strum()
+	const reference = await strum()
+	for (const guitar of [g, reference]) {
+		guitar.pluck(hit(1, 0, 0.1))
+		guitar.damp(0.2, 0.09)
+	}
+	g.damp(null, 0.101)
+	expect(g.render(10000)).toEqual(reference.render(10000))
+	g.damp(1)
+	g.render(100)
+	g.stop()
+	reference.damp(null)
+	reference.render(100)
+	reference.stop()
+	g.pluck(hit(4, 10100))
+	reference.pluck(hit(4, 10100))
+	expect(g.render(16000)).toEqual(reference.render(16000))
+	g.dispose()
+	reference.dispose()
+})

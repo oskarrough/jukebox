@@ -11,13 +11,7 @@
 			import '../src/ui/kit.css'
 			import '../src/ui/corners.css'
 			import './string.css'
-			const palm = () => location.hash === '#palm'
-			const trial = palm()
-			if (trial) import('./palm.js')
-			else import('./string.js')
-			addEventListener('hashchange', () => {
-				if (palm() !== trial) location.reload()
-			})
+			import './string.js'
 		</script>
 	</head>
 	<body>

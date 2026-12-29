@@ -26,7 +26,10 @@ async function render(throughStrum, damp) {
 				else sound.pluck(note)
 			}
 		}
-		if (damp) for (let string = 0; string < 6; string++) guitar.set(string, { damping: 1 }, 0.24)
+		if (damp) {
+			guitar.damp(1, 0.24)
+			guitar.damp(null, 0.48) // lift before the next stroke
+		}
 		await guitar.flush()
 		const start = performance.now()
 		const samples = (await ctx.startRendering()).getChannelData(0)

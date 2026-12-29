@@ -55,7 +55,7 @@ Open Instruments to browse 15 surfaces. All of them play here. Pair any of them 
 
 - Swarm: a fly crossing a wire plays a note. Higher wires give higher pitches.
 - Steps: draw one bar of twelve steps in 3/4 or sixteen in 4/4. Each meter keeps its own drawing, with the same sound and swing. Hold for loudness, pull the knob for length. Fog makes a step play less often.
-- Strum: swipe six strings. Each meter keeps its own four bars of swipes. The strings follow the backing chord, even if it changes mid-bar. No chord means silence, even with an unpitched sound. On the faceplate the guitar is six live strings: swipe one that’s still ringing and you pluck that same string again.
+- Strum: swipe six strings. Each meter keeps its own four bars of swipes. The strings follow the backing chord, even if it changes mid-bar. No chord means silence, even with an unpitched sound. On the faceplate the guitar is six live strings: swipe one that’s still ringing and you pluck that same string again. Touch the blue strip to damp all six, lightly on the left or firmly on the right, or hold D. The touch is live, not drawn.
 - Drums: draw four bars, 48 steps in 3/4 or 64 in 4/4. Each meter keeps its own hits, with the same kit. Tap or drag to paint hits, higher in the row for louder. Shift-drag to erase. Each row has its own sound. Pitched sounds play the root, fifth and octave from bottom to top. Put cello on all three rows in D minor and a simultaneous hit plays D3, A3 and D4.
 - Bass: draw a riff, then pull the knot to stretch it or squeeze it. Each meter keeps its own riff and knot. Drawing again snaps the notes to the nearest sixteenth.
 - Bell: drag up to drop a marble from higher. Each bounce sounds a little softer.

@@ -33,6 +33,7 @@ export function createStrumSound(audio, create = createStrumGuitar) {
 			}
 			if (!guitar.pluck({ ...note, time: at })) standIn(note, at)
 		},
+		damp: guitar.damp,
 		warm: (pitches, steel = false) => guitar.warm(pitches, { steel }),
 		stop() {
 			cutStandIns()

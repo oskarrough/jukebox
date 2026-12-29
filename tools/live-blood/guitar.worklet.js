@@ -11,7 +11,7 @@ class LiveGuitar extends AudioWorkletProcessor {
 		this.voices = Array.from({ length: strings }, (_, index) => {
 			const handle = e.dsp_live_guitar_new(sampleRate, seed + index)
 			if (!handle) throw new Error('Could not allocate a live guitar string')
-			return { handle, next: null, end: Infinity, active: false }
+			return { handle, next: null, end: Infinity, damping: 0, active: false }
 		})
 		this.ptr = e.blood_alloc(CAPACITY * 4, 16) >>> 0
 		if (!this.ptr) throw new Error('Could not allocate a live guitar buffer')
@@ -62,18 +62,26 @@ class LiveGuitar extends AudioWorkletProcessor {
 					v.next = event.next
 					if (event.type === 'pluck' && event.end <= at) continue // already missed the whole note
 					const pairs = event.controls
-					for (let j = 0; j < pairs.length; j += 2) e.dsp_live_guitar_set(v.handle, pairs[j], pairs[j + 1])
+					for (let j = 0; j < pairs.length; j += 2) {
+						if (pairs[j] === this.damping) {
+							v.damping = pairs[j + 1]
+							if (v.end === null) continue // lifting the palm cannot undo the chord's release
+						}
+						e.dsp_live_guitar_set(v.handle, pairs[j], pairs[j + 1])
+					}
 					if (event.type === 'pluck') {
+						// Read the hand at the attack, not when the stroke was queued.
+						e.dsp_live_guitar_set(v.handle, this.damping, v.damping)
 						e.dsp_live_guitar_pluck(v.handle, event.vel, event.pos, event.hard)
 						v.active = true
 						v.end = event.end // the previous stroke's release no longer applies
 					}
 				}
-				if (v.end <= at) {
+				if (v.end !== null && v.end <= at) {
 					e.dsp_live_guitar_set(v.handle, this.damping, 1)
-					v.end = Infinity
+					v.end = null
 				}
-				const until = Math.min(v.next?.frame ?? Infinity, v.end)
+				const until = Math.min(v.next?.frame ?? Infinity, v.end ?? Infinity)
 				const count = Math.min(out.length - offset, CAPACITY, until - at)
 				if (v.active) {
 					v.active = !!e.dsp_live_guitar_process(v.handle, this.ptr, count)
