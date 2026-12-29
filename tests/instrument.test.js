@@ -1,0 +1,121 @@
+import { expect, test } from 'bun:test'
+import { OfflineAudioContext } from 'node-web-audio-api'
+import { INSTRUMENTS } from '../src/instruments.js'
+import { parseKey } from '../src/score.js'
+import { createSynth } from '../src/synth.js'
+import { createInstrument, sounds } from '../tools/instrument.js'
+import { createSurfaces, madeBy } from '../tools/surfaces.js'
+import { createTake, yours } from '../tools/take.js'
+
+const sound = (name) => sounds.find((v) => v.inst === name)
+const key = parseKey('Eb')
+const cello = sound('cello')
+const kick = sound('kick')
+const startTime = 1
+const stepDur = 0.125
+const hit = (row) => ({ surface: 'drums', time: startTime, duration: stepDur, velocity: 1.1, row, step: 0 })
+
+// Take real gestures from each example, without rendering the palette.
+function examples() {
+	const audio = new OfflineAudioContext(1, 1, 44100)
+	const clock = { steps: 64, bpm: 120, stepDur, startTime, playing: true, now: () => 0, pos: () => 0 }
+	const notes = []
+	const all = createSurfaces({ audio, clock, playNote: (n) => notes.push(n) })
+	for (const { example, surface } of Object.values(all)) {
+		example()
+		for (let i = 0; i < 64; i++) surface.step(i, startTime + i * stepDur, stepDur)
+	}
+	return notes
+}
+
+test('every surface plays every sound, chosen in either order', () => {
+	const notes = examples()
+	const ids = new Set(notes.map((n) => n.surface))
+	expect(ids.size).toBe(4)
+	expect(sounds.map((v) => v.inst)).toEqual(INSTRUMENTS.map((v) => v.name))
+	for (const surface of ids) {
+		const gesture = notes.find((n) => n.surface === surface && (n.row ?? 0) === 0)
+		for (const voice of sounds) {
+			const a = createInstrument().change({ surface }).change({ sound: voice })
+			const b = createInstrument().change({ sound: voice }).change({ surface })
+			const n = a.note(gesture, key, startTime)
+			expect(b.note(gesture, key, startTime)).toEqual(n)
+			expect(sounds[n.event.v]).toBe(voice)
+			expect(n.voice).toBe(voice)
+			expect(n.event.vel).toBe(gesture.velocity)
+			expect(n.event.t).toBe(gesture.time - startTime)
+			expect(n.event.d).toBeGreaterThan(0)
+			expect(madeBy(n)).toEqual(madeBy(gesture))
+			if (voice.drum) {
+				expect(n.event).not.toHaveProperty('m')
+				expect(n.title).toBe(voice.inst)
+			} else expect(n.event.m).toEqual([gesture.midi ?? 51])
+		}
+	}
+})
+
+test('defaults yield even to an explicit pick of the current sound; choosing a row never overwrites it', () => {
+	const start = createInstrument()
+	expect(start.sound().inst).toBe('vibes')
+	expect(start.change({ surface: 'strum' }).sound().inst).toBe('guitar')
+	const first = start.change({ sound: start.sound() }).change({ surface: 'strum' }).change({ surface: 'drums' })
+	expect(first.rows.map((v) => v.inst)).toEqual(['vibes', 'snare', 'hat'])
+	const second = first.change({ row: 1 })
+	expect(second.sound().inst).toBe('snare')
+	const next = second.change({ surface: 'steps' }).change({ sound: cello }).change({ surface: 'drums' })
+	expect(next.rows.map((v) => v.inst)).toEqual(['vibes', 'cello', 'hat'])
+	expect(next.change({ surface: 'strum' }).sound()).toBe(cello)
+	expect(start.rows.map((v) => v.inst)).toEqual(['kick', 'snare', 'hat'])
+})
+
+test('three cellos sound together on distinct pitches; previews agree and follow the key', async () => {
+	let part = createInstrument().change({ surface: 'steps', sound: cello }).change({ surface: 'drums' })
+	for (const row of [1, 2]) part = part.change({ row, sound: cello })
+	const audio = new OfflineAudioContext(2, 22050, 44100)
+	const session = createSynth(audio, audio.destination, { strict: true }).session({ voices: sounds })
+	for (const { input, v } of session.ch) input.gain.value *= part.gain(v)
+	for (const row of [0, 1, 2]) {
+		const n = part.note(hit(row), key, startTime)
+		expect(n.voice).toBe(cello)
+		expect(n.event.m).toEqual([[51, 58, 63][row]])
+		expect(n.event.d).toBe(2 * stepDur)
+		expect(part.note({ row, velocity: 1.1, duration: stepDur }, key).event).toEqual(n.event)
+		expect(part.note(hit(row), parseKey('Dm')).event.m[0]).toBe(n.event.m[0] - 1)
+		session.play(n.event, 0.01)
+	}
+	const peak = Math.max(...(await audio.startRendering()).getChannelData(0).map(Math.abs))
+	expect(peak).toBeGreaterThan(0.01)
+	expect(peak).toBeLessThan(1)
+})
+
+test('a strummed kick keeps string order and its origin, not a sounding chord or pitch', () => {
+	const part = createInstrument().change({ sound: kick, surface: 'strum' })
+	const down = examples().filter((n) => n.surface === 'strum' && n.slot === 0)
+	const notes = down.map((n) => part.note({ ...n, chord: 'Am' }, key, startTime))
+	expect(notes.map((n) => n.string)).toEqual([0, 1, 2, 3, 4, 5])
+	expect(notes.map((n) => n.event.t)).toEqual(down.map((n) => n.time - startTime))
+	expect(notes.every((n) => n.title === 'kick' && !n.event.m && n.chord === 'Am')).toBe(true)
+	expect(notes.reduce((sum, n) => sum + n.event.vel * part.gain(n.voice), 0)).toBeLessThan(1)
+})
+
+test('the roll keeps the sound and source of each strike through changes to rows and score', () => {
+	const part = createInstrument().change({ surface: 'drums', sound: cello })
+	const pitched = part.note(hit(0), key, startTime)
+	const tapped = part.change({ sound: kick }).note(hit(0), key, startTime)
+	const swiped = part
+		.change({ surface: 'strum', sound: kick })
+		.note({ surface: 'strum', chord: 'Am', string: 2, midi: 57, time: startTime }, key, startTime)
+	const take = createTake()
+	for (const n of [pitched, tapped, swiped]) take.add(n, n.voice)
+	for (const base of [1, 5]) {
+		take.show(base, true)
+		const { voices, events } = yours.take
+		expect(voices).toEqual([cello, expect.objectContaining({ row: 0, drum: true }), kick])
+		expect(events.map((e) => e.v)).toEqual([base, base + 1, base + 2])
+		expect(events[0].m).toEqual([51])
+		expect(events[0].source).toBe(pitched)
+		expect(events[2].source).toBe(swiped)
+		expect(events[2].m).toBeUndefined()
+		expect(sounds[events[2].source.event.v]).toBe(kick)
+	}
+})

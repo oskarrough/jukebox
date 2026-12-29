@@ -11,8 +11,9 @@ export function createTake() {
 	let notes = []
 	let lanes = []
 	const rows = []
-	// A pitched sound is its own lane's colour; a drum row is one lane whatever sound it has.
-	const laneOf = (n, voice) => (n.surface === 'drums' ? (rows[n.row] ??= { name: `your row ${n.row + 1}`, drum: true, row: n.row }) : voice)
+	// Pitches go on the staff, even from Drums. Hits share a lane by row there, by sound elsewhere.
+	const laneOf = (n, voice) =>
+		n.surface === 'drums' && !n.event.m ? (rows[n.row] ??= { name: `your row ${n.row + 1}`, drum: true, row: n.row }) : voice
 	return {
 		// `n` is a surface's note once it has sounded, with its `event`; `voice` is the sound it played.
 		add(n, voice) {
@@ -21,7 +22,7 @@ export function createTake() {
 			if (lanes.includes(lane)) return
 			// Pitched sounds as they came, then the drum rows, top row first.
 			const all = [...lanes, lane]
-			lanes = [...all.filter((v) => !v.drum), ...all.filter((v) => v.drum).sort((a, b) => b.row - a.row)]
+			lanes = [...all.filter((v) => !v.drum), ...all.filter((v) => v.drum).sort((a, b) => (b.row ?? -1) - (a.row ?? -1))]
 		},
 		// A note in the loop stays until the music comes round to it again; an intro's stay. True if any went.
 		trim(at, song) {

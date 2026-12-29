@@ -4,11 +4,10 @@ import { flush } from 'solid-js'
 import { clamp } from '../jam/src/instruments/lib/util.js'
 import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
-import { INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
-import { parse } from '../src/score.js'
 import { end } from '../src/player.js'
 import { backings, loadBacking, placeAt, playDry, WHOLE, whyNotLoaded } from './backings.js'
+import { createInstrument, rowPitch, sounds } from './instrument.js'
 import { strumStrings } from './strum.js'
 import { createStrumSound } from './strum-sound.js'
 import { createSurfaces, drumLevels, drumRows, madeBy, stepsGesture, strumsOf } from './surfaces.js'
@@ -24,14 +23,10 @@ export function mountSurface(root, jb) {
 	const g = canvas.getContext('2d')
 	const { context: audio, synth, meter } = jb.audio()
 	const samples = new Float32Array(meter.fftSize)
-	// Stable channel numbers keep old notes tied to their sound after a switch.
-	const sounds = parse(INSTRUMENTS.map(({ name }) => `voice your_${name} ${name}`).join('\n')).song.voices
-	const rows = drumRows.map(({ inst }) => sounds.find((v) => v.inst === inst))
-	let melody = sounds.find((v) => v.inst === 'vibes')
-	let guitar = sounds.find((v) => v.inst === 'guitar') // Strum's sound
+	let instrument = createInstrument()
 	const strumSound = createStrumSound(audio)
 	// Whatever surface and sound you play is one part with one fader, apart from the song's own.
-	const yourPart = { name: 'Your part', level: melody.vol, muted: false }
+	const yourPart = { name: 'Your part', level: instrument.sound().vol, muted: false }
 	const key = kit(audio).key
 	// The song you play over: the whole of it, or the one pattern the page loops, as its text stands now,
 	// drafts and all. Beside it what you last played over each, and why you can't play over it, if so.
@@ -67,7 +62,7 @@ export function mountSurface(root, jb) {
 			mixed.set(`${name}/${voice.name}`, part)
 			return Object.assign(part, { voice })
 		})
-		on = { ...loaded, name, passage, text, why, voices: [...song.voices, ...sounds], parts: [...parts, yourPart], recent: played.get(id) }
+		on = { ...loaded, name, passage, text, why, parts: [...parts, yourPart], recent: played.get(id) }
 		on.stoppedAt = Math.max(0, jb.elapsed())
 		on.strings = why ? () => null : strumStrings(loaded.sections, loaded.loopAt)
 		return true
@@ -102,18 +97,15 @@ export function mountSurface(root, jb) {
 			if (note.surface === 'swarm') note.line = swarm.surface.state.wires[note.wire]
 			pending.push(note)
 		},
-		previewHit(row, vel) {
-			if (clock.playing) yours().play({ v: sounds.indexOf(rows[row]), vel }, clock.now() + 0.005)
-			else audition(rows[row], vel)
+		previewHit(row, velocity) {
+			preview({ surface: 'drums', row, velocity, duration: clock.stepDur })
 		},
 		strings: (step) => on.strings(step),
 		// Heard under your hand, never part of the take.
-		previewNote(note) {
-			playString(note, { v: sounds.indexOf(guitar), m: [note.midi], vel: note.velocity, d: note.duration }, audio.currentTime + 0.005)
-		},
+		previewNote: preview,
 	})
 	const { swarm, steps, drums, strum } = surfaces
-	let active = swarm
+	let active = surfaces[instrument.surface]
 
 	// The clock and the surfaces' notes follow the song.
 	function tune() {
@@ -166,32 +158,35 @@ export function mountSurface(root, jb) {
 			if (hand) end(hand, audio, 0.005)
 			hand = playDry(synth, audio, { voices: sounds, reverb, intro: QUIET, loop: QUIET }, audio.currentTime)
 			hand.reverb = reverb
-			level()
+			level(true)
 		}
 		return hand.session
 	}
-	function level() {
-		for (const { input, def } of hand?.session.ch ?? [])
-			input.gain.setTargetAtTime(yourPart.muted ? 0 : yourPart.level * def.level, audio.currentTime, 0.01)
+	function level(initial = false) {
+		for (const { input, def, v } of hand?.session.ch ?? []) {
+			const gain = yourPart.muted ? 0 : yourPart.level * def.level * instrument.gain(v)
+			if (initial) input.gain.value = gain
+			else input.gain.setTargetAtTime(gain, audio.currentTime, 0.01)
+		}
 	}
-	// Every Strum string sounds through here, scheduled or under your hand. `note` is Strum's own, with its
-	// string; `event` is the same for the synth.
-	function playString(note, event, at) {
+	// Previews and scheduled notes share the same channels. Only a guitar string needs the worker.
+	function play(note, at) {
 		const session = yours()
-		const { v, input } = session.ch[event.v]
-		if (v.inst !== 'guitar') return session.play(event, at)
-		strumSound.pluck(input, note, at)
+		if (note.surface === 'strum' && note.inst === 'guitar') strumSound.pluck(session.ch[note.event.v].input, note, at)
+		else session.play(note.event, at)
 	}
 	// The guitar renders in the background, so every pitch the song can ask for is ready before a swipe.
 	function warm() {
-		if (active !== strum || guitar.inst !== 'guitar' || on.why) return
+		if (active !== strum || instrument.sound().inst !== 'guitar' || on.why) return
 		strumSound.warm([...new Set(on.sections.flatMap((s) => s.chords.flatMap((c) => on.strings(s.step + c.step).midi)))])
 	}
-	function audition(voice, vel = 0.6) {
-		yours().play(
-			{ v: sounds.indexOf(voice), m: [on.recent[0]?.midi ?? ROOTS[key.root] + 12], d: swarm.params.decay, vel },
-			audio.currentTime + 0.01,
-		)
+	function preview(gesture, source = instrument) {
+		if (yourPart.muted || !yourPart.level) return
+		play(source.note(gesture, on.song.key), clock.now() + 0.005)
+	}
+	function audition(sound) {
+		const duration = active === drums ? clock.stepDur : swarm.params.decay
+		preview({ midi: on.recent[0]?.event.m?.[0], duration }, instrument.change({ sound }))
 	}
 
 	const inspector = mountInspector($('inspector'), {
@@ -201,22 +196,12 @@ export function mountSurface(root, jb) {
 		choose,
 		sounds,
 		soundButton: $('sounds'),
-		rows,
-		initial: melody,
-		strumSound: guitar,
+		instrument,
 		clock,
 		surfaces,
 		select,
 		degree: kit(audio).degree,
 		yourPart,
-		use(voice, row) {
-			if (voice.drum) rows[row] = voice
-			else if (active === strum) {
-				strumSound.stop()
-				guitar = voice
-				warm()
-			} else melody = voice
-		},
 		audition,
 		mixState: () => ({
 			backing: jb.backing(),
@@ -307,26 +292,19 @@ export function mountSurface(root, jb) {
 		for (const n of pending) {
 			if (n.time > Math.max(clock.startTime, now + 0.035)) break
 			if (n.event || n.time < now - 0.02) continue
-			const voice = n.surface === 'drums' ? rows[n.row] : n.surface === 'strum' ? guitar : melody
-			n.inst = voice.inst
-			n.label = voice.drum ? voice.inst : fromMidi(n.midi, prefersFlats(on.song.key))
-			n.event = { v: on.voices.indexOf(voice), t: n.time - clock.startTime, vel: n.velocity, d: n.duration }
-			if (!voice.drum) n.event.m = [n.midi]
-			// The roll counts your sounds after the song's voices; your session has only yours.
-			const played = { ...n.event, v: sounds.indexOf(voice) }
-			if (n.surface === 'strum') playString(n, played, n.time)
-			else yours().play(played, n.time)
+			Object.assign(n, instrument.note(n, on.song.key, clock.startTime))
+			play(n, n.time)
 		}
 		while (pending.length && pending[0].time <= now) {
 			const n = pending.shift()
 			if (n.event) showNote(n)
 		}
 	}
-	// A strum is one thing in the readout, named by its chord; its strings are looked up inside.
+	// A strum is one thing in the readout, named by its chord or hit; its strings are looked up inside.
 	function chip(note) {
 		const el = document.createElement('button')
 		const strummed = note.surface === 'strum'
-		el.textContent = strummed ? note.chord : note.label
+		el.textContent = note.title
 		const from = document.createElement('small')
 		from.textContent = madeBy(note).short
 		el.append(from)
@@ -336,10 +314,13 @@ export function mountSurface(root, jb) {
 	}
 	function showNote(note) {
 		const { recent } = on
-		take.add(note, on.voices[note.event.v])
+		take.add(note, note.voice)
 		onRoll()
 		if (note.surface === 'strum') {
-			const same = recent.find((n) => n.surface === 'strum' && n.slot === note.slot && n.steel === note.steel && note.time - n.time < 0.1)
+			const same = recent.find(
+				(n) =>
+					n.surface === 'strum' && n.voice === note.voice && n.slot === note.slot && n.steel === note.steel && note.time - n.time < 0.1,
+			)
 			if (same) {
 				note.head = same
 				same.strings.push(note)
@@ -369,7 +350,10 @@ export function mountSurface(root, jb) {
 			g.fillRect((clock.pos() / clock.steps) * w, 0, 1.5, h)
 			g.font = 'bold 12px monospace'
 			g.fillStyle = INK_THEME.fg
-			rows.forEach((v, r) => g.fillText(v.inst, w / clock.steps + 24, ((2 - r) * h) / 3 + 16))
+			instrument.rows.forEach((v, r) => {
+				const pitch = v.drum ? '' : ` · ${fromMidi(rowPitch(on.song.key, r), prefersFlats(on.song.key))}`
+				g.fillText(v.inst + pitch, w / clock.steps + 24, ((2 - r) * h) / 3 + 16)
+			})
 			return
 		}
 		if (active === strum) return drawTuning(w, h)
@@ -388,13 +372,16 @@ export function mountSurface(root, jb) {
 		const from = at - (at % clock.steps)
 		g.font = 'bold 12px monospace'
 		g.fillStyle = INK_THEME.fg
+		const hit = instrument.sound().drum
 		let last
-		for (let s = 0; s < clock.steps; s++) {
+		for (let s = 0; !hit && s < clock.steps; s++) {
 			const chord = on.strings(from + s)?.chord ?? 'no chord'
 			if (chord !== last) g.fillText(chord, (s / clock.steps) * w + 4, 13)
 			last = chord
 		}
-		on.strings(at)?.midi.forEach((midi, j) => g.fillText(fromMidi(midi, prefersFlats(on.song.key)), 4, ((j + 0.5) / 6) * h - 5))
+		on.strings(at)?.midi.forEach((midi, j) =>
+			g.fillText(hit ? `${j + 1}` : fromMidi(midi, prefersFlats(on.song.key)), 4, ((j + 0.5) / 6) * h - 5),
+		)
 		g.fillStyle = SEAT_COLORS[5]
 		g.fillRect((clock.pos() / clock.steps) * w, 0, 1.5, h)
 	}
@@ -461,7 +448,11 @@ export function mountSurface(root, jb) {
 		inspector.gesture('Added an example', active.name)
 	}
 	function guide() {
-		const { help, clear } = GUIDE[active.id]
+		const { clear } = GUIDE[active.id]
+		const help =
+			active === steps && instrument.sound().drum
+				? 'Tap or drag to draw hits. Hold for loudness. Each step triggers one hit.'
+				: GUIDE[active.id].help
 		const what = on.passage === WHOLE ? 'song' : 'pattern'
 		const fog = active === steps && steps.surface.ink === 'fog'
 		const rub = active === steps && erase
@@ -500,15 +491,18 @@ export function mountSurface(root, jb) {
 		guide()
 	}
 	// The clock and notes already on their way carry on; the new surface takes over from the next step.
-	function select(id) {
-		if (id === active.id) return
-		letGo()
-		active = surfaces[id]
+	function select(changes) {
+		if (changes.surface && changes.surface !== active.id) letGo()
+		const next = instrument.change(changes)
+		if (instrument.sound('strum') !== next.sound('strum')) strumSound.stop()
+		instrument = next
+		active = surfaces[instrument.surface]
 		guide()
-		inspector.surface(id)
+		inspector.instrument(instrument)
+		level()
 		warm()
 	}
-	for (const button of $('surfaces').children) button.onclick = () => select(button.dataset.surface)
+	for (const button of $('surfaces').children) button.onclick = () => select({ surface: button.dataset.surface })
 
 	// What the drawing was when the press began, to say what the gesture did.
 	function drawing() {
