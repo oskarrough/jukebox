@@ -22,6 +22,7 @@ export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map
 		surface,
 		row,
 		rows,
+		chosen,
 		sound,
 		// Carry the sound onto Drums, but picking a different row listens to that row, never paints over it.
 		change({ surface: next = surface, row: r = row, sound: voice }) {

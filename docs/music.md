@@ -54,7 +54,11 @@ To play two parts together, draw a beat on Drums, press Add part below the drawi
 
 The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and by sound elsewhere. Click a note or hit to return to its part and see its source in Surface’s inspector, or open Notes to read your part by bar. Inspect a control or drawing to look inside without changing it.
 
-Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be saved to the score or shared by link. Reloading clears both.
+Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be saved to the score or shared by link.
+
+Reload the same song in the same tab and your drawings reopen, even from Score. Each part you drew on keeps its surfaces, sounds, settings, mute and level. Playback waits for Play. Empty parts and the take don’t come back.
+
+This is one temporary setup per tab. It follows you when you change songs in the jukebox. A fresh link starts without it. It depends on browser session storage, so don’t count on it after closing the tab.
 
 ### Jam
 
@@ -64,8 +68,7 @@ Each Play starts a new take. Loop notes stay until the music comes round again; 
 
 Musical moments a player can't have yet, most wanted first. Placeholders so nothing is forgotten; none appears as a control before it works.
 
-- [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today only the drawing plays and nothing is saved.
-- [ ] Switch songs, switch surfaces or reload without losing a playing part's draft. Today reloading clears drawings and takes.
+- [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today only the drawing plays.
 - [ ] Play the 11 surfaces that still only open in Jam.
 - [ ] Play over songs outside the four-bar grid of 4/4 in sixteenths, such as Nocturne in G minor in 3/4. Today such a song plays alone.
 - [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.

@@ -8,6 +8,7 @@ import { fromMidi, prefersFlats } from '../src/key.js'
 import { end } from '../src/player.js'
 import { backings, loadBacking, placeAt, playDry, WHOLE, whyNotLoaded } from './backings.js'
 import { createPart, rowPitch, sounds } from './instrument.js'
+import { recover, remember } from './recovery.js'
 import { strumStrings } from './strum.js'
 import { createStrumSound } from './strum-sound.js'
 import { drumLevels, drumRows, madeBy, stepsGesture, strumsOf } from './surfaces.js'
@@ -99,8 +100,12 @@ export function mountSurface(root, jb) {
 		part.strings = createStrumSound(audio)
 		return part
 	}
-	const mine = [newPart('Your part', 'swarm')]
-	let editing = mine[0]
+	const draft = jb.recovery()
+	const setup = recover(draft?.song === on.name ? draft : null, newPart)
+	const { mine } = setup
+	let editing = setup.editing
+	const rememberHere = () => remember(jb.name(), mine, editing)
+	window.addEventListener('pagehide', rememberHere)
 	function addPart() {
 		if (mine.length === 2) return
 		mine[0].name = 'Part 1'
@@ -114,6 +119,7 @@ export function mountSurface(root, jb) {
 		letGo()
 		editing = part
 		inspector.focus(part)
+		rememberHere()
 		show()
 		guide()
 	}
@@ -140,7 +146,10 @@ export function mountSurface(root, jb) {
 			if (params.swing === Math.min(was.swing, specs.swing.max)) params.swing = Math.min(on.swing, specs.swing.max)
 			warm(part)
 		}
-		if (was.name !== on.name) inspector.songs(backings(jb.texts()))
+		if (was.name !== on.name) {
+			inspector.songs(backings(jb.texts()))
+			rememberHere()
+		}
 		show()
 		inspector.backing(on)
 		onRoll()
@@ -216,6 +225,8 @@ export function mountSurface(root, jb) {
 		soundButton: $('sounds'),
 		partButtons: $('hands'),
 		mine,
+		editing,
+		rememberHere,
 		addPart,
 		focus,
 		clock,
@@ -232,8 +243,10 @@ export function mountSurface(root, jb) {
 		}),
 		// The song's own parts are the page's to mix: a fader here is for now, never written into the score.
 		adjust(part, changes) {
-			if (part.instrument) Object.assign(part, changes)
-			else {
+			if (part.instrument) {
+				Object.assign(part, changes)
+				rememberHere()
+			} else {
 				if ('level' in changes) jb.setLevel(part.name, changes.level)
 				if ('muted' in changes && changes.muted !== jb.isMuted(part.name)) jb.toggleVoice(part.name)
 				// The page's state reads stale until then.
@@ -479,6 +492,7 @@ export function mountSurface(root, jb) {
 	}
 	$('example').onclick = () => {
 		editing.active.example()
+		rememberHere()
 		guide()
 		inspector.gesture('Added an example', editing.active.name)
 	}
@@ -533,6 +547,7 @@ export function mountSurface(root, jb) {
 		const next = editing.instrument.change(changes)
 		if (editing.instrument.sound('strum') !== next.sound('strum')) editing.strings.stop()
 		editing.instrument = next
+		rememberHere()
 		guide()
 		inspector.instrument(next)
 		level(editing)
@@ -553,6 +568,7 @@ export function mountSurface(root, jb) {
 		return { wires: state.wires.slice(), flies: state.flies?.length ?? params.count }
 	}
 	function report(before) {
+		rememberHere()
 		const { active } = editing
 		guide()
 		const after = drawing()
@@ -623,6 +639,7 @@ export function mountSurface(root, jb) {
 		if (active.id === 'strum') editing.strings.stop()
 		if (active.id === 'swarm') state.wires.length = 0
 		else active.surface.clear()
+		rememberHere()
 		guide()
 		const what = { swarm: 'wires', steps: 'notes', drums: 'hits', strum: 'strums' }[active.id]
 		inspector.gesture(`Cleared ${what}`, `${count} removed`)
@@ -631,6 +648,7 @@ export function mountSurface(root, jb) {
 
 	paint()
 	return () => {
+		window.removeEventListener('pagehide', rememberHere)
 		clearInterval(timer)
 		cancelAnimationFrame(frame)
 		for (const part of mine) {

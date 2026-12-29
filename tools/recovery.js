@@ -1,0 +1,124 @@
+import { rememberSurface } from '../src/ui/surfaceDraft.js'
+import { createInstrument, sounds } from './instrument.js'
+
+// Jam's state is the drawing itself. Swarm's `flies` are edited path templates and phases,
+// never the positions, trails or flashes computed for a frame.
+function drawn({ surfaces: { swarm, steps, drums, strum } }) {
+	const { wires, flies } = swarm.surface.state
+	return (
+		wires.length ||
+		flies != null ||
+		steps.surface.state.s.some(Boolean) ||
+		drums.surface.state.hits.some(Boolean) ||
+		strum.surface.state.hits.length
+	)
+}
+
+function snapshot({ instrument, surfaces, level, muted }) {
+	const { surface, chosen, row, rows } = instrument
+	return {
+		surface,
+		sound: chosen?.inst ?? null,
+		row,
+		rows: rows.map((v) => v.inst),
+		level,
+		muted,
+		drawings: Object.fromEntries(Object.values(surfaces).map(({ id, surface, params }) => [id, { state: surface.state, params }])),
+	}
+}
+
+export function remember(song, mine, editing, tab) {
+	// Browsing sounds and adding a blank part aren't drawings. Clearing the last one forgets the setup.
+	const parts = mine.filter(drawn)
+	rememberSurface(song, parts.map(snapshot), Math.max(0, parts.indexOf(editing)), tab)
+}
+
+const int = (x, min, max) => Number.isInteger(x) && x >= min && x <= max
+const unit = (x) => Number.isFinite(x) && x >= 0 && x <= 1
+const tuple = (a, n) => Array.isArray(a) && a.length === n
+const sound = (name) => sounds.find((v) => v.inst === name)
+
+// setState accepts Jam's older formats too. Only feed it the shapes these four sheets actually write.
+const valid = {
+	swarm: ({ wires, flies }) =>
+		Array.isArray(wires) &&
+		wires.length <= 8 &&
+		wires.every((w) => tuple(w, 4) && w.every(unit)) &&
+		(flies == null ||
+			(Array.isArray(flies) &&
+				flies.length <= 24 &&
+				flies.every((f) => tuple(f, 3) && int(f[0], 0, 23) && Number.isFinite(f[1]) && Number.isFinite(f[2])))),
+	steps: ({ v, len, s }) =>
+		v === 2 &&
+		len === 16 &&
+		tuple(s, 16) &&
+		s.every(
+			(n) =>
+				n === 0 ||
+				((tuple(n, 4) || tuple(n, 5)) &&
+					int(n[0], 0, 14) &&
+					int(n[1], 1, 16) &&
+					int(n[2], 0, 9) &&
+					int(n[3], 0, 9) &&
+					(n.length === 4 || int(n[4], 0, 3))),
+		),
+	drums: ({ hits, vel }) =>
+		tuple(hits, 64) && hits.every((m) => int(m, 0, 7)) && tuple(vel, 64) && vel.every((a) => tuple(a, 3) && a.every((x) => int(x, 1, 9))),
+	strum: ({ hits }) =>
+		Array.isArray(hits) &&
+		hits.length <= 96 &&
+		hits.every((h) => (tuple(h, 3) || (tuple(h, 4) && h[3] === 1)) && int(h[0], 0, 63) && int(h[1], 0, 5) && unit(h[2])),
+}
+
+function validSetting(x, spec) {
+	if (typeof spec.value === 'boolean') return typeof x === 'boolean'
+	if (spec.options) return spec.options.includes(x)
+	return Number.isFinite(x) && x >= spec.min && x <= spec.max && (spec.step !== 1 || Number.isInteger(x))
+}
+
+function restore(part, data) {
+	const { surface, row, rows, level, muted, drawings } = data
+	if (
+		typeof surface !== 'string' ||
+		!Object.hasOwn(part.surfaces, surface) ||
+		!int(row, 0, 2) ||
+		!tuple(rows, 3) ||
+		!rows.every(sound) ||
+		!unit(level) ||
+		typeof muted !== 'boolean'
+	)
+		return false
+	const chosen = data.sound === null ? null : sound(data.sound)
+	if (chosen === undefined) return false
+	for (const { id, surface, specs, params } of Object.values(part.surfaces)) {
+		const saved = drawings?.[id]
+		if (!saved?.state || !valid[id](saved.state)) return false
+		for (const [key, spec] of Object.entries(specs)) {
+			const x = saved.params?.[key]
+			if (validSetting(x, spec)) params[key] = x
+		}
+		surface.setState(saved.state)
+	}
+	part.instrument = createInstrument(surface, row, rows.map(sound), chosen)
+	part.level = level
+	part.muted = muted
+	return drawn(part)
+}
+
+export function recover(draft, newPart) {
+	const mine = []
+	let editing
+	for (const [i, data] of draft?.parts.entries() ?? []) {
+		if (!data) continue
+		const part = newPart('Your part', 'swarm')
+		if (!restore(part, data)) continue
+		mine.push(part)
+		if (i === draft.editing) editing = part
+	}
+	if (!mine.length) mine.push(newPart('Your part', 'swarm'))
+	if (mine.length === 2) {
+		mine[0].name = 'Part 1'
+		mine[1].name = 'Part 2'
+	}
+	return { mine, editing: editing ?? mine[0] }
+}

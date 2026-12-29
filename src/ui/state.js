@@ -12,6 +12,7 @@ import { columnOf, marksFor } from './link.js'
 import { addPad, barsIn, followers, harmonyVoice, writeChord } from './pad.js'
 import { roll } from './dice.js'
 import { slug } from './slug.js'
+import { surfaceDraft } from './surfaceDraft.js'
 import { voiceColors } from '../roll.js'
 import { AHEAD, begin, end, feed, handoff, synthFor, tune } from '../player.js'
 import { NAMES, SONGS } from '../songs.js'
@@ -842,6 +843,7 @@ export const jb = createRoot(() => {
 
 	// Whether the page has read its address yet; until then it mustn't write it.
 	const [booted, setBooted] = createSignal(false)
+	const [recovery, setRecovery] = createSignal(null)
 
 	// The address bar links to what's playing: ?song=konvoi&kind=convoy&d=20&car=1.
 	createEffect(
@@ -879,14 +881,17 @@ export const jb = createRoot(() => {
 		// The bare address opens a song to play over.
 		const first = asked.has('song') ? asked.get('song') : 'midnight-octet'
 		const wanted = names().includes(first) ? first : null
+		// A reload can reopen the player's drawings even on Score. Wait for Play in that case.
+		const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
+		setRecovery(reload && wanted ? surfaceDraft(wanted) : null)
 		// After the page has settled: picking a song flushes, which can't happen
 		// while it settles. It only plays if the browser lets sound start
-		// before a click; otherwise it waits on the play button. The dev server
-		// never starts on its own, so a reload stays quiet.
+		// before a click; otherwise it waits on the play button. Reloads and the
+		// dev server never start on their own.
 		if (wanted)
 			queueMicrotask(() => {
 				pick(wanted)
-				if (import.meta.env.DEV || !asked.has('song')) return
+				if (reload || import.meta.env.DEV || !asked.has('song')) return
 				context ??= new AudioContext()
 				if (context.state === 'running') play()
 			})
@@ -964,6 +969,7 @@ export const jb = createRoot(() => {
 		setSongsOpen,
 		view,
 		setView,
+		recovery,
 		audio,
 		transport,
 		backing,

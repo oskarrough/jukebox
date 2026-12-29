@@ -1,5 +1,5 @@
 // The surface you play on, under the roll, where the score is when you write: Swarm, Steps, Drums or
-// Strum over the song that's open. tools/play.js runs it; it loads the first time the surface shows,
+// Strum over the song that's open. tools/play.js runs it; it loads on recovery or when the surface first shows,
 // so a link to a score never waits for it.
 import { For, createEffect } from 'solid-js'
 import { jb } from './state.js'
@@ -16,9 +16,9 @@ export function Surface() {
 	let root
 	let asked = false
 	createEffect(
-		() => jb.view() === 'surface',
-		(shown) => {
-			if (!shown || asked) return
+		() => jb.view() === 'surface' || !!jb.recovery(),
+		(needed) => {
+			if (!needed || asked) return
 			asked = true
 			import('../../tools/play.js').then(({ mountSurface }) => mountSurface(root, jb))
 		},

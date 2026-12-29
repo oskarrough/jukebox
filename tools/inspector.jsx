@@ -36,7 +36,7 @@ const HERE = {
 export function mountInspector(root, model) {
 	const { clock, degree, sounds } = model
 	const [mine, setMine] = createSignal(model.mine.slice())
-	const [yourPart, setYourPart] = createSignal(model.mine[0])
+	const [yourPart, setYourPart] = createSignal(model.editing)
 	const surfaces = () => yourPart().surfaces
 	// The backing: a whole song or one passage, its parts and the take over it. It only changes from the Song page.
 	const [tune, setTune] = createSignal(model.on)
@@ -71,7 +71,7 @@ export function mountInspector(root, model) {
 	const harmony = () => [song().key.name, chordAt(now())?.sym].filter(Boolean).join(' · ')
 	const backingLabel = (event) => event.m?.map(pitch).join(' ') ?? song().voices[event.v].inst
 	const [peak, setPeak] = createSignal(0)
-	const [selection, setSelection] = createSignal(model.mine[0].instrument)
+	const [selection, setSelection] = createSignal(model.editing.instrument)
 	const on = () => selection().surface
 	const row = () => selection().row
 	const rows = () => selection().rows
@@ -86,7 +86,7 @@ export function mountInspector(root, model) {
 	}
 	const [notes, setNotes] = createSignal([])
 	const [gesture, setGesture] = createSignal(null)
-	const { swarm, steps, drums, strum } = model.mine[0].surfaces
+	const { swarm, steps, drums, strum } = model.editing.surfaces
 	const [hand, setHand] = createSignal(strum.surface.state.hits.slice())
 	const surfaceName = () => surfaces()[on()].name
 	const [wires, setWires] = createSignal(swarm.surface.state.wires.slice())
@@ -167,6 +167,7 @@ export function mountInspector(root, model) {
 	}
 	function change(id, name, value) {
 		surfaces()[id].params[name] = value
+		model.rememberHere()
 		publish()
 	}
 	function Range(props) {
