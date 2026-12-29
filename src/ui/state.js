@@ -4,6 +4,7 @@
 import { createEffect, createMemo, createRoot, createSignal, createStore, flush, untrack } from 'solid-js'
 import { BRICKS, addBrick, brickBar, brickInto, brickVoice, growRepeats, tonic } from '../bricks.js'
 import { EFFECTS, SOURCES, effectState, runChain } from '../effects.js'
+import { prepareOpening } from '../opening.js'
 import { inferKey, newTitle, setSongKey, starter } from '../key.js'
 import { chordToMidis, compile, excerpt, noteToMidi, parse, parseKey } from '../score.js'
 import { addSection as addPattern, moveSection, removeSection, repeatSection, sectionsOf } from './arrange.js'
@@ -299,14 +300,50 @@ export const jb = createRoot(() => {
 		}
 	}
 
-	function play() {
+	// The worker prepares only a missing first chord. The synth stays live for the
+	// player's hands, and no song clock runs while we wait for the worker.
+	let opening = null
+	function cancelOpening() {
+		if (!opening) return
+		opening.cancel()
+		if (opening.waiting) setLive(false)
+		opening = null
+	}
+	createEffect(text, cancelOpening, { defer: true })
+
+	const atStart = () => !playing && !faceplate() && !room && backing() && from === 0
+
+	async function play(explicit = true) {
 		const s = song()
 		if (!s || parsed().errors.length) return
 		audio()
 		context.resume()
-		since = from - (context.currentTime + 0.05)
-		start(s)
+		const beginning = explicit && atStart()
+		let ready = true
+		if (beginning) {
+			opening ??= prepareOpening(synth.S, s)
+			if (opening) {
+				const request = opening
+				request.waiting = true
+				setLive(true)
+				ready = await request.ready
+				if (opening !== request) return
+				opening = null
+			}
+			playing = begin(synth, context, { kind: srcKind() }, s)
+			since = -playing.start
+			hush()
+		} else {
+			cancelOpening()
+			since = from - (context.currentTime + 0.05)
+			start(s)
+		}
+		const now = context.currentTime
 		firstTick?.()
+		if (beginning && ready) {
+			tune(playing, runChain(inGame() ? fx : DRY), 0, now)
+			feed(playing, playing.start, now)
+		}
 		setLive(true)
 	}
 
@@ -319,10 +356,11 @@ export const jb = createRoot(() => {
 		setClock(from)
 	}
 
-	const toggle = () => (playing ? stop() : play())
+	const toggle = () => (playing ? stop() : opening?.waiting ? cancelOpening() : play())
 
 	// Set the clock before a song change so the new song starts in place.
 	function cue(at) {
+		cancelOpening()
 		from = at
 		setClock(at)
 		if (playing) since = at - (context.currentTime + 0.05)
@@ -920,6 +958,7 @@ export const jb = createRoot(() => {
 
 	// Another address in the same session, from Back or a link: no reload, and the music doesn't stop.
 	function go(asked) {
+		cancelOpening()
 		const wanted = open(asked)
 		if (wanted && wanted !== untrack(name)) queueMicrotask(() => pick(wanted))
 	}
@@ -932,6 +971,7 @@ export const jb = createRoot(() => {
 		const fit = () => setSongsOpen(!narrow.matches)
 		fit()
 		narrow.addEventListener('change', fit)
+		window.addEventListener('pagehide', cancelOpening)
 		// A reload can reopen the player's drawings even on Score. Wait for Play in that case.
 		const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
 		setRecovery(reload && wanted ? surfaceDraft(wanted) : null)
@@ -944,13 +984,15 @@ export const jb = createRoot(() => {
 				pick(wanted)
 				if (reload || import.meta.env.DEV || !asked.linked) return
 				context ??= new AudioContext()
-				if (context.state === 'running') play()
+				if (context.state === 'running') play(false)
 			})
 		if (import.meta.env.DEV && asked.room) sit((roomAsked = asked.room))
 		setBooted(true)
 		const timer = setInterval(tick, 50)
 		return () => {
 			clearInterval(timer)
+			window.removeEventListener('pagehide', cancelOpening)
+			cancelOpening()
 			room?.close()
 			narrow.removeEventListener('change', fit)
 			if (playing) stop()
@@ -1048,7 +1090,13 @@ export const jb = createRoot(() => {
 		seek,
 		scrub,
 		letGo,
-		pick,
+		// User selection (not boot, Back, or draft recovery). The inspector may
+		// leave the song stopped for a while before Play.
+		pick(n) {
+			pick(n)
+			const s = song()
+			if (s && synth && atStart()) opening = prepareOpening(synth.S, s)
+		},
 		create,
 		drop,
 		rename,

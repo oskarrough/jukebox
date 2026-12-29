@@ -77,9 +77,16 @@ export function begin(synth, context, src, song, lead = 0.05) {
 	const wet = context.createGain()
 	wet.gain.value = 0
 	wet.connect(synth.verbIn)
-	const at = join(song, src.since, context.currentTime + lead)
+	// With no running clock to join, start at zero. Reading the clock once to pick
+	// a start and again to join it could skip the entire chord at that instant.
+	const at = src.since == null ? { cue: cueAt(song, 0) } : join(song, src.since, context.currentTime + lead)
 	synth.warm(song, at.cue)
-	return { src, song, level, tone, pan, wet, session: synth.session(song, level, wet), ...at }
+	const session = synth.session(song, level, wet)
+	if (src.since == null) {
+		at.start = context.currentTime + lead
+		src.since = -at.start
+	}
+	return { src, song, level, tone, pan, wet, session, ...at }
 }
 
 export function tune(p, { level, wet, cutoff }, pan, now) {

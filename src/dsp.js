@@ -302,14 +302,17 @@ function cachePut(S, key, buf) {
 // Blocks while it renders (tens of ms for a long guitar note).
 export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
 	const spec = PHYSICAL[name]
+	const drum = PHYSICAL_DRUMS[name]
 	const e = getWasm()
-	const maxFrames = Math.ceil((d + spec.tail(f, p) + 0.02) * sr)
+	const maxFrames = Math.ceil(((drum ? drum.dur : d + spec.tail(f, p)) + 0.02) * sr)
 	const byteLen = maxFrames * 4
 	const ptr = e.blood_alloc(byteLen, 16) >>> 0
 	if (!ptr) throw new Error(`${name} wasm allocation failed`)
 	try {
 		const seed = fixedSeed >>> 0 || (seedCounter++ * 2654435761) >>> 0 || 1
-		const written = spec.render(e, ptr, maxFrames, sr, f, d, v, p, seed)
+		const written = drum
+			? e.dsp_drum_hit(ptr, maxFrames, sr, v, drum.kind, seed, spotOf(name, p.spot)) >>> 0
+			: spec.render(e, ptr, maxFrames, sr, f, d, v, p, seed)
 		const len = Math.max(1, Math.min(written, maxFrames))
 		return new Float32Array(e.memory.buffer, ptr, len).slice()
 	} finally {
@@ -317,33 +320,36 @@ export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
 	}
 }
 
-function synthesize(S, name, f, d, v, p, slot = null) {
-	const spec = PHYSICAL[name]
-	const sr = S.ctx.sampleRate
-	const dur = Math.max(0.02, Math.min(MAX_NOTE_SEC - 3.2, d))
-	const baseKey = spec.key(sr, f, dur, v, p)
-	let key = baseKey
-	let fixedSeed = 0
-	if (spec.variants > 1) {
-		let idx = slot
-		if (idx == null) {
-			if (!S.dspTake) S.dspTake = new Map()
-			idx = S.dspTake.get(baseKey) || 0
-			S.dspTake.set(baseKey, (idx + 1) % spec.variants)
-		}
-		key = `${baseKey}#${idx}`
-		// Deterministic per-slot finger seed so repeated plucks alternate physically without cloning one sample.
-		fixedSeed = (((idx + 1) * 2654435761) ^ 0x517cc1b7) >>> 0 || 1
-	}
+// Deterministic per-slot finger seed so repeated plucks alternate physically without cloning one sample.
+const finger = (slot) => (((slot + 1) * 2654435761) ^ 0x517cc1b7) >>> 0 || 1
+const duration = (d) => Math.max(0.02, Math.min(MAX_NOTE_SEC - 3.2, d))
 
+// A note may have been played by hand while the worker was rendering it. Keep the one we heard.
+export function storePhysical(S, key, samples) {
 	let buf = S.dsp?.get(key)
 	if (!buf) {
-		const samples = renderPhysical(name, sr, f, dur, v, p, fixedSeed)
-		buf = S.ctx.createBuffer(1, samples.length, sr)
+		buf = S.ctx.createBuffer(1, samples.length, S.ctx.sampleRate)
 		buf.getChannelData(0).set(samples)
 	}
 	cachePut(S, key, buf)
 	return buf
+}
+
+function synthesize(S, name, f, d, v, p) {
+	const spec = PHYSICAL[name]
+	const sr = S.ctx.sampleRate
+	const dur = duration(d)
+	const baseKey = spec.key(sr, f, dur, v, p)
+	let key = baseKey
+	let fixedSeed = 0
+	if (spec.variants > 1) {
+		if (!S.dspTake) S.dspTake = new Map()
+		const idx = S.dspTake.get(baseKey) || 0
+		S.dspTake.set(baseKey, (idx + 1) % spec.variants)
+		key = `${baseKey}#${idx}`
+		fixedSeed = finger(idx)
+	}
+	return storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(name, sr, f, dur, v, p, fixedSeed))
 }
 
 // Where a placed hit lands, 0 the centre to 1 by the rim, or -1 for a hit with no `spot`: only the
@@ -352,31 +358,9 @@ const spotOf = (name, spot) => (name === 'asnare' && spot != null ? quant(spot, 
 const drumKey = (name, sr, v, spot) => `drum:${name}:${Math.round(sr)}:${quant(v, 0.05)}${spot < 0 ? '' : `:${spot}`}`
 
 function synthesizeDrum(S, name, v, at = null) {
-	const spec = PHYSICAL_DRUMS[name]
 	const sr = S.ctx.sampleRate
-	const spot = spotOf(name, at)
-	const key = drumKey(name, sr, v, spot)
-
-	let buf = S.dsp?.get(key)
-	if (!buf) {
-		const e = getWasm()
-		const maxFrames = Math.ceil((spec.dur + 0.02) * sr)
-		const byteLen = maxFrames * 4
-		const ptr = e.blood_alloc(byteLen, 16) >>> 0
-		if (!ptr) throw new Error(`${name} wasm allocation failed`)
-		try {
-			const seed = (seedCounter++ * 2654435761) >>> 0 || 1
-			const written = e.dsp_drum_hit(ptr, maxFrames, sr, v, spec.kind, seed, spot) >>> 0
-			const len = Math.max(1, Math.min(written, maxFrames))
-			buf = S.ctx.createBuffer(1, len, sr)
-			const view = new Float32Array(e.memory.buffer, ptr, len)
-			buf.getChannelData(0).set(view)
-		} finally {
-			e.blood_free(ptr, byteLen)
-		}
-	}
-	cachePut(S, key, buf)
-	return buf
+	const key = drumKey(name, sr, v, spotOf(name, at))
+	return storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(name, sr, 0, 0, v, { spot: at }))
 }
 
 export function physicalVoice(name) {
@@ -402,17 +386,15 @@ export function physicalDrum(name) {
 	}
 }
 
-export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
-	const todo = []
-	const seen = new Set()
-	const rest = song[cue.list].events.slice(cue.i)
-	for (const ev of rest.concat(song.loop.events)) {
+// The same keys and render arguments for advance preparation and the regular lookahead.
+function warmList(S, song, events, mtof) {
+	const todo = new Map()
+	const sr = S.ctx.sampleRate
+	for (const ev of events) {
 		const voice = song.voices[ev.v]
 		if (PHYSICAL_DRUMS[voice.inst]) {
-			const key = drumKey(voice.inst, S.ctx.sampleRate, ev.vel, spotOf(voice.inst, voice.spot))
-			if (seen.has(key)) continue
-			seen.add(key)
-			todo.push(['drum', voice.inst, ev.vel, voice.spot])
+			const key = drumKey(voice.inst, sr, ev.vel, spotOf(voice.inst, voice.spot))
+			if (!todo.has(key)) todo.set(key, [voice.inst, sr, 0, 0, ev.vel, { spot: voice.spot }])
 			continue
 		}
 		const spec = PHYSICAL[voice.inst]
@@ -433,24 +415,37 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 				breath: ev.breath || null,
 			}
 			const f = mtof(m)
-			const baseKey = spec.key(S.ctx.sampleRate, f, ev.d, vs, p)
+			const d = duration(ev.d)
+			const baseKey = spec.key(sr, f, d, vs, p)
 			const slots = spec.variants > 1 ? spec.variants : 1
 			for (let slot = 0; slot < slots; slot++) {
 				const key = slots > 1 ? `${baseKey}#${slot}` : baseKey
-				if (seen.has(key)) continue
-				seen.add(key)
-				todo.push(['note', voice.inst, f, ev.d, vs, p, slots > 1 ? slot : null])
+				if (!todo.has(key)) todo.set(key, [voice.inst, sr, f, d, vs, p, slots > 1 ? finger(slot) : 0])
 			}
 		})
 	}
+	return [...todo]
+}
+
+export function openingNotes(S, song, mtof) {
+	const events = (song.intro.dur ? song.intro : song.loop).events
+	let end = 0
+	while (events[end]?.t === 0) end++
+	const notes = warmList(S, song, events.slice(0, end), mtof).filter(([key]) => !S.dsp?.has(key))
+	if (notes.length) ensureReady()
+	return notes
+}
+
+export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
+	const rest = song[cue.list].events.slice(cue.i)
+	const todo = warmList(S, song, rest.concat(song.loop.events), mtof)
 	if (!todo.length) return
 	let i = 0
 	const step = () => {
 		const t0 = performance.now()
 		while (i < todo.length && performance.now() - t0 < budgetMs) {
-			const item = todo[i++]
-			if (item[0] === 'drum') synthesizeDrum(S, item[1], item[2], item[3])
-			else synthesize(S, item[1], item[2], item[3], item[4], item[5], item[6])
+			const [key, args] = todo[i++]
+			storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(...args))
 		}
 		if (i < todo.length) setTimeout(step, 15)
 	}

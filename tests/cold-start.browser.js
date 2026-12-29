@@ -41,3 +41,14 @@ export async function smoke() {
 	if (onset < 0.05 || onset >= 0.095) throw Error(`Downbeat missing or late at ${onset} s`)
 	return { id, onset, hits: events.length }
 }
+
+// Fresh Score page as above. Stop before the worker can post a result.
+export async function stopWhileWarming() {
+	jb.setVolume(0)
+	const button = document.querySelector('#play')
+	button.click()
+	if (jb.transport()) throw Error('Expected a cold song')
+	button.click()
+	await new Promise((resolve) => setTimeout(resolve, 500))
+	if (jb.live() || jb.transport()) throw Error('Stop let a late first chord start the song')
+}
