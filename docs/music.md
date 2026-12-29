@@ -41,7 +41,7 @@ The Guide and the editor's hints use the words above. `.song` files and saved Ja
 
 ### Surface and Score
 
-The jukebox opens on Surface with Midnight Octet. Switch to Score under the same roll to edit the song while it plays. Both views share the clock and mix. Unsaved score edits are heard too. Muting a track in one view mutes it in the other; the inspector’s faders don’t write to the score.
+The jukebox opens on Surface with Midnight Octet; a link to a song opens on Score. On the dev server `/` opens the faceplate instead, and a song’s address, such as `/song/midnight-octet`, opens the full page. Switch to Score under the same roll to edit the song while it plays. Both views share the clock and mix. Unsaved score edits are heard too. Muting a track in one view mutes it in the other; the inspector’s faders don’t write to the score.
 
 Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, one meter, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay when you change songs.
 
@@ -49,57 +49,57 @@ Every surface plays in 4/4. In 3/4, try Steps and Swarm together over Nocturne i
 
 ### Instruments
 
-Open Instruments to browse 15 surfaces. Ten play here; the other five open in Jam. Pair any of the ten with any of 88 sounds, in either order. The inspector shows the result under Instrument and links it to Your track. In Sound, preview without choosing or filter by family or Physical.
+Open Instruments to browse 15 surfaces. Eleven play here; the other four open in Jam. Pair any of the eleven with any of 88 sounds, in either order. The inspector shows the result under Instrument and links it to Your track. In Sound, preview without choosing or filter by family or Physical.
 
 - Swarm: a fly crossing a wire plays a note. Higher wires give higher pitches.
 - Steps: draw one bar of twelve steps in 3/4 or sixteen in 4/4. Each meter keeps its own drawing, with the same sound and swing. Hold for loudness, pull the knob for length. Fog makes a step play less often.
-- Strum: swipe six strings. They follow the backing chord, even if it changes mid-bar. No chord means silence, even with an unpitched sound.
+- Strum: swipe six strings. They follow the backing chord, even if it changes mid-bar. No chord means silence, even with an unpitched sound. On the faceplate the guitar is six live strings: swipe one that’s still ringing and you pluck that same string again.
 - Drums: tap or drag to paint hits, higher in the row for louder. Shift-drag to erase. Each row has its own sound. Pitched sounds play the root, fifth and octave from bottom to top. Put cello on all three rows in D minor and a simultaneous hit plays D3, A3 and D4.
 - Bass: draw a riff, then pull the knot to stretch it or squeeze it.
 - Bell: drag up to drop a marble from higher. Each bounce sounds a little softer.
 - Orbits: place planets that play at twelve o’clock. Drag outward to grow one and lower its pitch.
 - Tide: draw a wave. Each thread it crosses plays a note of the backing chord.
 - Gears: tap a dot to add a pulse. Turn a gear to shift the rhythm, drag in or out to change the number of pulses.
-- Embers: tap or drag to throw sparks. A live spark returns at the same point every four bars. Life is how many times it returns; zero is forever. Flick up to revive fading sparks. Crackle sets the fire around your sound: at zero the pops, hiss and gusts go silent and your sound still plays.
+- Embers: tap or drag to throw sparks. A live spark returns at the same point every four bars. Life is how many times it returns; zero is forever. Each spark is a sweep of ink that fans out as it returns and fades as it dies, with a ring that unwinds until the next pop. Flick up to revive fading sparks. Crackle sets the fire around your sound: at zero the pops, hiss and gusts go silent and your sound still plays.
+- Contour: draw one line that each sound reads its own way. The line itself doesn't change between sounds, and the drawing shows which moments will sound.
+  - Flute: one breath, until a gap in the line.
+  - Piano and other pitched sounds: a strike on each new pitch.
+  - Kick and other unpitched sounds: a hit where a stroke starts and wherever the line bottoms out and turns up.
 
-Swarm and Steps start on vibraphone, Strum on guitar, Bass on synbass, Bell on glockenspiel, Orbits on marimba, Tide on Rhodes and Embers on celesta. Drums and Gears share a kit: kick, snare and hat. Once you choose a sound it follows you between surfaces. On Drums and Gears it goes to the selected row or gear only. Selecting another row picks up that row’s sound. Unpitched sounds keep the timing and loudness of each strike but ignore pitch and length: strum a kick and each string triggers one hit, in swipe order.
+Swarm and Steps start on vibraphone, Strum on guitar, Bass on synbass, Bell on glockenspiel, Orbits on marimba, Tide on Rhodes, Embers on celesta and Contour on flute. Drums and Gears share a kit: kick, snare and hat. Once you choose a sound it follows you between surfaces. On Drums and Gears it goes to the selected row or gear only. Selecting another row picks up that row’s sound. Unpitched sounds keep the timing and loudness of each strike but ignore pitch and length: strum a kick and each string triggers one hit, in swipe order.
 
 ### Drawings and takes
 
-Start with one track and ten empty surfaces. Draw, or press Try an example. Switching surfaces changes which drawing that track plays and keeps the others for later.
+Start with one track and eleven empty surfaces. Draw, or press Try an example. Switching surfaces changes which drawing that track plays and keeps the others for later.
 
 To play two tracks together, draw a beat on Drums, press Add track below the drawing and draw on Steps. The new track starts silent. Pick either track below the drawing to edit it while both play. Each has its own drawings, instrument, row sounds, mute and level.
 
 The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and Gears and by sound elsewhere. Click a note or hit to return to its track and see its source in Surface’s inspector, or open Notes to read your track by bar. Inspect a control or drawing to look inside without changing it.
 
-Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be saved to the score or shared by link.
+Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be shared by link.
 
-Reload the same song in the same tab and your drawings reopen, even from Score. Each track you drew on keeps its surfaces, sounds, settings, mute and level. Playback waits for Play. Empty tracks and the take don’t come back.
+To hold on to what you heard, open Notes in the full page’s inspector and press Keep last loop. It keeps one loop per track for each song or pattern, whatever you draw next, until you discard it or reload.
+
+- It holds only what you heard from that track in the loop: no intro, no muted notes, and gaps if you press before the loop has come round. Embers’ crackle isn’t in it, and Contour on flute can’t be kept yet.
+- Hear kept loop plays it in place of that track’s drawing while the song plays, or alone when it’s stopped.
+- Download editable copy saves it as a `.song` of its own, without the backing; the song you’re in doesn’t change. A score rounds lengths and loudness, so the inspector lists what differs. When a score can’t hold the loop, as with Strum’s guitar or notes off the grid, it says why instead.
+
+Reload the same song in the same tab and your drawings reopen, even from Score. Each track you drew on keeps its surfaces, sounds, settings, mute and level. Playback waits for Play. Empty tracks, the take and kept loops don’t come back.
 
 This is one temporary setup per tab. It follows you when you change songs in the jukebox. A fresh link starts without it. It depends on browser session storage, so don’t count on it after closing the tab.
 
-The faceplate at `/` keeps one setup of its own in this browser, even after you close it: the surface, the sounds, every drawing and every control. It opens as you left it, silent until Play. With two tabs open, the last edit wins.
+The faceplate keeps one setup of its own in this browser, even after you close it: the surface, the sounds, every drawing and every control. It opens as you left it, silent until Play. With two tabs open, the last edit wins.
 
 ### Jam
 
 [Jam](../jam/README.md) and the jukebox share playing surfaces and sounds, including Blood’s physical ones. A sound changed in `src/synth.js` changes in both. Jam also has sounds of its own. The sites have separate clocks, saved formats and deployments.
 
-## Under way
-
-Not live yet: Contour, one drawn line that each sound reads its own way.
-
-- Flute: one breath, until a gap in the line.
-- Piano: a strike on each new pitch.
-- Kick: a hit where a stroke starts and wherever the line bottoms out and turns up.
-
-The line itself doesn't change between sounds, and the drawing shows which moments will sound. No extra mode and no per-slot triggering. Every pairing of surface and sound keeps working, and only controls that really do something ship.
-
 ## Unfinished
 
 Musical moments a player can't have yet, most wanted first. Placeholders so nothing is forgotten; none appears as a control before it works.
 
-- [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today only the drawing plays.
-- [ ] Play the five surfaces that still only open in Jam.
+- [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today a kept loop is gone when you reload, and its copy is a separate song.
+- [ ] Play the four surfaces that still only open in Jam.
 - [ ] Give the other rhythm drawings the song’s meter. Drums still needs a 48-step page in 3/4.
 - [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.
 - [ ] Share one song and one dial with other players, humans and robots, by sending gestures rather than sound. Today the sites keep separate clocks. The one exception is an experiment on the dev server: a score in a `test-…` Jam room follows that room's bar lines and sets its chords, between tabs of one browser, and nothing else travels.
