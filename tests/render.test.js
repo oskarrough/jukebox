@@ -100,6 +100,13 @@ loop A`,
 		expect(result.status).toBe(0)
 		expect(result.stdout).toContain('(2.00s, stereo 44.1 kHz, no normalization)')
 		expect(result.stdout).toContain('quiet: peak silent, RMS silent, no clipping, share 0.0%')
+		expect(result.stdout).toMatch(/Solo RMS by pattern .*weighted dBFS/)
+		expect(result.stdout).toMatch(/^Pattern +Start\(s\) +organ +quiet$/m)
+		expect(result.stdout).toMatch(/^intro +0\.00 +\. +\.$/m)
+		// With the first half silent, the organ in A is 3 dB above its whole-render RMS.
+		const whole = result.stdout.match(/organ: peak .*?, RMS (-[\d.]+) dBFS/)
+		const active = result.stdout.match(/^A +1\.00 +(-[\d.]+) +\.$/m)
+		expect(Math.abs(Number(active[1]) - Number(whole[1]) - 3.01)).toBeLessThan(0.11)
 		expect(result.stdout.indexOf('Overall (finished mix)')).toBeLessThan(result.stdout.indexOf('Rendering voice 1/2'))
 		expect(result.stdout).toContain('intro: RMS silent (0.00–1.00s)')
 		expect(result.stdout).toMatch(/A: RMS -[\d.]+ dBFS \(1.00–2.00s\)/)
@@ -117,8 +124,9 @@ loop A`,
 		expect(mix.stdout).toContain('Overall (finished mix)')
 		expect(mix.stdout).not.toContain('Rendering voice')
 		expect(mix.stdout).not.toContain('Voices (solo')
+		expect(mix.stdout).not.toContain('Solo RMS by pattern')
 
-		const part = spawnSync('node', ['scripts/render.js', file, '--seconds', '2.5', '--from', 'A'], { encoding: 'utf8' })
+		const part = spawnSync('node', ['scripts/render.js', file, '--seconds', '2.5', '--from', 'A', '--voices'], { encoding: 'utf8' })
 		expect(part.stderr).toBe('')
 		expect(part.status).toBe(0)
 		expect(part.stdout).toContain('Rendering mix: 2.50s from A')
@@ -126,6 +134,11 @@ loop A`,
 		expect(part.stdout).not.toContain('intro: RMS')
 		expect(part.stdout.match(/A: RMS/g)).toHaveLength(3)
 		expect(part.stdout).toContain('(2.00–2.50s; partial)')
+		expect(part.stdout.match(/^A\*? +[\d.]+ +-[\d.]+ +\.$/gm)?.map((row) => row.split(/ +/).slice(0, 2))).toEqual([
+			['A', '0.00'],
+			['A', '1.00'],
+			['A*', '2.00'],
+		])
 		const excerpt = readFileSync(join(folder, 'renders', 'fixture.wav'))
 		expect(excerpt.length).toBe(44 + 2.5 * 44100 * 4)
 		expect(excerpt.subarray(44, 44 + 44100 * 4).some((byte) => byte !== 0)).toBe(true)

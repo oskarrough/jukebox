@@ -172,8 +172,9 @@ async function main(args) {
 			`Intro vs loop RMS: ${db(intro.rms)} / ${db(loop.rms)}; ${difference}${seconds < boundary + song.loop.dur ? '; partial loop' : ''}`,
 		)
 	}
+	const patterns = sections(song, seconds, from)
 	console.log('RMS by pattern (finished mix, in play order):')
-	for (const section of sections(song, seconds, from)) {
+	for (const section of patterns) {
 		const rms = measure(mix, section.start * SAMPLE_RATE, section.end * SAMPLE_RATE).rms
 		console.log(
 			`  ${section.name}: RMS ${db(rms)} (${section.start.toFixed(2)}–${section.end.toFixed(2)}s${section.partial ? '; partial' : ''})`,
@@ -190,8 +191,10 @@ async function main(args) {
 	if (solos) {
 		const voices = []
 		for (let voice = 0; voice < song.voices.length; voice++) {
-			const stats = measure(await renderPart(`voice ${voice + 1}/${song.voices.length} (${song.voices[voice].name})`, voice))
-			voices.push(stats)
+			const audio = await renderPart(`voice ${voice + 1}/${song.voices.length} (${song.voices[voice].name})`, voice)
+			const stats = measure(audio)
+			const byPattern = patterns.map(({ start, end }) => measure(audio, start * SAMPLE_RATE, end * SAMPLE_RATE).rms)
+			voices.push({ ...stats, byPattern })
 			console.log(`  ${song.voices[voice].name}: ${levels(stats)}`)
 		}
 		const totalEnergy = voices.reduce((sum, voice) => sum + voice.energy, 0)
@@ -201,6 +204,16 @@ async function main(args) {
 				`  ${song.voices[index].name}: ${levels(stats)}, share ${totalEnergy ? ((100 * stats.energy) / totalEnergy).toFixed(1) : '0.0'}%`,
 			)
 		})
+		console.log('Solo RMS by pattern (weighted dBFS, including tails; . = silent or below -120 dBFS; * = partial):')
+		const rows = patterns.map(({ name, start, partial }, i) => [
+			`${name}${partial ? '*' : ''}`,
+			start.toFixed(2),
+			...voices.map(({ byPattern }) => (byPattern[i] < 1e-6 ? '.' : (20 * Math.log10(byPattern[i])).toFixed(1))),
+		])
+		const header = ['Pattern', 'Start(s)', ...song.voices.map((voice) => voice.name)]
+		const widths = header.map((label, i) => rows.reduce((width, row) => Math.max(width, row[i].length), label.length))
+		for (const row of [header, ...rows])
+			console.log(row.map((cell, i) => (i ? cell.padStart(widths[i]) : cell.padEnd(widths[i]))).join('  '))
 	}
 	console.log('Adjust voice vol= for balance; reduce levels if clipping. RMS is a level guide, not a listening judgment.')
 }
