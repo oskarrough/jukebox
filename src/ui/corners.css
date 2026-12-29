@@ -1,0 +1,62 @@
+/* Continuous corners, from github.com/oskarrough/css-corners: the curve eases
+   into the straight edge instead of starting at once. A rule sets --corner next
+   to its border-radius and is listed here; browsers without border-shape keep
+   the plain radius. Corners of 5px and under stay plain: nobody could tell. */
+@property --corner {
+	syntax: '<length>';
+	inherits: false;
+	initial-value: 0px;
+}
+@supports (clip-path: shape(from 0 0, curve to 1px 1px with 1px 0, close)) {
+	.app,
+	.lcd,
+	.songs,
+	.list summary,
+	.list button,
+	.screen,
+	#roll,
+	.code,
+	.pop,
+	.post textarea,
+	.k,
+	.seg,
+	.k > :is(button, a),
+	.seg > button,
+	.cm-tooltip.cm-tooltip-autocomplete {
+		/* each axis reaches at most half the box */
+		--_r: max(0px, min(var(--corner), 50% / 1.308));
+		--_a: calc(1.308 * var(--_r));
+		--_b: calc(0.8175 * var(--_r));
+		--_x: calc(0.61179459 * var(--_r));
+		--_y: calc(0.08279034 * var(--_r));
+		--_d: calc(0.2346 * var(--_r));
+		--_outline: shape(
+			from var(--_a) 0,
+			line to calc(100% - var(--_a)) 0,
+			curve to calc(100% - var(--_x)) var(--_y) with calc(100% - var(--_b)) 0,
+			curve to calc(100% - var(--_y)) var(--_x) with calc(100% - var(--_d)) var(--_d),
+			curve to 100% var(--_a) with 100% var(--_b),
+			line to 100% calc(100% - var(--_a)),
+			curve to calc(100% - var(--_y)) calc(100% - var(--_x)) with 100% calc(100% - var(--_b)),
+			curve to calc(100% - var(--_x)) calc(100% - var(--_y)) with calc(100% - var(--_d)) calc(100% - var(--_d)),
+			curve to calc(100% - var(--_a)) 100% with calc(100% - var(--_b)) 100%,
+			line to var(--_a) 100%,
+			curve to var(--_x) calc(100% - var(--_y)) with var(--_b) 100%,
+			curve to var(--_y) calc(100% - var(--_x)) with var(--_d) calc(100% - var(--_d)),
+			curve to 0 calc(100% - var(--_a)) with 0 calc(100% - var(--_b)),
+			line to 0 var(--_a),
+			curve to var(--_y) var(--_x) with 0 var(--_b),
+			curve to var(--_x) var(--_y) with var(--_d) var(--_d),
+			curve to var(--_a) 0 with var(--_b) 0,
+			close
+		);
+		/* a border-shape, not a clip: a clip would cut off shadows and focus rings */
+		border-shape: var(--_outline);
+	}
+	/* the tape is a picture with neither, so it can be clipped */
+	#roll {
+		border-radius: 0;
+		border-shape: none;
+		clip-path: var(--_outline);
+	}
+}

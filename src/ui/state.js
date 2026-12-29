@@ -35,14 +35,14 @@ function compileText(t, only) {
 // a reload doesn't lose it.
 const DRAFTS = 'jukebox:drafts'
 const MADE = 'jukebox:made'
-function load(key, fallback) {
+export function load(key, fallback) {
 	try {
 		return JSON.parse(localStorage.getItem(key)) ?? fallback
 	} catch {
 		return fallback
 	}
 }
-function store(key, value) {
+export function store(key, value) {
 	try {
 		localStorage.setItem(key, JSON.stringify(value))
 	} catch {}

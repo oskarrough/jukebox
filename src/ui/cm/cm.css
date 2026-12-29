@@ -119,7 +119,8 @@
 	padding: 3px;
 	border: 0;
 	background: var(--key);
-	border-radius: 8px;
+	--corner: 8px;
+	border-radius: var(--corner);
 	box-shadow:
 		0 4px 14px color-mix(in lab, var(--c-black) 13%, transparent),
 		0 0 0 1px var(--line);
@@ -258,11 +259,13 @@
 	top: 50%;
 	translate: 0 -50%;
 	padding: 2px;
-	border-radius: 8px;
+	--corner: 8px;
+	border-radius: var(--corner);
 	opacity: 0;
 }
 .cm .die > button {
-	border-radius: 6px;
+	--corner: 6px;
+	border-radius: var(--corner);
 }
 .cm .die svg {
 	width: 0.95rem;

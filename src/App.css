@@ -130,7 +130,8 @@ svg {
 .app {
 	height: calc(100vh - 2 * var(--gutter));
 	height: calc(100dvh - 2 * var(--gutter));
-	border-radius: 18px;
+	--corner: 18px;
+	border-radius: var(--corner);
 	background: linear-gradient(
 		color-mix(in lab, var(--c-white) 55%, var(--body)),
 		var(--body) 12rem,
@@ -190,7 +191,8 @@ svg {
 	gap: 0.6rem;
 	background: var(--screen);
 	color: var(--lit);
-	border-radius: 10px;
+	--corner: 10px;
+	border-radius: var(--corner);
 	padding: 0 0.9rem;
 	font: 0.78rem var(--mono);
 	box-shadow: var(--bezel);
@@ -457,21 +459,33 @@ input[type='range']::-moz-range-thumb {
 .list details {
 	flex: none;
 }
+/* a folder and its songs share two columns: icon or dot, then the name */
 .list summary {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
 	cursor: pointer;
 	padding: 0.4rem 0.5rem;
 	font: 650 0.8rem var(--sans);
-	border-radius: 6px;
+	--corner: 6px;
+	border-radius: var(--corner);
 }
 .list summary:hover {
 	background: var(--panel);
 }
+.list summary::-webkit-details-marker {
+	display: none;
+}
 .list summary svg {
-	vertical-align: middle;
-	margin: 0 0.4rem 0 0.15rem;
+	flex: none;
+}
+/* the folder is its own arrow: open or shut */
+.list details[open] .shut,
+.list details:not([open]) .open {
+	display: none;
 }
 .list summary small {
-	float: right;
+	margin-left: auto;
 	color: var(--dim);
 	font-weight: 500;
 }
@@ -498,7 +512,8 @@ input[type='range']::-moz-range-thumb {
 	gap: 0.45rem;
 	text-align: left;
 	border: 0;
-	border-radius: 6px;
+	--corner: 6px;
+	border-radius: var(--corner);
 	padding: 0.4rem 0.5rem;
 	background: transparent;
 	font: 550 0.8rem var(--sans);
@@ -516,7 +531,6 @@ input[type='range']::-moz-range-thumb {
 	box-shadow: inset 0 1px 2px color-mix(in lab, var(--c-black) 50%, transparent);
 }
 .list .entry {
-	margin-left: 1rem;
 	position: relative;
 	flex: none;
 	display: flex;
@@ -560,6 +574,8 @@ input[type='range']::-moz-range-thumb {
 	flex: none;
 	width: 0.45rem;
 	height: 0.45rem;
+	/* centred in the folder icon's column */
+	margin: 0 0.35rem;
 	border-radius: 50%;
 }
 .list button.unsaved i {
@@ -597,7 +613,8 @@ input[type='range']::-moz-range-thumb {
 .screen {
 	position: relative;
 	background: var(--screen);
-	border-radius: var(--r);
+	--corner: var(--r);
+	border-radius: var(--corner);
 	padding: 0.4rem;
 	box-shadow: var(--bezel);
 }
@@ -615,7 +632,8 @@ input[type='range']::-moz-range-thumb {
 	cursor: pointer;
 	width: 100%;
 	height: clamp(150px, 26vh, 280px);
-	border-radius: 8px;
+	--corner: 8px;
+	border-radius: var(--corner);
 }
 
 /* the chord pad, under the tape: home in the middle and biggest, majors over
@@ -723,7 +741,8 @@ input[type='range']::-moz-range-thumb {
 	position: relative;
 	display: flex;
 	background: var(--key);
-	border-radius: var(--r);
+	--corner: var(--r);
+	border-radius: var(--corner);
 	box-shadow: var(--well);
 	overflow: hidden;
 }
@@ -799,7 +818,8 @@ input[type='range']::-moz-range-thumb {
 	margin: 0;
 	inset: 3.6rem 0.5rem auto auto;
 	border: 0;
-	border-radius: var(--r);
+	--corner: var(--r);
+	border-radius: var(--corner);
 	padding: 0.7rem;
 	background: linear-gradient(color-mix(in lab, var(--c-white) 55%, var(--body)), var(--body) 4rem);
 	color: var(--ink);
@@ -865,7 +885,8 @@ input[type='range']::-moz-range-thumb {
 	min-height: 7.5rem;
 	resize: vertical;
 	border: 0;
-	border-radius: 8px;
+	--corner: 8px;
+	border-radius: var(--corner);
 	padding: 0.7rem 0.8rem;
 	background: var(--key);
 	color: var(--ink);
@@ -999,7 +1020,8 @@ kbd {
 		--gutter: 0px;
 	}
 	.app {
-		border-radius: 0;
+		--corner: 0px;
+		border-radius: var(--corner);
 	}
 	.app,
 	.app:not(.songs-open) {
@@ -1104,7 +1126,8 @@ kbd {
 		z-index: 5;
 		inset: 0.5rem 0.75rem calc(var(--dock) + 1rem);
 		background: var(--body);
-		border-radius: var(--r);
+		--corner: var(--r);
+		border-radius: var(--corner);
 		padding: 0.75rem;
 		box-shadow: 0 10px 40px color-mix(in lab, var(--c-black) 40%, transparent);
 		overscroll-behavior: contain;

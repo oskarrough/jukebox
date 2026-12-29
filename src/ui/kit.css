@@ -16,7 +16,8 @@
 	display: inline-flex;
 	gap: 3px;
 	padding: 3px;
-	border-radius: 11px;
+	--corner: 11px;
+	border-radius: var(--corner);
 	background: var(--panel);
 	box-shadow: var(--well);
 }
@@ -31,7 +32,8 @@
 	height: var(--face);
 	min-width: var(--face);
 	padding: 0 0.7rem;
-	border-radius: 8px;
+	--corner: 8px;
+	border-radius: var(--corner);
 	font: 600 0.8rem var(--sans);
 	color: var(--t);
 	background: var(--sheen), var(--f);

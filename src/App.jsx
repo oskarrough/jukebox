@@ -18,6 +18,7 @@ import '@fontsource/ia-writer-mono/400-italic.css'
 import '@fontsource/ia-writer-mono/700.css'
 import './App.css'
 import './ui/kit.css'
+import './ui/corners.css'
 
 export default function App() {
 	onSettled(() => {

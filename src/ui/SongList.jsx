@@ -1,11 +1,21 @@
 // One folder per first tag, plus songs that live only in this browser.
 import { createEffect, For, Show } from 'solid-js'
-import { jb } from './state.js'
+import { jb, load, store } from './state.js'
 import { PlusIcon } from './Icons.jsx'
 
 // On a phone the list covers the page: choosing a song leaves it.
 const leave = () => {
 	if (matchMedia('(max-width: 720px)').matches) jb.setSongsOpen(false)
+}
+
+// The folders you've closed, by tag (null is the drafts), kept across reloads.
+// A folder it hasn't seen starts open.
+const CLOSED = 'jukebox:closed-folders'
+const closed = new Set(load(CLOSED, []))
+function remember(tag, open) {
+	if (open) closed.delete(tag)
+	else closed.add(tag)
+	store(CLOSED, [...closed])
 }
 
 // Sends a song away, and leaves the focus in the list for ⌘Z.
@@ -22,15 +32,19 @@ function make() {
 }
 
 export function SongList() {
-	// Reveal the selected file on navigation, including save and undo.
+	// Reveal the selected file on navigation, including save and undo. The song
+	// the page starts on, or one already shown, leaves a closed folder closed.
+	let shown
 	createEffect(
 		() => jb.songsOpen() && jb.name(),
 		(name) => {
 			if (!name) return
+			const moved = shown !== undefined && shown !== name
+			shown = name
 			requestAnimationFrame(() => {
 				const row = document.querySelector('#songs .on')
 				if (!row) return
-				row.closest('details').open = true
+				if (moved) row.closest('details').open = true
 				row.scrollIntoView({ block: 'nearest' })
 			})
 		},
@@ -53,10 +67,14 @@ export function SongList() {
 			<div class="list">
 				<For each={jb.folders()} keyed={(folder) => folder.tag}>
 					{(folder) => (
-						<details open>
+						<details open={!closed.has(folder().tag)} onToggle={(e) => remember(folder().tag, e.currentTarget.open)}>
 							<summary>
 								<svg viewBox="0 0 20 20" aria-hidden="true">
-									<path d="M2 5a1 1 0 0 1 1-1h5l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />
+									<path class="shut" d="M2 5a1 1 0 0 1 1-1h5l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />
+									<path
+										class="open"
+										d="M16 9V7a1 1 0 0 0-1-1h-5L8 4H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12.3a1 1 0 0 0 .9-.6l2.4-5a1 1 0 0 0-.9-1.4H6.3a1 1 0 0 0-.9.6L2.3 15.7"
+									/>
 								</svg>
 								{folder().tag === null ? 'Browser drafts' : folder().tag || 'Untagged'}
 								<small>{folder().entries.length}</small>
