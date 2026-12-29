@@ -8,18 +8,22 @@ const leave = () => {
 	if (matchMedia('(max-width: 720px)').matches) jb.setSongsOpen(false)
 }
 
-// Remember each folder by tag (null for browser drafts). Only demo starts closed.
-const FOLDERS = 'jukebox:folders'
-const folders = new Map(
-	load(
-		FOLDERS,
-		load('jukebox:closed-folders', []).map((tag) => [tag, false]),
-	),
-)
-function remember(tag, open) {
-	folders.set(tag, open)
-	store(FOLDERS, [...folders])
+// Opening the current song in the sidebar mustn't expand a folder at home.
+function folders(key, fallback = []) {
+	const saved = new Map(load(key, fallback))
+	return {
+		open: (tag) => saved.get(tag),
+		remember(tag, open) {
+			saved.set(tag, open)
+			store(key, [...saved])
+		},
+	}
 }
+const home = folders('jukebox:home-folders')
+const sidebar = folders(
+	'jukebox:folders',
+	load('jukebox:closed-folders', []).map((tag) => [tag, false]),
+)
 
 // Sends a song away, and leaves the focus in the list for ⌘Z.
 function discard(name) {
@@ -35,19 +39,15 @@ function make() {
 }
 
 export function SongSidebar() {
-	// Reveal the selected file on navigation, including save and undo. The song
-	// the page starts on, or one already shown, leaves a closed folder closed.
-	let shown
+	// Reveal the current song when the sidebar opens and on navigation, save or undo.
 	createEffect(
 		() => jb.songsOpen() && jb.name(),
 		(name) => {
 			if (!name) return
-			const moved = shown !== undefined && shown !== name
-			shown = name
 			requestAnimationFrame(() => {
 				const row = document.querySelector('#songs .on')
 				if (!row) return
-				if (moved) row.closest('details').open = true
+				row.closest('details').open = true
 				row.scrollIntoView({ block: 'nearest' })
 			})
 		},
@@ -82,13 +82,14 @@ export function SongSidebar() {
 
 // The faceplate browses these same folders, leaving edits to the sidebar.
 export function SongList(props) {
+	const remembered = () => (props.onSong ? home : sidebar)
 	return (
 		<div class="list">
 			<For each={jb.folders()} keyed={(folder) => folder.tag}>
 				{(folder) => (
 					<details
-						open={folders.get(folder().tag) ?? folder().tag !== 'demo'}
-						onToggle={(e) => remember(folder().tag, e.currentTarget.open)}
+						open={remembered().open(folder().tag) ?? (!props.onSong && folder().tag !== 'demo')}
+						onToggle={(e) => remembered().remember(folder().tag, e.currentTarget.open)}
 					>
 						<summary>
 							<svg viewBox="0 0 20 20" aria-hidden="true">
