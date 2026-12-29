@@ -6,7 +6,8 @@
 #inspector .keep h3 {
 	margin-top: 0;
 }
-#inspector .keep .keys {
+#inspector .keep-actions {
+	align-items: center;
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.4rem;

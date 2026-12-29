@@ -339,7 +339,7 @@ export function mountInspector(root, model) {
 						<>
 							<h3>Kept loop · {count(k().take.loop.events.length)}</h3>
 							<p>As you heard it, until you discard it or reload.{k().crackle ? ' Embers’ crackle isn’t in it.' : ''}</p>
-							<div class="keys">
+							<div class="keep-actions">
 								<span class="k">
 									<button
 										data-inspect="Notes"
