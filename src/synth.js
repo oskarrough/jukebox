@@ -2,7 +2,7 @@
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
 
-import { physicalDrum, physicalVoice, warmDsp } from './dsp.js'
+import { physicalDrum, physicalVoice, strikeHat, warmDsp } from './dsp.js'
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12)
@@ -1382,16 +1382,16 @@ const DRUM = {
 	},
 	hat: {
 		rev: 0.1,
-		level: 0.79,
-		hit(S, out, t, v) {
-			cymbal(S, out, t, v, 0.02, 7500, 0.5)
+		level: 2.875,
+		hit(S, out, t, v, _p, hat = 'closed') {
+			strikeHat(S.ctx, out, t, v, hat)
 		},
 	},
 	ohat: {
 		rev: 0.15,
-		level: 0.56,
-		hit(S, out, t, v) {
-			cymbal(S, out, t, v, 0.13, 7000, 0.45)
+		level: 2.875,
+		hit(S, out, t, v, _p, hat = 'open') {
+			strikeHat(S.ctx, out, t, v, hat)
 		},
 	},
 	ride: {
@@ -1660,16 +1660,6 @@ const DRUM = {
 			n.connect(lp).connect(g).connect(out)
 		},
 	},
-}
-function cymbal(S, out, t, v, tau, hpf, pk) {
-	const g = G(S)
-	const hp = F(S, 'highpass', hpf, 0.6)
-	const pkf = F(S, 'peaking', 10000, 1, 4)
-	hp.connect(pkf).connect(g).connect(out)
-	const end = perc(g.gain, t, { a: 0.001, tau, peak: v * pk })
-	const n = noiseSrc(S, t, end)
-	n.connect(hp)
-	metal(S, hp, t, end, 1.0)
 }
 function hand(S, out, t, v, f, tau) {
 	const slap = v > 0.95
@@ -2021,7 +2011,7 @@ function createSynth(ctx, dest, opts = {}) {
 						const s = ev.slur
 						if (s && c.slur?.run === s.run && Math.abs(c.slur.t + ev.t - t) < 0.05) return
 						if (c.v.drum) {
-							c.def.hit(S, to, t, ev.vel, c.v)
+							c.def.hit(S, to, t, ev.vel, c.v, ev.hat)
 							return
 						}
 						let d = ev.d
@@ -2088,4 +2078,4 @@ function createSynth(ctx, dest, opts = {}) {
 	}
 }
 
-export { createSynth, playSound, INST, DRUM, HELD, mtof }
+export { strikeHat, createSynth, playSound, INST, DRUM, HELD, mtof }

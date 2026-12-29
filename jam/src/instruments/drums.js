@@ -6,6 +6,7 @@
 //   vel[s]   [kick, snare, hat] levels 1..9 (6 is a plain hit, 9 an accent, 2 a ghost)
 
 import { env, osc, noiseSrc, fit, rgba, val, clamp, isStrip } from './lib/util.js'
+import { hat } from './lib/sounds.js'
 import { INK } from '../palette.js'
 import { tap, line } from './lib/demo.js'
 
@@ -197,21 +198,9 @@ const hitVoice = {
 		osc(ac, 'triangle', 190, t, 0.12, g2)
 		snap(ac, out, t, lv, 4000, 0.35, 0.03)
 	},
-	4({ audio: ac, out: dry, params }, t, lv) {
-		const out = punchBus(ac, dry, lv)
-		const g = ac.createGain(),
-			hp = ac.createBiquadFilter()
-		hp.type = 'highpass'
-		hp.frequency.value = 6000 + lv * 200
-		// a soft hat is a dull tick, a hard one sizzles
-		const lp = ac.createBiquadFilter()
-		lp.type = 'lowpass'
-		lp.frequency.value = 5000 + lv * 1700
-		env(g, t, 0.001, 0.2 * gainOf(lv), val(params.decay) * (0.6 + lv / 15))
-		hp.connect(lp)
-		lp.connect(g)
-		g.connect(out)
-		noiseSrc(ac, t, 0.3, hp)
+	4(ctx, t, lv) {
+		// A shorter decay means a tighter pair. Leave the 808 ink electronic.
+		hat(ctx, t, velocity(lv), false, 0.045 / val(ctx.params.decay))
 	},
 }
 

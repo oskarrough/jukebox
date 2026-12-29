@@ -67,7 +67,7 @@ test('a sound keeps each trim it is given, on one seat', async () => {
 })
 
 test('the files Jam borrows are the theme, the synth and all the synth imports', () => {
-	expect([...shared.keys()].toSorted()).toEqual(['/src/dsp-wasm.js', '/src/dsp.js', '/src/synth.js', '/src/theme.css'])
+	expect([...shared.keys()].toSorted()).toEqual(['/src/dsp-wasm.js', '/src/dsp.js', '/src/hat.js', '/src/synth.js', '/src/theme.css'])
 	const paths = readFileSync(new URL('../.github/workflows/jam.yml', import.meta.url), 'utf8')
 	for (const path of shared.keys()) expect(paths).toContain(path.slice(1)) // a new sound deploys Jam too
 })

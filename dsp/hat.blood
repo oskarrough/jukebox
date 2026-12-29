@@ -1,0 +1,194 @@
+/// A hi-hat is one pair of plates. Both keep moving between strokes and when the pedal closes.
+/// Reduced modal model. Equal & opposite changes of velocity at contact after Sekiguchi &
+/// Samejima, Acoust. Sci. Tech. 44 (2023), pp.354-355, eqs.25-28, not their shell solver.
+/// Here the rim load is distributed over mode pairs. The fraction in contact, losses, strike
+/// and pedal impulses are tuned. No measurements of gap, speed or pressure are implied.
+namespace jukebox.dsp
+
+priv const HM: u64 = 512
+
+@derive(Copy)
+priv struct HatMode {
+    x: f64
+    v: f64
+    c: f64
+    s: f64
+    listen: f64
+    f: f64
+    clamp: f64
+}
+
+@derive(Copy)
+priv struct HatStrike {
+    stick: f64
+    shift: f64
+    fast: bool
+}
+
+pub struct Hat {
+    strike: Vec<HatStrike>
+    top: Vec<HatMode>
+    bottom: Vec<HatMode>
+    rate: f64
+    pedal: f64
+    seat: f64
+    lift: f64
+    strength: f64
+    closing: f64
+    age: f64
+    rng: u32
+}
+
+/// Quasi-uniform modal density of a bending plate (Weyl), independently scattered frequencies.
+/// Tuned projections and losses: CC0 Virtuosity Drums 9f04cf9, overhead hh. Open, 12 strikes:
+/// median time to -20 dB 1.115 s below 2 kHz vs .167 s above 8 kHz. Strong initial splash,
+/// much of its treble gone in the first 12 ms. Dense, poorly supported modes decay first.
+priv fn plate(sr: f64, mut r: u32, scale: f64, mut strike: Vec<HatStrike>) -> Vec<HatMode> {
+    let modes: Vec<HatMode> = Vec.with_capacity(HM)
+    for i in 0..HM {
+        let f = (230.0 + (i.to_f64() + 0.5 + 0.48 * next_noise(mut r)) * 34.0) * scale
+        let w = std.f64.TAU * f / sr
+        let fast = next_noise(mut r) < -0.5
+        let loss = if fast { 595.0 } else { 1.75 + 0.000000052 * f * f }
+        let decay = (-loss * (1.0 + 0.36 * next_noise(mut r)) / sr).exp()
+        let k = f * 0.001
+        let bell = (k - 0.76) / 0.21
+        let body = 0.60 + 2.43 / (1.0 + bell * bell) + 0.45 * (k - 2.0).clamp(0.0, 1.0) + 0.28 * ((k - 7.0) / 3.0).clamp(0.0,1.0)
+        let radiation = if fast { 3.5 + 0.75 * k } else { body }
+        let gain = radiation * (1.0 - (f - 15400.0) / 3000.0).clamp(0.0, 1.0)
+        let mic = next_noise(mut r) * gain * (1.0 - (f / sr - 0.38) / 0.1).clamp(0.0, 1.0)
+        let clamp = (if f < 1900.0 { 28.0 } else { 15.0 + k * 0.42 }) / sr
+        let strike_map = HatStrike { stick: next_noise(mut r), shift: next_noise(mut r), fast: fast }
+        if scale == 1.0 { strike.push(strike_map) }
+        modes.push(HatMode {
+            x: 0.0, v: 0.0, c: decay * w.cos(), s: decay * w.sin(), listen: mic,
+            f: f, clamp: clamp,
+        })
+    }
+    modes
+}
+
+pub fn hat_new(sr: f32, seed: u32) -> Hat {
+    let rate = sr.to_f64().clamp(8000.0,192000.0)
+    let shape = 0x8835_63acu32
+    let strike: Vec<HatStrike> = Vec.with_capacity(HM)
+    let top = plate(rate, mut shape, 1.0, mut strike)
+    let bottom = plate(rate, mut shape, 1.07, mut strike)
+    Hat {
+        top: move top, bottom: move bottom, strike: move strike, rate: rate,
+        pedal: 1.0, seat: 1.0, lift: 0.0, strength: 0.0, closing: 0.0, age: 0.0, rng: seed,
+    }
+}
+
+/// A new impulse adds modal velocity; nothing in the moving pair is cleared. Shorter contact
+/// excites more high modes. Scatter in where the stick lands increases with wavenumber.
+pub fn hat_hit(mut h: Hat, vel: f32, pedal: f32) {
+    let v = vel.to_f64().clamp(0.0, 1.15)
+    let pressure = pedal.to_f64().clamp(0.0, 2.5)
+    let p = pressure.min(1.0)
+    // A foot stroke by itself means lift and close, even after another foot stroke.
+    let closing = if v == 0.0 { p } else { (p - h.pedal).max(0.0) }
+    h.pedal = pressure
+    if p == 0.0 { h.seat = 0.0 }
+    let pos = next_noise(mut h.rng)
+    let impulse = v * (0.95 - 0.14 * (1.0 - p) + 0.06 * next_noise(mut h.rng))
+    let width = 1.0 / (9750.0 + 10800.0 * v)
+    h.lift = (1.0 - v * v * v).max(0.0)
+    h.strength = if v > 0.0 { v } else { 0.8 }
+    h.closing = closing
+    h.age = 0.0
+    for i in 0..HM {
+        let a = h.top[i]
+        let b = h.bottom[i]
+        let x = pos * (a.f * 0.00034).sqrt()
+        let stick = (h.strike[i].stick * x.cos() + h.strike[i].shift * x.sin()) * impulse
+        let k = a.f * 0.001
+        // First 12 ms of the same kit: more motion around 250-500 Hz with the rims
+        // touching, less of the free 500-1000 Hz ring. Assumed spatial projection.
+        let closed = 1.0 + 7.25 / (1.0 + ((k - 0.32) / 0.078).pow(2.0)) - 0.91 / (1.0 + ((k - 0.76) / 0.48).pow(2.0))
+        let impulse_colour = if h.strike[i].fast { 1.24 - 0.18 * p } else { 1.0 + 0.40 * ((v - 0.80) * 4.0).clamp(0.0, 1.0) * (k - 7.0).clamp(0.0,1.0) }
+        let hit = impulse_colour * stick * (1.0 + p * (0.12 + 0.42 * v) * (k - 1.0).clamp(0.0,1.0)) * (1.0 + p * (closed - 1.0)) * (-(a.f * width).pow(2.0)).exp()
+        // Modal impulse sharing at the edge; keep the two rims separate when open.
+        let chick = 0.34 * p * hit
+        a.v += hit - chick
+        b.v += chick
+        h.top[i] = a
+        h.bottom[i] = b
+    }
+}
+
+pub fn hat_process(mut h: Hat, mut out: [f32]) {
+    let settle = 1.0 - (-1.0 / (0.044 * h.rate)).exp()
+    let hard = ((h.strength - 0.8) * 4.0).clamp(0.0,1.0)
+    let soft = ((0.8 - h.strength) * 2.63).clamp(0.0,1.0)
+    let rebound = 1.0 - (-1.0 / ((0.004 + 0.132 * hard) * h.rate)).exp()
+    for n in 0..out.len() {
+        h.seat += (h.pedal - h.seat) * settle
+        h.lift += (1.0 - h.lift) * rebound
+        let contact = h.seat * h.lift
+        h.age += 1.0 / h.rate
+        let t = h.age
+        // Scattered edge contacts as the cymbals come together, never a noise signal
+        // sent to the output. The pedal supplies the work. Overheads: 19 ms to peak.
+        let crush = if t < 0.060 && h.closing > 0.0 {
+            let phase = (t / 0.018).min(1.0)
+            h.closing * phase * (-((t - 0.018).max(0.0)) / 0.009).exp()
+        } else { 0.0 }
+        let edge = if crush > 0.0 && next_noise(mut h.rng) > 1.0 - 750.0 / h.rate { crush } else { 0.0 }
+        let y = 0.0
+        for i in 0..HM {
+            let a = h.top[i]
+            let b = h.bottom[i]
+            let av = a.c * a.v - a.s * a.x
+            let bv = b.c * b.v - b.s * b.x
+            a.x = a.s * a.v + a.c * a.x
+            b.x = b.s * b.v + b.c * b.x
+            let loss = contact * (1.0 + soft * (a.f * 0.00010 - 0.06) - 0.14 * hard) * a.clamp
+            let blow = if edge > 0.0 {
+                let ring = ((a.f - 1000.0) / 4000.0).clamp(0.0,1.0)
+                0.34 * (1.0 + 0.06 * ring) * edge * next_noise(mut h.rng) / (1.0 + (a.f / 12000.0).pow(2.0))
+            } else { 0.0 }
+            let exchange = 1.5 * loss * (av - bv) + blow
+            a.v = (av - exchange) * (1.0 - loss)
+            b.v = (bv + exchange) * (1.0 - loss)
+            y += a.v * a.listen + b.v * b.listen
+            h.top[i] = a
+            h.bottom[i] = b
+        }
+        out[n] = (y * 0.008).to_f32()
+    }
+}
+
+/// Compare tail to attack so that a louder
+/// hit alone cannot pass. In the 16 closed overhead hits (Virtuosity Drums) the quietest
+/// layer had lost 20 dB by 40 ms, the loudest by 126 ms. Times vary across strikes.
+priv fn closed_tail(velocity: f32) -> f64 {
+    let h = hat_new(48000.0f32, 53u32)
+    let buf: Vec<f32> = Vec.filled(5760, 0.0f32)
+    hat_hit(mut h, velocity, 1.0f32)
+    hat_process(mut h, mut buf.slice_mut(0, 5760))
+    rms_slice(buf, 2880, 5760) / rms_slice(buf, 0, 576)
+}
+
+test "a quiet tick dies before an accented one even at matched attacks" {
+    let soft = closed_tail(0.42f32)
+    let accent = closed_tail(1.05f32)
+    assert soft < 0.09
+    assert accent > soft * 3.0
+}
+
+test "closing the moving plates makes a chick and takes away the open ring" {
+    let h = hat_new(48000.0f32, 53u32)
+    let buf: Vec<f32> = Vec.filled(14400, 0.0f32)
+    hat_hit(mut h, 0.8f32, 0.0f32)
+    hat_process(mut h, mut buf.slice_mut(0, 11040))
+    let before = rms_slice(buf, 8640, 10560)
+    assert before > 0.002
+    // CC0 VCSL HiHat_HitOC_rr5_Mid: the closure peaks about 7 dB above the preceding ring,
+    // then drops 20 dB in 84 ms. This is the whole pair, not the decay of one mode.
+    hat_hit(mut h, 0.0f32, 1.0f32)
+    hat_process(mut h, mut buf.slice_mut(0, 14400))
+    let chick = rms_slice(buf, 480, 1680)
+    assert chick > before * 1.15
+    assert rms_slice(buf, 6720, 8640) < chick * 0.07
+}

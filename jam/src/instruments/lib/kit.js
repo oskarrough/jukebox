@@ -285,9 +285,5 @@ function makeVoices(ac, noise) {
 			this.noise(dest, { time, freq: 1800, q: 0.7, gain, d: 0.16 })
 			this.tone(dest, { freq: 190, time, gain: gain * 0.6, d: 0.08, type: 'triangle' })
 		},
-
-		hat(dest, { time, gain = 0.12, open = false }) {
-			this.noise(dest, { time, freq: 8000, q: 0.5, gain, d: open ? 0.25 : 0.04, type: 'highpass' })
-		},
 	}
 }

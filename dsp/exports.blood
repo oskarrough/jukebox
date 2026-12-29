@@ -200,6 +200,32 @@ pub fn dsp_live_guitar_process(handle: u64, mut out: [f32]) -> u32 {
     live
 }
 
+@export("dsp_hat_new")
+pub fn dsp_hat_new(sr: f32, seed: u32) -> u64 {
+    let r = std.hot.try_box_new(move hat_new(sr, seed))
+    if r is .Ok(h) { return h }
+    0
+}
+
+@export("dsp_hat_event")
+pub fn dsp_hat_event(handle: u64, vel: f32, pedal: f32) {
+    let .Some(h) = std.hot.try_box_take<Hat>(handle) else { return }
+    hat_hit(mut h, vel, pedal)
+    let _ = std.hot.try_box_put(handle, move h)
+}
+
+@export("dsp_hat_process")
+pub fn dsp_hat_process(handle: u64, mut out: [f32]) {
+    let .Some(h) = std.hot.try_box_take<Hat>(handle) else { return }
+    hat_process(mut h, mut out)
+    let _ = std.hot.try_box_put(handle, move h)
+}
+
+@export("dsp_hat_free")
+pub fn dsp_hat_free(handle: u64) {
+    let _ = std.hot.try_box_drop<Hat>(handle)
+}
+
 /// Keep-alive anchor for `--emit cdylib` so every instrument export stays rooted in the WASM binary.
 @export("dsp_root")
 pub fn root(flag: u32) -> u32 {
@@ -214,6 +240,10 @@ pub fn root(flag: u32) -> u32 {
         let _ = dsp_sax_note(mut mut_one, 44100.0f32, 220.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.03f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
         let _ = dsp_drum_hit(mut mut_one, 44100.0f32, 0.8f32, 0u32, 1u32, -1.0f32)
         let _ = dsp_vibes_note(mut mut_one, 44100.0f32, 440.0f32, 0.05f32, 0.8f32, 1.0f32, 0.2f32, 1u32, -1.0f32, 0.0f32)
+        let hat = dsp_hat_new(44100.0f32, 1u32)
+        dsp_hat_event(hat, 0.8f32, 1.0f32)
+        dsp_hat_process(hat, mut mut_one)
+        dsp_hat_free(hat)
         let live = dsp_live_guitar_new(44100.0f32, 1u32)
         dsp_live_guitar_set(live, 0u32, 146.83f32)
         dsp_live_guitar_pluck(live, 0.8f32, 0.175f32, 1.0f32)

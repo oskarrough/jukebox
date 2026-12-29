@@ -5,6 +5,7 @@
 //   playNote(note) for scheduled hits, previewNote(note) for a pulse just put there by hand
 // note = { row, step, time, duration, velocity, gear, tooth }; row 0 is the inner (kick) gear, 2 the outer.
 import { rubbing } from './lib/erase.js'
+import { hat } from './lib/sounds.js'
 import { kit } from './lib/kit.js'
 import {
 	isStrip,
@@ -94,12 +95,14 @@ export default {
 		const ns = () => [params.outer, params.middle, params.inner]
 		let drag = null
 
+		const open = (tooth) => params.hatOpen && tooth % 4 === 2
 		const hitNote = (r, tooth, step, time, duration) => ({
 			row: 2 - r,
 			step,
 			time,
 			duration,
 			velocity: 0.6,
+			...(r === 0 && open(tooth) ? { hat: 'open' } : {}),
 			gear: r,
 			tooth,
 		})
@@ -257,7 +260,7 @@ export default {
 					const v = VOICES[r]
 					if (v === 'kick') voices.kick(out, { time, pitch: params.kickPitch })
 					else if (v === 'snare') voices.snare(out, { time, gain: 0.22 })
-					else voices.hat(out, { time, open: params.hatOpen && j % 4 === 2 })
+					else hat(ctx, time, 0.6, open(j))
 				})
 			},
 			frame(g, w, h, clock, shape) {

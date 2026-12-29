@@ -2,6 +2,7 @@
 // Adding a new physical instrument: add its WASM export in dsp/exports.blood,
 // register it in PHYSICAL (melodic) or PHYSICAL_DRUMS below, and wire it into
 // src/synth.js, src/score.js, and src/instruments.js.
+import { Hat } from './hat.js'
 import { DSP_WASM_B64 } from './dsp-wasm.js'
 
 const MAX_CACHE = 240
@@ -342,7 +343,107 @@ const PHYSICAL_DRUMS = {
 	atom: { kind: 2, dur: 0.72 },
 }
 
-export const isPhysical = (name) => Object.hasOwn(PHYSICAL, name) || Object.hasOwn(PHYSICAL_DRUMS, name)
+// One pair per channel, not per instrument name or AudioContext. Jam gives every seat
+// its own output. No rendered-hit cache: the same hit on a moving plate isn't the same sound.
+export const isHat = (name) => name === 'hat' || name === 'ohat'
+const pairs = new WeakMap()
+const worklets = new WeakMap()
+const offline = new WeakMap()
+let hatModule
+const hatSeed = 981273 // the stick positions from the audition
+
+// Offline contexts can outrun worklet messages. Hold frame zero until every scheduled
+// gesture is in, then run the very same stream through the track's real Web Audio graph.
+function offlineHat(ctx, out, event) {
+	let tracks = offline.get(ctx)
+	if (!tracks) {
+		tracks = new Map()
+		offline.set(ctx, tracks)
+		ctx.suspend(0).then(() => {
+			try {
+				for (const [dest, events] of tracks) {
+					const hat = new Hat(hatModule, ctx.sampleRate, hatSeed)
+					for (const e of events) hat.queue(e)
+					const start = hat.next.frame
+					const end = Math.min(
+						ctx.length,
+						events.reduce((n, e) => Math.max(n, e.frame + e.tail), 0),
+					)
+					if (end > start) {
+						const source = ctx.createBufferSource()
+						const buffer = ctx.createBuffer(1, end - start, ctx.sampleRate)
+						const samples = new Float32Array(end - start)
+						hat.read(samples, start)
+						buffer.copyToChannel(samples, 0)
+						source.buffer = buffer
+						source.connect(dest)
+						source.start(start / ctx.sampleRate)
+					}
+					hat.free()
+				}
+			} finally {
+				offline.delete(ctx)
+				ctx.resume()
+			}
+		})
+	}
+	if (!tracks.has(out)) tracks.set(out, [])
+	tracks.get(out).push(event)
+}
+
+async function liveHat(ctx, out) {
+	if (ctx.audioWorklet) {
+		if (!worklets.has(ctx)) worklets.set(ctx, ctx.audioWorklet.addModule(new URL('./hat.js', import.meta.url)))
+		await worklets.get(ctx)
+		const node = new AudioWorkletNode(ctx, 'jukebox-hat', {
+			numberOfInputs: 0,
+			outputChannelCount: [1],
+			processorOptions: { module: hatModule, seed: hatSeed },
+		})
+		node.connect(out)
+		return (event) => {
+			node.port.postMessage(event)
+			if (!event) node.disconnect()
+		}
+	}
+	// LAN previews over plain HTTP don't have AudioWorklet. The model still plays in blocks.
+	const node = ctx.createScriptProcessor(1024, 1, 1)
+	const hat = new Hat(hatModule, ctx.sampleRate, hatSeed)
+	node.onaudioprocess = (e) => hat.read(e.outputBuffer.getChannelData(0), Math.round(e.playbackTime * ctx.sampleRate))
+	node.connect(out)
+	return (event) => {
+		if (event) return hat.queue(event)
+		node.onaudioprocess = null
+		node.disconnect()
+		hat.free()
+	}
+}
+
+export function strikeHat(ctx, out, time, vel, hat = 'closed', pressure = 1) {
+	hatModule ??= new WebAssembly.Module(getBytes())
+	const grip = Number.isFinite(pressure) ? Math.min(2.5, Math.max(0.15, pressure)) : 1
+	const tail = Math.round(ctx.sampleRate * (hat === 'open' ? 4 : Math.min(4, 0.65 / grip)))
+	const event = { frame: Math.max(0, Math.round(time * ctx.sampleRate)), vel, hat, pressure: grip, tail }
+	if (ctx.startRendering) return offlineHat(ctx, out, event)
+	let pair = pairs.get(out)
+	if (!pair) {
+		pair = { send: liveHat(ctx, out), end: 0 }
+		pairs.set(out, pair)
+		// Jam seats can disappear without a stop message. Drop the silent node, but
+		// never stop the players still on this clock just because the page suspended.
+		function retire() {
+			const left = pair.end - ctx.currentTime
+			if (left > 0 && ctx.state !== 'closed') return setTimeout(retire, Math.max(1000, 1000 * left))
+			pairs.delete(out)
+			pair.send.then((send) => send(null))
+		}
+		setTimeout(retire, 5000)
+	}
+	pair.end = Math.max(pair.end, time + 5)
+	pair.send.then((send) => send(event))
+}
+
+export const isPhysical = (name) => isHat(name) || Object.hasOwn(PHYSICAL, name) || Object.hasOwn(PHYSICAL_DRUMS, name)
 
 function cachePut(S, key, buf) {
 	if (!S.dsp) S.dsp = new Map()
