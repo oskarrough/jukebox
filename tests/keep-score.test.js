@@ -105,7 +105,7 @@ test('a plain kit pattern comes back exactly', () => {
 	expect(music(out.text)[0]).toContain('| x... .... x... .... |')
 })
 
-test('a kit with a cello in it: notes that overlap get a part each', () => {
+test('a kit with a cello in it: notes that overlap get a track each', () => {
 	const take = kept('drums', (part, surface) => {
 		// The cello rings for two steps, and is struck again on the next.
 		const hits = Array.from({ length: 64 }, (_, k) => (k % 8 ? 0 : 1) | (k < 6 ? 4 : 0))

@@ -1,4 +1,4 @@
-// A kept loop (tools/keep.js) as a .song of its own: its parts, and one pattern to edit. The kept loop stays
+// A kept loop (tools/keep.js) as a .song of its own: its tracks, and one pattern to edit. The kept loop stays
 // the take. The score has fewer lengths and loudnesses, so what comes back lists every note it changes.
 import { compile, OPTIONS, parse } from '../src/score.js'
 import { nameOf } from '../src/ui/draw.js'
@@ -42,13 +42,13 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 	if (swing && steps % 2) return no('a note is off the grid')
 	const at = (step) => (step + (step % 2 ? swing : 0)) * stepDur
 
-	const parts = []
+	const tracks = []
 	for (const [v, voice] of kept.voices.entries()) {
 		const events = loop.events.flatMap((event, i) => (event.v === v ? [{ event, step: places[i] }] : []))
 		// tools/strum-sound.js plays these; the score's guitar is another sound.
 		if (events.some(({ event }) => event.string != null)) return no('Strum’s guitar strings aren’t a sound in the score')
 		const gate = voice.drum ? 1 : gateOf(events)
-		// A part plays one note at a time: one struck while another rings goes to a second part.
+		// A track plays one note at a time: one struck while another rings goes to a second track.
 		const lanes = []
 		for (const { event, step } of events) {
 			const len = voice.drum ? 1 : lengthOf(event, step, gate)
@@ -64,9 +64,9 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 				lane.cells.fill('-', step + 1, step + len)
 			}
 		}
-		for (const lane of lanes) parts.push({ ...lane, voice: { ...voice, gate } })
+		for (const lane of lanes) tracks.push({ ...lane, voice: { ...voice, gate } })
 	}
-	// How much of its written steps a part's notes sound for: whatever fits them best together.
+	// How much of its written steps a track's notes sound for: whatever fits them best together.
 	function gateOf(events) {
 		const gates = events.map(
 			({ event, step }) => event.d / (at(step + Math.max(1, Math.ceil(event.d / stepDur - swing - HAIR))) - at(step)),
@@ -87,21 +87,21 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 
 	const taken = new Set()
 	const lines = []
-	const width = Math.max(...parts.map(({ voice }) => voice.name.length)) + 2
-	for (const part of parts) {
-		const { voice, cells } = part
-		part.name = voice.name
-		for (let n = 2; taken.has(part.name); n++) part.name = voice.name + n
-		taken.add(part.name)
+	const width = Math.max(...tracks.map(({ voice }) => voice.name.length)) + 2
+	for (const track of tracks) {
+		const { voice, cells } = track
+		track.name = voice.name
+		for (let n = 2; taken.has(track.name); n++) track.name = voice.name + n
+		taken.add(track.name)
 		const bars = Array.from({ length: total / bar }, (_, b) => {
 			const own = cells.slice(b * bar, (b + 1) * bar)
 			if (own.every((c) => c === '.')) return ' _ '
 			return voice.drum ? ` ${own.join('').replace(new RegExp(`.{${steps}}(?=.)`, 'g'), '$& ')} ` : barText(own, steps)
 		})
-		const plain = parse(`voice ${part.name} ${voice.inst}`).song.voices[0]
+		const plain = parse(`voice ${track.name} ${voice.inst}`).song.voices[0]
 		const options = OPTIONS.filter((o) => o in plain && voice[o] !== plain[o]).map((o) => ` ${o}=${voice[o]}`)
-		part.voice = { ...plain, ...Object.fromEntries(OPTIONS.map((o) => [o, voice[o]])) }
-		lines.push([`voice ${part.name} ${voice.inst}${options.join('')}`, `${part.name.padEnd(width)}|${bars.join('|')}|`])
+		track.voice = { ...plain, ...Object.fromEntries(OPTIONS.map((o) => [o, voice[o]])) }
+		lines.push([`voice ${track.name} ${voice.inst}${options.join('')}`, `${track.name.padEnd(width)}|${bars.join('|')}|`])
 	}
 	const text = [
 		`title ${title}`,
@@ -117,16 +117,16 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 		`loop ${pattern}`,
 		'',
 	].join('\n')
-	return compare(text, parts, loop.dur)
+	return compare(text, tracks, loop.dur)
 }
 
 // What the score really plays, against what was kept.
-function compare(text, parts, dur) {
+function compare(text, tracks, dur) {
 	const song = compile(text)
 	if (song.errors.length) return no(song.errors[0].msg)
 	if (Math.abs(song.loop.dur - dur) > HAIR) return no('the loop comes out another length')
 	const changes = []
-	for (const [v, { events, voice }] of parts.entries()) {
+	for (const [v, { events, voice }] of tracks.entries()) {
 		const odd = OPTIONS.find((o) => song.voices[v][o] !== voice[o])
 		if (odd) return no(`${voice.inst} can’t have ${odd}=${voice[odd]}`)
 		const played = song.loop.events.filter((e) => e.v === v)
