@@ -1,7 +1,7 @@
 import { W } from '../jam/src/instruments/tide.js'
-import { bareDraft, rememberSurface } from '../src/ui/surface-draft.js'
+import { bareDraft, FACEPLATE_TRACKS, rememberSurface } from '../src/ui/surface-draft.js'
 import { createInstrument, sounds } from './instrument.js'
-import { validSetting } from './surfaces.js'
+import { rowLayout, validSetting } from './surfaces.js'
 
 // Jam's state is the drawing itself. Swarm's `flies` are edited path templates and phases,
 // never the positions, trails or flashes computed for a frame.
@@ -191,7 +191,7 @@ function restore(track, data) {
 }
 
 // `blank` is for the bare instrument, where a setup is kept even with nothing drawn: the surface each track
-// starts on. One that can't be read starts again in its own place, and the other stays in its.
+// starts on. One that can't be read starts again in its own place, and the others stay in theirs.
 export function recover(draft, newTrack, blank) {
 	const mine = []
 	let editing
@@ -205,16 +205,24 @@ export function recover(draft, newTrack, blank) {
 	}
 	for (const surface of (blank ?? ['swarm']).slice(mine.length)) mine.push(newTrack('Your track', surface))
 	if (mine.length > 1) for (const [i, track] of mine.entries()) track.name = `Track ${i + 1}`
-	return { mine, editing: editing ?? mine[0] }
+	function add() {
+		if (!blank && mine.length > 1) return
+		const surface = blank ? FACEPLATE_TRACKS[mine.length] : rowLayout(mine[0].active.id) ? 'steps' : 'drums'
+		if (!surface) return
+		mine[0].name = 'Track 1'
+		const track = newTrack(`Track ${mine.length + 1}`, surface)
+		mine.push(track)
+		return track
+	}
+	return { mine, editing: editing ?? mine[0], add }
 }
 
-// The bare instrument keeps blank tracks too. The previews start with a beat; the extra keys
-// on /?tracks=4 are a bass line and strings to strum. Each has its own drawing of every surface.
-export function recoverBare(newTrack, tab, preview = false) {
-	const store = bareDraft(tab, preview)
-	const blank = [preview ? 'drums' : 'strum', 'steps', 'bass', 'strum'].slice(0, store.slots)
-	const { mine, editing } = recover(store.draft, newTrack, blank)
-	const first = mine.map((track) => track.instrument)
+// Start with two keys. Added tracks come back in their own places, even when blank.
+export function recoverBare(newTrack, tab, legacy = false) {
+	const store = bareDraft(tab, legacy)
+	const blank = FACEPLATE_TRACKS.slice(0, Math.max(2, store.draft?.tracks.length ?? 0))
+	const { mine, editing, add } = recover(store.draft, newTrack, blank)
+	const first = FACEPLATE_TRACKS.map((surface, i) => mine[i]?.instrument ?? createInstrument(surface))
 	const at = (track) => Math.max(0, mine.indexOf(track))
 	// The track a link's surface and sound are showing on, until you change something there yourself.
 	let link = null
@@ -222,7 +230,7 @@ export function recoverBare(newTrack, tab, preview = false) {
 	// What the browser keeps for this track now, to go back to when a link is left: its surface, its
 	// row and sounds, and whether its sound was ever picked. The drawings stay as they are.
 	function home(track) {
-		const kept = bareDraft(tab, preview).draft?.tracks[at(track)]
+		const kept = store.current()?.tracks[at(track)]
 		if (!kept) return first[at(track)]
 		const { surface, row, rows } = kept
 		const chosen = kept.sound === null ? null : sound(kept.sound)
@@ -235,6 +243,7 @@ export function recoverBare(newTrack, tab, preview = false) {
 	return {
 		mine,
 		editing,
+		add,
 		home,
 		remember(edited, track) {
 			// A clip isn't in what's kept, but dropping one is a change all the same.

@@ -289,45 +289,88 @@ test('stale or blocked storage starts the bare instrument afresh, and only an ed
 	expect(full.data.size).toBe(0)
 })
 
-test('the preview opens as you left it, on the track you were playing, and leaves the setup at / alone', () => {
+test('a song adds one complementary track; the faceplate adds two blank tracks and keeps them', () => {
+	for (const [surface, next] of [
+		['drums', 'steps'],
+		['steps', 'drums'],
+	]) {
+		const song = recover(null, newTrack)
+		song.editing.instrument = song.editing.instrument.change({ surface })
+		expect(song.add().active.id).toBe(next)
+		expect(song.add()).toBeUndefined()
+	}
 	const here = browser()
-	const first = recoverBare(newTrack, here, 2)
+	let setup = recoverBare(newTrack, here)
+	for (const n of [3, 4]) {
+		const track = setup.add()
+		expect(track.name).toBe(`Track ${n}`)
+		setup.remember(true, track)
+		setup = recoverBare(newTrack, here)
+		expect(setup.mine.length).toBe(n)
+		expect(setup.editing).toBe(setup.mine[n - 1])
+		expect(setup.editing.active.count()).toBe(0)
+	}
+	expect(setup.add()).toBeUndefined()
+})
+
+test('old links use home until they have an existing setup to recover', () => {
+	const here = browser()
+	const first = recoverBare(newTrack, here, 4)
+	expect(first.mine.map((t) => t.active.id)).toEqual(['strum', 'steps'])
+	first.editing.active.example()
+	first.remember(true, first.editing)
+	const again = recoverBare(newTrack, here, 2)
+	expect(again.editing.active.count()).toBe(first.editing.active.count())
+	again.remember(true, again.add())
+	expect([...here.data.keys()]).toEqual([here.key])
+	expect(recoverBare(newTrack, here).mine.length).toBe(3)
+	expect(recoverBare(newTrack, here, 4).mine.length).toBe(3)
+})
+
+test('each old link reopens its own drawings without replacing home or the other link', () => {
+	const here = browser()
+	const home = recoverBare(newTrack, here)
+	home.editing.active.example()
+	home.remember(true, home.editing)
+	const before = here.data.get(here.key)
+	const old = browser()
+	const first = recoverBare(newTrack, old)
 	const [beat, tune] = first.mine
-	expect(first.editing).toBe(beat)
-	expect(first.mine.map((t) => t.active.id)).toEqual(['drums', 'steps'])
+	beat.instrument = beat.instrument.change({ surface: 'drums' })
 	beat.active.example()
 	tune.instrument = tune.instrument.change({ sound: sound('cello') })
 	tune.active.example()
 	first.remember(true, tune)
-	expect([...here.data.keys()]).toEqual(['jukebox:bare-tracks'])
-	const again = recoverBare(newTrack, here, 2)
-	expect(again.editing).toBe(again.mine[1])
-	expect(again.mine.map((t) => t.active.count())).toEqual([beat.active.count(), tune.active.count()])
-	expect(again.mine.map((t) => t.instrument.sound().inst)).toEqual(['kick', 'cello'])
-	expect(recoverBare(newTrack, here).editing.active.id).toBe('strum')
-	// One broken track doesn't take the other with it.
-	const saved = JSON.parse(here.data.get('jukebox:bare-tracks'))
-	saved.tracks[0].level = 3
-	here.data.set('jukebox:bare-tracks', JSON.stringify(saved))
-	const mended = recoverBare(newTrack, here, 2)
-	expect(mended.mine.map((t) => [t.name, t.active.id, t.active.count()])).toEqual([
-		['Track 1', 'drums', 0],
-		['Track 2', 'steps', tune.active.count()],
-	])
-	expect(mended.editing).toBe(mended.mine[1])
+	here.data.set('jukebox:bare-tracks', old.data.get(old.key))
+	const bass = first.add()
+	bass.instrument = bass.instrument.change({ surface: 'bass' })
+	const last = first.add()
+	last.instrument = last.instrument.change({ surface: 'strum' })
+	last.active.example()
+	first.remember(true, last)
+	here.data.set('jukebox:bare-tracks:4', old.data.get(old.key))
+	const pair = recoverBare(newTrack, here, 2)
+	expect(pair.editing).toBe(pair.mine[1])
+	expect(pair.mine.map((t) => t.active.count())).toEqual([beat.active.count(), tune.active.count()])
+	expect(pair.mine.map((t) => t.instrument.sound().inst)).toEqual(['kick', 'cello'])
+	pair.remember(true, pair.add())
+	const four = recoverBare(newTrack, here, 4)
+	expect(four.mine.map((t) => t.active.id)).toEqual(['drums', 'steps', 'bass', 'strum'])
+	expect(four.editing.active.count()).toBe(last.active.count())
+	four.editing.active.surface.clear()
+	four.remember(true, four.editing)
+	expect(recoverBare(newTrack, here, 2).mine.length).toBe(3)
+	expect(recoverBare(newTrack, here, 4).editing.active.count()).toBe(0)
+	expect(here.data.get(here.key)).toBe(before)
 })
 
-test('the four-key preview keeps four full drawings in their own slots, apart from home, the beat preview and songs', () => {
+test('four full drawings come back in their own slots at home, apart from songs', () => {
 	const here = browser()
-	for (const preview of [false, 2]) {
-		const pair = recoverBare(newTrack, here, preview)
-		pair.editing.active.example()
-		pair.remember(true, pair.editing)
-	}
-	const before = [...here.data]
-	const open = () => recoverBare(newTrack, here, 4)
-	const { mine, remember } = open()
-	expect(mine.map((t) => t.active.id)).toEqual(['drums', 'steps', 'bass', 'strum'])
+	const open = () => recoverBare(newTrack, here)
+	const { mine, remember, add } = open()
+	add()
+	add()
+	expect(mine.map((t) => t.active.id)).toEqual(['strum', 'steps', 'drums', 'bass'])
 	const names = ['piano', 'sine', 'hat', 'strings']
 	for (const [i, t] of mine.entries()) {
 		for (const sheet of Object.values(t.surfaces)) sheet.example()
@@ -337,7 +380,7 @@ test('the four-key preview keeps four full drawings in their own slots, apart fr
 		t.level = 0.4 + i / 10
 	}
 	remember(true, mine[3])
-	const key = 'jukebox:bare-tracks:4'
+	const key = here.key
 	const raw = here.data.get(key)
 	expect(raw.length).toBeGreaterThan(32768)
 	expect(raw.length).toBeLessThan(65536)
@@ -353,7 +396,6 @@ test('the four-key preview keeps four full drawings in their own slots, apart fr
 	expect(open().mine.map((t) => t.active.id)).toEqual(['scribble', 'steps', 'scribble', 'scribble'])
 	here.data.set(key, raw.padEnd(65537))
 	expect(open().mine.every((t) => !t.active.count())).toBe(true)
-	for (const [k, v] of before) expect(here.data.get(k)).toBe(v)
 	const song = tab()
 	song.sessionStorage.setItem('jukebox:surface', JSON.stringify({ ...draft, song: 'a' }))
 	expect(surfaceDraft('a', song)).toBeNull()

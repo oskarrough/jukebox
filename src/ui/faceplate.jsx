@@ -4,6 +4,8 @@ import { For, Show, createEffect, createSignal } from 'solid-js'
 import { registry } from '../../jam/src/instruments/index.js'
 import { playable, rowLayout } from '../../tools/surfaces.js'
 import { INSTRUMENTS } from '../instruments.js'
+import { PlusIcon } from './icons.jsx'
+import { FACEPLATE_TRACKS } from './surface-draft.js'
 import { InstrumentControls } from './instrument-controls.jsx'
 import { SoundPicker } from './sound-picker.jsx'
 import { Surface } from './surface.jsx'
@@ -11,7 +13,7 @@ import { Glyph, SurfacePicker } from './surface-picker.jsx'
 import { Transport } from './transport.jsx'
 import './faceplate.css'
 
-// The keys work on the track you hold. `tracks` is the size of a preview, false at home.
+// The keys work on the track you hold. `tracks` only identifies a setup on an old link.
 // `pair` is the surface and sound a link asks for, at /play/contour/flute. `onPick` hears what
 // you chose by hand: the surface and its one sound, or null on a surface with a sound for each row.
 export function Faceplate(props) {
@@ -40,6 +42,10 @@ export function Faceplate(props) {
 	}
 	function focus(i) {
 		hands.focus(i)
+		show()
+	}
+	function addTrack() {
+		hands.addTrack()
 		show()
 	}
 	function select(changes) {
@@ -107,6 +113,11 @@ export function Faceplate(props) {
 								</button>
 							)}
 						</For>
+						<Show when={tracks().length < FACEPLATE_TRACKS.length}>
+							<button type="button" aria-label="Add track" aria-description="Keep playing and start a blank track." onClick={addTrack}>
+								<PlusIcon />
+							</button>
+						</Show>
 					</div>
 				</Show>
 				<div class="group">

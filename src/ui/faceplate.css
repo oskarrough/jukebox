@@ -138,11 +138,10 @@ main.app.view-faceplate {
 }
 /* Which track you hold, by what it plays on. */
 .keys .tracks > button {
-	grid-auto-flow: column;
-	justify-content: center;
-	gap: 0.5rem;
+	place-content: center;
 	height: var(--face);
-	min-width: 4.4rem;
+	min-width: 2.25rem;
+	padding: 0;
 	font: italic 500 1.3rem/1 var(--display);
 }
 /* It takes the room the pickers leave. */
@@ -261,6 +260,8 @@ main.app.view-faceplate {
 		flex: 1 0 100%;
 	}
 	.keys .tracks > button {
+		grid-auto-flow: column;
+		gap: 0.5rem;
 		flex: 1;
 	}
 	.transport {

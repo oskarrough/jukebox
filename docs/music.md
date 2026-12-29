@@ -27,7 +27,7 @@ A track keeps whatever is needed to reproduce it. For Swarm that's wires, fly pa
 - **Faceplate**: the whole instrument on one page, with no song around it.
 - **Instrument controls**: what shapes the next note, such as swing, octave, breath or pick. Only what the surface and sound in use answer to.
 - **Surface**: where you play.
-- **Track keys**: 1 and 2, the two tracks that play together. Everything else on the panel belongs to the one you hold.
+- **Track keys**: 1 and 2 to start; + adds another, up to four. Everything else on the panel belongs to the one you hold.
 - **Surface picker**: how you play, such as Steps or Strum.
 - **Sound picker**: what you hear.
 - **Transport**: play or stop, volume and which bar you're on.
@@ -104,9 +104,9 @@ Reload the same song in the same tab and your drawings reopen, even from Score. 
 
 This is one temporary setup per tab. It follows you when you change songs in the jukebox. A fresh link starts without it. It depends on browser session storage, so don’t count on it after closing the tab.
 
-The faceplate has two tracks, 1 and 2, which play together. Whichever you hold is the one you draw on and change; the other keeps going. Drop an audio clip of up to five seconds on a track to play it on a pitched surface. The clip never leaves the page and is gone after a reload.
+The faceplate starts with two tracks. Press + to add a blank track and draw on it. Whichever you hold is the one you draw on and change; the others keep going. Drop an audio clip of up to five seconds on a track to play it on a pitched surface. The clip never leaves the page and is gone after a reload.
 
-The faceplate keeps one setup of its own in this browser, even after you close it: both tracks, each with its surface, sounds, drawings and controls. It opens as you left it, silent until Play. With two tabs open, the last edit wins. A link such as `/play/contour/flute` shows on the track you hold and isn’t kept until you change something there. Leave it untouched and Back returns what that track had, a dropped clip included.
+The faceplate keeps one setup of its own in this browser, even after you close it: all tracks, each with its surface, sounds, drawings and controls. It opens as you left it, silent until Play. With two tabs open, the last edit wins. A link such as `/play/contour/flute` shows on the track you hold and isn’t kept until you change something there. Leave it untouched and Back returns what that track had, a dropped clip included.
 
 ### Jam
 

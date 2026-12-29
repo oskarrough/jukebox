@@ -45,14 +45,14 @@ test('a room stays in the address', () => {
 	expect(canon('/song/konvoi', '?room=den')).toBe('/song/konvoi?room=den')
 })
 
-test('/?tracks is the faceplate with two tracks, on the dev server only', () => {
+test('/?tracks identifies the old two-track setup, on the dev server only', () => {
 	expect(read('/', '?tracks', true)).toMatchObject({ faceplate: true, tracks: 2 })
 	expect(read('/', '', true)).toMatchObject({ faceplate: true, tracks: false })
 	expect(read('/', '?tracks&view=score', true)).toMatchObject({ faceplate: false, tracks: false })
 	expect(read('/', '?tracks')).toMatchObject({ faceplate: false, tracks: false })
 })
 
-test('only the four-key dev preview asks for four tracks', () => {
+test('/?tracks=4 identifies the old four-track setup, on the dev server only', () => {
 	expect(read('/', '?tracks=4', true)).toMatchObject({ faceplate: true, tracks: 4 })
 	expect(read('/', '?tracks=40', true).tracks).toBe(2)
 	expect(read('/', '?tracks=4&view=score', true).tracks).toBe(false)

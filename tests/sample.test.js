@@ -143,8 +143,9 @@ test('a local clip strikes on Drift and Bloom; only the ordinary sound survives 
 		})
 	let saved
 	const tab = { localStorage: { getItem: () => saved, setItem: (_, value) => (saved = value) } }
-	const setup = recoverBare(make, tab, 2)
-	const [drums, track] = setup.mine
+	const setup = recoverBare(make, tab)
+	const track = setup.mine[1]
+	const drums = setup.add()
 	track.instrument = track.instrument.change({ sound: { inst: 'sine' } }).change({ sample })
 	expect(drums.instrument.sound().inst).toBe('kick')
 	expect(track.audition().inst).toBe('sample')
@@ -166,7 +167,7 @@ test('a local clip strikes on Drift and Bloom; only the ordinary sound survives 
 	clock.playing = false
 	setup.remember(true, track)
 	expect(saved).not.toMatch(/sample|impulse|\.wav|blob:/i)
-	expect(recoverBare(make, tab, 2).editing.instrument.sound().inst).toBe('sine')
+	expect(recoverBare(make, tab).editing.instrument.sound().inst).toBe('sine')
 	expect(track.instrument.change({ sound: { inst: 'strings' } }).sample).toBeNull()
 	expect(track.instrument.change({ surface: 'drums' }).sample).toBeNull()
 })

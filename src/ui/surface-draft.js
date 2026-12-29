@@ -2,7 +2,7 @@
 // a link (even in a tab opened with a copy of sessionStorage) isn't a request to recover it.
 const KEY = 'jukebox:surface'
 
-// Same budget per track: 32K characters at home and in a song, 64K only in the four-key preview.
+// Same budget per track: 32K characters in a song, 64K on the faceplate.
 function valid(raw, song, slots = 2) {
 	if (!raw || raw.length > 16384 * slots) return null
 	try {
@@ -38,12 +38,11 @@ export function rememberSurface(song, tracks, editing, tab = globalThis) {
 // The bare instrument has no song behind it, and one setup in this browser that every tab opens with.
 // Null in place of the song keeps it apart from the drafts above.
 const BARE = 'jukebox:bare-surface'
-// Each dev preview has its own setup, separate from home and the other preview.
-const TRACKS = 'jukebox:bare-tracks'
+export const FACEPLATE_TRACKS = ['strum', 'steps', 'drums', 'bass']
 
-export function bareDraft(tab = globalThis, preview = false) {
-	const slots = preview === 4 ? 4 : 2
-	const key = slots === 4 ? `${TRACKS}:4` : preview ? TRACKS : BARE
+export function bareDraft(tab = globalThis, legacy = false) {
+	// Never start a new setup on an old link, or write an existing one over home.
+	let key = legacy === 4 ? 'jukebox:bare-tracks:4' : legacy === 2 ? 'jukebox:bare-tracks' : BARE
 	const read = () => {
 		try {
 			return tab.localStorage.getItem(key)
@@ -52,12 +51,19 @@ export function bareDraft(tab = globalThis, preview = false) {
 		}
 	}
 	// What the browser held when this tab last looked, and what this tab has on screen.
+	const parse = (raw) => valid(raw, null, FACEPLATE_TRACKS.length)
 	let kept = read()
+	let draft = parse(kept)
+	if (key !== BARE && !draft) {
+		key = BARE
+		kept = read()
+		draft = parse(kept)
+	}
 	let mine = null
 	const written = (tracks, editing) => JSON.stringify({ v: 1, song: null, tracks, editing })
 	return {
-		slots,
-		draft: valid(kept, null, slots),
+		draft,
+		current: () => parse(read()),
 		// Opening the page isn't an edit: remember how it opened, to tell what has changed since.
 		opened(tracks, editing) {
 			mine = written(tracks, editing)

@@ -24,8 +24,8 @@ import { createTake, yours as roll } from './take.js'
 const QUIET = { events: [], sections: [], dur: 0 }
 
 // `root` is the pane's markup (src/ui/surface.jsx); `jb` is the page's state. `onReady` gets what
-// the bare instrument's own selectors need; `tryout` is the number of keys on a preview, false elsewhere.
-export function mountSurface(root, jb, onReady, tryout = false) {
+// the bare instrument's own selectors need; `legacy` identifies an old setup to recover, if any.
+export function mountSurface(root, jb, onReady, legacy = false) {
 	const $ = (id) => root.querySelector(`#${id}`)
 	const canvas = $('surface')
 	const g = canvas.getContext('2d')
@@ -126,11 +126,10 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 		return track
 	}
 	// The bare instrument keeps a setup of its own, and leaves the drawing kept from the whole page alone.
-	const bare = jb.faceplate() ? recoverBare(newTrack, globalThis, tryout) : null
+	const bare = jb.faceplate() ? recoverBare(newTrack, globalThis, legacy) : null
 	const draft = jb.recovery()
 	const setup = bare ?? recover(draft?.song === on.name ? draft : null, newTrack)
 	const { mine } = setup
-	const deferBlank = tryout === 4
 	let { editing } = setup
 	// Key these snapshots by id. Reads follow the current track immediately; a selection, a
 	// control edit or a drag on the sheet tells Solid to read again. Audition is opt-in.
@@ -173,23 +172,21 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 	}
 	window.addEventListener('pagehide', leave)
 	function addTrack() {
-		if (bare || mine.length >= 2) return
-		mine[0].name = 'Track 1'
-		const track = newTrack('Track 2', rowLayout(editing.active.id) ? 'steps' : 'drums')
-		mine.push(track)
-		focus(track)
+		const track = setup.add()
+		if (track) focus(track, true)
 	}
 	// Only the canvas and inspector change hands. Neither the clock nor any sound moves.
-	function focus(track) {
+	function focus(track, added = false) {
 		if (track === editing) return
 		letGo()
 		// A setting still on its way belongs to the track you're leaving.
 		if (resting) rememberHere()
 		editing = track
-		// The four-key preview defers a blank track’s channels until you take it in hand.
-		if (deferBlank && clock.playing && !on.why && !track.hand) yours(track)
+		// Prepare a blank track’s channels only when you take it in hand.
+		if (clock.playing && !on.why && !track.hand) yours(track)
 		inspector.focus(track)
-		keepUp()
+		if (added) rememberHere()
+		else keepUp()
 		show()
 		guide()
 	}
@@ -518,7 +515,7 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 		onRoll()
 		show()
 		if (on.why) return
-		for (const track of mine) if (!deferBlank || track === editing || track.active.count()) yours(track)
+		for (const track of mine) if (track === editing || track.active.count()) yours(track)
 	}
 	// One monotonically increasing tick, even at the seam. Never replay a hidden tab's backlog.
 	function schedule() {
@@ -990,6 +987,7 @@ export function mountSurface(root, jb, onReady, tryout = false) {
 	for (const track of mine) warm(track)
 	onReady?.({
 		drop,
+		addTrack,
 		select: (changes) => select(changes),
 		open,
 		home,
