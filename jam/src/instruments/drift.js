@@ -1,8 +1,16 @@
 // 05 Drift: place up to five stones in a pond, each a drone voice.
 // x is pitch, y is colour (low dark and still, high bright and beating).
+// A host with its own sound can pass holdNote(note), and nothing goes to ctx.out. Each stone is one held note while the
+// clock runs, however far it's dragged; with the clock stopped you hear the stone under your finger until you let go.
+// The note is { time, midi, glide, tone, pan, level } and gives back { set(changes, time), end(time) }: see lib/held.js.
+//   midi    the scale note nearest the stone, slid to in about `glide` seconds
+//   tone    0 dark and still … 1 bright and beating
+//   level   0..1, the stone's breath, sent a step ahead
+// For a host: pause() lets go of everything, for Stop or a change of sound; the next step takes the stones up again.
 import { rub } from './lib/erase.js'
+import { heldNotes, sameMarks } from './lib/held.js'
 import { kit } from './lib/kit.js'
-import { withPointer, view, absOf, theme, clamp, dist, TAU, tint } from './lib/util.js'
+import { withPointer, view, absOf, absNow, theme, clamp, dist, TAU, tint } from './lib/util.js'
 import { tap, line } from './lib/demo.js'
 
 const MAX = 5
@@ -60,10 +68,37 @@ export default {
 			b.start()
 			return { a, b, f, g, p, amp: 0 }
 		}
-		const freqOf = (s) =>
-			440 * Math.pow(2, (engine.degree(Math.round(s.x * params.range), params.octave) - 69) / 12)
+		const midiOf = (s) => engine.degree(Math.round(s.x * params.range), params.octave)
+		const freqOf = (s) => 440 * Math.pow(2, (midiOf(s) - 69) / 12)
+		// how full stone k of n's breath is, 0..1, at a step counted from the start of the jam
+		const breathAt = (abs, k, n) =>
+			1 - params.breathe * 0.5 * (1 + Math.cos(TAU * (abs / clock.steps + k / n)))
+
+		// for a host
+		const held = ctx.holdNote && heldNotes(ctx.holdNote)
+		let pressed = null // the stone under your finger
+		const levels = new WeakMap() // each stone's breath, as last sent
+		function hold(time = audio.currentTime) {
+			const playing = clock.playing ?? true
+			const n = Math.max(1, state.stones.length)
+			state.stones.forEach((s, k) => {
+				if (playing && !levels.has(s)) levels.set(s, breathAt(absNow(clock), k, n))
+			})
+			held.tend(
+				playing ? state.stones : state.stones.filter((s) => s === pressed),
+				(s) => ({
+					midi: midiOf(s),
+					glide: params.glide,
+					tone: 1 - s.y,
+					pan: (s.x - 0.5) * 1.2,
+					level: playing ? levels.get(s) : 1,
+				}),
+				time,
+			)
+		}
 
 		function sync(time = audio.currentTime) {
+			if (held) return hold(time)
 			while (voices.length < state.stones.length) voices.push(voice())
 			while (voices.length > state.stones.length) {
 				const v = voices.pop()
@@ -99,8 +134,8 @@ export default {
 			state,
 			pointer: withPointer(size, (e) => {
 				if (e.alt) {
-					drag = null
-					if (rub(e, state.stones, (s) => dist(s.x * e.w, s.y * e.h, e.px, e.py))) sync()
+					drag = pressed = null
+					if (rub(e, state.stones, (s) => dist(s.x * e.w, s.y * e.h, e.px, e.py)) || held) sync()
 					return
 				}
 				if (e.type === 'down') {
@@ -113,29 +148,33 @@ export default {
 						fresh = true
 					}
 					drag = { k, moved: 0, x0: e.px, y0: e.py, fresh }
+					pressed = state.stones[k]
 					sync()
 				} else if (e.type === 'move' && drag) {
 					const s = state.stones[drag.k]
+					if (!s) return // cleared under your finger
 					s.x = clamp(e.x, 0, 1)
 					s.y = clamp(e.y, 0, 1)
 					drag.moved = Math.max(drag.moved, dist(drag.x0, drag.y0, e.px, e.py))
 					sync()
-				} else if (e.type === 'up' && drag) {
-					if (!drag.fresh && drag.moved < 5) {
-						state.stones.splice(drag.k, 1)
-						sync()
-					}
-					drag = null
+				} else if ((e.type === 'up' || e.type === 'cancel') && drag) {
+					const lift = e.type === 'up' && !drag.fresh && drag.moved < 5
+					if (lift) state.stones.splice(drag.k, 1)
+					drag = pressed = null
+					if (lift || held) sync()
 				}
 			}),
 			step(i, time) {
 				const abs = absOf(clock, time)
 				const n = Math.max(1, state.stones.length)
+				if (held) {
+					state.stones.forEach((s, k) => levels.set(s, breathAt(abs, k, n)))
+					return hold(time)
+				}
 				state.stones.forEach((s, k) => {
 					const v = voices[k]
 					if (!v) return
-					const ph = abs / clock.steps + k / n
-					const amp = params.level * (1 - params.breathe * 0.5 * (1 + Math.cos(TAU * ph)))
+					const amp = params.level * breathAt(abs, k, n)
 					v.amp = amp / params.level
 					v.g.gain.setTargetAtTime(amp, time, clock.stepDur)
 				})
@@ -180,12 +219,16 @@ export default {
 				})
 			},
 			setState(s) {
-				state.stones = s.stones.map((p) => ({ ...p }))
+				state.stones = held ? sameMarks(state.stones, s.stones) : s.stones.map((p) => ({ ...p }))
 				sync()
 			},
 			clear() {
 				state.stones = []
 				sync()
+			},
+			pause() {
+				pressed = null
+				held?.tend([], null, audio.currentTime)
 			},
 			randomize() {
 				this.setState(gen(clock.steps, params))
