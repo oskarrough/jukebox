@@ -95,14 +95,19 @@ function layout(song, at, W, H, frame = song) {
 	// the notes below the pattern names, and the chords if there are any
 	const head = chorded ? 36 : 22
 	// a lane per drum voice: the whole screen below the pattern names without
-	// melody, otherwise up to two fifths of it at the bottom
+	// melody, otherwise up to two fifths of it at the bottom; on a short roll
+	// they give way, down to a sliver each, so every pitch keeps its own row
+	// above them
+	const rows = hi - lo + 1
+	const room = (H - 6 - head - 10 - 3 * rows) / (drums.length || 1)
 	const laneH = !drums.length
 		? 0
 		: melodic
-			? Math.max(5, Math.min(14, (H * 0.4) / drums.length))
+			? Math.max(5, Math.min(14, (H * 0.4) / drums.length, room))
 			: Math.min(72, (H - head - 6) / drums.length)
 	const drumTop = melodic ? H - 6 - drums.length * laneH : head
-	const noteH = Math.max(3, (drumTop - head - 6 - (drums.length ? 4 : 0)) / (hi - lo + 1))
+	// never taller than fits: the lowest note ends above the lanes
+	const noteH = Math.max(0.5, (drumTop - head - 6 - (drums.length ? 4 : 0)) / rows)
 	// the intro once, then as many turns of the loop as are on screen
 	const a = at - pre
 	const z = at + span - pre
