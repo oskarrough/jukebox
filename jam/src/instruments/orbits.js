@@ -1,5 +1,7 @@
 // 09 Orbits: a solar system as a sequencer. A planet sounds each time it passes 12 o'clock.
 // Inner orbits are faster (8, 6, 4, 3, 2, 1 laps per loop); big planets are low.
+// A host with its own sound can pass playNote(note) for scheduled notes and previewNote(note) for the planet
+// under your hand, both optional.
 import { rub } from './lib/erase.js'
 import { kit, mtof } from './lib/kit.js'
 import {
@@ -93,6 +95,27 @@ export default {
 			for (let c = Math.ceil(p.a); (c - p.a) / n < 1; c++) out.push((c - p.a) / n)
 			return out
 		}
+		// planet k passing 12 o'clock; big ones are lower and louder
+		const note = (k, step, time) => {
+			const { m } = state.planets[k]
+			return {
+				midi: engine.degree(Math.round((1 - m) * params.range), params.octave),
+				time,
+				duration: params.decay,
+				velocity: 0.5 + m * 0.5,
+				planet: k,
+				step,
+			}
+		}
+		// the planet you're growing, once per change of pitch
+		function hear() {
+			if (!ctx.previewNote) return
+			const step = Math.floor(crossings(state.planets[drag.k])[0] * clock.steps) % clock.steps
+			const n = note(drag.k, step, audio.currentTime)
+			if (n.midi === drag.heard) return
+			drag.heard = n.midi
+			ctx.previewNote(n)
+		}
 		function stripPointer(e) {
 			if (e.type === 'down') {
 				const k = state.planets.findIndex((p) =>
@@ -113,13 +136,16 @@ export default {
 						y0: e.py,
 						strip: true,
 					}
+					hear()
 				}
 			} else if (e.type === 'move' && drag?.strip) {
 				const p = state.planets[drag.k]
 				const d = dist(drag.x0, drag.y0, e.px, e.py)
 				drag.moved = Math.max(drag.moved, d)
-				if (drag.grow) p.m = +clamp(0.3 + d / (e.h * 3), 0, 1).toFixed(3)
-				else {
+				if (drag.grow) {
+					p.m = +clamp(0.3 + d / (e.h * 3), 0, 1).toFixed(3)
+					hear()
+				} else {
 					p.r = +rOfY(e.y).toFixed(3)
 					p.a = +(-lapsOf(p.r) * e.x).toFixed(4)
 				}
@@ -178,13 +204,16 @@ export default {
 						if (state.planets.length >= MAX) state.planets.shift()
 						state.planets.push({ r: +r.toFixed(3), a: turns - lapsOf(r) * ph, m: 0.3 })
 						drag = { k: state.planets.length - 1, grow: true, moved: 0, x0: e.px, y0: e.py }
+						hear()
 					}
 				} else if (e.type === 'move' && drag) {
 					const p = state.planets[drag.k]
 					const d = dist(drag.x0, drag.y0, e.px, e.py)
 					drag.moved = Math.max(drag.moved, d)
-					if (drag.grow) p.m = +clamp(0.3 + d / (R(e.w, e.h) * 0.5), 0, 1).toFixed(3)
-					else {
+					if (drag.grow) {
+						p.m = +clamp(0.3 + d / (R(e.w, e.h) * 0.5), 0, 1).toFixed(3)
+						hear()
+					} else {
 						const { r, turns } = polar(e)
 						p.r = +r.toFixed(3)
 						p.a = turns - lapsOf(r) * ph
@@ -206,13 +235,15 @@ export default {
 							let ph = (c - p.a) / n
 							if (params.snap) ph = Math.round(ph * clock.steps) / clock.steps
 							const tt = Math.max(t, t + (ph - p0) * SLOTS * slotDur)
-							const deg = Math.round((1 - p.m) * params.range)
-							engine.voices.marimba(out, {
-								freq: mtof(engine.degree(deg, params.octave)),
-								time: tt,
-								gain: 0.12 + p.m * 0.12,
-								d: params.decay,
-							})
+							const x = note(k, i, tt)
+							if (ctx.playNote) ctx.playNote(x)
+							else
+								engine.voices.marimba(out, {
+									freq: mtof(x.midi),
+									time: tt,
+									gain: 0.12 + p.m * 0.12,
+									d: x.duration,
+								})
 							fx.hit(k, tt)
 						}
 					})
@@ -260,7 +291,12 @@ export default {
 				})
 			},
 			setState(s) {
-				state.planets = s.planets.map((p) => ({ ...p }))
+				const planets = (s?.planets ?? []).slice(0, MAX).map((p) => ({ ...p }))
+				// the registry keeps the old drawing when this throws
+				for (const { r, a, m } of planets)
+					if (![r, a, m].every(Number.isFinite) || Math.abs(a) > 1e6 || m < 0 || m > 1)
+						throw new Error('not a planet')
+				state.planets = planets
 			},
 			clear() {
 				state.planets = []

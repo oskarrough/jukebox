@@ -6,6 +6,8 @@
 //   riff  one character per cell: '0'..'7' a scale degree, '.' a rest. The cells spread evenly over the loop.
 //   ink   one digit per cell, its ink, picked in the tool strip per note. Absent before inks: the seat's old voice.
 //   len   only on hosts without ctx.setLen: the loop length in steps the riff stretches over.
+// A host with its own sound can pass playNote(note) for scheduled notes and previewNote(note) for the one
+// under your hand, both optional.
 
 import { sound as jukebox } from './lib/sounds.js'
 import { voiced, head, dash } from './lib/voiced.js'
@@ -147,6 +149,22 @@ export default {
 					yield { t, c, v: cells[c], k, i: ks[c] }
 				}
 		}
+		// a note for the host's own sound; at the jukebox's usual loudness, since the riff has none
+		const note = (c, step, time, dur) => ({
+			midi: harmony.degree(cells[c], val(ctx.params.octave) - 2), // the key's A3 is 57; bass sits two octaves down
+			time,
+			duration: dur * Math.max(0.5, L() / cells.length),
+			velocity: 0.7,
+			cell: c,
+			step,
+		})
+		// the note you're drawing, once per change of pitch
+		const hear = (c) => {
+			if (!ctx.previewNote || g.erase || g.heard === cells[c]) return
+			g.heard = cells[c]
+			const step = Math.floor((c * L()) / cells.length)
+			ctx.previewNote(note(c, step, ctx.audio.currentTime, clock.stepDur))
+		}
 		// steps the sheet spans: the loop, or while the knot is held, room to pull it either way
 		const span = () => (g?.mode === 'knot' ? g.ref : clock.steps)
 		const knotX = (w) => w * PAD + (L() / span()) * w * (1 - 2 * PAD)
@@ -187,6 +205,7 @@ export default {
 				else {
 					put(c, erase ? -1 : v)
 					g = { mode: 'draw', c, v, erase }
+					hear(c)
 				}
 				return
 			}
@@ -208,6 +227,7 @@ export default {
 				put((g.c + Math.sign(d) * j + n) % n, g.erase ? -1 : Math.round(g.v + ((v - g.v) * j) / k))
 			if (!k) put(c, g.erase ? -1 : v)
 			g = { ...g, c, v }
+			hear(c)
 		}
 
 		return {
@@ -244,9 +264,7 @@ export default {
 			},
 			pointer: withPointer(size, pointer),
 			step(i, time, dur) {
-				const o = val(ctx.params.octave) - 2, // the key's A3 is 57; bass sits two octaves down
-					l = L(),
-					stretch = l / cells.length
+				const l = L()
 				const at = own ? i % l : i
 				// only this step's onsets: copy floor(at / l), cells whose onset falls in [at, at + 1)
 				const k = Math.floor(at / l),
@@ -256,7 +274,9 @@ export default {
 					const t = k * l + (c * l) / n
 					if (t >= at + 1 - 1e-9) break
 					if (cells[c] < 0) continue
-					V.fn(ks[c])(ctx, harmony.degree(cells[c], o), time + (t - at) * dur, dur * Math.max(0.5, stretch))
+					const x = note(c, i, time + (t - at) * dur, dur)
+					if (ctx.playNote) ctx.playNote(x)
+					else V.fn(ks[c])(ctx, x.midi, x.time, x.duration)
 				}
 			},
 			frame(gx, w, h, clock, shape) {

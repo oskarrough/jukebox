@@ -4,6 +4,8 @@
 // state = { marbles } 't,y,h,i;…' (a string, so the engine's loop-length resize leaves it alone)
 //   t  where it first lands, 0..1 of the loop    y  pitch, 0 low .. 1 high    h  drop height, 0 (a tap) .. 1
 //   i  its ink, picked in the tool strip per marble; absent on parts from before inks (the seat's old voice)
+// A host with its own sound can pass playNote(note) for scheduled strikes and previewNote(note) for the bell
+// under your hand, both optional.
 
 import { sound as jukebox } from './lib/sounds.js'
 import { voiced, head, dash } from './lib/voiced.js'
@@ -133,6 +135,24 @@ export default {
 		let ink = 0 // the brush in your hand; local, but every marble keeps its own
 		const inkOf = (m) => (m.i ?? V.legacy(ctx)) % V.names.length
 		const midi = (m) => harmony.degree(Math.round(m.y * RANGE), 1 + val(ctx.params.octave))
+		// one strike of marble j; each bounce is quieter
+		const strike = (j, s, step, time, dur) => ({
+			midi: midi(list[j]),
+			time,
+			duration: Math.max(1, s.gap || 2) * dur,
+			velocity: 0.75 * Math.pow(0.74, s.k),
+			marble: j,
+			bounce: s.k,
+			step,
+		})
+		// the marble you're placing or moving, once per change of pitch
+		const hear = () => {
+			const m = list[g.k]
+			if (!ctx.previewNote || g.heard === midi(m)) return
+			g.heard = midi(m)
+			const step = Math.floor(m.t * clock.steps) % clock.steps
+			ctx.previewNote(strike(g.k, { k: 0 }, step, ctx.audio.currentTime, clock.stepDur))
+		}
 		const geo = (w, h, strip) => {
 			const iw = w * (1 - 2 * PAD)
 			return {
@@ -158,10 +178,12 @@ export default {
 				clamp(1 - (py / e.h - (isStrip(e.w, e.h, e.shape) ? 0.1 : 0.17)) / 0.78, 0, 1)
 			if (e.type === 'down') {
 				const k = list.findIndex((m) => near(e, m) < 18)
-				if (k >= 0) return (g = { mode: 'grab', k, x0: e.px, y0: e.py, moved: 0 })
+				if (k >= 0)
+					return (g = { mode: 'grab', k, x0: e.px, y0: e.py, moved: 0, heard: midi(list[k]) })
 				if (list.length >= MAX) list.shift()
 				list.push({ t: Math.round(x * clock.steps) / clock.steps, y: yOf(e.py), h: 0, i: ink })
 				g = { mode: 'drop', k: list.length - 1, y0: e.py }
+				hear()
 				return
 			}
 			if (!g) return
@@ -178,6 +200,7 @@ export default {
 				if (g.moved >= 6) {
 					m.t = Math.round(x * clock.steps) / clock.steps
 					m.y = yOf(e.py)
+					hear()
 				}
 			}
 		}
@@ -218,7 +241,9 @@ export default {
 						const at = (((t0 + s.at - i) % steps) + steps) % steps
 						if (at >= 1) continue
 						const when = time + at * dur
-						fn(ctx, midi(m), when, Math.max(1, s.gap || 2) * dur, 0.75 * Math.pow(0.74, s.k))
+						const x = strike(j, s, i, when, dur)
+						if (ctx.playNote) ctx.playNote(x)
+						else fn(ctx, x.midi, x.time, x.duration, x.velocity)
 						fx.hit(j * 100 + s.k, when)
 					}
 				})
