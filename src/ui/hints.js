@@ -53,7 +53,7 @@ export const HINTS = {
 	swing: 'Lazy off-beats',
 	reverb: 'How much room',
 	key: "The song's key",
-	tags: 'Any words, to find the song by in the list',
+	tags: 'The first tag sets the song’s folder',
 	// lines
 	chords: 'The chords, bar by bar, that voices written in x steps play',
 	from: 'Starts as a copy of that pattern',

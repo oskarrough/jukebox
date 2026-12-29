@@ -127,12 +127,11 @@ export const jb = createRoot(() => {
 		return (s && (s.key || inferKey(s))) || parseKey('C')
 	})
 
-	// The song list shows only songs with this tag, if any.
-	const [tag, setTag] = createSignal(null)
-	// The words on a song's tags line, whatever its composer chose.
-	const tagsOf = (s) => s.song?.tags ?? []
-	const tags = createMemo(() => [...new Set(songs().flatMap(tagsOf))])
-	const shown = createMemo(() => songs().filter((s) => !tag() || s.name === name() || tagsOf(s).includes(tag())))
+	// Each song has one home. Browser drafts come before files in music/.
+	const folders = createMemo(() => {
+		const groups = Map.groupBy(songs(), (s) => (s.made ? null : (s.song?.tags[0] ?? '')))
+		return Array.from(groups, ([tag, entries]) => ({ tag, entries })).sort((a, b) => Number(b.tag === null) - Number(a.tag === null))
+	})
 
 	// Voices switched off, per song, by name.
 	const [muted, setMuted] = createStore({})
@@ -590,9 +589,8 @@ export const jb = createRoot(() => {
 	function create() {
 		let n = 'new'
 		for (let i = 2; names().includes(n); i++) n = `new-${i}`
-		// Filtered by a tag, the song starts with it.
 		const title = newTitle(songs().map((s) => s.song?.title ?? s.name))
-		const blank = starter('C', { title, tag: untrack(tag) ?? '' })
+		const blank = starter('C', { title })
 		if (playing) stop()
 		setMade((m) => [...m, n])
 		setTexts((s) => void (s[n] = blank))
@@ -652,7 +650,7 @@ export const jb = createRoot(() => {
 		const kept = body.endsWith('\n') ? body : `${body}\n`
 		setFiles((f) => ({ ...f, [to]: kept }))
 		setTexts((s) => void (s[to] = kept))
-		if (to !== from) {
+		if (made().includes(from)) {
 			setMade((m) => m.filter((n) => n !== from))
 			setName(to)
 		}
@@ -673,7 +671,7 @@ export const jb = createRoot(() => {
 		if (!what) return null
 		const open = n === untrack(name)
 		const next = neighbour(
-			untrack(shown).map((s) => s.name),
+			untrack(folders).flatMap((folder) => folder.entries.map((s) => s.name)),
 			n,
 		)
 		const g = { what, name: n, text: texts[n], order: untrack(fileNames), at: untrack(made).indexOf(n) }
@@ -802,15 +800,12 @@ export const jb = createRoot(() => {
 		setPreview: setArranged,
 		previewSong,
 		taste,
-		shown,
+		folders,
 		colors,
 		activeVoice,
 		chooseVoice,
 		score,
 		key,
-		tag,
-		setTag,
-		tags,
 		isMuted,
 		mutedSet,
 		toggleVoice,

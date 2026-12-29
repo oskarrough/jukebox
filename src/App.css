@@ -454,14 +454,34 @@ input[type='range']::-moz-range-thumb {
 	gap: 0.5rem;
 	min-height: 0;
 }
-.tags {
-	flex-wrap: wrap;
+.list details {
+	flex: none;
 }
-/* tags are small faces: a filter, not the song list's equal */
-.songs .tags > button {
-	height: 1.4rem;
-	padding: 0 0.5rem;
-	font-size: 0.72rem;
+.list summary {
+	cursor: pointer;
+	padding: 0.4rem 0.5rem;
+	font: 650 0.8rem var(--sans);
+	border-radius: 6px;
+}
+.list summary:hover {
+	background: var(--panel);
+}
+.list summary svg {
+	vertical-align: middle;
+	margin: 0 0.4rem 0 0.15rem;
+}
+.list summary small {
+	float: right;
+	color: var(--dim);
+	font-weight: 500;
+}
+.list .song span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.list .entry:has(.drop) .song:hover,
+.list .entry:has(.drop):is(:hover, :focus-within) .song {
+	padding-right: 2rem;
 }
 .list {
 	display: flex;
@@ -496,6 +516,7 @@ input[type='range']::-moz-range-thumb {
 	box-shadow: inset 0 1px 2px color-mix(in lab, var(--c-black) 50%, transparent);
 }
 .list .entry {
+	margin-left: 1rem;
 	position: relative;
 	flex: none;
 	display: flex;

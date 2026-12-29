@@ -22,8 +22,8 @@ export function Guide() {
 			</p>
 			<h3>Head</h3>
 			<p>
-				<code>title</code>, <code>about</code>, <code>composer</code>, <code>tags nkgta wip</code> (any words, to find the song by in the
-				list), <code>tempo 120</code>, <code>beats 4</code> (beats to a bar), <code>steps 4</code> (steps to a beat),
+				<code>title</code>, <code>about</code>, <code>composer</code>, <code>tags nkgta wip</code> (the first tag sets the song’s folder),{' '}
+				<code>tempo 120</code>, <code>beats 4</code> (beats to a bar), <code>steps 4</code> (steps to a beat),
 				<code>swing 0.1</code> (0 to 0.75, delays every other step), <code>reverb 0.3</code> (0 to 1). <code>key G</code> or
 				<code>key Dm</code> sets the song's key: the key switch transposes what you wrote, loop bricks land in that key, and new songs start
 				in whatever key is selected.

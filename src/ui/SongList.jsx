@@ -1,4 +1,4 @@
-// The songs: tag chips to narrow the list, a line per song, and a key to start a new one.
+// One folder per first tag, plus songs that live only in this browser.
 import { createEffect, For, Show } from 'solid-js'
 import { jb } from './state.js'
 import { PlusIcon } from './Icons.jsx'
@@ -10,6 +10,7 @@ const leave = () => {
 
 // Sends a song away, and leaves the focus in the list for ⌘Z.
 function discard(name) {
+	if (jb.fateOf(name) === 'delete' && !confirm(`Delete music/${name}.song from disk?`)) return
 	const to = jb.discard(name)
 	if (to) requestAnimationFrame(() => document.querySelector(`#songs [data-name="${to}"] .song`)?.focus())
 }
@@ -21,11 +22,17 @@ function make() {
 }
 
 export function SongList() {
-	// Opened, the list shows the song that plays.
+	// Reveal the selected file on navigation, including save and undo.
 	createEffect(
-		() => jb.songsOpen(),
-		(open) => {
-			if (open) requestAnimationFrame(() => document.querySelector('#songs .on')?.scrollIntoView({ block: 'center' }))
+		() => jb.songsOpen() && jb.name(),
+		(name) => {
+			if (!name) return
+			requestAnimationFrame(() => {
+				const row = document.querySelector('#songs .on')
+				if (!row) return
+				row.closest('details').open = true
+				row.scrollIntoView({ block: 'nearest' })
+			})
 		},
 	)
 	return (
@@ -43,57 +50,66 @@ export function SongList() {
 					<PlusIcon />
 				</button>
 			</span>
-			<div class="tags seg">
-				<For each={jb.tags()}>
-					{(t) => (
-						<button
-							type="button"
-							aria-pressed={String(t === jb.tag())}
-							title={t === jb.tag() ? 'Show all songs' : `Show only songs tagged ${t}`}
-							onClick={() => jb.setTag((now) => (now === t ? null : t))}
-						>
-							{t}
-						</button>
-					)}
-				</For>
-			</div>
 			<div class="list">
-				<For each={jb.shown()} keyed={(s) => s.name}>
-					{(s) => (
-						<div
-							class="entry"
-							data-name={s().name}
-							onKeyDown={(e) => {
-								if (e.key !== 'Backspace' && e.key !== 'Delete') return
-								e.preventDefault()
-								discard(s().name)
-							}}
-						>
-							<button
-								type="button"
-								class={{ song: true, on: s().name === jb.name(), unsaved: jb.unsaved(s().name) }}
-								title={s().song?.about || `Open ${s().name}`}
-								onClick={(e) => {
-									e.currentTarget.focus()
-									jb.pick(s().name)
-									if (!jb.live()) jb.play()
-									leave()
-								}}
-							>
-								<i />
-								<span>{s().song?.title || s().name}</span>
-							</button>
-							<Show when={jb.fateOf(s().name)}>
-								<button
-									type="button"
-									class="drop"
-									title={jb.fateOf(s().name) === 'revert' ? 'Discard unsaved changes (⌫)' : 'Delete song (⌫)'}
-									onClick={() => discard(s().name)}
-								>
-									×
-								</button>
-							</Show>
-						</div>
+				<For each={jb.folders()} keyed={(folder) => folder.tag}>
+					{(folder) => (
+						<details open>
+							<summary>
+								<svg viewBox="0 0 20 20" aria-hidden="true">
+									<path d="M2 5a1 1 0 0 1 1-1h5l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />
+								</svg>
+								{folder().tag === null ? 'Browser drafts' : folder().tag || 'Untagged'}
+								<small>{folder().entries.length}</small>
+							</summary>
+							<For each={folder().entries} keyed={(s) => s.name}>
+								{(s) => (
+									<div
+										class="entry"
+										data-name={s().name}
+										onKeyDown={(e) => {
+											if (e.key !== 'Backspace' && e.key !== 'Delete') return
+											e.preventDefault()
+											discard(s().name)
+										}}
+									>
+										<button
+											type="button"
+											class={{ song: true, on: s().name === jb.name(), unsaved: jb.unsaved(s().name) }}
+											title={s().song?.about || `Open ${s().name}`}
+											onClick={(e) => {
+												e.currentTarget.focus()
+												jb.pick(s().name)
+												if (!jb.live()) jb.play()
+												leave()
+											}}
+										>
+											<i />
+											<span>{s().song?.title || s().name}</span>
+										</button>
+										<Show when={jb.fateOf(s().name)}>
+											<button
+												type="button"
+												class="drop"
+												title={
+													s().made
+														? 'Discard browser draft (⌫)'
+														: jb.unsaved(s().name)
+															? 'Discard unsaved changes (⌫)'
+															: `Delete music/${s().name}.song from disk… (⌫)`
+												}
+												onClick={() => discard(s().name)}
+											>
+												<Show when={jb.fateOf(s().name) === 'delete'} fallback={s().made ? '×' : '↶'}>
+													<svg viewBox="0 0 20 20" aria-hidden="true">
+														<path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12M8.5 8v6m3-6v6" />
+													</svg>
+												</Show>
+											</button>
+										</Show>
+									</div>
+								)}
+							</For>
+						</details>
 					)}
 				</For>
 			</div>
