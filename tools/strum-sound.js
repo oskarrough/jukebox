@@ -24,7 +24,7 @@ export function createStrumSound(audio, create = createStrumGuitar) {
 			}
 			if (!guitar.pluck({ ...note, time: at })) standIn(note, at)
 		},
-		warm: (pitches) => guitar.warm(pitches, { steel: false }),
+		warm: (pitches, steel = false) => guitar.warm(pitches, { steel }),
 		stop: () => guitar.stop(),
 		dispose: () => guitar.dispose(),
 	}

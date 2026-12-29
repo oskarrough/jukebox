@@ -1,6 +1,7 @@
 import { W } from '../jam/src/instruments/tide.js'
 import { rememberSurface } from '../src/ui/surfaceDraft.js'
 import { createInstrument, sounds } from './instrument.js'
+import { validSetting } from './surfaces.js'
 
 // Jam's state is the drawing itself. Swarm's `flies` are edited path templates and phases,
 // never the positions, trails or flashes computed for a frame.
@@ -87,12 +88,6 @@ const valid = {
 		Array.isArray(hits) &&
 		hits.length <= 96 &&
 		hits.every((h) => (tuple(h, 3) || (tuple(h, 4) && h[3] === 1)) && int(h[0], 0, 63) && int(h[1], 0, 5) && unit(h[2])),
-}
-
-function validSetting(x, spec) {
-	if (typeof spec.value === 'boolean') return typeof x === 'boolean'
-	if (spec.options) return spec.options.includes(x)
-	return Number.isFinite(x) && x >= spec.min && x <= spec.max && (spec.step !== 1 || Number.isInteger(x))
 }
 
 function restore(part, data) {

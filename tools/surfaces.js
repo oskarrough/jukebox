@@ -141,6 +141,12 @@ export const rowLabel = (id, r) => `${rowLayout(id)[r].name} ${id === 'gears' ? 
 export const surfaceHelp = (id) => sheets[id].help
 export const defaultSound = (id) => sheets[id].sound ?? 'vibes'
 
+export function validSetting(x, spec) {
+	if (typeof spec.value === 'boolean') return typeof x === 'boolean'
+	if (spec.options) return spec.options.includes(x)
+	return Number.isFinite(x) && x >= spec.min && x <= spec.max && (spec.step !== 1 || Number.isInteger(x))
+}
+
 // Step and draw only the surface in view. The others keep their drawings.
 // ctx is what Jam gives an instrument, less params; swing is the song's, so Steps leans with the backing.
 // Each note says which surface made it, so it still can after you switch. previewNote is for what's

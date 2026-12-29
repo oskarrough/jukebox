@@ -1,5 +1,5 @@
 // Jam's playing surfaces over the song that's open, on its clock and through its synth.
-import { flush } from 'solid-js'
+import { createSignal, flush } from 'solid-js'
 import { clamp, playhead } from '../jam/src/instruments/lib/util.js'
 import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
@@ -104,6 +104,21 @@ export function mountSurface(root, jb, onReady) {
 	const setup = recover(draft?.song === on.name ? draft : null, newPart)
 	const mine = jb.bare() ? [newPart('Your part', 'strum')] : setup.mine
 	let editing = jb.bare() ? mine[0] : setup.editing
+	// Key these snapshots by id. Reads follow the current part immediately; a selection, a
+	// control edit or a drag on the sheet tells Solid to read again. Audition is opt-in.
+	const [revision, revise] = createSignal(0)
+	const controlsChanged = () => onReady && revise((n) => n + 1)
+	function controls() {
+		revision()
+		return editing.controls()
+	}
+	function setControl(id, value) {
+		if (!editing.setControl(id, value)) return false
+		if (id === 'guitar.pick') warm(editing)
+		rememberHere()
+		controlsChanged()
+		return true
+	}
 	// The bare instrument leaves the drawing kept from the whole page alone.
 	const rememberHere = () => jb.bare() || remember(jb.name(), mine, editing)
 	window.addEventListener('pagehide', rememberHere)
@@ -184,7 +199,7 @@ export function mountSurface(root, jb, onReady) {
 		const { reverb } = on.song
 		if (!part.hand || part.hand.reverb !== reverb) {
 			if (part.hand) end(part.hand, audio, 0.005)
-			part.hand = playDry(synth, audio, { voices: sounds, reverb, intro: QUIET, loop: QUIET }, audio.currentTime)
+			part.hand = playDry(synth, audio, { voices: part.voices, reverb, intro: QUIET, loop: QUIET }, audio.currentTime)
 			part.hand.reverb = reverb
 			level(part, true)
 		}
@@ -205,19 +220,17 @@ export function mountSurface(root, jb, onReady) {
 	}
 	function warm(part) {
 		if (part.active.id !== 'strum' || part.instrument.sound().inst !== 'guitar' || on.why) return
-		part.strings.warm([...new Set(on.sections.flatMap((s) => s.chords.flatMap((c) => on.strings(s.step + c.step).midi)))])
+		const pitches = on.sections.flatMap((s) => s.chords.flatMap((c) => on.strings(s.step + c.step).midi))
+		part.strings.warm([...new Set(pitches)], part.steel)
 	}
-	function preview(part, gesture, source = part.instrument) {
+	function preview(part, gesture) {
 		if (part.muted || !part.level) return
-		play(part, source.note(gesture, on.song.key), clock.now() + 0.005)
+		play(part, part.note(gesture, on.song.key), clock.now() + 0.005)
 	}
 	function audition(sound) {
-		const { id, params } = editing.active
-		const duration = rowLayout(id) ? clock.stepDur : (params.decay ?? 0.4)
-		const midi =
-			on.recent.find((n) => n.part === editing && n.surface === id)?.event.m?.[0] ??
-			(id === 'bass' ? kit(audio).degree(0, params.octave - 2) : undefined)
-		preview(editing, { midi, duration }, editing.instrument.change({ sound }))
+		if (editing.muted || !editing.level) return
+		const recent = on.recent.find((n) => n.part === editing && n.surface === editing.active.id)
+		play(editing, editing.audition(on.song.key, sound, recent), clock.now() + 0.005)
 	}
 
 	const inspector = mountInspector($('inspector'), {
@@ -337,7 +350,7 @@ export function mountSurface(root, jb, onReady) {
 		for (const n of pending) {
 			if (n.time > Math.max(clock.startTime, now + 0.035)) break
 			if (n.event || n.time < now - 0.02) continue
-			Object.assign(n, n.part.instrument.note(n, on.song.key, clock.startTime))
+			Object.assign(n, n.part.note(n, on.song.key, clock.startTime))
 			play(n.part, n, n.time)
 		}
 		while (pending.length && pending[0].time <= now) {
@@ -486,6 +499,7 @@ export function mountSurface(root, jb, onReady) {
 		inspector.gesture('Added an example', editing.active.name)
 	}
 	function guide() {
+		controlsChanged()
 		const { active, instrument, erase } = editing
 		const help =
 			active.id === 'steps' && instrument.sound().drum
@@ -595,6 +609,7 @@ export function mountSurface(root, jb, onReady) {
 	function point(e, type) {
 		const { active } = editing
 		const box = canvas.getBoundingClientRect()
+		const swing = active.params.swing
 		active.surface.pointer({
 			type,
 			x: clamp((e.clientX - box.left) / box.width, 0, 1),
@@ -604,6 +619,7 @@ export function mountSurface(root, jb, onReady) {
 			h: box.height,
 			alt: press.alt,
 		})
+		if (active.params.swing !== swing) controlsChanged()
 	}
 	canvas.onpointerdown = (e) => {
 		if (press || e.button !== 0) return
@@ -650,7 +666,7 @@ export function mountSurface(root, jb, onReady) {
 	}
 	guide()
 	for (const part of mine) warm(part)
-	onReady?.({ select, audition, instrument: () => editing.instrument })
+	onReady?.({ select, audition, controls, setControl, instrument: () => editing.instrument })
 
 	paint()
 	return () => {

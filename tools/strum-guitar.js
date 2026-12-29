@@ -7,7 +7,7 @@ const mtof = (m) => 440 * 2 ** ((m - 69) / 12)
 const VELS = [0.3, 0.55]
 // Steel is the same guitar picked brighter, lifted to nylon's loudness. It doesn't ring longer:
 // that needs a loss filter of its own in dsp/strings.blood.
-const INK = { nylon: { bright: 1, gain: 1 }, steel: { bright: 1.7, gain: 1.4 } }
+export const INK = { nylon: { bright: 1, gain: 1 }, steel: { bright: 1.7, gain: 1.4 } }
 const RING = 1.6 // seconds a string rings if nothing stops it; the guitar is 50 dB down by then
 const CUT = 0.008 // a re-pluck: the pick lands on the ringing string
 const DAMP = 0.06 // the chord changes: the hand lifts
