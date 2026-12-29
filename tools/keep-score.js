@@ -1,7 +1,7 @@
 // A kept loop (tools/keep.js) as a .song of its own: its tracks, and one pattern to edit. The kept loop stays
 // the take. The score has fewer lengths and loudnesses, so what comes back lists every note it changes.
 import { isPhysical } from '../src/dsp.js'
-import { compile, OPTIONS, parse } from '../src/score.js'
+import { compile, HAT_MARKS, OPTIONS, parse } from '../src/score.js'
 import { nameOf } from '../src/ui/draw.js'
 import { barText } from '../src/ui/record.js'
 
@@ -10,6 +10,7 @@ const HAIR = 1e-5
 
 // How loud each way of writing a note is. More marks come closer, but nobody could read them.
 const HITS = { x: 0.8, X: 1.05, o: 0.42 }
+const HATS = Object.fromEntries(Object.entries(HAT_MARKS).map(([mark, how]) => [how, mark]))
 const MARKS = { '': 0.8, '!': 1, '?': 0.48, '!!': 1.25, '!?': 0.6, '??': 0.288 }
 const nearest = (table, vel) => Object.keys(table).reduce((a, b) => (Math.abs(table[b] - vel) < Math.abs(table[a] - vel) ? b : a))
 
@@ -59,7 +60,7 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 			if (!lane) lanes.push((lane = { events: [], cells: Array(total).fill('.') }))
 			lane.end = step + len
 			lane.events.push(event)
-			if (voice.drum) lane.cells[step] = nearest(HITS, event.vel)
+			if (voice.drum) lane.cells[step] = HATS[event.hat] ?? nearest(HITS, event.vel)
 			else {
 				const name = event.m.length === 1 && nameOf('', event.m[0], key)
 				if (!name) return no('a pitch has no name in the score')
@@ -67,6 +68,8 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 				lane.cells.fill('-', step + 1, step + len)
 			}
 		}
+		// A second lane would be another pair of cymbals: the foot could no longer stop both.
+		if (lanes.length > 1 && (voice.inst === 'hat' || voice.inst === 'ohat')) return no('two hits play the same hi-hat on one step')
 		for (const lane of lanes) tracks.push({ ...lane, voice: { ...voice, gate } })
 	}
 	// How much of its written steps a track's notes sound for: whatever fits them best together.
@@ -137,6 +140,7 @@ function compare(text, tracks, dur) {
 		for (const [i, event] of events.entries()) {
 			const e = played[i]
 			if (Math.abs(e.t - event.t) > HAIR || String(e.m) !== String(event.m)) return no('a note moved')
+			if (e.hat !== event.hat) return no('the hi-hat would play a different stroke')
 			const change = (what, heard, written) => changes.push({ event, inst: voice.inst, what, heard, written })
 			if (Math.abs(e.vel - event.vel) > HAIR) change('loudness', event.vel, e.vel)
 			// A drum rings as long as it rings.

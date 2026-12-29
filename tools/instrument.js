@@ -94,7 +94,10 @@ export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map
 const shapes = { normal: '', rise: '<', fall: '>', swell: '<>' }
 const breath = { name: 'breath', choices: shapes }
 const strike = { name: 'strike', field: 'spot', choices: { centre: 0, normal: null, rim: 1 } }
+const hat = { name: 'articulation', initial: 'closed', choices: { closed: 'closed', open: 'open', foot: 'foot' } }
 const tones = {
+	hat,
+	ohat: { ...hat, initial: 'open' },
 	flute: breath,
 	trumpet: breath,
 	sax: breath,
@@ -203,7 +206,14 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 				if (voice[spec.field] !== note.voice[spec.field]) note.voice = { ...voice }
 			} else if (spec && gesture.surface !== 'scribble') {
 				const value = spec.choices[setting(note.inst)]
-				if (note.inst === 'akick') note.event.vel = Math.min(1.5, note.event.vel * value)
+				if (spec.name === 'articulation') {
+					// Gears can open one tooth. A foot stroke never strikes with the stick.
+					const how = value === 'foot' ? value : (gesture.hat ?? value)
+					if (how !== spec.initial) {
+						note.event.hat = how
+						note.title = note.label = how === 'foot' ? 'hat pedal' : `${how} hat`
+					}
+				} else if (note.inst === 'akick') note.event.vel = Math.min(1.5, note.event.vel * value)
 				else if (value) {
 					for (const event of note.event.slur?.run ?? [note.event])
 						event.breath = [{ at: 0, d: event.d, shape: value, vel: 1, vib: null, flutter: false }]

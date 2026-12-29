@@ -4,7 +4,7 @@
 // the one before (%) or holds (=) is written out first; a bar a pattern
 // takes from the one it's built on gets a `voice@N` line of its own, so the
 // other pattern stays as it was. Where that can't be done, the edit is null.
-import { HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, compile, noteToMidi, parse } from '../score.js'
+import { HAT_MARKS, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, compile, noteToMidi, parse } from '../score.js'
 import { prefersFlats, scaleOf, spellPc, transposeToken } from '../key.js'
 import { barAt, columnOf } from './link.js'
 
@@ -212,13 +212,13 @@ function writeBar(src, old, next, n) {
 	return lead + out.join(' ') + trail
 }
 
-// A bar written in steps as its steps, `.` `o` `x` `X`, or null if it isn't
-// `n` of them: a drum bar, or with `holds` a bar on the chord row, keeping its `-`.
-function readDrums(src, n, holds) {
+// A bar written in steps, or null if it isn't `n` of them. A bar on the chord row keeps its `-`.
+function readDrums(src, n, { drum, inst }) {
 	const s = src.replace(/\s+/g, '')
 	if (s === '_') return Array(n).fill('.')
-	if (s.length !== n || /[^.oxX-]/.test(s)) return null
-	return [...(holds ? s : s.replace(/-/g, '.'))]
+	const pair = inst === 'hat' || inst === 'ohat'
+	if (s.length !== n || [...s].some((c) => !'.oxX-'.includes(c) && !(pair && HAT_MARKS[c]))) return null
+	return [...(drum ? s.replace(/-/g, '.') : s)]
 }
 const STEPS = /^[xXo.\-\s]*[xXo][xXo.\-\s]*$/
 function writeDrums(src, hits, beat) {
@@ -306,7 +306,7 @@ export function editBar(text, song, place, voice, change, st, follow = false) {
 		to = end && mine(end.ln) ? { extend: end.ln, pad: b - where.length } : where.length ? { patch: true } : { add: true }
 	}
 	const steps = v.drum || (follow && STEPS.test(src))
-	const old = steps ? readDrums(src, n, !v.drum) : readBar(src, n)
+	const old = steps ? readDrums(src, n, v) : readBar(src, n)
 	if (!old) return null
 	const next = change(steps ? [...old] : { tie: old.tie, notes: old.notes.map(makeNote) }, n)
 	if (!next) return null

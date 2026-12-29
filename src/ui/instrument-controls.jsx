@@ -62,6 +62,15 @@ const words = {
 		does: 'Where the stick lands on the head',
 		options: { centre: 'Middle of the head', normal: 'The original strike', rim: 'By the rim, more ring' },
 	},
+	articulation: {
+		label: 'Hi-hat',
+		does: 'How to play the next hit on this pair of cymbals',
+		options: {
+			closed: 'Strike the cymbals held together',
+			open: 'Strike them apart and let them ring',
+			foot: 'Close them with the pedal alone, stopping the ring',
+		},
+	},
 	pedal: {
 		label: 'Pedal',
 		does: 'How fast the felt beater hits the head',
