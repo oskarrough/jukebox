@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { strikeHat } from '../src/dsp.js'
-import { Cymbal, bufferedHat } from '../src/hat.js'
+import { RingingDrum, bufferedHat } from '../src/hat.js'
 import { DSP_WASM_B64 } from '../src/dsp-wasm.js'
 import { ready } from '../jam/src/instruments/lib/sounds.js'
 import drums from '../jam/src/instruments/drums.js'
@@ -68,7 +68,7 @@ test('the live 128-frame stream matches the score across a late hand strike and 
 	const audio = new OfflineAudioContext(1, 2.4 * rate, rate)
 	const session = createSynth(audio, audio.createGain(), { strict: true }).session(song)
 	session.ch[0].input.connect(audio.destination)
-	const hat = new Cymbal(new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64')), rate, 981273)
+	const hat = new RingingDrum(new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64')), rate, 981273)
 	for (const ev of song.loop.events.filter((e) => e.t < 2.4).reverse()) {
 		session.play(ev, ev.t)
 		hat.queue({ frame: Math.round(ev.t * rate), hat: ev.hat, vel: ev.vel, pressure: 1, tail: rate })
@@ -108,8 +108,8 @@ test('plain HTTP: a 5 ms tap and a late pedal replace only the unplayed ring', a
 	const rate = 48000
 	const module = new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64'))
 	const audio = new OfflineAudioContext(1, 2880, rate)
-	const send = bufferedHat(audio, audio.destination, new Cymbal(module, rate, 981273))
-	const reference = new Cymbal(module, rate, 981273)
+	const send = bufferedHat(audio, audio.destination, new RingingDrum(module, rate, 981273))
+	const reference = new RingingDrum(module, rate, 981273)
 	// Queue a future strike, then intervene twice inside the same buffer.
 	for (const [frame, hat] of [
 		[240, 'open'],

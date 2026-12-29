@@ -2,12 +2,12 @@ title    Conga
 about    Quiet touches keep the pulse running. The open tones land around it, and each slap cuts across.
 tempo    98
 swing    0.12
-tags     demo
+tags     demo physical
 game     demo
 
 voice hands conga vol=1.1 rev=0.14
 
-# o is a touch, x an open tone with room to ring, X a slap.
+# o and x are soft and normal open tones. X slaps the same head.
 pattern A
 hands | oooo X.oo ooox .ox. | o.oo X.oo ox.o x.oo |
 hands | oooo X.oX o.oo x.xo | x.oo .Xoo oooo x.x. |

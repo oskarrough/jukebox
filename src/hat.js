@@ -1,7 +1,7 @@
-// A single track's ride or hi-hat. The clock is in sample frames, not wall time:
+// A single track's ringing drum or cymbal. The clock is in sample frames, not wall time:
 // a foot already on its way can still be preceded by a tap made by hand.
 const CAPACITY = 1024
-export class Cymbal {
+export class RingingDrum {
 	constructor(module, rate, seed, kind = 'hat') {
 		const e = new WebAssembly.Instance(module).exports
 		e.__wasm_call_ctors?.()
@@ -12,7 +12,7 @@ export class Cymbal {
 		this.hit = e[`dsp_${kind}_event`]
 		this.process = e[`dsp_${kind}_process`]
 		this.dispose = e[`dsp_${kind}_free`]
-		if (!this.handle || !this.ptr) throw new Error('Cannot allocate cymbal')
+		if (!this.handle || !this.ptr) throw new Error('Cannot allocate ringing drum')
 		this.until = 0
 		this.next = null
 	}
@@ -28,10 +28,10 @@ export class Cymbal {
 		for (let i = 0; i < out.length;) {
 			const at = first + i
 			while (this.next && this.next.frame <= at) {
-				const { hat, vel, next, pressure, spot, tail } = this.next
+				const { hat, vel, next, pressure, spot, slap, tail } = this.next
 				this.next = next
 				if (!next) this.last = null
-				this.hit(handle, hat === 'foot' ? 0 : vel, spot ?? (hat === 'open' ? 0 : pressure))
+				this.hit(handle, hat === 'foot' ? 0 : vel, slap ?? spot ?? (hat === 'open' ? 0 : pressure))
 				this.until = at + tail
 			}
 			const frames = Math.min(out.length - i, (this.next?.frame ?? Infinity) - at)
@@ -57,7 +57,7 @@ if (typeof registerProcessor === 'function') {
 	class HatProcessor extends AudioWorkletProcessor {
 		constructor({ processorOptions: { module, seed, kind } }) {
 			super()
-			this.hat = new Cymbal(module, sampleRate, seed, kind)
+			this.hat = new RingingDrum(module, sampleRate, seed, kind)
 			this.port.onmessage = ({ data }) => {
 				if (data) this.hat.queue(data)
 				else {
@@ -110,7 +110,7 @@ export function bufferedHat(ctx, out, hat) {
 				cursor = next.frame
 				if (cursor >= time + size * 2) break
 			}
-			// Each cymbal owns its WASM instance. No allocations while ringing: save
+			// Each drum owns its WASM instance. No allocations while ringing: save
 			// the motion in reusable buffers, plus the deadline for the ringing tail.
 			const state = spare.pop() ?? new Uint8Array(hat.e.memory.buffer.byteLength)
 			state.set(new Uint8Array(hat.e.memory.buffer))
@@ -156,7 +156,7 @@ export function bufferedHat(ctx, out, hat) {
 		}
 		event.frame = Math.max(event.frame, now())
 		const at = event.frame
-		// Undo only the unplayed part. Re-run the lead-in to recover the exact plate
+		// Undo only the unplayed part. Re-run the lead-in to recover the exact ringing
 		// motion on the requested sample, even for two taps in the same block.
 		const index = blocks.findIndex((b) => b.end > at)
 		const replace = index < 0 ? [] : blocks.splice(index)

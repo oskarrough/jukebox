@@ -2,7 +2,7 @@
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
 
-import { physicalDrum, physicalVoice, strikeHat, strikeRide, warmDsp } from './dsp.js'
+import { physicalDrum, physicalVoice, strikeConga, strikeHat, strikeRide, warmDsp } from './dsp.js'
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12)
@@ -1434,9 +1434,9 @@ const DRUM = {
 	},
 	conga: {
 		rev: 0.18,
-		level: 0.84,
+		level: 1.24,
 		hit(S, out, t, v) {
-			hand(S, out, t, v, 340, 0.11)
+			strikeConga(S.ctx, out, t, v)
 		},
 	},
 	tumba: {
@@ -1859,10 +1859,23 @@ function holdSound(S, c, { time, midi, velocity = 0.6, glide = 0.25, tone = null
 
 const soundState = (ctx) => ({ ctx, nyq: ctx.sampleRate / 2, waves: {}, ks: new Map(), noise: makeNoise(ctx, 3), joined: new WeakMap() })
 
-// One note of one melodic sound into `out`, without a song, a mix or a room. Jam plays through this.
+// One note of one sound into `out`, without a song, a mix or a room. Jam plays through this.
 // `db` trims it; `p` takes what a voice line would: bright, att, rel, glide, drive.
 const states = new WeakMap()
+const congas = new WeakMap()
 function playSound(ctx, out, name, { midi, t, d, vel = 0.7, db = 0, p }) {
+	// Keep one head per Jam seat and trim, not a fresh output on each strike.
+	if (name === 'conga') {
+		if (!congas.has(out)) congas.set(out, new Map())
+		const seat = congas.get(out)
+		if (!seat.has(db)) {
+			const level = ctx.createGain()
+			level.gain.value = DRUM.conga.level * 10 ** (db / 20)
+			level.connect(out)
+			seat.set(db, level)
+		}
+		return strikeConga(ctx, seat.get(db), t, vel)
+	}
 	const def = INST[name]
 	if (!states.has(ctx)) states.set(ctx, soundState(ctx))
 	const S = states.get(ctx)

@@ -114,7 +114,7 @@ export const GROUPS = [
 			['block', 'wood block'],
 			['guiro', 'güiro scrape'],
 			['tri', 'triangle, high and ringing'],
-			['conga', 'conga; X slaps'],
+			['conga', 'open hand; o plays softly, X slaps'],
 			['tumba', 'low conga; X slaps'],
 			['bongo', 'high bongo; X slaps'],
 			['bongolo', 'low bongo; X slaps'],
