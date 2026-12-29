@@ -54,7 +54,7 @@ const LOW = '{ time: 0.1, midi: 50, tone: 0.2 }'
 const HIGH = '{ time: 0.1, midi: 62, tone: 0.5 }'
 const MOVE = 'a.set({ midi: 57, glide: 0.25 }, 1.5); a.set({ tone: 0.9 }, 1.8)'
 
-for (const inst of ['strings', 'sine', 'square', 'saw', 'triangle', 'pad', 'organ', 'pipe']) {
+for (const inst of ['strings', 'sine', 'square', 'saw', 'triangle', 'pad', 'organ', 'pipe', 'choir', 'voices']) {
 	test(`${inst}: one held note slides and changes colour with no new attack, and the other doesn't move by a sample`, () => {
 		const got = render(
 			inst,
@@ -78,8 +78,11 @@ for (const inst of ['strings', 'sine', 'square', 'saw', 'triangle', 'pad', 'orga
 		expect(got.apart).toBeLessThan(1e-5)
 		expect(got.before[0]).toBeGreaterThan(got.before[1] * 5)
 		expect(got.after[1]).toBeGreaterThan(got.after[0] * 5)
-		// a sine has no harmonics to let through and a triangle few: most of theirs is the pitch going up, 1.5 times
-		expect(got.bright[1] / got.bright[0]).toBeGreaterThan({ sine: 1.45, triangle: 1.6, organ: 2.5, pipe: 2.5 }[inst] ?? 4)
+		// a sine has no harmonics to let through and a triangle few: most of theirs is the pitch going up, 1.5 times.
+		// A voice keeps its vowel, which is most of its colour: see bloom-choir.test.js for what opens.
+		expect(got.bright[1] / got.bright[0]).toBeGreaterThan(
+			{ sine: 1.45, triangle: 1.6, organ: 2.5, pipe: 2.5, choir: 1.1, voices: 1.1 }[inst] ?? 4,
+		)
 		// no gap in the slide: strings dip as their three saws beat, but no deeper than when nobody moves them
 		expect(got.quietest[0]).toBeGreaterThan(got.quietest[1] * 0.8)
 	})
@@ -149,7 +152,7 @@ test('a held note is still sounding a minute on, and a sound that cannot be held
 })
 
 test('every held sound lets go to silence, and its tone reaches from dark to open all the way up', () => {
-	for (const inst of ['pad', 'organ', 'pipe']) {
+	for (const inst of ['pad', 'organ', 'pipe', 'choir', 'voices']) {
 		const tones = render(
 			inst,
 			Object.fromEntries(

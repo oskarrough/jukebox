@@ -101,7 +101,7 @@ function noiseSrc(S, t, stop) {
 	src.buffer = S.noise
 	src.loop = true
 	src.start(t, Math.random() * (S.noise.duration - 0.5))
-	src.stop(stop)
+	if (stop < Infinity) src.stop(stop)
 	return src
 }
 function vibrato(S, t, stop, targets, { rate = 5, depth = 10, delay = 0.2, rise = 0.3 }) {
@@ -241,6 +241,7 @@ function saturate(S) {
 // A sound with a cutoff(f, bright) can also be held, by session.hold: its play takes an endless dur and gives back
 // what a held note moves: { oscs, filter, sources, rel }, sources being all there is to stop. harmonics is how many
 // a held note's tone can open it to, 64 unless it says; past what its wave has, the hand would move nothing.
+// open(f, tone) replaces that for a sound that doesn't open by harmonics.
 const INST = {
 	steeldrum: {
 		rev: 0.22,
@@ -453,8 +454,10 @@ const INST = {
 	choir: {
 		rev: 0.5,
 		level: 2.02,
+		cutoff: () => 12000,
+		open: (f, tone) => mouth(1090, f, tone),
 		play(S, out, t, d, f, v, p) {
-			choirVoice(S, out, t, d, f, v, p, [
+			return choirVoice(S, out, t, d, f, v, p, [
 				[730, 7, 1],
 				[1090, 8, 0.55],
 				[2440, 10, 0.25],
@@ -464,8 +467,10 @@ const INST = {
 	voices: {
 		rev: 0.5,
 		level: 2.01,
+		cutoff: () => 12000,
+		open: (f, tone) => mouth(820, f, tone),
 		play(S, out, t, d, f, v, p) {
-			choirVoice(S, out, t, d, f, v, p, [
+			return choirVoice(S, out, t, d, f, v, p, [
 				[380, 6, 1],
 				[820, 8, 0.35],
 				[2500, 10, 0.1],
@@ -1321,10 +1326,14 @@ const INST = {
 	}
 })
 
+// A held voice opens without changing its vowel: the formants stay where they are at every pitch, and tone is how much
+// of the voice gets past the second one, up to where the third is as loud as it gets.
+const mouth = (second, f, tone) => Math.max(f, second * (3500 / second) ** tone)
 function choirVoice(S, out, t, d, f, v, p, formants) {
 	const g = G(S)
 	g.connect(out)
-	const end = adsr(g.gain, t, d, { a: p.att || 0.28, dc: 0.3, s: 0.95, r: p.rel || 0.6, peak: v * 1.6 })
+	const rel = p.rel || 0.6
+	const end = adsr(g.gain, t, d, { a: p.att || 0.28, dc: 0.3, s: 0.95, r: rel, peak: v * 1.6 })
 	const src = G(S, 1)
 	const os = [-7, 6].map((c) => {
 		const o = O(S, 'sawtooth', f, t, end, p, 1, c)
@@ -1332,16 +1341,19 @@ function choirVoice(S, out, t, d, f, v, p, formants) {
 		o.connect(og).connect(src)
 		return o
 	})
-	vibrato(S, t, end, os, { rate: 5.1, depth: 12, delay: 0.2, rise: 0.5 })
+	const lfo = vibrato(S, t, end, os, { rate: 5.1, depth: 12, delay: 0.2, rise: 0.5 })
+	const filter = d === Infinity ? F(S, 'lowpass', 12000, 0.5) : null
+	const voiced = filter ? src.connect(filter) : src
 	for (const [ff, q, a] of formants) {
 		const bp = F(S, 'bandpass', ff * (p.bright > 1 ? 1.1 : 1), q)
 		const fg = G(S, a)
-		src.connect(bp).connect(fg).connect(g)
+		voiced.connect(bp).connect(fg).connect(g)
 	}
 	const n = noiseSrc(S, t, end)
 	const nb = F(S, 'bandpass', formants[1][0], 2)
 	const ng = G(S, v * 0.04)
 	n.connect(nb).connect(ng).connect(g)
+	return { oscs: os, filter, sources: [...os, lfo, n], rel }
 }
 
 /* ----------------------------------------------------------------- drums */
@@ -1832,9 +1844,10 @@ function into(S, c, through) {
 function holdSound(S, c, { time, midi, velocity = 0.6, glide = 0.25, tone = null, pan = null, level = 1, through }, gone) {
 	const { ctx } = S
 	const { def, v } = c
+	const open = def.open ?? ((f, tone) => f * (def.harmonics ?? 64) ** tone)
 	const cutoff = (now) => {
 		const f = mtof(now.midi)
-		return clamp(now.tone == null ? def.cutoff(f, v.bright) : f * (def.harmonics ?? 64) ** now.tone, 10, Math.min(12000, S.nyq * 0.95))
+		return clamp(now.tone == null ? def.cutoff(f, v.bright) : open(f, now.tone), 10, Math.min(12000, S.nyq * 0.95))
 	}
 	const now = { midi, tone, glide } // as last asked for
 	const out = G(S, level)
