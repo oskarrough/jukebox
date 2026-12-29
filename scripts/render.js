@@ -148,14 +148,14 @@ async function main(args) {
 	if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600)
 		throw new Error('Render length must be more than 0 and at most 600 seconds')
 	const hatTake = solos ? new Map() : null
-	async function renderPart(label, voice = null) {
+	async function renderPart(label, voice = null, log = console.log) {
 		const started = performance.now()
-		console.log(`Rendering ${label}: ${seconds.toFixed(2)}s${pattern === undefined ? '' : ` from ${pattern}`}…`)
+		log(`Rendering ${label}: ${seconds.toFixed(2)}s${pattern === undefined ? '' : ` from ${pattern}`}…`)
 		const progress = (percent) => {
-			console.log(`Rendering ${label}: ${percent.toFixed(0)}% (${((performance.now() - started) / 1000).toFixed(1)}s elapsed)`)
+			log(`Rendering ${label}: ${percent.toFixed(0)}% (${((performance.now() - started) / 1000).toFixed(1)}s elapsed)`)
 		}
 		const audio = await render(song, seconds, voice, from, progress, hatTake)
-		console.log(`Rendered ${label} in ${((performance.now() - started) / 1000).toFixed(2)}s`)
+		log(`Rendered ${label} in ${((performance.now() - started) / 1000).toFixed(2)}s`)
 		return audio
 	}
 	const mix = await renderPart('mix')
@@ -197,13 +197,25 @@ async function main(args) {
 	console.log(`RMS by bar: ${strip} (_ silent; 1 < -42, 2 -42…-36, …, 9 >= 0 dBFS; last bar may be partial)`)
 	if (solos) {
 		const voices = []
-		for (let voice = 0; voice < song.voices.length; voice++) {
-			const audio = await renderPart(`voice ${voice + 1}/${song.voices.length} (${song.voices[voice].name})`, voice)
-			const stats = measure(audio)
-			const byPattern = patterns.map(({ start, end }) => measure(audio, start * SAMPLE_RATE, end * SAMPLE_RATE).rms)
-			voices.push({ ...stats, byPattern })
-			console.log(`  ${song.voices[voice].name}: ${levels(stats)}`)
+		// Schedule in score order (including random draws), but let two native renders
+		// overlap. Keep longer songs serial to bound the extra audio buffers.
+		const logs = song.voices.map(() => [])
+		let next = 0,
+			printing = 0
+		async function lane() {
+			while (next < song.voices.length) {
+				const voice = next++
+				const log = (line) => (voice === printing ? console.log(line) : logs[voice].push(line))
+				const audio = await renderPart(`voice ${voice + 1}/${song.voices.length} (${song.voices[voice].name})`, voice, log)
+				const stats = measure(audio)
+				const byPattern = patterns.map(({ start, end }) => measure(audio, start * SAMPLE_RATE, end * SAMPLE_RATE).rms)
+				voices[voice] = { ...stats, byPattern }
+				log(`  ${song.voices[voice].name}: ${levels(stats)}`)
+				while (voices[printing]) logs[++printing]?.forEach((line) => console.log(line))
+			}
 		}
+		if (seconds <= 120) await Promise.all([lane(), lane()])
+		else await lane()
 		const totalEnergy = voices.reduce((sum, voice) => sum + voice.energy, 0)
 		console.log('Voices (solo, weighted, before shared compression; share = solo energy / total solo energy):')
 		voices.forEach((stats, index) => {
