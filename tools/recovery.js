@@ -245,6 +245,7 @@ export function recoverBare(newTrack, tab, legacy = false) {
 		editing,
 		add,
 		home,
+		version: store.version,
 		remember(edited, track) {
 			// A clip isn't in what's kept, but dropping one is a change all the same.
 			if (edited && link && track === link.track && (look(track) !== link.look || track.instrument.sample !== link.sample)) link = null

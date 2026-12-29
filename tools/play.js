@@ -24,6 +24,9 @@ import { createTake, yours as roll } from './take.js'
 
 const QUIET = { events: [], sections: [], dur: 0 }
 
+// A trip to a named song unmounts Home. Only this document can bring its clips back.
+let homeClips = null
+
 // `root` is the pane's markup (src/ui/surface.jsx); `jb` is the page's state. `onReady` gets what
 // the shared keys need. `legacy` identifies an old Home setup, `onInspect` reveals the inspector.
 export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
@@ -133,6 +136,16 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 	const draft = jb.recovery()
 	const setup = bare ?? recover(draft?.song === on.name ? draft : null, newTrack)
 	const { mine } = setup
+	if (bare && homeClips) {
+		const same = homeClips.version === bare.version()
+		for (const [i, sample] of homeClips.clips.entries()) {
+			if (!sample) continue
+			const track = mine[i]
+			if (same && track && !rowLayout(track.active.id)) track.instrument = track.instrument.change({ sample })
+			else sample.dispose()
+		}
+		homeClips = null
+	}
 	let { editing } = setup
 	const hasPalm = () => liveStrings && editing.active.id === 'strum' && editing.instrument.sound().inst === 'guitar'
 	const palm = liveStrings ? createPalm(canvas, hasPalm, (depth) => editing.strings.damp(depth)) : null
@@ -911,6 +924,7 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 	// A link's surface and sound go to the track you hold. The other keeps its own.
 	function open(changes) {
 		inspector.settle()
+		if (editing.instrument.surface === changes.surface && editing.instrument.sound().inst === changes.sound.inst) return
 		if (bare.linked !== editing) home()
 		const { sample } = editing.instrument
 		if (sample) aside = { track: editing, sample }
@@ -1101,12 +1115,15 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 		cancelAnimationFrame(frame)
 		keptPlayer.stop()
 		inspector.dispose()
-		dropAside()
 		for (const track of mine) {
-			track.instrument.sample?.dispose()
 			track.strings.dispose()
 			stopHand(track)
 			track.grains.dispose()
+		}
+		if (bare) {
+			// An untouched /play link temporarily covered the clip, but hasn't replaced it.
+			const clips = mine.map((track) => (track === aside?.track ? aside.sample : track.instrument.sample))
+			if (clips.some(Boolean)) homeClips = { version: bare.version(), clips }
 		}
 		take.reset()
 		roll.pick = roll.hold = roll.nudge = roll.letGo = roll.keys = roll.picked = null

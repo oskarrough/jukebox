@@ -63,6 +63,9 @@ export function bareDraft(tab = globalThis, legacy = false) {
 	const written = (tracks, editing) => JSON.stringify({ v: 1, song: null, tracks, editing, single: tracks.length === 1 || undefined })
 	return {
 		draft,
+		// Identify this tab’s last setup, not a newer one another tab may already have written.
+		// Include the tracks on screen too: if storage failed, the same empty slot can open different tracks.
+		version: () => JSON.stringify([key, kept, mine]),
 		current: () => parse(read()),
 		// Opening the page isn't an edit: remember how it opened, to tell what has changed since.
 		opened(tracks, editing) {

@@ -260,6 +260,24 @@ test('an idle tab never replaces a newer edit, and its own next edit wins', () =
 	expect(here.data.get(here.key)).not.toBe(newer)
 })
 
+test('Home clips can return only to the same setup, even if a different tab edited it before we left', () => {
+	const here = browser()
+	const home = recoverBare(newTrack, here)
+	const track = home.mine[1]
+	track.active.example()
+	track.instrument = track.instrument.change({ sample: { name: 'local.wav' } })
+	home.remember(true, track)
+	const version = home.version()
+	expect(version).not.toContain('local.wav')
+	const other = recoverBare(newTrack, here)
+	expect(other.version()).toBe(version)
+	other.editing.active.surface.clear()
+	other.remember(true, other.editing)
+	home.remember(false, track)
+	expect(home.version()).toBe(version)
+	expect(recoverBare(newTrack, here).version()).not.toBe(version)
+})
+
 test('stale or blocked storage starts the bare instrument afresh, and only an edit replaces it', () => {
 	for (const bad of ['{', '{"v":2,"song":null,"tracks":[{}]}', '{"v":1,"song":null,"tracks":[{"surface":"gone"}]}']) {
 		const here = browser()
