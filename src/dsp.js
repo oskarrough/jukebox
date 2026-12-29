@@ -356,6 +356,7 @@ const PHYSICAL = {
 
 const PHYSICAL_DRUMS = {
 	brush: {
+		taps: 5,
 		dur: 0.38,
 		render(e, ptr, maxFrames, sr, d, v, seed) {
 			return e.dsp_brush(ptr, maxFrames, sr, v, d, seed) >>> 0
@@ -550,12 +551,29 @@ function synthesize(S, name, f, d, v, p) {
 const spotOf = (name, spot) => ((name === 'asnare' || name === 'atom') && spot != null ? quant(spot, 0.05) / 20 : -1)
 const sweepOf = (name, event) => (name === 'brush' && event?.sweep ? event.d : 0)
 const drumKey = (name, sr, v, spot, sweep) =>
-	sweep ? `brush:${sr}:${v}:${Math.round(sweep * sr)}` : `drum:${name}:${Math.round(sr)}:${quant(v, 0.05)}${spot < 0 ? '' : `:${spot}`}`
+	name === 'brush'
+		? `brush:${sr}:${v}:${Math.round(sweep * sr)}`
+		: `drum:${name}:${Math.round(sr)}:${quant(v, 0.05)}${spot < 0 ? '' : `:${spot}`}`
 
-function synthesizeDrum(S, name, v, at = null, sweep = 0) {
+function synthesizeDrum(S, name, v, at, event, hand) {
+	const sweep = sweepOf(name, event)
 	const sr = S.ctx.sampleRate
-	const key = drumKey(name, sr, v, spotOf(name, at), sweep)
-	return storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(name, sr, 0, sweep, v, { spot: at }))
+	let key = drumKey(name, sr, v, spotOf(name, at), sweep)
+	let seed = 0
+	const taps = !sweep && PHYSICAL_DRUMS[name].taps
+	if (taps) {
+		// Rotate landings per hand, including across changes in strength.
+		S.tapTake ??= new WeakMap()
+		// A live tap asks to remember its landing for Keep. Never mark the score:
+		// playing a loop again should still move the hand.
+		const saved = event?.brushSlot
+		const slot = Number.isInteger(saved) && saved >= 0 && saved < taps ? saved : S.tapTake.get(hand) || 0
+		if (saved === null) event.brushSlot = slot
+		S.tapTake.set(hand, (slot + 1) % taps)
+		key += `#${slot}`
+		seed = finger(slot)
+	}
+	return storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(name, sr, 0, sweep, v, { spot: at }, seed))
 }
 
 export function physicalVoice(name) {
@@ -572,7 +590,7 @@ export function physicalVoice(name) {
 
 export function physicalDrum(name) {
 	return (S, out, t, v, p, event) => {
-		const buf = synthesizeDrum(S, name, v, p?.spot, sweepOf(name, event))
+		const buf = synthesizeDrum(S, name, v, p?.spot, event, out)
 		const src = S.ctx.createBufferSource()
 		src.buffer = buf
 		src.connect(out)
@@ -589,8 +607,12 @@ function warmList(S, song, events, mtof) {
 		const voice = song.voices[ev.v]
 		if (PHYSICAL_DRUMS[voice.inst]) {
 			const sweep = sweepOf(voice.inst, ev)
-			const key = drumKey(voice.inst, sr, ev.vel, spotOf(voice.inst, voice.spot), sweep)
-			if (!todo.has(key)) todo.set(key, [voice.inst, sr, 0, sweep, ev.vel, { spot: voice.spot }])
+			const base = drumKey(voice.inst, sr, ev.vel, spotOf(voice.inst, voice.spot), sweep)
+			const taps = (!sweep && PHYSICAL_DRUMS[voice.inst].taps) || 1
+			for (let slot = 0; slot < taps; slot++) {
+				const key = taps > 1 ? `${base}#${slot}` : base
+				if (!todo.has(key)) todo.set(key, [voice.inst, sr, 0, sweep, ev.vel, { spot: voice.spot }, taps > 1 ? finger(slot) : 0])
+			}
 			continue
 		}
 		const spec = PHYSICAL[voice.inst]

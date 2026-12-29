@@ -54,3 +54,19 @@ loop A`)
 		[0.25, 0.125, false],
 	])
 })
+
+test('successive taps keep the same loudness without replaying one landing', async () => {
+	const song = compile(`tempo 120
+voice hand brush rev=0
+pattern A
+hand | x... x... x... x... |
+loop A`)
+	const [x] = await render(song, 2, 0)
+	const windows = [0, 0.5, 1, 1.5].map((t) => x.slice(Math.round(44100 * (t + 0.01)), Math.round(44100 * (t + 0.01)) + 2425))
+	const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0)
+	const energy = windows.map((w) => dot(w, w))
+	expect(Math.max(...energy) / Math.min(...energy)).toBeLessThan(4)
+	for (let i = 1; i < windows.length; i++) {
+		expect(Math.abs(dot(windows[i], windows[i - 1])) / Math.sqrt(energy[i] * energy[i - 1])).toBeLessThan(0.9)
+	}
+})
