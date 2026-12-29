@@ -246,6 +246,26 @@ export const jb = createRoot(() => {
 		start(playing.song)
 	}
 
+	// Dragging time: what plays holds still while you move through it, and
+	// plays on from there when you let go.
+	let held = false
+	function scrub(at) {
+		if (playing) {
+			stop()
+			held = true
+		}
+		seek(at)
+	}
+	function letGo() {
+		const s = untrack(song)
+		if (held && !playing && s) {
+			since = from - (context.currentTime + 0.05)
+			start(s)
+			setLive(true)
+		}
+		held = false
+	}
+
 	function tick() {
 		if (!playing) return
 		const now = context.currentTime
@@ -427,13 +447,19 @@ export const jb = createRoot(() => {
 		if (out) draw(out.text, out.ln, out.col)
 	}
 
-	// Plays the song from section `s` (from sections), its pattern where the
-	// caret is; looping, it loops that one instead.
-	function playSection(s) {
+	// Plays the song from section `s` (from sections), from the bar `into`
+	// seconds after its start, its pattern where the caret is; looping, it
+	// loops that one instead.
+	function playSection(s, into = 0) {
 		reveal(s.ln)
-		if (!untrack(only)) seek(s.start)
+		const w = untrack(whole)
+		// a hair past the start, so rounding can't land in the section before
+		const at = s.start + into + 0.001
+		const here = sectionAt(w, at)
+		const bar = here ? here.bar * here.sec.barDur : 0
+		if (!untrack(only)) seek(here ? (at < w.intro.dur ? 0 : w.intro.dur) + here.sec.start + bar : s.start)
 		else if (untrack(only) !== s.name) setOnly(s.name)
-		else seek(0)
+		else seek(bar)
 		if (!playing) play()
 	}
 	// Moves section `from` to the gap before `to`, or copies it there.
@@ -858,6 +884,8 @@ export const jb = createRoot(() => {
 		play,
 		toggle,
 		seek,
+		scrub,
+		letGo,
 		pick,
 		create,
 		drop,

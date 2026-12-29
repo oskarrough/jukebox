@@ -1,10 +1,11 @@
 // The song's sections in play order, each as long as it lasts, in the
 // display where the position bar was: the play line once, then the loop
-// (its first section edged green). Click one to play from it; drag to move,
+// (its first section edged green). Click one to play from that bar; drag to move,
 // ⌥-drag to copy, drag down to take it out; drop a brick on one to add it
 // there only. While held, marks show where it can land, the score and the
 // tape show the song as it would be and you hear the join; Esc puts it back.
-// Each change rewrites the play and loop lines.
+// Each change rewrites the play and loop lines. Drag the play line to move
+// through the song.
 import { For, Show, createMemo, createSignal, flush } from 'solid-js'
 import { dragStates, layout, nearest, unchanged, writeOrder } from './arrange.js'
 import { jb } from './state.js'
@@ -126,6 +127,30 @@ export function Sections() {
 		window.addEventListener('pointercancel', cancel)
 		window.addEventListener('keydown', esc)
 	}
+	// Dragging the play line: how far from it you took hold, or null.
+	let grab = null
+	function scrub(e) {
+		if (grab == null) return
+		const bar = strip.getBoundingClientRect()
+		const at = ((e.clientX - grab - bar.left - 3) / (bar.width - 3)) * total()
+		// While one pattern loops, the line stays inside it.
+		const o = jb.only()
+		const s = o && jb.sections().all.find((s) => s.name === o)
+		const end = jb.length(s ? jb.nowPlaying() : jb.whole())
+		jb.scrub(Math.max(0, Math.min(end - 0.01, at - (s ? s.start : 0))))
+	}
+	function take(e) {
+		if (e.button) return
+		e.preventDefault()
+		const line = e.currentTarget.getBoundingClientRect()
+		grab = e.clientX - (line.left + line.width / 2)
+		e.currentTarget.setPointerCapture(e.pointerId)
+	}
+	function letGo() {
+		if (grab == null) return
+		grab = null
+		jb.letGo()
+	}
 	const isBrick = (e) => e.dataTransfer.types.includes('application/x-brick')
 
 	return (
@@ -148,8 +173,11 @@ export function Sections() {
 							aria-label={label(s())}
 							title={fixed() ? `Play ${label(s())}` : `Play ${label(s())}; drag to move, ⌥-drag to copy, drag off to remove`}
 							onPointerDown={(e) => press(e, s())}
-							onClick={() => {
-								if (!dragged) jb.playSection(s())
+							onClick={(e) => {
+								// from the keyboard, its start
+								const box = e.currentTarget.getBoundingClientRect()
+								const into = e.detail ? Math.max(0, Math.min(0.999, (e.clientX - box.left) / box.width)) : 0
+								if (!dragged) jb.playSection(s(), into * s().dur)
 								dragged = false
 							}}
 							onDragOver={(e) => {
@@ -181,7 +209,16 @@ export function Sections() {
 					)}
 				</For>
 				<Show when={!held()}>
-					<i class="head" style={{ '--x': head() / total() }} />
+					<i
+						class="head"
+						title="Drag to move through the song"
+						style={{ '--x': head() / total() }}
+						onPointerDown={take}
+						onPointerMove={scrub}
+						onPointerUp={letGo}
+						onPointerCancel={letGo}
+						onLostPointerCapture={letGo}
+					/>
 				</Show>
 				<For each={spots()} keyed={false}>
 					{(p) => <i class={{ spot: true, on: p().on }} style={{ '--x': p().x }} />}

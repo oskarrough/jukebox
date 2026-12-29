@@ -6,11 +6,12 @@
 // switches that step. While you drag it shows the song as it will be, and
 // you hear the note; letting go writes it into the score. A click on a note
 // without dragging finds it in the score, and the tape holds still so a
-// second click can delete it; the pattern names along the top jump there,
-// and a click on the chords under them picks that bar for the chord pad,
+// second click can delete it. The strip along the top is time: click it to
+// jump there, drag it to pull the tape along, or scroll anywhere on the roll.
+// A click on the chords under them picks that bar for the chord pad,
 // which sits below the tape when it's open.
 import { Show, onSettled } from 'solid-js'
-import { drawRoll, hitRoll } from '../roll.js'
+import { across, drawRoll, hitRoll } from '../roll.js'
 import { compile } from '../score.js'
 import { prefersFlats, transposeToken } from '../key.js'
 import { addNote, blocked, moveNote, nameOf, noteAt, placeAt, removeNote, setHit, snap, stretchNote, timeAt } from './draw.js'
@@ -23,6 +24,7 @@ const TIPS = {
 	note: 'Find in the score; drag to move or stretch, double-click to delete',
 	hit: 'Switch this step on or off',
 	jump: 'Jump here, and to the pattern in the score',
+	tape: 'Drag to move through the song; click to jump here',
 	chord: 'Pick a chord for this bar on the pad; drag up or down to change it',
 	broken: 'Fix this bar in the score to draw here',
 }
@@ -63,8 +65,27 @@ export function Roll() {
 			levels = next
 		}
 		draw()
-		return () => cancelAnimationFrame(frame)
+		// Scrolling winds the tape; it plays on once you stop.
+		let rest = 0
+		const wind = (e) => {
+			if (e.ctrlKey || e.metaKey || drag || !jb.nowPlaying()) return
+			e.preventDefault()
+			const by = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+			const px = e.deltaMode === 1 ? by * 16 : by
+			ghost = null
+			jb.scrub(Math.max(0, jb.elapsed() + px * perPixel()))
+			clearTimeout(rest)
+			rest = setTimeout(jb.letGo, 200)
+		}
+		canvas.addEventListener('wheel', wind, { passive: false })
+		return () => {
+			cancelAnimationFrame(frame)
+			clearTimeout(rest)
+			canvas.removeEventListener('wheel', wind)
+		}
 	})
+
+	const perPixel = () => across(canvas.clientWidth) / canvas.clientWidth
 
 	// The song and its text, when what's written is what plays: only then can
 	// a change on the roll find its place in the score.
@@ -132,10 +153,13 @@ export function Roll() {
 	// Pointing: the cursor, the tooltip and the outline say what a click does.
 	function hover(e) {
 		if (drag) return
+		const song = jb.nowPlaying()
 		const cur = current()
 		ghost = null
+		if (!song) return say('default', '')
+		const hit = hitAt(e, song)
+		if (hit.tape) return say('grab', TIPS.tape)
 		if (!cur) return say('pointer', 'Jump here, and to the note in the score')
-		const hit = hitAt(e, cur.song)
 		if (hit.bar) return say('pointer', TIPS.chord)
 		const other = otherVoice(cur.song, hit)
 		if (other) return say('copy', `Draw with ${other.name}`)
@@ -143,7 +167,6 @@ export function Roll() {
 			const drum = cur.song.voices[hit.event.v].drum
 			return say(drum ? 'pointer' : hit.end ? 'ew-resize' : 'grab', drum ? TIPS.hit : TIPS.note)
 		}
-		if (hit.section && !hit.event) return say('pointer', TIPS.jump)
 		if (hit.lane != null) {
 			const place = placeAt(cur.text, cur.song, hit.t)
 			const v = cur.song.voices[hit.lane]
@@ -183,13 +206,18 @@ export function Roll() {
 		if (e.button !== 0 || !song) return
 		const cur = current()
 		const hit = hitAt(e, song)
+		if (hit.tape) {
+			drag = { kind: 'tape', x: e.clientX, moved: false, hit }
+			canvas.setPointerCapture(e.pointerId)
+			return
+		}
 		if (hit.bar) {
 			const { section, b } = hit.bar
 			const box = canvas.getBoundingClientRect()
 			const pick = () => jb.pickBar(section.name, b)
 			return cur ? holdChord(e, { pattern: section.name, bar: b, x: e.clientX, y: box.top + 26, click: pick }) : pick()
 		}
-		if (!cur || (hit.section && !hit.event)) return jump(hit)
+		if (!cur) return jump(hit)
 		const other = otherVoice(cur.song, hit)
 		if (other) {
 			jb.chooseVoice(other.name)
@@ -237,6 +265,16 @@ export function Roll() {
 		brush.style.top = `${e.clientY}px`
 		if (!drag) return hover(e)
 		const d = drag
+		if (d.kind === 'tape') {
+			if (!d.moved) {
+				if (Math.abs(e.clientX - d.x) < 4) return
+				d.moved = true
+				d.x = e.clientX
+				d.from = jb.elapsed()
+				say('grabbing', '')
+			}
+			return jb.scrub(Math.max(0, d.from - (e.clientX - d.x) * perPixel()))
+		}
 		if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 3) d.moved = true
 		const hit = hitAt(e, d.song, d.song)
 		const key = jb.key()
@@ -295,6 +333,11 @@ export function Roll() {
 		drag = null
 		preview = null
 		if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId)
+		if (d.kind === 'tape') {
+			if (d.moved) jb.letGo()
+			else jump(d.hit)
+			return hover(e)
+		}
 		const click = !d.moved && (d.kind === 'move' || d.kind === 'stretch')
 		if (click) jb.showNote(d.hit.event, d.hit.section)
 		else if (d.next && !d.next.unchanged && d.next.text !== d.text) jb.draw(d.next.text, d.next.ln, d.next.col)
@@ -323,6 +366,7 @@ export function Roll() {
 				onPointerMove={move}
 				onPointerUp={release}
 				onPointerCancel={() => {
+					if (drag?.kind === 'tape') jb.letGo()
 					drag = preview = null
 				}}
 				onPointerLeave={() => {

@@ -370,7 +370,24 @@ svg {
 	margin-left: -1px;
 	background: var(--lit);
 	border-radius: 1px;
-	pointer-events: none;
+	cursor: ew-resize;
+	touch-action: none;
+}
+/* its grip, and room to take hold of it */
+.sections .head::before {
+	content: '';
+	position: absolute;
+	inset: 0 -6px;
+}
+.sections .head::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: -3px;
+	width: 8px;
+	height: 5px;
+	border-radius: 1px 1px 3px 3px;
+	background: inherit;
 }
 .add-section:has(:disabled) {
 	visibility: hidden;
@@ -630,6 +647,7 @@ input[type='range']::-moz-range-thumb {
 #roll {
 	display: block;
 	cursor: pointer;
+	touch-action: pan-y;
 	width: 100%;
 	height: clamp(150px, 26vh, 280px);
 	--corner: 8px;

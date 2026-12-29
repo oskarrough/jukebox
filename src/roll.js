@@ -57,23 +57,28 @@ function range(song) {
 // Where everything goes on a `W`×`H` roll of `song` at `at` seconds from its
 // start (past its length means it has looped), its pitches and lanes those
 // of `frame`, so a song being edited holds still.
+// The strip along the top that means time, whatever is under it: bar numbers
+// and pattern names, dragged to move through the song.
+const TAPE = 18
+// How many seconds a roll `W` wide shows.
+export const across = (W) => (W < 500 ? 4.5 : 7)
+
 function layout(song, at, W, H, frame = song) {
 	const { lo, hi, melodic, drums, chorded, colors } = range(frame)
-	const span = W < 500 ? 4.5 : 7 // seconds across
+	const span = across(W)
 	const pre = span * 0.22 // of them already played
 	const pps = W / span
 	const x0 = W * 0.22
 	// the notes below the pattern names, and the chords if there are any
-	const head = chorded ? 36 : 6
+	const head = chorded ? 36 : 22
 	// a lane per drum voice: the whole screen below the pattern names without
 	// melody, otherwise up to two fifths of it at the bottom
-	const top = melodic ? head : chorded ? 36 : 22
 	const laneH = !drums.length
 		? 0
 		: melodic
 			? Math.max(5, Math.min(14, (H * 0.4) / drums.length))
-			: Math.min(72, (H - top - 6) / drums.length)
-	const drumTop = melodic ? H - 6 - drums.length * laneH : top
+			: Math.min(72, (H - head - 6) / drums.length)
+	const drumTop = melodic ? H - 6 - drums.length * laneH : head
 	const noteH = Math.max(3, (drumTop - head - 6 - (drums.length ? 4 : 0)) / (hi - lo + 1))
 	// the intro once, then as many turns of the loop as are on screen
 	const a = at - pre
@@ -111,15 +116,18 @@ function layout(song, at, W, H, frame = song) {
 // the pitch there `m` (a midi number with a fraction) or the drum `lane` (a
 // voice's index), and the note there, else the pattern name, if any:
 // { event, section, pitch, end }, the note's `pitch` the one under `y` and
-// `end` when `x` is at its end. On the chords, `bar`: { section, b }.
+// `end` when `x` is at its end. On the chords, `bar`: { section, b }. On the
+// strip along the top, `tape`.
 export function hitRoll(canvas, song, at, x, y, frame) {
 	const L = layout(song, at, canvas.clientWidth, canvas.clientHeight, frame)
 	const t = Math.max(0, L.tOf(x))
 	const near = (t0, w) => x >= L.xOf(t0) - 3 && x <= L.xOf(t0) + w + 3
 	const inLanes = L.drums.length && y >= L.drumTop - 2
+	const tape = y < TAPE
 	const place = {
 		t,
-		m: L.melodic && !inLanes ? L.hi + 0.5 - (y - L.head) / L.noteH : null,
+		tape,
+		m: L.melodic && !inLanes && !tape ? L.hi + 0.5 - (y - L.head) / L.noteH : null,
 		lane: inLanes ? (L.drums[Math.min(L.drums.length - 1, Math.floor((y - L.drumTop) / L.laneH))] ?? null) : null,
 	}
 	// a thin note is still a finger wide to grab
@@ -132,7 +140,8 @@ export function hitRoll(canvas, song, at, x, y, frame) {
 		}
 	for (const [tl, off] of L.windows) {
 		const s = tl.sections.find((s) => t >= off + s.start && t < off + s.start + s.dur)
-		if (s && y < 20 && near(off + s.start, 40)) label ??= s
+		if (s && tape && near(off + s.start, 40)) label ??= s
+		if (tape) continue
 		for (const e of tl.events) {
 			const v = song.voices[e.v]
 			const top = v.drum ? L.drumTop + L.drums.indexOf(e.v) * L.laneH : null
@@ -166,6 +175,8 @@ export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next) {
 	g.fillRect(0, 0, W, H)
 	const { lo, hi, melodic, drums, chorded, colors, pps, x0, a, z, windows, laneH, drumTop, noteH, yOf } = layout(song, at, W, H, frame)
 
+	g.fillStyle = '#1d1d1d'
+	g.fillRect(0, 0, W, TAPE)
 	// a faint line at every C
 	g.fillStyle = '#262626'
 	if (melodic) for (let m = Math.ceil(lo / 12) * 12; m <= hi; m += 12) g.fillRect(0, Math.round(yOf(m)), W, 1)
@@ -190,7 +201,10 @@ export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next) {
 				g.fillRect(x, 0, 1, H)
 				if (b === 0) {
 					g.fillStyle = '#999'
-					g.fillText(s.name + (s.trans ? (s.trans > 0 ? '+' : '') + s.trans : ''), x + 4, 14)
+					g.fillText(s.name + (s.trans ? (s.trans > 0 ? '+' : '') + s.trans : ''), x + 4, 13)
+				} else {
+					g.fillStyle = '#666'
+					g.fillText(b + 1, x + 4, 13)
 				}
 				if (chorded && next?.pattern === s.name && next.bar === b) {
 					g.strokeStyle = '#ffd96b99'
@@ -269,5 +283,6 @@ export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next) {
 	g.globalAlpha = 1
 	g.fillStyle = '#ffd96b'
 	g.fillRect(Math.round(x0), 0, 2, H)
+	g.fillRect(Math.round(x0) - 4, 0, 10, 4)
 	return sounding
 }
