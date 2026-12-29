@@ -3,10 +3,10 @@
 ///   (TPT SVF) + exact passive quadratic Bernoulli mouthpiece scattering + 1-pole IIR flared-bell
 ///   complementary reflection/radiation (Causse et al. 1984) + Hirschberg et al. (1996) Burgers
 ///   pressure-modulated nonlinear wave steepening (real cuivre brassiness with zero loop detuning)
-/// - `sax`: Agullo et al. (1988) / Scavone (1997) / Smith (2010) truncated conical-bore spherical
-///   wave TPT highpass junction + Dalmont-Gilbert-Ollivier (2003) smooth beating single cane reed
-///   solved implicitly via safeguarded Newton iterations + Benade tonehole lattice IIR cutoff
-///   and complementary radiation
+/// - `sax`: a cone cut short at the reed, its missing tip stood in for by a second short tube
+///   (Dalmont, Gilbert & Kergomard 2000, the "cylindrical saxophone") + Dalmont-Gilbert-Ollivier
+///   (2003) smooth beating single cane reed solved implicitly via safeguarded Newton iterations +
+///   Benade tonehole lattice loss as a symmetric filter, and complementary radiation
 namespace jukebox.dsp
 
 const NL_LEN: u64 = 256
@@ -427,7 +427,57 @@ priv fn reed_flow_and_deriv(dp: f64, zeta: f64) -> (f64, f64) {
     (u, du)
 }
 
-/// Render a physical single-reed truncated-conical-bore saxophone note into `out`.
+/// The cone's missing tip as a share of the complete cone, x0 / (L + x0). The reed sits where the
+/// cone is cut, so it drives the air column the way a bow drives a string a seventh of the way
+/// along: Dalmont, Gilbert & Kergomard, "Reed instruments, from small to large amplitude periodic
+/// oscillations and the Helmholtz motion analogy" (Acta Acustica 86, 2000), who replace the tip by a
+/// second short tube at the reed (their "cylindrical saxophone") and get the saxophone's two-state
+/// motion, pressure +gamma for the long part of the period and a short deep dip. A cut cone with
+/// nothing in the tip's place "can hardly produce periodic sounds" (Kergomard et al., JASA 139,
+/// 2016); a mouthpiece of the tip's volume is what makes a real one play (Dalmont et al., Applied
+/// Acoustics 46, 1995, pp.29-30; measured on a soprano by Chen, Smith & Wolfe, Acoustics Australia
+/// 37, 2009, p.20). Measured shares: 0.13 at written C4 and 0.23 at A#4 on an alto (Scavone 1997,
+/// Table B.1).
+/// Assumed: one share for every note, the value this model already used for its cone (k x0 = 0.45).
+const SAX_APEX: f64 = 0.145
+/// What comes back from the short tube: it stands for the mouthpiece, not a real open end, so it
+/// loses almost nothing. Tuned.
+const SAX_APEX_GAIN: f64 = 0.995
+
+const LAT_MASK: u64 = 255
+
+/// Output gain into the limiter. The two-state motion radiates less than the old overblown one did,
+/// so this is set for the same loudness as before, note for note on average. Tuned.
+const SAX_DRIVE: f64 = 3.9
+
+/// The tonehole lattice's 1-pole loss `(1 - a) / |1 - a z^-1|` as a symmetric filter of `2 * half + 1`
+/// taps: the same loss at every frequency, but every partial delayed alike (by `half` samples), so
+/// the bore's resonances stay harmonic.
+priv fn lattice_filter(a: f64, half: u64) -> Vec<f64> {
+    let m: u64 = 1024
+    let n = 2 * half + 1
+    let taps: Vec<f64> = Vec.filled(n, 0.0)
+    let total = 0.0
+    for k in 0..n {
+        let x = k.to_f64() - half.to_f64()
+        let sum = 1.0
+        for j in 1..(m / 2) {
+            let w = std.f64.TAU * j.to_f64() / m.to_f64()
+            let gain = (1.0 - a) / (1.0 - 2.0 * a * w.cos() + a * a).sqrt()
+            sum += 2.0 * gain * (w * x).cos()
+        }
+        // a raised-cosine taper keeps the cut-off tails from rippling
+        let taper = 0.5 + 0.5 * (std.f64.PI * x / (half.to_f64() + 1.0)).cos()
+        taps[k] = sum * taper / m.to_f64()
+        total += taps[k]
+    }
+    for k in 0..n {
+        taps[k] = taps[k] / total
+    }
+    taps
+}
+
+/// Render a physical single-reed conical-bore saxophone note into `out`.
 pub fn render_sax_into(
     mut out: [f32],
     sr: f32,
@@ -462,17 +512,19 @@ pub fn render_sax_into(
     let frames = if want_frames < max_frames { want_frames } else { max_frames }
 
     let bore: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let apex: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
     let w_idx: u64 = 0
 
-    // Benade tonehole lattice IIR reflection cutoff (~1.2 kHz low sax -> scales smoothly with open toneholes).
-    let f_lat = (f_target * 9.5 * br.pow(0.35)).clamp(1150.0, 4200.0)
+    // Benade tonehole lattice reflection cutoff (~1.2 kHz low sax -> scales smoothly with open toneholes).
+    let f_lat = (f_target * 9.5 * br.pow(0.35)).clamp(1150.0, 4200.0f64.max(f_target * 8.5))
     let a_lat = (-std.f64.TAU * f_lat / fs2).exp().clamp(0.68, 0.96)
-    let om_a_lat = 1.0 - a_lat
     let g_bore = (0.935 + 0.020 * (f_target / 800.0).clamp(0.0, 1.0)).clamp(0.92, 0.96)
-    let lp_state = 0.0
+    let lp_state: f64 = 0.0
+    let lat_half = (3.0 * fs2 / (std.f64.TAU * f_lat)).ceil().clamp(4.0, 60.0).to_u64()
+    let lat = lattice_filter(a_lat, lat_half)
+    let lat_buf: Vec<f64> = Vec.filled(LAT_MASK + 1, 0.0)
+    let lat_idx: u64 = 0
 
-    // Truncated conical-bore spherical-wave TPT highpass junction state (Agullo/Scavone/Smith).
-    let s_hp = 0.0
 
     // Optional cane-reed 2.2 kHz resonance mode for realistic attack chirp/edge.
     let mut_reed_svf = svf_new()
@@ -510,18 +562,9 @@ pub fn render_sax_into(
         let scoop = if from_freq <= 20.0 { 1.0 - 0.009 * (-t / 0.030).exp() } else { 1.0 }
         let f_now = f_base * scoop * (1.0 + vib_env * vib_depth * (std.f64.TAU * vib_rate * (t - vib_delay)).sin())
 
-        // Conical apex truncation omega_c = c / x0 scales smoothly with register (k*x0 ~ 0.45),
-        // matching real saxophone tonehole + octave-register geometry across Bb2..A4+!
-        let omega_c: f64 = std.f64.TAU * f_now * 2.2
-        let p_hp = (2.0 * fs2 - omega_c) / (2.0 * fs2 + omega_c)
-        let g_hp = 0.5 * (1.0 + p_hp)
-
-        // Conical-bore round-trip delay accounting for active beating-reed cycle average.
-        let w0 = std.f64.TAU * f_now / fs2
-        let d_lp = iir1_phase_delay(a_lat, w0)
-        let cone_frac = (std.f64.TAU * f_now / omega_c).atan() / std.f64.PI
-        let cone_k: f64 = 0.525
-        let delay = ((fs2 / f_now) * (1.0 - cone_k * cone_frac) - d_lp - 1.0).clamp(6.0, (DELAY_LEN - 16).to_f64())
+        // The long tube's round trip is the period less the tip's share and the lattice filter's delay.
+        let delay = ((fs2 / f_now) * (1.0 - SAX_APEX) - lat_half.to_f64() - 1.0).clamp(6.0, (DELAY_LEN - 16).to_f64())
+        let delay_apex = ((fs2 / f_now) * SAX_APEX - 1.0).clamp(3.0, (DELAY_LEN - 16).to_f64())
 
         let gamma = if t < dur_t {
             let u = (t / att_t).clamp(0.0, 1.0)
@@ -536,17 +579,27 @@ pub fn render_sax_into(
         let mut_sig_aa = 0.0
         let mut_air = 0.0
         for _sub in 0..2 {
-            // 1. Negative open-end reflection through 1-pole IIR tonehole lattice cutoff.
+            // 1. Negative open-end reflection through the tonehole lattice's loss (symmetric filter).
             let p_delayed = read_cubic(bore, w_idx, delay)
-            lp_state = om_a_lat * p_delayed + a_lat * lp_state
+            lat_idx = (lat_idx + 1) & LAT_MASK
+            lat_buf[lat_idx] = p_delayed
+            // The taps mirror about the middle one, so each pair shares a multiply.
+            let mid = lat_idx + LAT_MASK + 1 - lat_half
+            let p_mid = lat_buf[mid & LAT_MASK]
+            let mut_lat: f64 = lat[lat_half] * p_mid
+            for k in 1..(lat_half + 1) {
+                mut_lat += lat[lat_half - k] * (lat_buf[(mid + k) & LAT_MASK] + lat_buf[(mid - k) & LAT_MASK])
+            }
+            lp_state = mut_lat
             let p_minus = -g_bore * lp_state
 
             let n = next_noise(mut mut_rng)
             let g_m = (gamma * (1.0 + 0.025 * n)).clamp(0.0, 0.96)
 
-            // 2. TPT conical highpass mouthpiece junction: p_in = p_eq + r_eq * u_reed.
-            let p_eq = 2.0 * g_hp * p_minus + s_hp
-            let r_eq = g_hp
+            // 2. The reed sees the long tube and the short tube side by side: p_in = p_eq + r_eq * u_reed.
+            let p_apex = -SAX_APEX_GAIN * read_cubic(apex, w_idx, delay_apex)
+            let p_eq = p_minus + p_apex
+            let r_eq = 0.5
 
             // 3. Implicit beating-reed junction solve via 4 safeguarded Newton steps.
             let rhs = g_m - p_eq
@@ -570,15 +623,15 @@ pub fn render_sax_into(
             let dp_eff = 0.85 * dp + 0.15 * dp_dyn
             let (u_reed, _du) = reed_flow_and_deriv(dp_eff, zeta)
             let p_in = p_eq + r_eq * u_reed
-            s_hp = p_hp * p_in - g_hp * (2.0 * p_minus + u_reed)
-            let p_plus = (p_in - p_minus + 0.002 * n * g_m).clamp(-3.0, 3.0)
+            let p_plus = (p_in - p_minus + 0.002 * n * g_m).clamp(-14.0, 14.0)
 
             let next_w = (w_idx + 1) & DELAY_MASK
             bore[next_w] = p_plus
+            apex[next_w] = (p_in - p_apex).clamp(-14.0, 14.0)
             w_idx = next_w
 
             // 4. Complementary tonehole/bell radiation: T(z) = 1 - g_bore * H_lp(z).
-            let p_rad = p_delayed - g_bore * lp_state
+            let p_rad = p_mid - g_bore * lp_state
             mut_sig_aa = 0.5 * (p_rad + aa_prev)
             aa_prev = p_rad
 
@@ -594,7 +647,7 @@ pub fn render_sax_into(
         let rem = (frames - 1 - i).to_f64() * dt
         let end_fade = (rem / 0.012).clamp(0.0, 1.0)
         let start_fade = (t / 0.003).clamp(0.0, 1.0)
-        out[i] = ((y * 1.45).tanh() * start_fade * end_fade).to_f32()
+        out[i] = ((y * SAX_DRIVE).tanh() * start_fade * end_fade).to_f32()
     }
 
     frames.to_u32()
@@ -665,6 +718,87 @@ test "sax speaks cleanly across Bb2, F3, C4, and A4 with accurate pitch" {
         let expected_lag = (sr / target).round().to_u64()
         let est = estimate_freq(buf, sr, 6500, 2200, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
         assert (est - target).abs() / target < 0.012
+    }
+}
+
+/// How alike `xs` is to itself `lag` samples later (1 = it repeats exactly), over `len` samples.
+priv fn repeats(xs: Vec<f32>, from: u64, len: u64, lag: f64) -> f64 {
+    let whole = lag.floor().to_u64()
+    let part = lag - lag.floor()
+    let ab = 0.0
+    let aa = 0.0
+    let bb = 0.0
+    for i in from..(from + len) {
+        let x = xs[i].to_f64()
+        let y = xs[i + whole].to_f64() * (1.0 - part) + xs[i + whole + 1].to_f64() * part
+        ab += x * y
+        aa += x * x
+        bb += y * y
+    }
+    ab / (aa * bb + 1.0e-30).sqrt()
+}
+
+/// The best `repeats` within 3% of `lag`, and the lag that gives it.
+priv fn best_repeat(xs: Vec<f32>, from: u64, len: u64, lag: f64) -> (f64, f64) {
+    let best = -2.0
+    let at = lag
+    for k in 0..61u64 {
+        let l = lag * (0.97 + 0.001 * k.to_f64())
+        let r = repeats(xs, from, len, l)
+        if r > best {
+            best = r
+            at = l
+        }
+    }
+    (best, at)
+}
+
+/// The register a note sounds in: 1 when its shortest period is the written one, k when the sound
+/// already repeats every 1/k of it (the k-th partial's pitch), 0 when it does not repeat at the
+/// written period at all. Also the cents between the written period and the one found.
+/// It never asks for a loud fundamental: a tone made of partials 2-6 alone still repeats only at
+/// the written period, and reads 1.
+priv fn register_of(xs: Vec<f32>, sr: f64, from: u64, len: u64, freq: f64) -> (u64, f64) {
+    let period = sr / freq
+    let (whole, at) = best_repeat(xs, from, len, period)
+    if whole < 0.75 { return (0, 0.0) }
+    let found: u64 = 1
+    for k in 2..9u64 {
+        let (r, _l) = best_repeat(xs, from, len, period / k.to_f64())
+        if r >= 0.9 * whole { found = k }
+    }
+    (found, 1200.0 * (period / at).log2())
+}
+
+test "the register check reads period, not the loudest partial" {
+    let sr = 44100.0
+    let rich: Vec<f32> = Vec.filled(22050, 0.0f32)
+    let high: Vec<f32> = Vec.filled(22050, 0.0f32)
+    for i in 0..22050u64 {
+        let ph = std.f64.TAU * 220.0 * i.to_f64() / sr
+        // no fundamental at all, partials 2 to 6: still the written note
+        rich[i] = (0.1 * ((2.0 * ph).sin() + 0.9 * (3.0 * ph + 1.0).sin() + 0.8 * (4.0 * ph + 2.0).sin() + 0.7 * (5.0 * ph).sin() + 0.6 * (6.0 * ph + 1.0).sin())).to_f32()
+        // only partials 4 and 8: two octaves up, whatever it was meant to be
+        high[i] = (0.1 * ((4.0 * ph).sin() + 0.5 * (8.0 * ph + 1.0).sin())).to_f32()
+    }
+    let (r1, c1) = register_of(rich, sr, 4410, 8820, 220.0)
+    assert r1 == 1 && c1.abs() < 5.0
+    let (r4, _c4) = register_of(high, sr, 4410, 8820, 220.0)
+    assert r4 == 4
+}
+
+test "sax sounds the written note, in its first register, from Ab2 to E5, soft and loud" {
+    let sr = 44100.0
+    let notes: [f64; 7] = [103.83, 116.54, 174.61, 220.0, 293.66, 440.0, 659.26]
+    let vels: [f32; 2] = [0.45f32, 0.85f32]
+    for k in 0..7u64 {
+        for v in 0..2u64 {
+            let buf: Vec<f32> = Vec.filled(60000, 0.0f32)
+            let _ = render_sax_into(mut buf.slice_mut(0, 60000), 44100.0f32, notes[k].to_f32(), 0.0f32, 0.07f32, 1.2f32, vels[v], 1.0f32, 0.042f32, 0.11f32, (k + 41).to_u32())
+            let (register, cents) = register_of(buf, sr, 30870, 11025, notes[k])
+            assert register == 1
+            assert cents.abs() < 12.0
+        }
     }
 }
 
