@@ -1,0 +1,159 @@
+/// Low-register bass clarinet: a beating reed and an approximately cylindrical pipe.
+namespace jukebox.dsp
+
+/// Bowen et al., Applied Acoustics 143 (2019), Fig. 12: the impedance peaks of a
+/// Heckel bass in A track the odd multiples, bending away near 1 kHz. Here the
+/// first open holes are lumped into one lossy pressure reflection. A two-pole
+/// knee models the turnover, not a tracing of an individual fingering. The lowest
+/// closed bell and notes above the break are extrapolations: no register key.
+const BCL_CUT: f64 = 1000.0
+
+pub fn render_bassclarinet_into(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    from_freq: f32,
+    glide: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    att: f32,
+    rel: f32,
+    seed: u32,
+    rise_from: f32,
+    rise_to: f32,
+    fall_from: f32,
+    fall_to: f32,
+) -> u32 {
+    let fs = sr.to_f64().clamp(8000.0, 192000.0)
+    let f = freq.to_f64().clamp(38.0, 1600.0)
+    let from = if from_freq > 20.0 { from_freq.to_f64().clamp(38.0, 1600.0) } else { f }
+    let bend = (f / from).ln()
+    let port = glide.to_f64().clamp(0.005, 2.0)
+    let duration = dur.to_f64().clamp(0.02, 16.0)
+    let attack = att.to_f64().clamp(0.006, 1.5)
+    let release = rel.to_f64().clamp(0.02, 1.5)
+    let tail = (2.2 * release).clamp(0.15, 1.5)
+    let want = ((duration + tail) * fs).ceil().to_u64()
+    let frames = if want < out.len() { want } else { out.len() }
+    let start = rise_from.to_f64()
+    let crest = rise_to.to_f64()
+    let fall = fall_from.to_f64()
+    let end = fall_to.to_f64()
+    let strength = ((vel.to_f64() - 0.42) / 0.63).clamp(-0.15, 1.1)
+    let brightness = bright.to_f64().clamp(0.25, 3.0)
+    let zeta = 0.59 * brightness.pow(0.10)
+    let cutoff = BCL_CUT.max(3.8 * f).min(0.4 * fs)
+    let filter = biquad_lowpass(fs, cutoff, 0.70710678)
+    // DC delay of the reflection plus a small fitted correction for phase
+    // dispersion of the upper partials and wall losses, in samples. No second pipe at the reed.
+    let correction = 0.70710678 / (std.f64.PI * cutoff / fs).tan() + 0.000012 * fs * BCL_CUT / cutoff + 0.0021 * fs / f * (115.0 / f).pow(0.33)
+    let rad = (-std.f64.TAU * cutoff / fs).exp()
+    let pipe: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let w: u64 = 0
+    let rng = if seed == 0 { 345678u32 } else { seed }
+    let lp = 0.0
+    // Wall losses scale with sqrt(frequency) (Gilbert, Menguy & Campbell,
+    // JASA 123, 2008, after eq. 2). Three relaxation bands: four times
+    // the frequency, twice the weight. Corners, overall strength, pressure
+    // noise and 0.931 residual reflection are tuned, not bass measurements.
+    let wall_a = 0.0
+    let wall_b = 0.0
+    let wall_c = 0.0
+    let pa = (-std.f64.TAU * 90.0 / fs).exp()
+    let pb = (-std.f64.TAU * 360.0 / fs).exp()
+    let pc = (-std.f64.TAU * 1440.0 / fs).exp()
+    let friction = 0.026 * (65.41 / f).clamp(0.10, 1.15)
+    let wind = 0.0
+    let pw = (-std.f64.TAU * 1800.0 / fs).exp()
+    let hp = biquad_highpass(fs, 24.0, 0.7)
+    let drive = 4.25 * (65.41 / f.min(265.0)).sqrt()
+    for i in 0..frames {
+        let t = i.to_f64() / fs
+        let pitch = if t < port { from * (bend * t / port).exp() } else { f }
+        // Closed-open cylinder: round trip is half a period. Minus one
+        // sample because the write head points to the last sample written.
+        let direct = read_cubic(pipe, w, fs / (2.0 * pitch) - correction - 1.0)
+        wall_a = pa * wall_a + (1.0 - pa) * direct
+        wall_b = pb * wall_b + (1.0 - pb) * direct
+        wall_c = pc * wall_c + (1.0 - pc) * direct
+        let loss = friction * (7.0 * direct - wall_a - 2.0 * wall_b - 4.0 * wall_c)
+        let incoming = -0.931 * biquad_tick(mut filter, direct - loss)
+        let outgoing = direct - 0.5 * loss
+        let held = t.min(duration)
+        let up = if crest > start { ease((held - start) / (crest - start)) } else { 1.0 }
+        let down = if end > fall { 1.0 - ease((held - fall) / (end - fall)) } else { 1.0 }
+        let effort = -0.14 + (strength + 0.14) * up * down
+        // Tongue releases an already pressurised reed. Mallinger et al., ISMA
+        // 2019, p.92 Table 1: from tongue release to peak, 102 vs 85 ms at
+        // 58.27 Hz for 3.43 vs 5.19 kPa. Not a pressure calibration here.
+        // Assume lip eases with increasing pressure as in the clarinet machine
+        // of Almeida et al. (JASA 134, 2013, Fig. 3). Tuned gap and pressure
+        // in units of one reference gap and its static closing pressure.
+        let gap = 0.64 + 0.50 * effort
+        let off = if t > duration { (-(t - duration) / (release * 0.36)).exp() } else { 1.0 }
+        wind = pw * wind + (1.0 - pw) * next_noise(mut rng)
+        let pressure = gap * (0.435 + 0.055 * effort) * (0.75 + 0.25 * ease(held / attack)) * off * (1.0 + 0.012 * wind)
+        let opening = zeta * ease(t / 0.002)
+        // p = p+ + p-, u = p+ - p-, dp = pressure - p. Solve dp + u(dp)
+        // = pressure - 2 p- at the reed, using the same flow law as the sax.
+        let rhs = pressure - 2.0 * incoming
+        let dp = rhs
+        for _it in 0..5u64 {
+            let (u, du) = reed_flow_and_deriv(dp, opening, gap)
+            dp -= ((dp + u - rhs) / (1.0 + du).max(0.15)).clamp(-0.35, 0.35)
+        }
+        w = (w + 1) & DELAY_MASK
+        pipe[w] = (pressure - dp - incoming).clamp(-2.0, 2.0)
+        // Radiation rises with frequency below the open-hole cutoff. Tuned
+        // against the odd/even balance of oxymore's four CC0 notes, 714009–12.
+        lp = rad * lp + (1.0 - rad) * outgoing
+        let sound = biquad_tick(mut hp, outgoing - 0.973 * lp)
+        let fade = ((frames - i - 1).to_f64() / (fs * 0.012)).clamp(0.0, 1.0)
+        out[i] = (sound * drive * fade).to_f32()
+    }
+    frames.to_u32()
+}
+
+priv fn bass_low(f: f32, vel: f32, swell: bool) -> Vec<f32> {
+    let buf: Vec<f32> = Vec.filled(70000, 0.0f32)
+    let rise = if swell { 0.0f32 } else { -1.0f32 }
+    let _ = render_bassclarinet_into(mut buf.slice_mut(0, 70000), 44100.0f32, f, 0.0f32, 0.07f32, 1.4f32, vel, 1.0f32, 0.042f32, 0.11f32, 77u32, rise, if swell { 0.7f32 } else { -1.0f32 }, if swell { 0.7f32 } else { 0.0f32 }, if swell { 1.4f32 } else { 0.0f32 })
+    buf
+}
+
+test "bass clarinet holds the fundamental rather than jumping a twelfth" {
+    let notes: [f64; 5] = [58.27, 65.41, 98.0, 146.83, 196.0]
+    for i in 0..5u64 {
+        let note = bass_low(notes[i].to_f32(), 0.8f32, true)
+        let (r, c) = register_of(note, 44100.0, 26460, 8820, notes[i])
+        assert r == 1 && c.abs() < 10.0
+    }
+}
+
+/// First 20 ms RMS window centred above 90% of the loudest. The attack
+/// comparison is radiated, not the paper's mouthpiece peak measurement.
+priv fn bass_attack(xs: Vec<f32>) -> u64 {
+    let values: Vec<f64> = Vec.filled(330, 0.0)
+    let peak: f64 = 0.0
+    for i in 0..330u64 {
+        let sum = 0.0
+        for j in 0..882u64 {
+            let x = xs[i * 44 + j].to_f64()
+            sum += x * x
+        }
+        values[i] = sum
+        peak = peak.max(sum)
+    }
+    for i in 0..330u64 {
+        if values[i] > 0.81 * peak { return i + 10 }
+    }
+    340
+}
+
+test "a firmer tongue-released low bass clarinet note speaks earlier" {
+    let normal = bass_attack(bass_low(58.27f32, 0.8f32, false))
+    let strong = bass_attack(bass_low(58.27f32, 1.0f32, false))
+    assert normal > 85 && normal < 140
+    assert strong > 60 && strong < 110 && strong + 10 < normal
+}

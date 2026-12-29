@@ -477,6 +477,11 @@ const INST = {
 		level: 1.15,
 		play: physicalVoice('trumpet'),
 	},
+	bassclarinet: {
+		rev: 0.21,
+		level: 1.65,
+		play: physicalVoice('bassclarinet'),
+	},
 	sax: {
 		rev: 0.28,
 		level: 0.85,

@@ -1,0 +1,30 @@
+title    Below Stairs
+about    A bass clarinet at the foot of the stairs. A cello calls down, and the answer comes up a step.
+tags     wip physical
+key      Cm
+tempo    80
+beats    4
+steps    4
+reverb   0.26
+
+voice reed  bassclarinet vol=1    pan=-0.1 rev=0.16
+voice bow   cello        vol=0.83 pan=0.2  rev=0.24
+voice left  brush        vol=0.65 pan=0.04 rev=0.11
+voice right brush        vol=1.08 pan=-0.2 rev=0.15
+
+pattern Cellar
+reed  | C2!<>----------- .. G2?- | Ab2--- G2- . Eb2--- D2--- . |
+
+pattern Knock
+bow   | .. G3<>----- . Bb3-- Ab3--- | G3>------- .... .... | .. C4----- . D4-- Eb4--- | Bb3>------- .... .... |
+reed  | _ | ... C2---- G2- F2--- .. | Eb2>----- .. .... .... | .. D2--- Ab2- G2-- . F2--- |
+left  | x--- ---- ---- ---- | o--- ---- x--- ---- | x--- ---- ---- ---- | x--- ---- o--- ---- |
+right | ...o ..x. ..o. x... | ...o ..x. ..o. ...o | x..o ..x. ..o. x... | ...o ..x. ..o. x..o |
+
+pattern Answer
+bow   | .. F3----- . Ab3-- G3--- | Eb3>------- D3?--- .... |
+reed  | Eb2<>------- . Bb2-- C3--- | G2-- . C2>------- .... |
+left  | x--- ---- X--- ---- | x--- ---- ---- ---- |
+right | o..o ..x. ..o. x..o | x... .... ..o. .... |
+
+loop Cellar Knock Answer

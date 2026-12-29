@@ -47,6 +47,7 @@ export const GROUPS = [
 			['flute', 'breathy flute with a slow vibrato'],
 			['ney', 'reed flute, more breath than tone, scoops up'],
 			['clarinet', 'hollow, woody reed'],
+			['bassclarinet', 'bass clarinet, low reed that growls on a swell'],
 			['oboe', 'thin, nasal reed'],
 			['bassoon', 'dark low reed'],
 			['brass', 'brass section, brighter played louder'],

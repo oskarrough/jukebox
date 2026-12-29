@@ -26,6 +26,7 @@ const MELODIC = [
 	'tuba',
 	'flute',
 	'clarinet',
+	'bassclarinet',
 	'oboe',
 	'bassoon',
 	'accordion',
@@ -142,7 +143,7 @@ const PARTS = ['chord', 'root', 'rootless', 'top', 'up']
 
 // Instruments that sound best an octave or two down: their chords and roots
 // sit around D2 unless center= says otherwise.
-const LOW = new Set(['808', 'logdrum', 'ebass', 'upright', 'fretless', 'synbass', 'tuba', 'bassoon', 'timpani', 'cello'])
+const LOW = new Set(['808', 'logdrum', 'ebass', 'upright', 'fretless', 'synbass', 'tuba', 'bassoon', 'timpani', 'cello', 'bassclarinet'])
 
 // Each chord as semitones above its root; 12 and up are the colours a
 // pianist plays above the octave: 14 the 9th, 17 the 11th, 21 the 13th.
@@ -271,6 +272,7 @@ function voicing(c, center, prev) {
 	return best
 }
 
+const SHAPED = new Set(['flute', 'trumpet', 'sax', 'bassclarinet', 'cello'])
 const BREATH_TAGS = new Set(['vib', 'novib', 'flutter'])
 const VALID_MARK_SRC = '(?:[!?<>]|:(?:novib|vib|flutter)(?![A-Za-z]))'
 const MARK_SRC = '(?:[!?<>]|:[A-Za-z]+)'
@@ -1076,8 +1078,8 @@ function compile(text, only) {
 							ev.d = Math.max(0.02, d * voice.gate)
 							if (e.glide && prev != null) ev.g = prev
 							prev = ev.m[ev.m.length - 1]
-							// breath marks shape a flute's note, and < and > a trumpet's or sax's breath or a cello's bow stroke
-							if (e.spans && (voice.inst === 'flute' || voice.inst === 'trumpet' || voice.inst === 'cello' || voice.inst === 'sax')) {
+							// Breath marks on winds, or one continuous bow stroke on cello.
+							if (e.spans && SHAPED.has(voice.inst)) {
 								const segs = []
 								for (const sp of e.spans) {
 									if (e.step + sp.off >= total) break

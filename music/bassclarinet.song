@@ -1,0 +1,16 @@
+title    Bassclarinet
+about    A low C, first tongued and then held through a swell. The reed comes into focus at the top of the breath.
+tags     demo physical
+game     demo
+key      Cm
+tempo    80
+beats    4
+steps    4
+
+voice reed bassclarinet rev=0.16
+
+pattern Steps
+reed | C2---- . C2?- Eb2--- . G2-- | C2!<>----------- .. G2?- |
+reed | Ab2--- G2- . Eb2--- D2--- . | Bb1-- . C2>--------- .. |
+
+loop Steps
