@@ -44,21 +44,21 @@ bongolo | .... ...x .... ..x. | % | % | % | % | % | % | .... ...x .... .... |
 shaker  | x.oo x.oo x.oo x.oo | % | % | % | % | % | % | % |
 akick   | x... ...o x... .... | % | % | % | % | % | % | % |
 
-# The gesture again: the vibes answer, then the flute's slow turn around D, slurred, on its own.
+# The gesture again: the vibes answer, then the flute's slow turn around D, slurred, tapering on its own.
 pattern tumbler
 chords  | Gm6/9 | % | % | D7b9 |
 tick    | x..x............ | _ | x..x............ | _ |
 pin     | ......x......... | _ | ......x......... | _ |
 vibes   | _ | D4 G4 Bb4 E5 [Gm6/9]----------- | _ | _ |
-flute   | _ | _ | _ | Eb5- ~D5- ~C#5- ~D5--------- |
+flute   | _ | _ | _ | Eb5- ~D5- ~C#5- ~D5>--------- |
 bass    | _ | _ | _ | .... .... D2--- A1- D2- |
 bongo   | _ | _ | .... .... .... ..oo | .... .... ..o. x.xo |
 
-# The bridge, for the flautist: a long G, then the same G trilled to A and slurred (~);
+# The bridge, for the flautist: a long G that swells straight into warm vibrato, then the same G trilled to A and slurred (~);
 # a long D, then C to D trilled and tongued. The vibes hold under both trills.
 pattern bridge
 chords  | Cm9 | % | Ebmaj9 | D7#9 | Cm9 | F13 | Am7b5 | D7b9 |
-flute   | G5--------------- | G5 ~A5 ~G5 ~A5 ~G5 ~A5 ~G5 ~A5 ~G5------- | .... Bb5--- ~D6------- | C6 D6 C6 D6 C6 D6 C6 D6 C6--- .... |
+flute   | G5<-------:novib --------:vib | G5 ~A5 ~G5 ~A5 ~G5 ~A5 ~G5 ~A5 ~G5------- | .... Bb5--- ~D6------- | C6 D6 C6 D6 C6 D6 C6 D6 C6--- .... |
 flute   | .... Eb5- G5- Bb5- D6- ~C6--- | A5--- .. F5- D5- Eb5- F5--- | G5------- Eb5- C5- A4--- | _ |
 vibes   | .. x- .... . x-- .... | x--------------- | .. x- .... . x-- .... | x--------------- | .. x- .... . x-- .... | % | % | % |
 horn    | _ | _ | _ | _ | _ | .... .... .... .. A4+D5 . | _ | .. F#4+C5 . .. Eb5- .... C5 . ~D5- |
@@ -83,11 +83,11 @@ pin     | ......x......... | _ | ......x......... | _ |
 horn    | _ | D4 F#4 A4 C5 ~Eb5------- .... | _ | _ |
 flute   | _ | _ | _ | .... .... .... G5 Ab5 G5 Ab5 |
 
-# The safe opens a tritone away: D flat lydian, G still in it as the sharp eleven.
+# The safe opens a tritone away: D flat lydian, G still in it as the sharp eleven, with a brief flutter on the C.
 # Then the diminished scale up D7b9 and back down its arpeggio, and it shuts.
 pattern reveal
 chords  | Dbmaj7#11 | % | D7b9 | % |
-flute   | C6----------- Bb5- Ab5- | G5------- F5- Eb5- Db5- C5- | D5 Eb5 F5 F#5 G#5 A5 B5 C6 D6------- | Eb6- C6- A5- F#5- Eb5--- .... |
+flute   | C6---:flutter -------- Bb5- Ab5- | G5------- F5- Eb5- Db5- C5- | D5 Eb5 F5 F#5 G#5 A5 B5 C6 D6------- | Eb6- C6- A5- F#5- Eb5--- .... |
 vibes   | x--------------- | x--------------- | .. x- .... . x-- .... | .. x- .... . x-- x--- |
 horn    | _ | _ | _ | .. F#4+C5 . .... .. F#4+C5 . .... |
 bass    | Db2----------- Ab2--- | Db2----------- Ab1--- | D2--- .. A2- .. C3- A2- F#2- | D2--- .. Eb2- .. F#2- A2- D2- |

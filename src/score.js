@@ -268,10 +268,12 @@ function voicing(c, center, prev) {
 	return best
 }
 
-const T_HOLD = /^-+$/
+const MARK_SRC = '(?:[!?<>]|:[A-Za-z]+)'
+const T_HOLD = new RegExp(`^(${MARK_SRC}*)(-+)(${MARK_SRC}*)$`)
 const T_REST = /^(\.+)(-*)$/
 const NOTE_SRC = '[A-Ga-g](?:##|bb|#|b|q)?[0-8]'
-const T_NOTE = new RegExp('^(~?)(\\[[^\\]]+\\]|' + NOTE_SRC + '(?:\\+' + NOTE_SRC + ')*)([!?]*)(-*)([!?]*)$')
+const T_NOTE = new RegExp(`^(~?)(\\[[^\\]]+\\]|${NOTE_SRC}(?:\\+${NOTE_SRC})*)(${MARK_SRC}*)(-*)(${MARK_SRC}*)$`)
+const BREATH_TAGS = new Set(['vib', 'novib', 'flutter'])
 
 // A bar of steps like a drum lane's, x... ..x. x---, on a voice that takes
 // notes: it plays the chord row's chord in that rhythm, - holding.
@@ -287,6 +289,26 @@ function velFrom(marks) {
 	let v = 0.8
 	for (const ch of marks) v *= ch === '!' ? 1.25 : 0.6
 	return Math.min(1.35, v)
+}
+
+function parseMarks(raw, err) {
+	let dyn = ''
+	let shape = ''
+	let vib = null
+	let flutter = false
+	for (const m of raw.matchAll(/[!?<>]|:[A-Za-z]+/g)) {
+		const tok = m[0]
+		if (tok === '!' || tok === '?') dyn += tok
+		else if (tok === '<' || tok === '>') {
+			if (!shape.endsWith(tok) && shape.length < 2) shape += tok
+		} else {
+			const tag = tok.slice(1).toLowerCase()
+			if (!BREATH_TAGS.has(tag)) err(`No mark called ${tok} (use :vib, :novib or :flutter)`, { kind: 'mark', word: tok })
+			else if (tag === 'flutter') flutter = true
+			else vib = tag
+		}
+	}
+	return { dyn, shape, vib, flutter, hasBreath: !!(shape || vib || flutter) }
 }
 
 function num(s, lo, hi, def) {
@@ -608,7 +630,9 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 		if (trimmed === '%') {
 			const prev = events.filter((e) => e.step >= start - barSteps && e.step < start)
 			if (bi === 0) err('No bar to repeat', { kind: 'repeat', word: '%' })
-			prev.forEach((e) => events.push(Object.assign({}, e, { step: e.step + barSteps })))
+			prev.forEach((e) =>
+				events.push(Object.assign({}, e, { step: e.step + barSteps, ...(e.spans ? { spans: e.spans.map((s) => ({ ...s })) } : {}) })),
+			)
 			last = events.length ? events[events.length - 1] : null
 			return
 		}
@@ -617,8 +641,10 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 			return
 		}
 		if (trimmed === '=') {
-			if (last && last.step + last.len === start) last.len += barSteps
-			else err('No note to hold', { kind: 'hold', word: '=' })
+			if (last && last.step + last.len === start) {
+				if (last.spans) last.spans.push({ off: last.len, len: barSteps, shape: '', vib: null, flutter: false, vel: last.spans.at(-1).vel })
+				last.len += barSteps
+			} else err('No note to hold', { kind: 'hold', word: '=' })
 			return
 		}
 		if (T_FOLLOW.test(trimmed)) {
@@ -641,9 +667,20 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 		let pos = start
 		for (const tok of trimmed.split(/\s+/)) {
 			let m
-			if (T_HOLD.test(tok)) {
-				if (last && last.step + last.len === pos) last.len += tok.length
-				pos += tok.length
+			if ((m = T_HOLD.exec(tok))) {
+				const marks = parseMarks(m[1] + m[3], err)
+				const len = m[2].length
+				if (last && last.step + last.len === pos) {
+					const off = last.len
+					const prevVel = last.spans ? last.spans.at(-1).vel : last.vel
+					const vel = marks.dyn ? velFrom(marks.dyn) : prevVel
+					if (marks.hasBreath || marks.dyn || last.spans) {
+						if (!last.spans) last.spans = [{ off: 0, len: off, shape: '', vib: null, flutter: false, vel: last.vel }]
+						last.spans.push({ off, len, shape: marks.shape, vib: marks.vib, flutter: marks.flutter, vel })
+					}
+					last.len += len
+				}
+				pos += len
 			} else if ((m = T_REST.exec(tok))) {
 				pos += m[1].length + m[2].length
 				last = null
@@ -659,8 +696,11 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 				} else {
 					notes = head.split('+').map(noteToMidi)
 				}
+				const marks = parseMarks(m[3] + m[5], err)
 				const len = 1 + m[4].length
-				last = { step: pos, len, notes, vel: velFrom(m[3] + m[5]), glide: m[1] === '~' }
+				const vel = velFrom(marks.dyn)
+				last = { step: pos, len, notes, vel, glide: m[1] === '~' }
+				if (marks.hasBreath) last.spans = [{ off: 0, len, shape: marks.shape, vib: marks.vib, flutter: marks.flutter, vel }]
 				if (notes.length) events.push(last)
 				pos += len
 			} else if (tok === '%' || tok === '_' || tok === '=') {
@@ -676,7 +716,11 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 			err(`${steps(used)}, needs ${barSteps}`, { kind: 'steps', used, need: barSteps })
 			// clip anything spilling into the next bar so later bars stay aligned
 			for (const e of events) if (e.step >= start + barSteps) e.len = 0
-			if (last && last.step + last.len > start + barSteps && used > barSteps) last.len = Math.max(1, start + barSteps - last.step)
+			if (last && last.step + last.len > start + barSteps && used > barSteps) {
+				last.len = Math.max(1, start + barSteps - last.step)
+				if (last.spans)
+					last.spans = last.spans.filter((s) => s.off < last.len).map((s) => ({ ...s, len: Math.min(s.len, last.len - s.off) }))
+			}
 		}
 	})
 	for (const e of events) if (e.len > 0) out.push(...(e.follow ? follow(e, voice, ctx) : [e]))
@@ -783,7 +827,9 @@ function excerpt(entries, a, b) {
 	return entries
 		.filter(([, t]) => t >= a && t < b)
 		.map(([e, t]) => {
-			const copy = { ...e, t: t - a, d: Math.min(e.d, b - t) }
+			const d = Math.min(e.d, b - t)
+			const copy = { ...e, t: t - a, d }
+			if (e.breath) copy.breath = e.breath.filter((s) => s.at < d).map((s) => ({ ...s, d: Math.min(s.d, d - s.at) }))
 			if (e.slur) {
 				if (!runs.has(e.slur.run)) runs.set(e.slur.run, [])
 				const run = runs.get(e.slur.run)
@@ -982,6 +1028,18 @@ function compile(text, only) {
 							if (e.glide && prev != null) ev.g = prev
 							prev = ev.m[ev.m.length - 1]
 							if (voice.inst === 'flute') {
+								if (e.spans) {
+									const segs = []
+									for (const sp of e.spans) {
+										if (e.step + sp.off >= total) break
+										const s0 = timeOf(e.step + sp.off) - t0
+										const s1 = timeOf(Math.min(total, e.step + sp.off + sp.len)) - t0
+										const sd = s1 - s0
+										if (sd <= 0.001) continue
+										segs.push({ at: s0, d: sd, shape: sp.shape, vib: sp.vib, flutter: sp.flutter, vel: sp.vel / e.vel })
+									}
+									if (segs.length) ev.breath = segs
+								}
 								// a ~ note touching the one before is slurred to it
 								const slurred = e.glide && ev.m.length === 1 && held?.ev.m.length === 1 && held.end === e.step
 								if (!slurred) run = null

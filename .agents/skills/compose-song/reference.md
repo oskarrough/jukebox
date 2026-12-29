@@ -53,6 +53,7 @@ Drum sounds (the Drums group) take drum lanes; every other sound takes notes.
 - `[Am7]`, `[C/E]`, `[D5]` are chords; `C4+E4+G4` stacks notes yourself.
 - `~D4` slides into D4 from the part's last note. `D4!` is louder, `D4?` softer; marks stack.
 - On a `flute` part, `~` notes that touch the note before them are slurred: one breath, envelope and vibrato run on while the pitch moves. Write `glide=0.01` on the voice for a slur, a trill or a turn (longer glides slide). Single notes only; a rest, a chord or a new pattern or repeat starts a new breath, and `gate=` shortens only the phrase's last note. A trill: `C5 ~D5 ~C5 ~D5`.
+- On a `flute` part, breath marks shape a note or hold (`-`) on the same breath, including inside slurs: `<` swells (louder and brighter), `>` tapers (softer and darker), `<>` swells and fades; `:novib` plays straight tone, `:vib` widens vibrato, `:flutter` rolls a flutter-tongue without re-attacking. Split a hold to change mid-note: `G5<-------:novib --------:vib`, `C6---:flutter --------`. Marks go before or after the dashes and have no effect on other sounds.
 - `Eq4` is a quarter tone flat (the E of maqam Rast and Bayati); `~` slides into quarter tones too.
 - Alone in a bar: `%` repeats the bar before, `_` is silence, `=` holds the last note through.
 - Two lines for the same part in one pattern run on: the second's bars follow the first's.

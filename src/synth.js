@@ -510,22 +510,18 @@ const INST = {
 		rev: 0.38,
 		level: 1.0,
 		play(S, out, t, d, f, v, p) {
+			const hasExpr = Boolean(p.breath || p.slur?.some((n) => n.breath))
 			const g = G(S)
-			// a slurred phrase goes out through one more gain, for each note's loudness
-			const mix = p.slur ? G(S, 1) : out
-			if (p.slur) mix.connect(out)
-			g.connect(mix)
+			// a slurred or breath-shaped phrase goes out through one more gain, for loudness and swells
+			const mix = p.slur || hasExpr ? G(S, 1) : out
 			const end = adsr(g.gain, t, d, { a: p.att || 0.055, dc: 0.15, s: 0.85, r: p.rel || 0.09, peak: v * 0.48 })
 			const o1 = O(S, 'sine', f, t, end, p)
 			const g1 = G(S, 0.75)
 			o1.connect(g1).connect(g)
 			const o2 = O(S, 'triangle', f, t, end, p)
 			const g2 = G(S, 0.22 * p.bright)
-			o2.connect(g2).connect(g)
 			const o3 = O(S, 'sine', f, t, end, p, 2)
 			const g3 = G(S, 0.07)
-			o3.connect(g3).connect(g)
-			vibrato(S, t, end, [o1, o2, o3], { rate: 5, depth: 13, delay: 0.22, rise: 0.35 })
 			// breath
 			const n = noiseSrc(S, t, end)
 			const hp = F(S, 'bandpass', Math.min(f * 2.2, 9000), 0.7)
@@ -537,8 +533,7 @@ const INST = {
 			const tb = Math.max(t + d, t + 0.04)
 			ng.gain.setValueAtTime(v * 0.012 + v * 0.038 * Math.exp(-(tb - t - 0.03) / 0.06), tb)
 			ng.gain.setTargetAtTime(0, tb, 0.03)
-			n.connect(hp).connect(ng).connect(mix)
-			// Slurred notes: the same breath moves to each new pitch and loudness.
+			// Slurred notes: the same breath moves to each new pitch.
 			let last = f
 			for (const next of p.slur ?? []) {
 				const at = t + next.at
@@ -550,9 +545,266 @@ const INST = {
 					o.frequency.setValueAtTime(last * r, at)
 					o.frequency.exponentialRampToValueAtTime(next.f * r, at + Math.min(p.glide, next.d))
 				}
-				hp.frequency.setTargetAtTime(Math.min(next.f * 2.2, 9000), at, 0.01)
-				mix.gain.setTargetAtTime(next.vel, at, 0.01)
+				if (!hasExpr) {
+					hp.frequency.setTargetAtTime(Math.min(next.f * 2.2, 9000), at, 0.01)
+					mix.gain.setTargetAtTime(next.vel, at, 0.01)
+				}
 				last = next.f
+			}
+			if (!hasExpr) {
+				if (p.slur) mix.connect(out)
+				g.connect(mix)
+				o2.connect(g2).connect(g)
+				o3.connect(g3).connect(g)
+				vibrato(S, t, end, [o1, o2, o3], { rate: 5, depth: 13, delay: 0.22, rise: 0.35 })
+				n.connect(hp).connect(ng).connect(mix)
+				return
+			}
+			// Flatten the phrase into contiguous breath segments across the first note and any slurred notes.
+			const segs = []
+			const pushNote = (off, dur, freq, vel, breath) => {
+				if (breath?.length) {
+					for (let i = 0; i < breath.length; i++) {
+						const s = breath[i]
+						if (s.at >= dur) break
+						const sd = Math.min(s.d, dur - s.at)
+						if (sd > 0.001)
+							segs.push({
+								at: off + s.at,
+								d: sd,
+								f: freq,
+								vel: vel * s.vel,
+								shape: s.shape,
+								vib: s.vib,
+								flutter: s.flutter,
+								start: i === 0,
+							})
+					}
+				} else if (dur > 0.001) segs.push({ at: off, d: dur, f: freq, vel, shape: '', vib: null, flutter: false, start: true })
+			}
+			pushNote(0, p.slur ? p.slur[0].at : d, f, 1, p.breath)
+			for (let i = 0; i < (p.slur?.length ?? 0); i++) {
+				const cur = p.slur[i]
+				const dur = i + 1 < p.slur.length ? p.slur[i + 1].at - cur.at : cur.d
+				pushNote(cur.at, dur, cur.f, cur.vel, cur.breath)
+			}
+			const hasVib = segs.some((s) => s.vib != null)
+			const hasFlutter = segs.some((s) => s.flutter)
+			const airMod = G(S, 1)
+			let tail = mix
+			let vibAmp = null
+			if (hasVib) {
+				vibAmp = G(S, 1)
+				tail.connect(vibAmp)
+				tail = vibAmp
+			}
+			let flutterGain = null,
+				harms = null,
+				airFlutter = null
+			if (hasFlutter) {
+				flutterGain = G(S, 1)
+				tail.connect(flutterGain)
+				tail = flutterGain
+				harms = G(S, 1)
+				o2.connect(g2).connect(harms)
+				o3.connect(g3).connect(harms)
+				harms.connect(g)
+				airFlutter = G(S, 1)
+				n.connect(hp).connect(ng).connect(airMod).connect(airFlutter).connect(mix)
+			} else {
+				o2.connect(g2).connect(g)
+				o3.connect(g3).connect(g)
+				n.connect(hp).connect(ng).connect(airMod).connect(mix)
+			}
+			g.connect(mix)
+			tail.connect(out)
+			// Breath pressure shapes loudness, upper harmonics (o2, o3) and embouchure air together.
+			const g2At = (b) => 0.22 * p.bright * clamp(0.1 + 0.9 * b * b, 0.22, 2.2)
+			const g3At = (b) => 0.07 * clamp(0.05 + 0.95 * b * b * b, 0.1, 3.0)
+			const hpAt = (freq, b) => Math.min(freq * clamp(1.4 + 0.8 * b, 1.65, 2.8), 9000)
+			const airAt = (b) => clamp(0.45 + 0.55 * b, 0.55, 1.55)
+			const setB = (at, b, vel, freq, ramp) => {
+				const fn = ramp ? 'exponentialRampToValueAtTime' : 'setValueAtTime'
+				mix.gain[fn](Math.max(0.01, vel * b), at)
+				g2.gain[fn](Math.max(0.001, g2At(b)), at)
+				g3.gain[fn](Math.max(0.001, g3At(b)), at)
+				hp.frequency[fn](Math.max(40, hpAt(freq, b)), at)
+				airMod.gain[fn](airAt(b), at)
+			}
+			let curB = 1,
+				curVel = 1,
+				curF = f,
+				lastBAt = -1
+			for (let i = 0; i < segs.length; i++) {
+				const s = segs[i]
+				const t0 = t + s.at,
+					t1 = t0 + s.d
+				let b0 = s.start ? 1 : curB,
+					bMid = null,
+					b1 = b0
+				if (s.shape === '<') {
+					b0 = s.start ? 0.42 : curB
+					b1 = Math.min(1.5, Math.max(b0 * 1.45, 1.35))
+				} else if (s.shape === '>') {
+					b0 = s.start ? 1.2 : curB
+					b1 = 0.32
+				} else if (s.shape === '<>') {
+					b0 = s.start ? 0.42 : curB
+					bMid = Math.min(1.5, Math.max(b0 * 1.45, 1.35))
+					b1 = 0.36
+				} else if (s.shape === '><') {
+					b0 = s.start ? 1.2 : curB
+					bMid = 0.44
+					b1 = 1.3
+				}
+				let rampFrom = t0
+				if (i === 0) {
+					setB(t0, b0, s.vel, s.f, false)
+					lastBAt = t0
+				} else {
+					if (t0 > lastBAt + 1e-6) {
+						setB(t0, curB, curVel, curF, false)
+						lastBAt = t0
+					}
+					if (Math.abs(b0 * s.vel - curB * curVel) > 0.005 || Math.abs(b0 - curB) > 0.005 || s.f !== curF) {
+						const join = Math.min(0.025, s.d * 0.25)
+						if (join > 0.002) {
+							rampFrom = t0 + join
+							setB(rampFrom, b0, s.vel, s.f, true)
+							lastBAt = rampFrom
+						} else {
+							setB(t0, b0, s.vel, s.f, false)
+							lastBAt = t0
+						}
+					}
+				}
+				if (bMid != null && t1 - rampFrom > 0.006) {
+					const tm = rampFrom + (t1 - rampFrom) * 0.5
+					setB(tm, bMid, s.vel, s.f, true)
+					setB(t1, b1, s.vel, s.f, true)
+					lastBAt = t1
+				} else if (b1 !== b0 && t1 - rampFrom > 0.003) {
+					setB(t1, b1, s.vel, s.f, true)
+					lastBAt = t1
+				}
+				curB = b1
+				curVel = s.vel
+				curF = s.f
+			}
+			// Vibrato: default, straight (:novib), or warm/expressive (:vib) shifting within one breath.
+			if (!hasVib) {
+				vibrato(S, t, end, [o1, o2, o3], { rate: 5, depth: 13, delay: 0.22, rise: 0.35 })
+			} else {
+				const VIB = {
+					novib: { rate: 5, depth: 0, amp: 0 },
+					default: { rate: 5, depth: 13, amp: 0 },
+					vib: { rate: 5.8, depth: 26, amp: 0.09 },
+				}
+				const jitter = 0.94 + Math.random() * 0.12
+				const lfo = S.ctx.createOscillator()
+				const vp = G(S, 0)
+				const va = G(S, 0)
+				lfo.connect(vp)
+				for (const o of [o1, o2, o3]) vp.connect(o.detune)
+				lfo.connect(va).connect(vibAmp.gain)
+				lfo.start(t)
+				lfo.stop(end)
+				let curRate = 5,
+					curDepth = 0,
+					curAmp = 0,
+					lastV = t
+				const pinV = (at) => {
+					if (at > lastV + 1e-6) {
+						lfo.frequency.setValueAtTime(curRate * jitter, at)
+						vp.gain.setValueAtTime(curDepth, at)
+						va.gain.setValueAtTime(curAmp, at)
+					}
+				}
+				const rampV = (at, rate, depth, amp) => {
+					lfo.frequency.linearRampToValueAtTime(rate * jitter, at)
+					vp.gain.linearRampToValueAtTime(depth, at)
+					va.gain.linearRampToValueAtTime(amp, at)
+					curRate = rate
+					curDepth = depth
+					curAmp = amp
+					lastV = at
+				}
+				for (let i = 0; i < segs.length; i++) {
+					const s = segs[i]
+					const t0 = t + s.at,
+						t1 = t0 + s.d
+					const cfg = VIB[s.vib ?? 'default']
+					if (i === 0) {
+						curRate = cfg.rate
+						lfo.frequency.setValueAtTime(curRate * jitter, t0)
+						vp.gain.setValueAtTime(0, t0)
+						va.gain.setValueAtTime(0, t0)
+						lastV = t0
+						if (cfg.depth > 0) {
+							const delay = s.vib === 'vib' ? 0.06 : 0.22
+							const rise = s.vib === 'vib' ? 0.22 : 0.35
+							if (t0 + delay < t1) {
+								pinV(t0 + delay)
+								const endR = Math.min(t1, t0 + delay + rise)
+								const frac = (endR - (t0 + delay)) / rise
+								rampV(endR, cfg.rate, cfg.depth * frac, cfg.amp * frac)
+							}
+						}
+					} else if (cfg.depth !== curDepth || cfg.rate !== curRate || cfg.amp !== curAmp) {
+						pinV(t0)
+						const dur = Math.min(s.d * 0.65, cfg.depth === 0 ? 0.12 : s.vib === 'vib' ? 0.26 : 0.2)
+						if (dur > 0.002) rampV(t0 + dur, cfg.rate, cfg.depth, cfg.amp)
+						else {
+							curRate = cfg.rate
+							curDepth = cfg.depth
+							curAmp = cfg.amp
+							lfo.frequency.setValueAtTime(curRate * jitter, t0)
+							vp.gain.setValueAtTime(curDepth, t0)
+							va.gain.setValueAtTime(curAmp, t0)
+							lastV = t0
+						}
+					}
+				}
+			}
+			// Flutter-tongue: rolled-tongue modulation (~27.5 Hz) of airstream, harmonics and air—one unbroken breath.
+			if (hasFlutter) {
+				const fl = S.ctx.createOscillator()
+				fl.frequency.value = 27.5 * (0.95 + Math.random() * 0.1)
+				const flAmp = G(S, 0),
+					flHarm = G(S, 0),
+					flAir = G(S, 0)
+				fl.connect(flAmp).connect(flutterGain.gain)
+				fl.connect(flHarm).connect(harms.gain)
+				fl.connect(flAir).connect(airFlutter.gain)
+				fl.start(t)
+				fl.stop(end)
+				let on = false,
+					lastF = t
+				const setFl = (at, active, ramp) => {
+					const fn = ramp ? 'linearRampToValueAtTime' : 'setValueAtTime'
+					flutterGain.gain[fn](active ? 0.94 : 1, at)
+					flAmp.gain[fn](active ? 0.34 : 0, at)
+					harms.gain[fn](active ? 1.08 : 1, at)
+					flHarm.gain[fn](active ? 0.42 : 0, at)
+					airFlutter.gain[fn](active ? 1.75 : 1, at)
+					flAir.gain[fn](active ? 0.7 : 0, at)
+				}
+				setFl(t, false, false)
+				for (let i = 0; i < segs.length; i++) {
+					const s = segs[i]
+					const t0 = t + s.at
+					if (s.flutter === on) continue
+					if (t0 > lastF + 1e-6) setFl(t0, on, false)
+					const dur = Math.min(s.d * 0.35, s.flutter ? 0.025 : 0.045)
+					if (dur > 0.002) {
+						setFl(t0 + dur, s.flutter, true)
+						lastF = t0 + dur
+					} else {
+						setFl(t0, s.flutter, false)
+						lastF = t0
+					}
+					on = s.flutter
+				}
 			}
 		},
 	},
@@ -1685,11 +1937,12 @@ function createSynth(ctx, dest, opts = {}) {
 							vs = ev.vel / Math.sqrt(n)
 						const p = { bright: c.v.bright, att: c.v.att, rel: c.v.rel, glide: c.v.glide, drive: c.v.drive, from: null }
 						p.slur = null
+						p.breath = ev.breath || null
 						// Played from any note of a slur, the rest of the phrase follows on one breath.
 						if (s && s.i < s.run.length - 1) {
 							c.slur = { run: s.run, t: t - ev.t }
 							const rest = s.run.slice(s.i + 1)
-							p.slur = rest.map((e) => ({ at: e.t - ev.t, d: e.d, f: mtof(e.m[0]), vel: e.vel / ev.vel }))
+							p.slur = rest.map((e) => ({ at: e.t - ev.t, d: e.d, f: mtof(e.m[0]), vel: e.vel / ev.vel, breath: e.breath || null }))
 							const last = rest.at(-1)
 							d = last.t - ev.t + last.d
 							p.glide = Math.min(p.glide, ev.d)
