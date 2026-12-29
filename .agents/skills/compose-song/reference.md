@@ -52,6 +52,7 @@ Drum sounds (the Drums group) take drum lanes; every other sound takes notes.
 - Each word is one step. `A4` is one step; each dash holds it one more (`A4-` two, `A4---` four). Each dot is a step of rest (`....` four). Bars are split by `|`, and every bar adds up to exactly beats × steps.
 - `[Am7]`, `[C/E]`, `[D5]` are chords; `C4+E4+G4` stacks notes yourself.
 - `~D4` slides into D4 from the part's last note. `D4!` is louder, `D4?` softer; marks stack.
+- On a `flute` part, `~` notes that touch the note before them are slurred: one breath, envelope and vibrato run on while the pitch moves. Write `glide=0.01` on the voice for a slur, a trill or a turn (longer glides slide). Single notes only; a rest, a chord or a new pattern or repeat starts a new breath, and `gate=` shortens only the phrase's last note. A trill: `C5 ~D5 ~C5 ~D5`.
 - `Eq4` is a quarter tone flat (the E of maqam Rast and Bayati); `~` slides into quarter tones too.
 - Alone in a bar: `%` repeats the bar before, `_` is silence, `=` holds the last note through.
 - Two lines for the same part in one pattern run on: the second's bars follow the first's.

@@ -511,7 +511,10 @@ const INST = {
 		level: 1.0,
 		play(S, out, t, d, f, v, p) {
 			const g = G(S)
-			g.connect(out)
+			// a slurred phrase goes out through one more gain, for each note's loudness
+			const mix = p.slur ? G(S, 1) : out
+			if (p.slur) mix.connect(out)
+			g.connect(mix)
 			const end = adsr(g.gain, t, d, { a: p.att || 0.055, dc: 0.15, s: 0.85, r: p.rel || 0.09, peak: v * 0.48 })
 			const o1 = O(S, 'sine', f, t, end, p)
 			const g1 = G(S, 0.75)
@@ -534,7 +537,23 @@ const INST = {
 			const tb = Math.max(t + d, t + 0.04)
 			ng.gain.setValueAtTime(v * 0.012 + v * 0.038 * Math.exp(-(tb - t - 0.03) / 0.06), tb)
 			ng.gain.setTargetAtTime(0, tb, 0.03)
-			n.connect(hp).connect(ng).connect(out)
+			n.connect(hp).connect(ng).connect(mix)
+			// Slurred notes: the same breath moves to each new pitch and loudness.
+			let last = f
+			for (const next of p.slur ?? []) {
+				const at = t + next.at
+				for (const [o, r] of [
+					[o1, 1],
+					[o2, 1],
+					[o3, 2],
+				]) {
+					o.frequency.setValueAtTime(last * r, at)
+					o.frequency.exponentialRampToValueAtTime(next.f * r, at + Math.min(p.glide, next.d))
+				}
+				hp.frequency.setTargetAtTime(Math.min(next.f * 2.2, 9000), at, 0.01)
+				mix.gain.setTargetAtTime(next.vel, at, 0.01)
+				last = next.f
+			}
 		},
 	},
 	clarinet: {
@@ -1641,7 +1660,7 @@ function createSynth(ctx, dest, opts = {}) {
 				} else input.connect(duck ?? bus)
 				const send = G(S, v.rev != null ? v.rev : def.rev)
 				input.connect(send).connect(sendBus)
-				return { v, def, input, duck, last: -1, echo: v.echo > 0 ? echo(S, input, duck ?? bus, send, v) : null }
+				return { v, def, input, duck, last: -1, slur: null, echo: v.echo > 0 ? echo(S, input, duck ?? bus, send, v) : null }
 			})
 			const pumping = ch.filter((c) => c.duck)
 			return {
@@ -1654,16 +1673,30 @@ function createSynth(ctx, dest, opts = {}) {
 					try {
 						if (c.echo && ev.sd) c.echo.at(c.v.echo, ev.sd, t)
 						if (pumping.length && c.v.inst === 'kick') pump(pumping, ev, t)
+						// A slurred note already sounds if the phrase was started before it.
+						const s = ev.slur
+						if (s && c.slur?.run === s.run && Math.abs(c.slur.t + ev.t - t) < 0.05) return
 						if (c.v.drum) {
 							c.def.hit(S, c.input, t, ev.vel)
 							return
 						}
+						let d = ev.d
 						const n = ev.m.length,
 							vs = ev.vel / Math.sqrt(n)
 						const p = { bright: c.v.bright, att: c.v.att, rel: c.v.rel, glide: c.v.glide, drive: c.v.drive, from: null }
+						p.slur = null
+						// Played from any note of a slur, the rest of the phrase follows on one breath.
+						if (s && s.i < s.run.length - 1) {
+							c.slur = { run: s.run, t: t - ev.t }
+							const rest = s.run.slice(s.i + 1)
+							p.slur = rest.map((e) => ({ at: e.t - ev.t, d: e.d, f: mtof(e.m[0]), vel: e.vel / ev.vel }))
+							const last = rest.at(-1)
+							d = last.t - ev.t + last.d
+							p.glide = Math.min(p.glide, ev.d)
+						}
 						ev.m.forEach((m, i) => {
 							p.from = ev.g != null && i === n - 1 ? mtof(ev.g) : null
-							c.def.play(S, c.input, t, ev.d, mtof(m), vs, p)
+							c.def.play(S, c.input, t, d, mtof(m), vs, p)
 						})
 					} catch (e) {
 						if (opts.strict) throw e

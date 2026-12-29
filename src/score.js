@@ -944,6 +944,9 @@ function compile(text, only) {
 					const vi = vIndex[vName]
 					// a glide slides from this voice's previous note
 					let prev = lastMidi[vi]
+					// the flute's last written note, and the run of notes under one breath
+					let held = null
+					let run = null
 					for (const e of p.perVoice[vName]) {
 						if (e.step >= total) continue
 						const t0 = timeOf(e.step)
@@ -958,6 +961,16 @@ function compile(text, only) {
 							ev.d = Math.max(0.02, d * voice.gate)
 							if (e.glide && prev != null) ev.g = prev
 							prev = ev.m[ev.m.length - 1]
+							if (voice.inst === 'flute') {
+								// a ~ note touching the one before is slurred to it
+								const slurred = e.glide && ev.m.length === 1 && held?.ev.m.length === 1 && held.end === e.step
+								if (!slurred) run = null
+								else {
+									if (!run) slur(held.ev, (run = []))
+									slur(ev, run)
+								}
+								held = { ev, end: e.step + e.len }
+							}
 						}
 						evs.push(ev)
 					}
@@ -971,6 +984,12 @@ function compile(text, only) {
 			}
 		}
 		return { events, sections, dur: t }
+	}
+
+	// Not enumerable: a copy of one event, as a preview cuts from a song, plays
+	// that note alone.
+	function slur(ev, run) {
+		Object.defineProperty(ev, 'slur', { value: { run, i: run.push(ev) - 1 } })
 	}
 
 	let playRefs = song.play,
