@@ -409,8 +409,8 @@ priv fn sax_body_tick(mut body: SaxBody, x: f64, breath_noise: f64) -> f64 {
 
 /// Smooth Dalmont-Gilbert-Ollivier (2003) beating single-reed flow & derivative wrt dp.
 @inline
-priv fn reed_flow_and_deriv(dp: f64, zeta: f64) -> (f64, f64) {
-    let op_raw = 1.0 - dp
+priv fn reed_flow_and_deriv(dp: f64, zeta: f64, gap: f64) -> (f64, f64) {
+    let op_raw = gap - dp
     let op_rad = (op_raw * op_raw + 0.0004).sqrt()
     let op = 0.5 * (op_raw + op_rad)
     let d_op = -0.5 * (1.0 + op_raw / op_rad)
@@ -427,19 +427,20 @@ priv fn reed_flow_and_deriv(dp: f64, zeta: f64) -> (f64, f64) {
     (u, du)
 }
 
-/// The cone's missing tip as a share of the complete cone, x0 / (L + x0). The reed sits where the
-/// cone is cut, so it drives the air column the way a bow drives a string a seventh of the way
-/// along: Dalmont, Gilbert & Kergomard, "Reed instruments, from small to large amplitude periodic
-/// oscillations and the Helmholtz motion analogy" (Acta Acustica 86, 2000), who replace the tip by a
-/// second short tube at the reed (their "cylindrical saxophone") and get the saxophone's two-state
-/// motion, pressure +gamma for the long part of the period and a short deep dip. A cut cone with
-/// nothing in the tip's place "can hardly produce periodic sounds" (Kergomard et al., JASA 139,
-/// 2016); a mouthpiece of the tip's volume is what makes a real one play (Dalmont et al., Applied
-/// Acoustics 46, 1995, pp.29-30; measured on a soprano by Chen, Smith & Wolfe, Acoustics Australia
-/// 37, 2009, p.20). Measured shares: 0.13 at written C4 and 0.23 at A#4 on an alto (Scavone 1997,
-/// Table B.1).
-/// Assumed: one share for every note, the value this model already used for its cone (k x0 = 0.45).
-const SAX_APEX: f64 = 0.145
+/// The reed drives the air column where the cone is cut. The short tube stands for the missing
+/// tip, after Dalmont, Gilbert & Kergomard's "cylindrical saxophone" (Acta Acustica 86, 2000).
+/// A bare cut cone "can hardly produce periodic sounds" (Kergomard et al., JASA 139, 2016);
+/// a mouthpiece of the missing volume restores the tuning (Dalmont et al., Applied Acoustics 46,
+/// 1995, pp.29-30; measured on a soprano by Chen, Smith & Wolfe, Acoustics Australia 37, 2009, p.20).
+/// In Dalmont et al. (2000), pp.13-15, the ideal motion has one negative episode per period,
+/// occupying x0 / (L + x0). With 0.145 throughout, the octave around middle C tended to three
+/// dips instead: same period but far more third and fourth harmonic than first and second.
+/// Chen, Smith & Wolfe (2009), p.18, measured a tenor half-angle of 1.52 degrees. ASSUMED
+/// 12.5 mm joint diameter gives x0 = 0.00625 / tan(1.52 degrees) = 0.235 m. Effective full
+/// length here is c / (2 f). This one-register model cannot follow that law to either extreme:
+/// tuned bounds keep it off the competing modes around 1/4 and the symmetric split at 1/2.
+const SAX_TIP_M: f64 = 0.235
+
 /// What comes back from the short tube: it stands for the mouthpiece, not a real open end, so it
 /// loses almost nothing. Tuned.
 const SAX_APEX_GAIN: f64 = 0.995
@@ -451,20 +452,12 @@ const LAT_MASK: u64 = 255
 ///   Hz; UNSW's tenor pages), and the room-averaged tenor spectrum turns over at 618 Hz (Benade &
 ///   Lutgen, JASA 83, 1988, abstract). Below the cutoff the open holes radiate more the higher the
 ///   partial, above it no more (Keefe & Benade 1980, abstract: about ten times, then flat).
-/// Before, this corner followed the note (9.5 times its pitch), so every note's upper partials got
-///   the whole boost and the sax came out two to three times brighter than a recorded tenor. With
-///   it fixed, the power centroid of Ab2, Bb2, A3, C4, A4 is 839, 831, 1268, 1410, 1697 Hz against
-///   610, 720, 1200, 890, 1310 Hz in UNSW's recordings of one player (their files, my FFT; dynamic
-///   and microphone not stated).
-/// Still off: the bore's own loss follows the note, so partials around the 10th stay 10-15 dB over
-///   the recordings at mf and louder, and the fundamental of middle and high notes 6-9 dB under.
-///   Fixing the bore's cutoff too takes this model out of its register.
 const SAX_RAD_CUT: f64 = 800.0
 
 /// Output gain into the limiter, for a note at middle C; it falls 3 dB per octave above and rises
 /// below, because with the fixed cutoff a higher note has more of its partials on the plateau.
-/// Tuned: so each note is as loud as before, within about 1 dB on average.
-const SAX_DRIVE: f64 = 0.66
+/// Tuned to match the old K-weighted level of the Midnight Octet head, not its peaks.
+const SAX_DRIVE: f64 = 1.025
 
 /// The tonehole lattice's 1-pole loss `(1 - a) / |1 - a z^-1|` as a symmetric filter of `2 * half + 1`
 /// taps: the same loss at every frequency, but every partial delayed alike (by `half` samples), so
@@ -504,33 +497,29 @@ pub struct SaxBreath {
     fall_to: f64
 }
 
-/// Mouth pressure, as a share of the pressure that shuts the reed, at the soft end of a written
-/// breath, and where a breath that starts the note comes up from. The full end is the note's own
-/// pressure.
-/// Measured: an alto on an artificial mouth sounds from about 28 mbar and its mouthpiece
-///   fundamental follows the mouth pressure up to about 70 (Dalmont, Gilbert & Kergomard 2000,
-///   Fig. 15), 2.5 times; players blow an alto 1.25 to 2.6 times harder at ff than at pp (Fuks &
-///   Sundberg, TMH-QPSR 1996, appendix). Here a breath runs from 0.40 to the note's 0.5-0.83, up to
-///   2.1 times. A stepped cone that starts at 45 mbar keeps sounding down to 39 (Dalmont et al.
-///   2000, Fig. 13a), so a taper to 0.40 still sounds: this reed starts near 0.34.
-/// Tuned: 0.40 and 0.28 themselves.
-const SAX_SOFT: f64 = 0.40
+/// On a crescendo the player can blow harder AND ease the lip, increasing the resting reed gap.
+/// Measured on a clarinet machine, not a tenor: Almeida et al., JASA 134, 2013, Fig. 3 and p.2255.
+/// Assumed: the same gesture for this single reed. With a linear reed spring its closing pressure
+/// scales with the gap. We keep both pressure and displacement in units of the fully open setting,
+/// so the gap changes the flow curve itself, not just output gain.
+/// Tuned: gap 0.55 to 1, pressure 0.425 to at most 0.60 of the CURRENT closing pressure, starting
+/// at 0.28 before a breath speaks. That gives up to 0.60 / (0.425 * 0.55) = 2.57 times the blowing
+/// pressure (measured on alto: ff/pp 1.25-2.6, Fuks & Sundberg, TMH-QPSR 1996, appendix).
+/// Keep a slow swell below the inverted regime at 1 - tip (at least 0.61): above it the tone can
+/// fall as pressure rises (Dalmont et al. 2000, pp.13-15 and Fig. 15). Fast attacks settle on a
+/// different branch and can blow harder.
+const SAX_SOFT_GAP: f64 = 0.55
+const SAX_SOFT: f64 = 0.425
 const SAX_BELOW: f64 = 0.28
+const SAX_FULL_MAX: f64 = 0.60
 
 /// Seconds the breath takes to come up to the soft sounding pressure when it starts the note with
 /// no tongue. Measured on clarinet players: mouth pressure starts rising 0.2-0.3 s before the note
 /// (Li, Almeida, Smith & Wolfe, JASA 139, 2016, Fig. 4). The tone then arrives late on its own, as
 /// measured: an untongued start grows under 500 dB/s against 600-1250 tongued (same paper, Figs.
 /// 7 and 11), and under a rising pressure the sound waits until well past the threshold (Bergeot
-/// et al., Acta Acustica 100, 2014: 27-39 % past it on an artificial mouth). Not set here: this
-/// model's tone comes 0.13-0.34 s after the written start and grows 200-480 dB/s.
+/// et al., Acta Acustica 100, 2014: 27-39 % past it on an artificial mouth).
 const SAX_BREATH_UP: f64 = 0.25
-
-/// The most a shaped breath blows. Past 1 minus the tip's share (0.855 here) the reed's two-state
-/// motion turns over and the tone drops (Dalmont et al. 2000, pp.13-15; on the alto above about
-/// 75 mbar, Fig. 15), and a slow rise there can land this model in its second register. Unmarked
-/// notes keep their own limit.
-const SAX_FULL_MAX: f64 = 0.83
 
 /// Render a physical single-reed conical-bore saxophone note into `out`. A negative `rise_from`
 /// plays the note unshaped, as every score without `<` or `>` on it does.
@@ -583,6 +572,7 @@ priv fn render_sax_breath(
     let dt = 1.0 / sr64
 
     let f_target = freq.to_f64().clamp(70.0, 1500.0)
+    let tip = (2.0 * SAX_TIP_M * f_target / 343.0).clamp(0.32, 0.39)
     let f_start = if from_freq > 20.0 { from_freq.to_f64().clamp(70.0, 1500.0) } else { f_target }
     let glide_t = glide.to_f64().clamp(0.005, 2.0)
     let dur_t = dur.to_f64().clamp(0.02, 16.0)
@@ -619,9 +609,13 @@ priv fn render_sax_breath(
     let mut_rng = if seed == 0 { 0xcafe_babeu32 } else { seed }
 
     // Dalmont-Gilbert-Ollivier dimensionless parameters:
-    // gamma (p_m / p_M) in oscillation/beating band [0.42, 0.92]; zeta in [0.62, 1.02].
+    // gamma and zeta use the closing pressure and opening at the full end of the breath.
     let gamma_peak = (0.46 + 0.40 * v_in.clamp(0.1, 1.2)).clamp(0.44, 0.92)
     let zeta = (0.64 + 0.30 * v_in * br.sqrt()).clamp(0.58, 1.04)
+    // Slow attacks can start on the second mode. Bring the initial push up to the breath's
+    // sub-threshold pressure as the attack lengthens (60-180 ms tuned), not past it.
+    let slow = ((att_t - 0.06) / 0.12).clamp(0.0, 1.0)
+    let breath_start = breath.rise_to > breath.rise_from && breath.rise_from <= 0.02
 
     let j1 = (((seed & 255u32).to_f64() / 255.0) - 0.5) * 0.45
     let vib_rate = 5.1 + j1
@@ -650,29 +644,33 @@ priv fn render_sax_breath(
         let f_now = f_base * scoop * (1.0 + vib_env * vib_depth * (std.f64.TAU * vib_rate * (t - vib_delay)).sin())
 
         // The long tube's round trip is the period less the tip's share and the lattice filter's delay.
-        let delay = ((fs2 / f_now) * (1.0 - SAX_APEX) - lat_half.to_f64() - 1.0).clamp(6.0, (DELAY_LEN - 16).to_f64())
-        let delay_apex = ((fs2 / f_now) * SAX_APEX - 1.0).clamp(3.0, (DELAY_LEN - 16).to_f64())
+        let delay = ((fs2 / f_now) * (1.0 - tip) - lat_half.to_f64() - 1.0).clamp(6.0, (DELAY_LEN - 16).to_f64())
+        let delay_apex = ((fs2 / f_now) * tip - 1.0).clamp(3.0, (DELAY_LEN - 16).to_f64())
 
+        let gap = 1.0
         let gamma = if breath.shaped {
             let full = gamma_peak.min(SAX_FULL_MAX)
             let tt = t.min(dur_t)
             let up = if breath.rise_to > breath.rise_from { ease((tt - breath.rise_from) / (breath.rise_to - breath.rise_from)) } else { 1.0 }
             let down = if breath.fall_to > breath.fall_from { 1.0 - ease((tt - breath.fall_from) / (breath.fall_to - breath.fall_from)) } else { 1.0 }
-            // a rise from the very start is the breath alone, coming up from under the threshold
-            let floor = if breath.rise_to > breath.rise_from && breath.rise_from <= 0.02 { SAX_BELOW + (SAX_SOFT - SAX_BELOW) * (tt / SAX_BREATH_UP).clamp(0.0, 1.0) } else { SAX_SOFT }
-            let held = floor + (full - floor) * up * down
-            let spoken = if breath.rise_to > breath.rise_from && breath.rise_from <= 0.02 {
-                1.0
+            let floor = if breath_start { SAX_BELOW + (SAX_SOFT - SAX_BELOW) * (tt / SAX_BREATH_UP).clamp(0.0, 1.0) } else { SAX_SOFT }
+            let swell = up * down
+            gap = SAX_SOFT_GAP + (1.0 - SAX_SOFT_GAP) * swell
+            let held = gap * (floor + (full - floor) * swell)
+            if t >= dur_t {
+                held * (-(t - dur_t) / (rel_t * 0.36).max(0.015)).exp()
+            } else if breath_start {
+                held
             } else {
-                let u = (t / att_t).clamp(0.0, 1.0)
-                0.20 + 0.80 * u * u * (3.0 - 2.0 * u)
+                let start = SAX_BELOW * gap
+                start + (held - start) * ease(t / att_t)
             }
-            if t < dur_t { (held * spoken).clamp(0.0, 0.94) } else { held * (-(t - dur_t) / (rel_t * 0.36).max(0.015)).exp() }
         } else if t < dur_t {
             let u = (t / att_t).clamp(0.0, 1.0)
             let attack = u * u * (3.0 - 2.0 * u)
             let phrase = 0.96 + 0.05 * (std.f64.PI * (t / dur_t).clamp(0.0, 1.0)).sin()
-            (gamma_peak * (0.20 + 0.80 * attack) * phrase).clamp(0.0, 0.94)
+            let pressure = gamma_peak * (0.20 + 0.80 * attack) * phrase
+            (pressure + slow * (SAX_BELOW - gamma_peak * 0.20 * phrase) * (1.0 - attack)).clamp(0.0, 0.94)
         } else {
             let tr = t - dur_t
             gamma_peak * (-tr / (rel_t * 0.36).max(0.015)).exp()
@@ -707,7 +705,7 @@ priv fn render_sax_breath(
             let rhs = g_m - p_eq
             let dp = rhs.clamp(-1.4, 1.4)
             for _it in 0..4u64 {
-                let (u_val, du_val) = reed_flow_and_deriv(dp, zeta)
+                let (u_val, du_val) = reed_flow_and_deriv(dp, zeta, gap)
                 let g_val = dp + r_eq * u_val - rhs
                 let dg_raw = 1.0 + r_eq * du_val
                 let dg = if dg_raw.abs() < 0.08 {
@@ -723,7 +721,7 @@ priv fn render_sax_breath(
             let f_reed = (f_now * 8.0).clamp(1600.0, 7500.0)
             let (_v1_r, dp_dyn) = svf_tick(mut mut_reed_svf, dp, f_reed, 1.6, fs2)
             let dp_eff = 0.85 * dp + 0.15 * dp_dyn
-            let (u_reed, _du) = reed_flow_and_deriv(dp_eff, zeta)
+            let (u_reed, _du) = reed_flow_and_deriv(dp_eff, zeta, gap)
             let p_in = p_eq + r_eq * u_reed
             let p_plus = (p_in - p_minus + 0.002 * n * g_m).clamp(-14.0, 14.0)
 
@@ -1026,6 +1024,31 @@ test "a shaped trumpet breath speaks from its soft end across Bb3 to G5, soft an
     }
 }
 
+test "a slow sax attack on C3 stays out of the octave" {
+    let buf: Vec<f32> = Vec.filled(76000, 0.0f32)
+    let _ = render_sax_into(mut buf.slice_mut(0, 76000), 44100.0f32, 130.81278f32, 0.0f32, 0.07f32, 1.3f32, 0.8f32, 1.0f32, 0.2f32, 0.11f32, 7u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
+    // It started in tune but lost the odd partials after about 600 ms.
+    let (register, cents) = register_of(buf, 44100.0, 39690, 11025, 130.81278)
+    assert register == 1 && cents.abs() < 12.0
+}
+
+test "middle sax attacks carry more power in the first two partials than in the next two" {
+    // Held non-vibrato tenor comparison (VCSL BrettTenor_NV_Main C3/D3/E3, velocity layers
+    // 2 and 3, rr1, pitches by measured f0): the balance holds 90-180 ms after onset, at
+    // all three pitches in both layers. Not evidence of a particular pressure or microphone.
+    let notes: [f64; 3] = [261.63, 293.66, 329.63]
+    let buf: Vec<f32> = Vec.filled(32000, 0.0f32)
+    for i in 0..3u64 {
+        let f = notes[i]
+        let _ = render_sax_into(mut buf.slice_mut(0, 32000), 44100.0f32, f.to_f32(), 0.0f32, 0.09f32, 0.3125f32, 0.8f32, 0.88f32, 0.05f32, 0.16f32, 7u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
+        let h1 = partial_level(buf, 44100.0, 6174, 3528, f)
+        let h2 = partial_level(buf, 44100.0, 6174, 3528, 2.0 * f)
+        let h3 = partial_level(buf, 44100.0, 6174, 3528, 3.0 * f)
+        let h4 = partial_level(buf, 44100.0, 6174, 3528, 4.0 * f)
+        assert h1 * h1 + h2 * h2 > h3 * h3 + h4 * h4
+    }
+}
+
 /// Two seconds of D4 at 44.1 kHz: tongued (no marks) or brought in on the breath through a `<`.
 priv fn sax_d4(breath: bool) -> Vec<f32> {
     let buf: Vec<f32> = Vec.filled(100000, 0.0f32)
@@ -1059,9 +1082,9 @@ test "a sax note started on the breath arrives later and grows slower than a ton
     assert t_tongued < 0.06
     assert t_breath > t_tongued + 0.08 && t_breath < 0.45
     // before it, air, and it does not repeat at the note's period. How much: the breath noise is
-    // uniform noise (rms 0.577) times the pressure (about 0.30 then) times 0.040 + 0.036 * (1.2 - vel),
+    // uniform noise (rms 0.577) times the pressure (about 0.18 then) times 0.040 + 0.036 * (1.2 - vel),
     // through a 2.2 kHz band that keeps about 0.36 of it, times the output gain for this note.
-    let air = 0.577 * 0.30 * (0.040 + 0.036 * 0.4) * 0.36 * SAX_DRIVE * (261.63f64 / 293.66).sqrt()
+    let air = 0.577 * 0.18 * (0.040 + 0.036 * 0.4) * 0.36 * SAX_DRIVE * (261.63f64 / 293.66).sqrt()
     let heard = rms_slice(breath, 2205, 4410)
     assert heard > 0.5 * air && heard < 2.0 * air
     assert repeats(breath, 2205, 2205, sr / 293.66) < 0.5
@@ -1074,8 +1097,7 @@ test "a sax note started on the breath arrives later and grows slower than a ton
     // by the top of the breath it is the same note, in the same register
     let (register, cents) = register_of(breath, sr, 79380, 8820, 293.66)
     assert register == 1 && cents.abs() < 12.0
-    // The pressure is the same; the breath-started note settles in its rounder state, with more of
-    // its power in the low partials, which now radiate on equal terms: about 2 dB more sound.
+    // The slower pressure rise settles on a different branch: about 3 dB more sound at D4.
     let top = rms_slice(breath, 79380, 86000) / rms_slice(tongued, 79380, 86000)
     assert top > 1.0 && top < 1.5
     // and it swelled on the way: softer just after it arrived than at the top

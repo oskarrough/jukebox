@@ -52,7 +52,7 @@ test('on the breath a sax note comes in late and soft, then reaches the tongued 
 	expect(repeats(onBreath, 0.05, 293.66)).toBeLessThan(0.5)
 	// it swells: softer just after it arrives than at the top, where it meets the tongued note
 	expect(dB(rms(onBreath, 1.8, 1.95) / rms(onBreath, late + 0.1, late + 0.2))).toBeGreaterThan(1)
-	// same pressure at the top, but the rounder state it settles in carries about 2 dB more sound
+	// The slower rise settles about 3 dB above the tongued D4.
 	expect(dB(rms(onBreath, 1.8, 1.95) / top)).toBeGreaterThan(0)
 	expect(dB(rms(onBreath, 1.8, 1.95) / top)).toBeLessThan(3.5)
 	expect(note([{ at: 0, d: 2, shape: '', vib: 'vib' }])).toEqual(tongued)
