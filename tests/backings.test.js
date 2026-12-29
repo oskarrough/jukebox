@@ -221,24 +221,28 @@ test('a chord sounds only where one is written', () => {
 	expect(chordAtStep({ chords: [{ step: 0, len: 4, sym: 'C' }] }, 8)).toBeUndefined()
 })
 
-test('every passage on offer is heard across the seam', async () => {
-	const rate = 22050
-	for (const [name, passage] of ready) {
-		const { song } = loadBacking(texts[name], passage)
-		// Join half a second before the seam and stay until the first note after it has sounded.
-		const seam = 0.5
-		const first = song.loop.events[0]?.t ?? 0
-		const length = seam + first + 0.5
-		const audio = new OfflineAudioContext(1, Math.ceil(rate * length), rate)
-		const synth = synthFor(audio, audio.destination)
-		const band = { song, session: synth.session(song), start: seam - song.loop.dur, cue: cueAt(song, song.loop.dur - seam) }
-		feed(band, length, 0)
-		expect(band.cue.offset).toBeCloseTo(song.loop.dur)
-		const out = (await audio.startRendering()).getChannelData(0).slice()
-		expect(out.every(Number.isFinite)).toBe(true)
-		if (song.loop.events.length) {
-			const peak = out.subarray(Math.floor(rate * (seam + first))).reduce((most, v) => Math.max(most, Math.abs(v)), 0)
-			expect(peak, `${name} ${passage}`).toBeGreaterThan(0.001)
-		}
+test('every playable Flip passage crosses its loop seam', async () => {
+	const renderer = `${import.meta.dir}/backing-seam-render.js`
+	// Spread each song’s passages across up to four independent synth processes.
+	expect(ready.length).toBeGreaterThan(0)
+	const batches = Array.from({ length: Math.min(ready.length, 4) }, () => [])
+	ready.forEach((passage, i) => batches[i % batches.length].push(passage))
+	const workers = batches.map((batch) =>
+		Bun.spawn([process.execPath, renderer], {
+			stdin: new Blob([JSON.stringify(batch)]),
+			stderr: 'inherit',
+		}),
+	)
+	try {
+		await Promise.all(
+			workers.map(async (worker, i) => {
+				const completed = await worker.stdout.text()
+				expect(await worker.exited).toBe(0)
+				expect(Number(completed)).toBe(batches[i].length)
+			}),
+		)
+	} finally {
+		for (const worker of workers) if (worker.exitCode === null) worker.kill()
+		await Promise.all(workers.map((worker) => worker.exited))
 	}
-}, 60000)
+}, 60_000)
