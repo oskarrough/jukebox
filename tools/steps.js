@@ -1,65 +1,81 @@
-// Steps draws one bar, Drums, Strum and Bass four. All turn pages on the song's sixteenths.
+// Steps draws one bar, Drums, Strum and Bass four. All use the score's own steps.
 export const onGrid = (id) => id === 'steps' || id === 'drums' || id === 'strum' || id === 'bass'
 
-// Both pages use Jam's gestures and the same controls;
-// changing the song turns a page, never trims, stretches or replaces a drawing.
+// The original 4 × 4 page lives at the top level of a drawing. Keep the saved waltz name,
+// too: a bar of twelve might be three beats in four parts or four beats in triplets.
+export const pages = [
+	{ name: 'waltz', beats: 3, steps: 4 },
+	{ name: '3x2', beats: 3, steps: 2 },
+	{ name: '4x2', beats: 4, steps: 2 },
+	{ name: '4x3', beats: 4, steps: 3 },
+	{ name: '5x2', beats: 5, steps: 2 },
+]
+export const pageFor = (beats, steps) => pages.find((p) => p.beats === beats && p.steps === steps)
+
+// Open extra pages only when played or restored. Share controls, never resize a drawing.
 export function stepPages(create, ctx, count) {
 	const { clock } = ctx
 	const four = create(ctx)
-	// Use the score grid for both the absolute step (including fog rolls) and the glow.
-	const grid = {
-		// Jam sizes Drums when it opens, even if the song then playing is in four.
-		steps: 4 * 12,
-		get stepDur() {
-			return clock.gridDur
-		},
-		get startTime() {
-			return clock.startTime
-		},
-		get playing() {
-			return clock.playing
-		},
-		now: () => clock.now(),
-		pos: () => (clock.pos() * grid.steps) / clock.steps,
+	const extra = new Map()
+	function open(page) {
+		if (extra.has(page)) return extra.get(page)
+		const barSteps = page.beats * page.steps
+		// Drums sizes its sheet on creation, even when another page is showing.
+		const grid = {
+			steps: 4 * barSteps,
+			get stepDur() {
+				return clock.gridDur
+			},
+			get startTime() {
+				return clock.startTime
+			},
+			get playing() {
+				return clock.playing
+			},
+			now: () => clock.now(),
+			pos: () => (clock.pos() * grid.steps) / clock.steps,
+		}
+		const surface = create({ ...ctx, clock: grid, barSteps, beatSteps: page.steps, stepSlots: true })
+		surface.clear() // Bass starts with a sample in Jam.
+		surface.ink = four.ink
+		extra.set(page, { surface, grid })
+		return extra.get(page)
 	}
-	const waltz = create({ ...ctx, clock: grid, barSteps: 12, stepSlots: true })
-	const page = () => (clock.beats === 3 ? waltz : four)
+	const active = () => (clock.page ? open(clock.page).surface : four)
 	return {
 		get state() {
-			return page().state
+			return active().state
 		},
 		get ink() {
-			return page().ink
+			return active().ink
 		},
 		set ink(ink) {
-			four.ink = waltz.ink = ink
+			four.ink = ink
+			for (const { surface } of extra.values()) surface.ink = ink
 		},
-		pointer: (e) => page().pointer(e),
-		clear: () => page().clear(),
-		// Rings one step of the page that's showing, or none.
+		pointer: (e) => active().pointer(e),
+		clear: () => active().clear(),
 		mark(step) {
 			four.mark(null)
-			waltz.mark(null)
-			if (step != null) page().mark(step)
+			for (const { surface } of extra.values()) surface.mark(null)
+			if (step != null) active().mark(step)
 		},
-		preview: (k) => page().preview(k),
-		step: (i, time, dur) => page().step(i, time, dur),
+		preview: (k) => active().preview(k),
+		step: (i, time, dur) => active().step(i, time, dur),
 		frame(g, w, h, clock, shape) {
-			const active = page()
-			active.frame(g, w, h, active === waltz ? grid : clock, shape)
+			active().frame(g, w, h, clock.page ? open(clock.page).grid : clock, shape)
 		},
-		drawn: () => count(four.state) > 0 || count(waltz.state) > 0,
-		// An older setup is the 4/4 page, even if it opens over a waltz.
+		drawn: () => count(four.state) > 0 || [...extra.values()].some(({ surface }) => count(surface.state) > 0),
 		snapshot() {
-			const state = waltz.state
-			return count(state) ? { ...four.state, waltz: state } : four.state
+			const state = { ...four.state }
+			for (const [page, { surface }] of extra) if (count(surface.state)) state[page.name] = surface.state
+			return state
 		},
-		// Neither Strum’s hit count nor Bass’s riff length identifies the page.
-		setState: (state) => page().setState(state),
+		setState: (state) => active().setState(state),
 		restore(state) {
 			four.setState(state)
-			if (state?.waltz) waltz.setState(state.waltz)
-			else waltz.clear() // Bass opens with a sample in Jam.
+			extra.clear()
+			for (const page of pages) if (state[page.name]) open(page).surface.setState(state[page.name])
 		},
 	}
 }

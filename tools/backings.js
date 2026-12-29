@@ -1,16 +1,19 @@
 import { compile, parse } from '../src/score.js'
 import { playingScore } from '../src/ui/playing-score.js'
-import { onGrid } from './steps.js'
+import { onGrid, pageFor } from './steps.js'
 
-// In 3/4 a drawing spans 48 sixteenths but Swarm still flies 64 slices. Their boundaries
-// meet on a grid of 192 ticks: four per sixteenth, three per slice. In 4/4 all three coincide.
-export function drawingTime({ tempo, beats, barDur }) {
+// Grid surfaces use the written steps; Swarm still flies 64 slices. Use the smallest
+// common clock so neither is rounded (e.g. 40 steps and 64 slices meet in 320 ticks).
+const gcd = (a, b) => (b ? gcd(b, a % b) : a)
+export function drawingTime({ tempo, beats, steps: beatSteps = 4, barDur }) {
 	const steps = 64
-	const gridSteps = 4 * beats * 4
-	const ticks = beats === 3 ? 192 : steps
+	const page = pageFor(beats, beatSteps)
+	const gridSteps = 4 * beats * beatSteps
+	const ticks = (gridSteps * steps) / gcd(gridSteps, steps)
 	const duration = 4 * barDur
 	return {
 		bpm: tempo,
+		page,
 		beats,
 		steps,
 		stepDur: duration / steps,
@@ -18,7 +21,7 @@ export function drawingTime({ tempo, beats, barDur }) {
 		gridDur: duration / gridSteps,
 		ticks,
 		tickDur: duration / ticks,
-		fits: (id) => beats === 4 || (beats === 3 && (id === 'swarm' || onGrid(id))),
+		fits: (id) => !page || id === 'swarm' || onGrid(id),
 	}
 }
 
@@ -32,12 +35,19 @@ export function stepDrawing(clock, tick, { id, surface }) {
 	surface.step(step % steps, clock.startTime + step * dur, dur)
 }
 
+function songProblem(song) {
+	if (song.errors.length) return 'has mistakes'
+	if (!song.key && !(song.game === 'demo' && song.voices.every((v) => v.drum))) return 'no key set'
+}
+
 // A passage a drawing can play over. Every section starts on a drawing boundary.
 function whyNot(song, { bars, beats, steps }) {
-	if (song.errors.length) return 'has mistakes'
-	if (!song.key) return 'no key set'
-	if (beats !== 4 && beats !== 3) return `${beats} beats a bar`
-	if (steps !== 4) return `${steps} steps a beat`
+	const problem = songProblem(song)
+	if (problem) return problem
+	if (!(song.game === 'demo' && pageFor(beats, steps))) {
+		if (beats !== 4 && beats !== 3) return `${beats} beats a bar`
+		if (steps !== 4) return `${steps} steps a beat`
+	}
 	if (bars % 4) return `${bars} bars`
 	return null
 }
@@ -48,11 +58,12 @@ export const WHOLE = ''
 
 // The whole song keeps one tempo and key under your drawings, and every section starts a drawing.
 function whyNotWhole(song, sections) {
-	if (song.errors.length || !song.key) return whyNot(song, {})
+	const problem = songProblem(song)
+	if (problem) return problem
 	const odd = sections.find((s) => whyNot(song, s))
 	if (odd) return `${odd.name}: ${whyNot(song, odd)}`
 	if (sections.some((s) => s.tempo !== sections[0].tempo)) return 'changes tempo'
-	if (sections.some((s) => s.beats !== sections[0].beats)) return 'changes meter'
+	if (sections.some((s) => s.beats !== sections[0].beats || s.steps !== sections[0].steps)) return 'changes meter'
 	if (sections.some((s) => s.trans)) return 'changes key'
 	if (!song.loop.dur) return 'never repeats'
 	return null

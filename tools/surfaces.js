@@ -24,6 +24,25 @@ export function drumLevels({ hits, vel }) {
 const strums = (bar) =>
 	Array.from({ length: 8 }, (_, k) => (k % 2 ? [5, 4, 3] : [0, 1, 2, 3, 4, 5]).map((j) => [k * (bar / 2), j, k % 2 ? 0.6 : 0.8])).flat()
 
+// A beat at a time on the shorter sheets. In five, accent the three then the two.
+function gridExample(id, { beats, steps }) {
+	const bar = beats * steps
+	const accent = (i) => i % bar === 0 || (beats === 5 && i % bar === 3 * steps)
+	const cells = Array.from({ length: bar }, (_, i) => (i % steps ? 0 : [2 + i / steps, 1, accent(i) ? 8 : 5, 9]))
+	if (id === 'steps') return { v: 2, len: bar, s: cells }
+	if (id === 'strum') return { hits: strums(bar) }
+	if (id === 'bass')
+		return {
+			riff: cells
+				.map((c) => (c ? c[0] : '.'))
+				.join('')
+				.repeat(4),
+			ink: '0'.repeat(bar * 4),
+		}
+	const hits = Array.from({ length: bar * 4 }, (_, i) => (accent(i) ? 1 : i % steps ? 0 : 2))
+	return { hits, vel: hits.map(() => [8, 5, 4]) }
+}
+
 // The strums drawn, one per place written; nylon and steel on the same place stay two.
 export const strumsOf = (hits) => [...new Map(hits.map(([slot, , , steel]) => [`${slot} ${!!steel}`, { slot, steel: !!steel }])).values()]
 
@@ -305,7 +324,7 @@ export function createSurfaces({ swing = 0, playNote, previewNote, holdNote, int
 			function example() {
 				// Swarm keeps the flies you have.
 				if (id === 'swarm') surface.state.wires.push(...structuredClone(start.example.wires))
-				else if (start.waltz && ctx.clock.beats === 3) surface.setState(start.waltz)
+				else if (pages && ctx.clock.page) surface.setState(ctx.clock.page.name === 'waltz' ? start.waltz : gridExample(id, ctx.clock.page))
 				else surface.setState(start.example ? structuredClone(start.example) : sample(ctx.clock.steps))
 			}
 			const { help, what, trigger, controls, cutOnChange } = start

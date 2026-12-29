@@ -69,7 +69,8 @@ export function mountSurface(root, jb, onReady, store) {
 			mixed.set(voice.name, track)
 			return Object.assign(track, { voice })
 		})
-		on = { ...loaded, name, passage, text, why, tracks, recent: played.get(passage) }
+		const time = drawingTime(why ? { tempo: 120, beats: 4, barDur: 2 } : loaded.sections[0])
+		on = { ...loaded, name, passage, text, why, time, tracks, recent: played.get(passage) }
 		on.stoppedAt = Math.max(0, jb.elapsed())
 		return true
 	}
@@ -127,7 +128,7 @@ export function mountSurface(root, jb, onReady, store) {
 		track.strings = createStrumSound(audio, liveStrings ? createLiveStrum : undefined)
 		return track
 	}
-	const setup = recover(store, newTrack)
+	const setup = recover(store, newTrack, on.song.game === 'demo' ? on.song.voices[0] : null)
 	const { mine } = setup
 	let { editing } = setup
 	const hasPalm = () => liveStrings && editing.active.id === 'strum' && editing.instrument.sound().inst === 'guitar'
@@ -213,11 +214,11 @@ export function mountSurface(root, jb, onReady, store) {
 	// The clock and the surfaces' notes follow the song.
 	function tune() {
 		const { song, sections } = on
-		Object.assign(clock, drawingTime(on.why ? { tempo: 120, beats: 4, barDur: 2 } : sections[0]))
+		Object.assign(clock, on.time)
 		on.strings = on.why || !clock.fits('strum') ? () => null : strumStrings(sections, on.loopAt)
 		if (on.why) return
-		key.root = Object.keys(ROOTS).find((name) => ROOTS[name] % 12 === song.key.pc)
-		key.scale = song.key.minor ? 'minor pent' : 'major pent'
+		key.root = Object.keys(ROOTS).find((name) => ROOTS[name] % 12 === (song.key?.pc ?? 0))
+		key.scale = song.key?.minor ? 'minor pent' : 'major pent'
 	}
 	// Only follow edits and pattern changes within this song.
 	function follow() {
@@ -225,19 +226,22 @@ export function mountSurface(root, jb, onReady, store) {
 		if (!load()) return
 		keptPlayer.stop()
 		// Release the old grid before a new meter puts a different page under the pointer.
-		if (onGrid(editing.active.id) && clock.beats !== (on.why ? 4 : on.sections[0].beats)) letGo()
-		const previous = clock.tickDur
+		const resized = clock.page !== on.time.page
+		if (resized) {
+			if (onGrid(editing.active.id)) letGo()
+			roll.letGo()
+		}
 		tune()
 		// An edit can keep the transport but change the duration of a drawing.
 		palm?.release()
-		const resized = clock.tickDur !== previous || was.sections[0].beats !== on.sections[0].beats
-		if (resized) {
+		const retimed = resized || clock.tickDur !== was.time.tickDur
+		if (retimed) {
 			next = 0
 			pending.length = 0
 		}
 		for (const track of mine) {
 			track.strings.stop()
-			if ((track.active.cutOnChange && was.song.reverb !== on.song.reverb) || resized || was.passage !== on.passage || was.why !== on.why)
+			if ((track.active.cutOnChange && was.song.reverb !== on.song.reverb) || retimed || was.passage !== on.passage || was.why !== on.why)
 				pauseDrawing(track)
 			// Steps leans with the song, unless you've swung it yourself.
 			const { params, specs } = track.surfaces.steps
@@ -798,7 +802,8 @@ export function mountSurface(root, jb, onReady, store) {
 			!on.sections.some((s) => s.chords.length)
 		const unfit = on.why
 			? `Your drawings can’t play over this ${what}: ${on.why}.`
-			: !clock.fits(active.id) && `${active.name} sits out in 3/4. Your drawing stays here.`
+			: !clock.fits(active.id) &&
+				`${active.name} sits out in ${clock.beats}/4${clock.page.steps === 4 ? '' : ` with ${clock.page.steps} steps a beat`}. Your drawing stays here.`
 		const rubbing = active.id === 'strum' && erase
 		canvas.setAttribute('aria-label', `${active.name}. ${help}`)
 		// Surface must explain silence even with Tools tucked away.

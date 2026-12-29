@@ -95,7 +95,7 @@ export function mountInspector(root, model) {
 		return chordAtStep(section, Math.floor((at / section.barDur) * section.beats * section.steps))
 	}
 	const chordName = (time) => chordAt(time)?.sym ?? 'No chord'
-	const harmony = () => [song().key.name, chordAt(now())?.sym].filter(Boolean).join(' · ')
+	const harmony = () => [song().key?.name ?? 'No key', chordAt(now())?.sym].filter(Boolean).join(' · ')
 	const backingLabel = (event) => event.m?.map(pitch).join(' ') ?? song().voices[event.v].inst
 	const [peak, setPeak] = createSignal(0)
 	const [selection, setSelection] = createSignal(model.editing.instrument)
@@ -1010,8 +1010,8 @@ export function mountInspector(root, model) {
 					{groove().chords.length
 						? 'These chords tune Strum’s strings and Tide’s threads.'
 						: `${groove().name} has no chords written down, so Strum and Tide stay quiet.`}{' '}
-					Swarm, Steps, Bass, Bell, Contour, Embers and Orbits use {song().key.letter + song().key.acc}{' '}
-					{song().key.minor ? 'minor' : 'major'} pentatonic.
+					Swarm, Steps, Bass, Bell, Contour, Embers and Orbits use {song().key ? song().key.letter + song().key.acc : 'C'}{' '}
+					{song().key?.minor ? 'minor' : 'major'} pentatonic.
 				</p>
 				<For each={groove().chords}>
 					{(chord) => (
@@ -1183,7 +1183,7 @@ export function mountInspector(root, model) {
 					{cells()[k] ? ` · ${stepLabel(cells()[k])}` : ''}
 				</h2>
 				<p>
-					Beat {Math.floor(k / groove().steps) + 1}, sixteenth {(k % groove().steps) + 1}, in every bar.
+					Beat {Math.floor(k / groove().steps) + 1}, step {(k % groove().steps) + 1} of {groove().steps}, in every bar.
 				</p>
 				<Show when={cells()[k]} fallback={<p>No note here.</p>}>
 					{(st) => (
@@ -1211,7 +1211,7 @@ export function mountInspector(root, model) {
 					{drumRows[hit.row].mark} {drumRows[hit.row].name} row · Step {hit.step + 1}
 				</h2>
 				<p>
-					Bar.beat {position(Math.floor(hit.step / groove().steps))} · sixteenth {(hit.step % groove().steps) + 1}
+					Bar.beat {position(Math.floor(hit.step / groove().steps))} · step {(hit.step % groove().steps) + 1} of {groove().steps}
 				</p>
 				<p>{hits()[hit.row][hit.step] ? `Loudness ${hits()[hit.row][hit.step]} of 9.` : 'No hit here.'}</p>
 				<RowSound row={hit.row} surface="drums" />

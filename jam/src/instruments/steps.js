@@ -143,7 +143,7 @@ export default {
 	},
 	create(ctx) {
 		// Jam always starts with sixteen cells per bar. A host can give a waltz its own sheet.
-		const { params, out, audio, clock, barSteps = 16 } = ctx
+		const { params, out, audio, clock, barSteps = 16, beatSteps = 4 } = ctx
 		const engine = kit(audio)
 		const size = [1, 1]
 		let shape = 'ring'
@@ -501,7 +501,7 @@ export default {
 					blob(g, x, top / 2, cw * 0.46, top * 0.5, k)
 					g.fill()
 				}
-				g.strokeStyle = tint(ink, !inPat ? 0.08 : k % 4 === 0 ? 0.3 : 0.16)
+				g.strokeStyle = tint(ink, !inPat ? 0.08 : k % beatSteps === 0 ? 0.3 : 0.16)
 				g.lineWidth = 1
 				g.setLineDash([1, 4])
 				g.beginPath()
@@ -512,7 +512,7 @@ export default {
 				g.strokeStyle = tint(ink, inPat ? 0.6 : 0.2)
 				g.lineWidth = 1.2
 				g.beginPath()
-				if (k % 4 === 0)
+				if (k % beatSteps === 0)
 					for (let u = 0; u <= 1.001; u += 0.2) {
 						const px = x - cw * 0.25 + u * cw * 0.5,
 							py = top + 4 + Math.sin(u * 9 + k) * 1.5

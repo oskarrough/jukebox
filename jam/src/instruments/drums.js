@@ -378,7 +378,7 @@ export default {
 						gx.fillStyle = rgba(INK, 0.3)
 						gx.fillRect(0, base, w, 1)
 						for (let s = 0; s < n; s++) {
-							const beat = s % 4 === 0
+							const beat = s % (ctx.beatSteps ?? 4) === 0
 							gx.fillRect((s + 0.5) * cw - 0.5, base - (beat ? 5 : 2), 1, beat ? 5 : 2)
 						}
 					}

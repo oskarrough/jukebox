@@ -1,6 +1,8 @@
 import { W } from '../jam/src/instruments/tide.js'
+import { DISABLED_SOUNDS } from '../src/instruments.js'
 import { FACEPLATE_TRACKS } from '../src/ui/surface-draft.js'
 import { createInstrument, sounds } from './instrument.js'
+import { pages } from './steps.js'
 import { rowLayout, validSetting } from './surfaces.js'
 
 // Four 400-point scribbles in a 64 KiB draft. Each point is 12 bytes (16 characters):
@@ -92,6 +94,9 @@ const bassLoop = (state, size) =>
 	state.ink === '0'.repeat(state.riff.length) &&
 	(state.len === undefined || int(state.len, 1, size))
 
+const validPages = (valid, bars) => (state) =>
+	valid(state, bars * 16) && pages.every(({ name, beats, steps }) => state[name] === undefined || valid(state[name], bars * beats * steps))
+
 // setState accepts Jam's older formats too. Only feed it the shapes our sheets actually write.
 const valid = {
 	sweep: ({ auto }) => tuple(auto, 64) && auto.every((a) => a === null || (tuple(a, 2) && a.every(unit))),
@@ -105,7 +110,7 @@ const valid = {
 		new Set(sparks.map((sp) => sp.id)).size === sparks.length,
 	gears: ({ gears }) => tuple(gears, 3) && gears.every((g) => int(g?.k, 0, 16) && int(g.rot, 0, 15)),
 	tide: ({ tide, ink }) => typeof tide === 'string' && tide.length === W && /^[.0-9a-zA-Z]+$/.test(tide) && ink === '0'.repeat(W),
-	bass: (state) => bassLoop(state, 64) && (state.waltz === undefined || bassLoop(state.waltz, 48)),
+	bass: validPages(bassLoop, 4),
 	bell: ({ marbles }) => {
 		if (typeof marbles !== 'string') return false
 		if (!marbles) return true
@@ -130,9 +135,9 @@ const valid = {
 			(Array.isArray(flies) &&
 				flies.length <= 24 &&
 				flies.every((f) => tuple(f, 3) && int(f[0], 0, 23) && Number.isFinite(f[1]) && Number.isFinite(f[2])))),
-	steps: (state) => stepBar(state, 16) && (state.waltz === undefined || stepBar(state.waltz, 12)),
-	drums: (state) => drumLoop(state, 64) && (state.waltz === undefined || drumLoop(state.waltz, 48)),
-	strum: (state) => strumLoop(state, 64) && (state.waltz === undefined || strumLoop(state.waltz, 48)),
+	steps: validPages(stepBar, 1),
+	drums: validPages(drumLoop, 4),
+	strum: validPages(strumLoop, 4),
 }
 
 function restore(track, data) {
@@ -171,7 +176,7 @@ function restore(track, data) {
 }
 
 // Every song starts with Strum and Steps. Keep the slots you left, even a single blank one.
-export function recover(store, newTrack) {
+export function recover(store, newTrack, demoSound) {
 	const { draft } = store
 	const mine = FACEPLATE_TRACKS.slice(0, draft?.tracks.length ?? 2).map((surface, i) => {
 		const name = `Track ${i + 1}`
@@ -180,7 +185,12 @@ export function recover(store, newTrack) {
 		// A damaged drawing starts fresh in its own slot. Never shift the others.
 		return draft && (!data || !restore(track, data)) ? newTrack(name, surface) : track
 	})
-	const editing = int(draft?.editing, 0, mine.length - 1) ? mine[draft.editing] : mine[0]
+	let editing = int(draft?.editing, 0, mine.length - 1) ? mine[draft.editing] : mine[0]
+	// No chord row to tune Strum. Start a fresh demo on its Steps track instead.
+	if (!draft && demoSound) {
+		editing = mine.find((track) => track.active.id === 'steps')
+		if (!DISABLED_SOUNDS.has(demoSound.inst)) editing.instrument = editing.instrument.change({ sound: demoSound })
+	}
 	function add() {
 		const surface = FACEPLATE_TRACKS[mine.length]
 		if (!surface) return
