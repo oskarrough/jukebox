@@ -1,6 +1,13 @@
 // 10 Embers: tap the dark to throw a spark; it pops on the next step as a tuned crackle.
 // Sparks keep popping each loop until they burn out. Blow on the fire (a fast upward drag)
 // and the sparks near your stroke flare up and live again.
+//
+// A host with its own sound can pass these, all optional; with any of them set nothing goes to ctx.out.
+//   playNote(note)     each scheduled pop: { midi, time, duration, velocity, ember, x, y, step }
+//   previewNote(note)  a throw while the clock is stopped, to be heard at once
+//   playFire(noise)    the fire's own sound beside the notes, kind 'pop' | 'crackle' | 'gust'. Sound it
+//                      with fireSound into the same gain as the notes, so mute and fader reach both.
+// A blank hosted fire is silent. `ember` names one spark for as long as this surface holds it.
 import { rub } from './lib/erase.js'
 import { kit, mtof } from './lib/kit.js'
 import {
@@ -20,6 +27,8 @@ import { tap, line } from './lib/demo.js'
 
 const MAX = 48
 const FLIGHT = 0.45 // seconds a spark takes to rise
+
+export const fireSound = (audio, dest, noise) => kit(audio).voices.noise(dest, noise)
 
 // born null = lit just now; setState stamps it
 function gen(steps = 16) {
@@ -60,11 +69,24 @@ export default {
 		let lastThrow = null,
 			lastMove = null,
 			gust = -1 // gust: audio time of the last blow
+		const hosted = !!(ctx.playNote || ctx.previewNote || ctx.playFire)
+		const fire = (noise) => (hosted ? ctx.playFire?.(noise) : fireSound(audio, out, noise))
+		const ids = new WeakMap() // spark -> ember number; never saved
+		let embers = 0
+		const emberOf = (sp) => ids.get(sp) ?? (ids.set(sp, ++embers), embers)
+		let lastLoop = null // the last loop stepped, to notice a host's clock jumping
+		// a stopped host's clock reads zero: count on from the last loop it played, so sparks don't age
+		const loopNow = () =>
+			hosted && clock.playing === false
+				? (lastLoop ?? -1) + 1
+				: Math.floor(absNow(clock) / clock.steps)
 
-		function pop(sp, time) {
+		function pop(sp, time, step, send) {
 			const deg = Math.round((1 - sp.y) * params.range)
 			const pan = (sp.x - 0.5) * 1.6
-			engine.voices.noise(out, {
+			fire({
+				kind: 'pop',
+				ember: emberOf(sp),
 				time,
 				freq: 300 + (1 - sp.y) * 6000,
 				q: 2.5,
@@ -72,7 +94,18 @@ export default {
 				d: 0.03 + sp.y * 0.08,
 				pan,
 			})
-			if (params.tone > 0) {
+			if (hosted) {
+				send?.({
+					midi: engine.degree(deg, 1),
+					time,
+					duration: 0.12,
+					velocity: 0.7,
+					ember: emberOf(sp),
+					x: sp.x,
+					y: sp.y,
+					step,
+				})
+			} else if (params.tone > 0) {
 				engine.voices.tone(out, {
 					freq: mtof(engine.degree(deg, 1)),
 					time,
@@ -94,14 +127,21 @@ export default {
 				y: +clamp(y, 0, 0.85).toFixed(3),
 				born: Math.floor(target / clock.steps),
 			}
-			if (clock.playing ?? true) pop(sp, clock.startTime + target * clock.stepDur)
+			const step = ((target % clock.steps) + clock.steps) % clock.steps
+			if (clock.playing ?? true)
+				pop(sp, clock.startTime + target * clock.stepDur, step, ctx.playNote)
+			else if (hosted) {
+				// heard now, and due in the first loop once the host plays
+				sp.born = loopNow() - 1
+				pop(sp, audio.currentTime, step, ctx.previewNote)
+			}
 			state.sparks.push(sp)
 			if (state.sparks.length > MAX) state.sparks.shift()
 		}
 
 		// sparks within reach of the stroke, or all of them under it, flare and start a fresh life
 		function blow(x, y) {
-			const loop = Math.floor(absNow(clock) / clock.steps)
+			const loop = loopNow()
 			let any = false
 			for (const sp of state.sparks)
 				if (Math.abs(sp.x - x) < 0.3 && sp.y < y + 0.2 && sp.born < loop - 1) {
@@ -111,7 +151,8 @@ export default {
 			const now = audio.currentTime
 			if (now - gust > 0.35) {
 				gust = now
-				engine.voices.noise(out, {
+				fire({
+					kind: 'gust',
 					time: now,
 					freq: 500 + (1 - y) * 900,
 					q: 0.7,
@@ -156,17 +197,25 @@ export default {
 			step(i, time) {
 				const abs = absOf(clock, time)
 				const loop = Math.floor(abs / clock.steps)
+				// a new take, or a surface switched back to, jumps the count: sparks keep their age
+				const from = lastLoop ?? -1
+				if (hosted && loop !== from && loop !== from + 1)
+					for (const sp of state.sparks)
+						if (sp.born !== loop) sp.born = Math.min(sp.born + loop - from - 1, loop - 1)
+				lastLoop = loop
 				if (params.life > 0)
 					state.sparks = state.sparks.filter((sp) => loop - sp.born <= params.life)
 				const per = SLOTS / clock.steps
 				for (const sp of state.sparks) {
 					if (sp.born >= loop) continue // already popped live this loop
 					if (Math.floor(sp.s / per) !== i) continue
-					pop(sp, time)
+					pop(sp, time, i, ctx.playNote)
 				}
+				if (hosted && !state.sparks.length) return
 				const heat = Math.min(1, state.sparks.length / 12)
 				if (Math.random() < params.crackle * (0.15 + heat * 0.6)) {
-					engine.voices.noise(out, {
+					fire({
+						kind: 'crackle',
 						time: time + Math.random() * 0.05,
 						freq: 2500 + Math.random() * 4000,
 						q: 4,
@@ -210,7 +259,7 @@ export default {
 				g.moveTo(fx - w * 0.09, fy + k)
 				g.lineTo(fx + w * 0.09, fy + k)
 				g.stroke()
-				const loop = Math.floor(t.abs / t.steps)
+				const loop = loopNow()
 				for (const sp of state.sparks) {
 					const life = params.life > 0 ? 1 - Math.max(0, loop - sp.born) / (params.life + 1) : 1
 					const tx = sp.x * w,
@@ -254,8 +303,8 @@ export default {
 				}
 			},
 			setState(s) {
-				const loop = Math.floor(absNow(clock) / clock.steps)
-				state.sparks = s.sparks.map((p) => ({ ...p, born: p.born ?? loop - 1 }))
+				const loop = loopNow()
+				state.sparks = (s?.sparks ?? []).map((p) => ({ ...p, born: p.born ?? loop - 1 }))
 			},
 			clear() {
 				state.sparks = []
