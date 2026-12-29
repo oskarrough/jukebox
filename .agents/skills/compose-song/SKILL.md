@@ -97,7 +97,7 @@ Some older songs came before the advice below: `a100`, `buschkrugallee`, `grenza
 
 ## Balance
 
-Read the energy shares and solo RMS from `bun run render <name> --voices`.
+For levels only, run `bun run render <name> --voices --no-wav`. You get the same mix levels, energy shares and solo RMS without creating or replacing an audition WAV.
 
 - With a kick and a sub (techno, trap, amapiano, reggaeton), bass and kick take the biggest shares. In Hermannstraße um drei the bass is about half and the kick a fifth. That's the style; leave it.
 - The tune still has to carry through a wall. A starting point: the hook part 4 to 6 dB under the bass in solo RMS. Earlier composers settled on that without ears, so treat it as a guess.

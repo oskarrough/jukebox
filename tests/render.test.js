@@ -177,6 +177,16 @@ loop A`,
 		expect(excerpt.length).toBe(44 + 2.5 * 44100 * 4)
 		expect(excerpt.subarray(44, 44 + 44100 * 4).some((byte) => byte !== 0)).toBe(true)
 
+		const report = spawnSync('node', ['scripts/render.js', file, '--from', 'A', '--seconds', '0.5', '--voices', '--no-wav'], {
+			encoding: 'utf8',
+		})
+		expect(report.status).toBe(0)
+		expect(report.stdout).toContain('Overall (finished mix)')
+		expect(report.stdout).toContain('Solo RMS by pattern')
+		expect(report.stdout).toContain('share 100.0%')
+		expect(report.stdout).not.toContain('WAV:')
+		expect(readFileSync(join(folder, 'renders', 'fixture.wav')).equals(excerpt)).toBe(true)
+
 		const rest = spawnSync('node', ['scripts/render.js', file, '--from', 'A', '--voices'], { encoding: 'utf8' })
 		expect(rest.status).toBe(0)
 		expect(rest.stdout).toContain('(1.00s, stereo 44.1 kHz, no normalization)')
@@ -191,7 +201,7 @@ loop A`,
 			expect(invalid.status).toBe(1)
 			expect(invalid.stderr).toContain('Render length')
 		}
-		for (const flags of [['--from'], ['--seconds'], ['--voices', '--voices'], ['--unknown']]) {
+		for (const flags of [['--from'], ['--seconds'], ['--voices', '--voices'], ['--no-wav', '--no-wav'], ['--unknown']]) {
 			const invalid = spawnSync('node', ['scripts/render.js', file, ...flags], { encoding: 'utf8' })
 			expect(invalid.status).toBe(1)
 			expect(invalid.stderr).toContain('Usage:')

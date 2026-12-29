@@ -119,17 +119,19 @@ export function bars(song, seconds, from = 0) {
 
 async function main(args) {
 	const [name, ...flags] = args
-	const usage = 'Usage: bun run render <song or path.song> [--from pattern] [--seconds 20] [--voices]'
+	const usage = 'Usage: bun run render <song or path.song> [--from pattern] [--seconds 20] [--voices] [--no-wav]'
 	if (!name || name.startsWith('--')) throw new Error(usage)
 	let duration,
 		pattern,
-		solos = false
+		solos = false,
+		writeWav = true
 	const seen = new Set()
 	for (let i = 0; i < flags.length; i++) {
 		const flag = flags[i]
 		if (seen.has(flag)) throw new Error(usage)
 		seen.add(flag)
 		if (flag === '--voices') solos = true
+		else if (flag === '--no-wav') writeWav = false
 		else if ((flag === '--seconds' || flag === '--from') && flags[i + 1] && !flags[i + 1].startsWith('--')) {
 			if (flag === '--seconds') duration = flags[++i]
 			else pattern = flags[++i]
@@ -160,11 +162,13 @@ async function main(args) {
 	}
 	const mix = await renderPart('mix')
 	console.log(`Overall (finished mix): ${levels(measure(mix))}`)
-	const folder = join(dirname(file), 'renders')
-	const output = join(folder, `${basename(file, extname(file))}.wav`)
-	await mkdir(folder, { recursive: true })
-	await writeFile(output, wav(mix))
-	console.log(`WAV: ${output} (${seconds.toFixed(2)}s, stereo 44.1 kHz, no normalization)`)
+	if (writeWav) {
+		const folder = join(dirname(file), 'renders')
+		const output = join(folder, `${basename(file, extname(file))}.wav`)
+		await mkdir(folder, { recursive: true })
+		await writeFile(output, wav(mix))
+		console.log(`WAV: ${output} (${seconds.toFixed(2)}s, stereo 44.1 kHz, no normalization)`)
+	}
 	const boundary = song.intro.dur - from
 	if (from > 0) console.log('Intro vs loop: skipped; render from the start to compare')
 	else if (!boundary) console.log('Intro vs loop: no intro')
