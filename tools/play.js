@@ -25,8 +25,8 @@ import { createTake, yours as roll } from './take.js'
 const QUIET = { events: [], sections: [], dur: 0 }
 
 // `root` is the pane's markup (src/ui/surface.jsx); `jb` is the page's state. `onReady` gets what
-// the bare instrument's own selectors need; `legacy` identifies an old setup to recover, if any.
-export function mountSurface(root, jb, onReady, legacy = false) {
+// the shared keys need. `legacy` identifies an old Home setup, `onInspect` reveals the inspector.
+export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 	const $ = (id) => root.querySelector(`#${id}`)
 	const canvas = $('surface')
 	const g = canvas.getContext('2d')
@@ -145,26 +145,30 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		return editing.controls()
 	}
 	function setControl(id, value) {
+		inspector.settle()
 		if (!editing.setControl(id, value)) return false
 		if (id === 'guitar.pick') warm(editing)
 		// A sliding key changes this many times a second. Keep where it comes to rest.
 		clearTimeout(resting)
 		resting = setTimeout(rememberHere, 200)
 		controlsChanged()
+		inspector.drawing()
 		return true
 	}
 	let resting = null
 	function rememberHere() {
 		clearTimeout(resting)
 		resting = null
+		if (mine.some((track) => track.preview)) return
 		if (bare) {
 			bare.remember(true, editing)
 			// You changed something there yourself, so there's no going back to the clip.
 			if (aside && bare.linked !== aside.track) dropAside()
-		} else if (!mine.some((track) => track.preview)) remember(on.name, mine, editing)
+		} else remember(on.name, mine, editing)
 	}
 	// Not your doing: a spark died, or the page is closing.
 	function keepUp() {
+		if (mine.some((track) => track.preview)) return
 		if (bare) bare.remember(false, editing)
 		else rememberHere()
 	}
@@ -184,11 +188,12 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	function deleteTrack() {
 		if (!bare || mine.length < 2) return
 		const track = editing
+		inspector.settle()
 		const i = mine.indexOf(track)
-		focus(mine[i + 1] ?? mine[i - 1])
 		if (bare.linked === track) bare.left()
 		mine.splice(i, 1)
 		for (const [index, other] of mine.entries()) other.name = `Track ${index + 1}`
+		focus(mine[i] ?? mine[i - 1])
 		for (const notes of [pending, on.recent]) {
 			for (let j = notes.length - 1; j >= 0; j--) if (notes[j].track === track) notes.splice(j, 1)
 		}
@@ -200,7 +205,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	}
 	// Only the canvas and inspector change hands. Neither the clock nor any sound moves.
 	function focus(track, added = false) {
-		if (track === editing) return
+		if (track === editing || !mine.includes(track)) return
 		letGo()
 		palm?.release()
 		// A setting still on its way belongs to the track you're leaving.
@@ -270,6 +275,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		take.show(on.song.voices.length, clock.playing)
 	}
 	roll.pick = (note) => {
+		if (!mine.includes(note.track)) return
 		jb.setView('surface')
 		focus(note.track)
 		inspector.go(note.surface === 'strum' ? 'Strum' : 'Note', note.head ?? note)
@@ -466,17 +472,15 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		score: () => jb.setView('score'),
 		choose,
 		sounds,
-		surfaceButton: jb.faceplate() ? null : $('surfaces'),
-		soundButton: $('sounds'),
-		trackButtons: $('hands'),
+		onInspect,
 		mine,
 		editing,
 		rememberHere() {
 			// Inspector sliders edit the drawing's parameters directly.
 			if (!editing.surfaces.embers.params.crackle) editing.cutFire()
+			controlsChanged()
 			rememberHere()
 		},
-		addTrack,
 		focus,
 		clock,
 		select,
@@ -884,6 +888,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	let gone = false
 	async function loadClip(files) {
 		if (!bare || loading) return
+		inspector.settle()
 		if (files.length !== 1) throw new Error('Choose one audio clip.')
 		const before = editing.instrument
 		if (rowLayout(before.surface)) throw new Error('Drop the clip on a pitched surface like Steps.')
@@ -905,6 +910,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	}
 	// A link's surface and sound go to the track you hold. The other keeps its own.
 	function open(changes) {
+		inspector.settle()
 		if (bare.linked !== editing) home()
 		const { sample } = editing.instrument
 		if (sample) aside = { track: editing, sample }
@@ -913,6 +919,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	}
 	// A link is left with nothing changed: back to what the browser keeps, a sound never picked still unpicked.
 	function home() {
+		inspector.settle()
 		const track = bare.linked
 		if (!track) return
 		const kept = bare.home(track).change({ sample: aside?.sample })
@@ -1061,14 +1068,25 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		loadClip,
 		addTrack,
 		deleteTrack,
-		select: (changes) => select(changes),
+		select(changes) {
+			inspector.settle()
+			select(changes)
+		},
+		inspect: inspector.go,
+		closeInspector: inspector.close,
 		open,
 		home,
 		audition,
 		controls,
 		setControl,
-		instrument: () => editing.instrument,
-		tracks: () => mine.map((track) => ({ surface: track.active.id, focused: track === editing })),
+		instrument() {
+			revision()
+			return editing.instrument
+		},
+		tracks() {
+			revision()
+			return mine.map((track) => ({ surface: track.active.id, focused: track === editing }))
+		},
 		focus: (i) => focus(mine[i]),
 	})
 
@@ -1082,6 +1100,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		clearInterval(timer)
 		cancelAnimationFrame(frame)
 		keptPlayer.stop()
+		inspector.dispose()
 		dropAside()
 		for (const track of mine) {
 			track.instrument.sample?.dispose()

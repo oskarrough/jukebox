@@ -10,7 +10,7 @@ import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
 import { InstrumentControls } from '../src/ui/instrument-controls.jsx'
 import { SoundKind, soundKind } from '../src/ui/sound-kind.jsx'
-import { Glyph, SurfacePicker } from '../src/ui/surface-picker.jsx'
+import { Glyph } from '../src/ui/surface-picker.jsx'
 import { jamUrl } from '../src/ui/jam.js'
 import { slug } from '../src/ui/slug.js'
 import { jb } from '../src/ui/state.js'
@@ -32,7 +32,10 @@ const percent = (v) => `${Math.round(v * 100)}%`
 const seconds = (v) => `${+v.toFixed(3)} s`
 const coords = (line) => line.map((v) => v.toFixed(2)).join(', ')
 const wire = (line) => `${coords(line.slice(0, 2))} → ${coords(line.slice(2))}`
-const info = (voice) => INSTRUMENTS.find((i) => i.name === voice.inst)
+const info = (voice) =>
+	voice.inst === 'sample'
+		? { group: 'Local clip', sound: 'Only on this device until you reload' }
+		: INSTRUMENTS.find((i) => i.name === voice.inst)
 const soundName = (voice) => (voice.inst === 'vibes' ? 'vibraphone' : voice.inst)
 
 const physical = INSTRUMENTS.filter(({ name }) => isPhysical(name))
@@ -57,6 +60,8 @@ const settingsOf = (sheets) => Object.fromEntries(Object.values(sheets).map(({ i
 // here, never schedule music (or redraw the inspector on every canvas frame).
 export function mountInspector(root, model) {
 	const { clock, degree, sounds } = model
+	// Creating a song can unmount Home before the call that created it returns.
+	const home = jb.faceplate()
 	const [mine, setMine] = createSignal(model.mine.slice())
 	const [yourTrack, setYourTrack] = createSignal(model.editing)
 	const surfaces = () => yourTrack().surfaces
@@ -129,7 +134,7 @@ export function mountInspector(root, model) {
 	const [mix, setMix] = createSignal(model.mixState())
 	// One loop per track and backing, for as long as the tab is open: { id, track, name, passage, take, score, crackle }.
 	// After a reload each track still knows its own by id. A track that starts afresh has none.
-	const before = model.mine.some((track) => track.kept?.length || track.resting) ? readKept() : { loops: [], copy: null }
+	const before = !home && model.mine.some((track) => track.kept?.length || track.resting) ? readKept() : { loops: [], copy: null }
 	let held = before.loops.flatMap((k) => {
 		const track = model.mine.find((track) => track.kept?.includes(k.id))
 		return track ? [{ ...k, track }] : []
@@ -140,6 +145,8 @@ export function mountInspector(root, model) {
 	const [safe, setSafe] = createSignal(held.map((k) => k.id))
 	function holdOn(loops = held) {
 		setKept((held = loops))
+		// Home keeps takes in memory only, never in the tab’s named-song slots.
+		if (home) return
 		for (const track of model.mine) track.kept = loops.filter((k) => k.track === track).map((k) => k.id)
 		setSafe(writeKept({ loops, copy: aside.record }))
 		model.rememberHere()
@@ -208,14 +215,14 @@ export function mountInspector(root, model) {
 	)
 	if (before.copy?.name === model.on.name) setOrigin(before.copy.from)
 	// Once the surface is up: a reload anywhere but in the copy puts back what was set aside for it.
-	if (!jb.faceplate()) queueMicrotask(() => aside.at(model.on))
+	if (!home) queueMicrotask(() => aside.at(model.on))
 	// A new song beside this one, never over it. Nothing plays until you press Play, and then only the copy.
 	function openCopy({ take }) {
 		model.hear(null)
 		const { name: from, passage, song } = tune()
 		let text
 		const name = jb.create({ base: `${song.title} take`, written: (title) => (text = toScore(take, { title }).text) })
-		aside.open({ name, text, from: { name: from, passage, title: song.title } })
+		if (!home) aside.open({ name, text, from: { name: from, passage, title: song.title } })
 		model.score()
 	}
 	// This track's other loops, over songs that are still here.
@@ -468,10 +475,6 @@ export function mountInspector(root, model) {
 		settle()
 		model.select(changes)
 	}
-	function setTone(id, value) {
-		settle()
-		model.setControl(id, value)
-	}
 	const store = createShelf()
 	function Named() {
 		const [shelf, setShelf] = createSignal(store.read())
@@ -642,7 +645,11 @@ export function mountInspector(root, model) {
 							<h3>Kept loop · {count(k().take.loop.events.length)}</h3>
 							<p>
 								As you heard it, until you discard it or{' '}
-								{safe().includes(k().id) ? 'close this tab.' : 'reload: this browser has no room to hold it for longer.'}
+								{home
+									? 'leave Home or reload.'
+									: safe().includes(k().id)
+										? 'close this tab.'
+										: 'reload: this browser has no room to hold it for longer.'}
 								{k().crackle ? ' Embers’ crackle isn’t in it.' : ''}
 							</p>
 							<div class="keep-actions">
@@ -666,7 +673,7 @@ export function mountInspector(root, model) {
 								<span class="k">
 									<button
 										data-inspect="Notes"
-										aria-description="A new song to edit in Score, without the backing. This song, your drawing and the kept loop stay as they are."
+										aria-description="A new song to edit in Score, without the backing. Your drawing stays as it is."
 										onClick={() => openCopy(k())}
 									>
 										Edit as new song
@@ -772,7 +779,7 @@ export function mountInspector(root, model) {
 					data-sound={props.voice.inst}
 					aria-description="Hear one note without changing the track or starting the clock."
 					aria-label={`Preview ${soundName(props.voice)}`}
-					onClick={() => model.audition(props.voice)}
+					onClick={() => model.audition(props.voice.inst === 'sample' ? undefined : props.voice)}
 				>
 					▶
 				</button>
@@ -1104,7 +1111,7 @@ export function mountInspector(root, model) {
 		Tracks: () => (
 			<>
 				<h2>{song().title}</h2>
-				<p>{mine().length > 1 ? 'Pick a track to edit. Both keep playing.' : 'Add a track below the drawing to play two at once.'}</p>
+				<p>{mine().length > 1 ? 'Pick a track to edit. The others keep playing.' : 'Add a track to play two at once.'}</p>
 				<TrackList tracks={mine()} />
 				<h3>Backing · {groove().name}</h3>
 				<TrackList tracks={tune().tracks} />
@@ -1463,7 +1470,7 @@ export function mountInspector(root, model) {
 				<Show when={layout()} fallback={<Link to="Sound">{soundName(sound())}</Link>}>
 					<RowSounds surface={on()} />
 				</Show>
-				<InstrumentControls controls={model.controls().filter((c) => c.owner === 'sound')} set={setTone} />
+				<InstrumentControls controls={model.controls().filter((c) => c.owner === 'sound')} set={model.setControl} />
 				<Named />
 				<Link to="Instruments">
 					{instruments.length} surfaces · {sounds.length} sounds
@@ -1481,7 +1488,9 @@ export function mountInspector(root, model) {
 				<>
 					<div class="sound-title">
 						<h2>{soundName(voice())}</h2>
-						<Preview voice={voice()} />
+						<Show when={!pinned || voice().inst !== 'sample'}>
+							<Preview voice={voice()} />
+						</Show>
 					</div>
 					<p class="timbre">
 						{info(voice()).group} · {info(voice()).sound}
@@ -1531,7 +1540,9 @@ export function mountInspector(root, model) {
 								Pan {voice().pan} · Reverb send {percent(voice().rev ?? (voice().drum ? DRUM : INST)[voice().inst].rev)}
 							</p>
 						</Show>
-						<Places voice={voice()} />
+						<Show when={voice().inst !== 'sample'}>
+							<Places voice={voice()} />
+						</Show>
 						<Link to="Sound" label="Your sound">
 							{soundLabel()}
 						</Link>
@@ -1707,68 +1718,17 @@ export function mountInspector(root, model) {
 			</>
 		)
 	}
-	render(
-		() => (
-			<Show
-				when={mine().length > 1}
-				fallback={
-					<button
-						data-inspect="Tracks"
-						aria-label="Add track"
-						aria-description="Keep this track playing and start a blank second track."
-						onClick={model.addTrack}
-					>
-						+ Add track
-					</button>
-				}
-			>
-				<For each={mine()}>
-					{(track, i) => {
-						const id = () => instrumentOf(track).surface
-						const sameSurface = () => mine().every((p) => instrumentOf(p).surface === id())
-						const muted = () => mix().channels[tracks().indexOf(track)].muted
-						return (
-							<button
-								data-inspect="Tracks"
-								aria-label={`${track.name}: ${instrument(track)}${muted() ? ', muted' : ''}`}
-								aria-pressed={String(track === yourTrack())}
-								class={{ muted: muted() }}
-								onClick={() => model.focus(track)}
-							>
-								{i() + 1} {track.surfaces[id()].name}
-								<Show when={sameSurface() || !rowLayout(id())}>
-									<span class="tone"> · {instrumentOf(track).sound().inst}</span>
-								</Show>
-							</button>
-						)
-					}}
-				</For>
-			</Show>
-		),
-		model.trackButtons,
-	)
-	if (model.surfaceButton) render(() => <SurfacePicker surface={on()} select={select} />, model.surfaceButton)
-	render(
-		() => (
-			<button
-				data-inspect="Sound"
-				aria-description={`${soundKind(sound().inst)}. Choose from ${sounds.length} sounds, or hear one first.`}
-				onClick={() => go('Sound')}
-			>
-				<span>
-					Sound · <span data-kind={soundKind(sound().inst)}>{soundLabel()}</span> ›
-				</span>
-			</button>
-		),
-		model.soundButton,
-	)
-	root
-		.closest('.surface')
-		.querySelector('#instruments')
-		.addEventListener('click', () => go('Instruments'))
-	render(() => <Inspector />, root)
+	const dispose = render(() => <Inspector />, root)
 	return {
-		go,
+		dispose,
+		go(page, item) {
+			model.onInspect?.()
+			go(page, item)
+		},
+		close() {
+			setPicking(false)
+			letGo()
+		},
 		tick(time, level) {
 			update(time)
 			setPeak(level)
@@ -1810,6 +1770,10 @@ export function mountInspector(root, model) {
 			letGo()
 			waitFor(null)
 			say(null)
+			if (home && held.some((k) => !model.mine.includes(k.track))) {
+				if (held.some((k) => !model.mine.includes(k.track) && k.take === mix().hearing)) model.hear(null)
+				holdOn(held.filter((k) => model.mine.includes(k.track)))
+			}
 			setMine(model.mine.slice())
 			setYourTrack(track)
 			setSelection(track.instrument)

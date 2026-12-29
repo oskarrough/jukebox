@@ -126,6 +126,22 @@ test('hits and pitches of one track are kept with their own sounds, without the 
 	expect(keep(yours.take, tune, song).voices.map((v) => v.inst)).toEqual(['vibes'])
 })
 
+test('a local clip in the loop cannot be kept, even after choosing another sound', () => {
+	const {
+		tracks: [track],
+		play,
+	} = stage('steps')
+	track.active.example()
+	track.instrument = track.instrument.change({ sample: {} })
+	play(0, 32)
+	track.instrument = track.instrument.change({ sound: sound('piano') })
+	play(32, 80)
+	expect(whyNotKeep(yours.take, track, song)).toContain('local clip')
+	expect(keep(yours.take, track, song)).toBeNull()
+	play(80, 144)
+	expect(whyNotKeep(yours.take, track, song)).toBeNull()
+})
+
 test('the copy is yours to edit: nothing in it is shared with the take, the sounds or the song', () => {
 	const { tracks, heard, play } = stage('steps')
 	const [track] = tracks

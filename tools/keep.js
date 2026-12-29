@@ -33,6 +33,7 @@ const UNDERWAY = 'Contour’s flute is part way through a breath. Press again on
 export function whyNotKeep(take, track, song) {
 	const heard = lastTurn(take, track, song)
 	if (!heard.length) return 'Nothing heard from this track in the loop yet.'
+	if (heard.some((n) => n.inst === 'sample')) return 'Keep can’t copy a local clip. Play a whole loop with another sound.'
 	if (heard.some((n) => n.surface === 'scribble')) return 'Keep can’t copy Scribble’s grains. Your drawing still plays them.'
 	if (heard.some((n) => n.surface === 'sweep')) return 'Keep can’t copy Sweep’s moving filter yet. Your drawing still plays it.'
 	return whyNotBreath(heard, song)
