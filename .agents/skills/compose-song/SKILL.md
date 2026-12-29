@@ -44,6 +44,17 @@ loop A B A B*2
 
 Use the real sound. If your style needs one that isn't there, say so rather than faking it with square waves.
 
+For piano, give the bass its own track so it can ring under changing notes. Stack touch marks for in-between strengths: `?` is soft (0.48), `!?` is a little stronger (0.60), unmarked is normal (0.80). No volume changes needed.
+
+```
+voice line piano
+voice low  piano
+
+pattern dusk
+line | B4!?------- G4?------- |
+low  | E2--------------- |
+```
+
 ## Examples by style
 
 | Style                              | Read                                          |
