@@ -31,64 +31,53 @@ main.app.view-faceplate {
 .faceplate .surface :is(.strip, .readout, .tools, aside) {
 	display: none;
 }
-/* What a picker chose shares its well: the surface with what the surface answers to, then the sound with
-   what the sound does. Crowded, a whole group moves to the next line. */
+/* A picker, then what its choice answers to, close beside it: the surface's, then the sound's.
+   Crowded, a whole group moves to the next line. */
 .group {
 	display: flex;
+	align-items: center;
 	gap: 0.9rem;
 	min-width: 0;
-}
-.group.moulded {
-	gap: 0.9rem;
-}
-/* One well each, so the keys in it have none of their own. */
-.group > .k,
-.instrument-controls > .k,
-.control > .seg {
-	padding: 0;
-	background: none;
-	box-shadow: none;
 }
 .group > .k > button {
 	height: auto;
 	min-height: calc(var(--face) + var(--lift));
 }
-/* Smaller keys than the picker's, which stands as tall as one of them with its name over it. */
+/* Smaller than the picker, each with its name in front, centred on it. */
 .instrument-controls {
-	--name: 1.1rem;
-	--face: calc(var(--key-height) - var(--name));
+	--face: 2rem;
 	display: flex;
 	flex-wrap: wrap;
-	align-items: end;
-	gap: 0.3rem 0.9rem;
+	align-items: center;
+	gap: 0.4rem 1rem;
 	min-width: 0;
-	padding-right: 0.3rem;
 }
 .control {
 	display: flex;
-	flex-direction: column;
+	align-items: center;
+	gap: 0.55rem;
 	font: 600 0.8rem var(--sans);
 }
 .control > span:first-child {
-	height: var(--name);
-	font-size: 0.7rem;
-	line-height: var(--name);
 	color: var(--dim);
 }
 /* A key that slides along its well. */
 .slide {
 	--w: 3.4rem;
 	position: relative;
-	width: clamp(8rem, 12vw, 12rem);
+	width: clamp(7rem, 8vw, 12rem);
 	height: var(--face);
 	cursor: ew-resize;
 	touch-action: none;
 	user-select: none;
 }
 .control > .slide {
-	--corner: 8px;
-	border-radius: var(--corner);
-	background: color-mix(in lab, var(--panel) 80%, var(--grey));
+	margin: 3px;
+	border-radius: 8px;
+	background: var(--panel);
+	box-shadow:
+		0 0 0 3px var(--panel),
+		0 4px 0 color-mix(in lab, var(--c-white) 80%, transparent);
 }
 .slide input {
 	position: absolute;
@@ -123,7 +112,7 @@ main.app.view-faceplate {
 	--face: var(--key-height);
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.6rem;
+	gap: 0.6rem 1.6rem;
 }
 .keys [popovertarget] {
 	grid-auto-flow: column;
@@ -227,6 +216,15 @@ main.app.view-faceplate {
 	}
 	.group:has(> .instrument-controls) > .k {
 		flex-grow: 0;
+	}
+	/* no room beside a control for its name */
+	.control {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.15rem;
+	}
+	.control > span:first-child {
+		font-size: 0.7rem;
 	}
 	.keys [popovertarget] {
 		flex: 1;

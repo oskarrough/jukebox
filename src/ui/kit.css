@@ -17,7 +17,7 @@
 	gap: 0.4rem;
 }
 /* moulded keys sit in a tray */
-:where(.k, .seg, .group).moulded {
+:where(.k, .seg).moulded {
 	gap: 3px;
 	padding: 3px;
 	border-radius: 11px;

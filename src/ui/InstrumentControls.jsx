@@ -27,7 +27,7 @@ const words = {
 		},
 	},
 	pick: {
-		label: 'Pick',
+		label: 'Strings',
 		does: 'How brightly the strings are picked',
 		options: { nylon: 'Round and soft', steel: 'The same guitar, picked brighter' },
 	},
@@ -67,7 +67,7 @@ function Control(props) {
 				<label class="control" aria-description={word().does}>
 					<span>{word().label}</span>
 					<span
-						class="k slide"
+						class="k moulded slide"
 						style={{ '--v': (props.of.value - props.of.min) / (props.of.max - props.of.min) }}
 						onPointerDown={press}
 						onPointerMove={drag}

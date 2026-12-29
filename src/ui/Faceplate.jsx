@@ -18,7 +18,7 @@ export function Faceplate() {
 		hands.select(changes)
 		setInstrument(hands.instrument())
 	}
-	// Each control sits in a tray with what it belongs to: `owner` is 'surface' or 'sound'.
+	// Each control sits beside what it belongs to: `owner` is 'surface' or 'sound'.
 	const owned = (owner) => (instrument() ? hands.controls().filter((c) => c.owner === owner) : [])
 	const set = (id, value) => hands.setControl(id, value)
 
@@ -31,11 +31,11 @@ export function Faceplate() {
 				}}
 			/>
 			<div class="keys">
-				<div class={{ group: true, moulded: owned('surface').length > 0 }}>
+				<div class="group">
 					<SurfacePicker surface={instrument()?.surface ?? 'strum'} select={select} />
 					<InstrumentControls controls={owned('surface')} set={set} />
 				</div>
-				<div class={{ group: true, moulded: owned('sound').length > 0 }}>
+				<div class="group">
 					<SoundPicker instrument={instrument()} select={select} />
 					<InstrumentControls controls={owned('sound')} set={set} />
 				</div>
