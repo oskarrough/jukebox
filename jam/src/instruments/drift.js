@@ -134,15 +134,15 @@ export default {
 			else due.forEach((note) => ctx.playNote?.(note))
 		}
 		function preview(s, fresh) {
-			if (!hosted || interpretation() === 'held' || !(fresh || clock.playing === false)) return
+			if (!hosted || interpretation() === 'held' || !(fresh || !clock.playing)) return
 			const step = Math.floor(crest(s, state.stones.indexOf(s), state.stones.length))
 			ctx.previewNote?.(strikeOf(s, audio.currentTime, step, clock.stepDur))
 		}
 
 		let pressed = null // the stone under your finger
 		const levels = new WeakMap() // each stone's breath, as last sent
-		function hold(time = audio.currentTime) {
-			const playing = clock.playing ?? true
+		// a step says it's playing; otherwise only the clock can
+		function hold(time = audio.currentTime, playing = !!clock.playing) {
 			const n = Math.max(1, state.stones.length)
 			state.stones.forEach((s, k) => {
 				if (playing && !levels.has(s)) levels.set(s, breathAt(absNow(clock), k, n))
@@ -234,7 +234,7 @@ export default {
 				const n = Math.max(1, state.stones.length)
 				if (held) {
 					state.stones.forEach((s, k) => levels.set(s, breathAt(abs, k, n)))
-					hold(time)
+					hold(time, true)
 					if (interpretation() !== 'held') strike(i, time, dur)
 					return
 				}

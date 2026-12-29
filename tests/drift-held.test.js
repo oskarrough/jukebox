@@ -243,6 +243,28 @@ test('a host with only playNote gets strikes', () => {
 	])
 })
 
+test('a drawing put back before there is a clock to play it stays silent, with or without holdNote', () => {
+	for (const held of [true, false]) {
+		const told = []
+		const clock = { steps: 64 }
+		const { audio, params } = setup()
+		const surface = drift.create({
+			audio,
+			clock,
+			params,
+			playNote: (n) => told.push(n),
+			...(held && { holdNote: (n) => void told.push(n) }),
+		})
+		surface.setState({ stones: STONES })
+		surface.clear()
+		surface.setState({ stones: STONES })
+		expect(told).toEqual([])
+		Object.assign(clock, { startTime: 0, stepDur: DUR })
+		surface.step(0, 0, DUR)
+		expect(told.length).toBeGreaterThan(0)
+	}
+})
+
 // What Drift asked for, played by the jukebox's own strings through session.hold.
 test('the real strings slide under one attack while the other stone holds, and nothing is left after Stop', () => {
 	const { notes, until, point, surface, audio } = two()

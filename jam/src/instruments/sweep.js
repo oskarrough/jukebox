@@ -113,11 +113,15 @@ export default {
 		const VELOCITY = 0.6
 		const chordAt = (abs) => (ctx.chord ? ctx.chord(abs)?.tones : engine.chord(abs).notes)
 		const midiOf = (chord, n) => chord[n] + 12 * params.octave
-		function hold(time = audio.currentTime, abs = Math.floor(absNow(clock))) {
+		// A step gives its own time and place; otherwise it's now, and only a clock that says it's playing plays.
+		function hold(time, abs) {
+			const playing = time !== undefined || clock.playing
+			time ??= audio.currentTime
+			if (!live && !(playing && state.auto.some(Boolean))) return letGo(time)
+			abs ??= Math.floor(absNow(clock))
 			const as = interpretation()
 			const chord = chordAt(abs)
-			const wanted = live || ((clock.playing ?? true) && state.auto.some(Boolean))
-			if (!wanted || (as === 'held' && !chord)) return letGo(time)
+			if (as === 'held' && !chord) return letGo(time)
 			if (chain && chain.as !== as) letGo(time)
 			if (!chain) {
 				chain = { ...filter(), as }
@@ -183,7 +187,7 @@ export default {
 			live = { x: clamp(e.x, 0, 1), y: clamp(e.y, 0, 1) }
 			const now = audio.currentTime
 			if (held) {
-				hold(now)
+				hold()
 				// your hand wins over moves already sent a step ahead
 				chain?.filt.frequency.cancelScheduledValues(now)
 				chain?.filt.Q.cancelScheduledValues(now)
@@ -229,7 +233,7 @@ export default {
 				if (e.type === 'down') {
 					lastRec = null
 					applyLive(e)
-					if (held && clock.playing === false)
+					if (held && !clock.playing)
 						strike(ctx.previewNote, audio.currentTime, Math.floor(absNow(clock)), clock.stepDur)
 				} else if (e.type === 'move' && e.pressed && (live || !held)) applyLive(e)
 				else if (e.type === 'up' || e.type === 'cancel') {

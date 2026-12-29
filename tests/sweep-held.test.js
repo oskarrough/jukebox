@@ -233,6 +233,28 @@ test('each silence, Stop and change of sound starts a new filter, and two sheets
 	expect([a.live().length, b.live().length]).toEqual([0, 0])
 })
 
+test('a drawing put back before there is a clock to play it stays silent, with or without holdNote', () => {
+	for (const held of [true, false]) {
+		const told = []
+		const clock = { steps: 64 }
+		const { audio, params } = setup()
+		const surface = sweep.create({
+			audio,
+			clock,
+			params,
+			playNote: (n) => told.push(n),
+			...(held && { holdNote: (n) => void told.push(n) }),
+		})
+		surface.setState({ auto: Array(SLOTS).fill([0.3, 0.5]) })
+		surface.clear()
+		surface.setState({ auto: Array(SLOTS).fill([0.3, 0.5]) })
+		expect(told).toEqual([])
+		Object.assign(clock, { startTime: 0, stepDur: DUR })
+		surface.step(0, 0, DUR)
+		expect(told.length).toBeGreaterThan(0)
+	}
+})
+
 // The jukebox's own sounds through Sweep's own filter, routed by the session as a host would.
 const RENDER = `
 		import { OfflineAudioContext } from 'node-web-audio-api'
