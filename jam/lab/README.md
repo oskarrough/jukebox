@@ -2,7 +2,7 @@
 
 Ten ways to play one ring of the jam. The modules live in `src/instruments/` and are
 registered with the jam, so any seat can pick them. This page plays them one at a time with
-their own debug panel: serve the repo root (`python3 -m http.server`), open `/lab/`, click,
+their own debug panel: serve `jam/` (`python3 -m http.server`), open `/lab/`, click,
 and press 1–0 to switch.
 No build step, no network: lil-gui is vendored.
 

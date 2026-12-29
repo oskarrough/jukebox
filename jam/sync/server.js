@@ -1,5 +1,5 @@
 // roughjam relay for Node; wraps room.js like worker.js.
-// PORT=8787 node sync/server.js also serves the repo root. LAG=60 fakes 60 ms (±20%) one-way latency.
+// PORT=8787 node sync/server.js also serves jam/. LAG=60 fakes 60 ms (±20%) one-way latency.
 
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'

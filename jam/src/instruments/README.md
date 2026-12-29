@@ -3,7 +3,7 @@
 Each instrument is one file in this folder, and each one is a different answer to "what could drawing a sound mean?" Make your own:
 
     pnpm new-instrument pebbles      # writes pebbles.js from a working template and registers it
-    python3 -m http.server              # from the repo root
+    python3 -m http.server              # from jam/
     open 'http://localhost:8000/?instrument=pebbles'
 
 The link seats you with your instrument and opens it up. Edit the file, reload, play. Everyone in the jam gets it once it's deployed.

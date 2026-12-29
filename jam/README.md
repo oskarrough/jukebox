@@ -23,13 +23,13 @@ And the instruments are **creative**, in the sense that each one is a different 
 
 ## Play
 
-Run `python3 -m http.server` and open <http://localhost:8000> to play across tabs.
+In `jam/`, run `python3 -m http.server` and open <http://localhost:8000> to play across tabs.
 
 [Run a relay](sync/README.md) to play across machines.
 
 ## Deploy
 
-CI runs `cf deploy` on every push to `main`.
+Run `pnpm exec cf deploy` in `jam/`. Once the repo has a `CLOUDFLARE_API_TOKEN` secret, CI does it on every push to `main` that touches `jam/`.
 
 ## Inside
 

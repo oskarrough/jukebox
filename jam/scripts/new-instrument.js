@@ -111,4 +111,4 @@ src = src.replace(/(export const instruments = \[[^\]]*)\]/, `$1, ${ident}]`)
 writeFileSync(index, src)
 
 console.log(`made src/instruments/${id}.js and registered it.
-open /?instrument=${id} to sit down with it (serve the repo root first, e.g. python3 -m http.server)`)
+open /?instrument=${id} to sit down with it (serve jam/ first, e.g. python3 -m http.server)`)

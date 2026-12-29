@@ -2,7 +2,7 @@
 
 Multiplayer layer for the jam: presence, shared loop clock, per-seat state, quantized edits.
 
-    cd sync && pnpm i && pnpm start        # serves the repo root + relay on :8787
+    cd sync && pnpm i && pnpm start        # serves jam/ + relay on :8787
     open 'http://localhost:8787/?ws=ws://localhost:8787'   # the jam, networked; open twice
     open http://localhost:8787/sync/     # bare sync demo with a plain debug readout
     LAG=60 pnpm start                     # simulate 60 ms one-way latency (±20%)
@@ -17,7 +17,7 @@ Other devices on the LAN: `http://<your-ip>:8787/?ws=ws://<your-ip>:8787`.
 
 ## Deploy (Cloudflare)
 
-`worker.js` is the same relay as a Worker with one Durable Object per room (`?room=` picks it), using WebSocket hibernation and persisting loop + seats to storage. `../cloudflare.config.ts` defines the Worker: repo root as static assets, `runWorkerFirst: ["/"]` so WebSocket upgrades reach the relay, the `ROOMS` Durable Object binding and the `jam.0sk.ar` domain. From the repo root:
+`worker.js` is the same relay as a Worker with one Durable Object per room (`?room=` picks it), using WebSocket hibernation and persisting loop + seats to storage. `../cloudflare.config.ts` defines the Worker: `jam/` as static assets, `runWorkerFirst: ["/"]` so WebSocket upgrades reach the relay, the `ROOMS` Durable Object binding and the `jam.0sk.ar` domain. From `jam/`:
 
     cf deploy
     open 'https://jam.0sk.ar/?ws=wss://jam.0sk.ar'

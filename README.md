@@ -38,6 +38,7 @@ A song's head can have `tags`, any words you like (`tags nkgta wip`), and the so
 - `src/key.js`: song key, transposing a score, and writing a new song or brick in that key.
 - `src/roll.js`: the scrolling piano roll.
 - `src/bricks.js`: the loop bricks, and `addBrick(text, brick)`, which adds one to a song's text in the song's key.
+- `jam/`: [Jam](jam/README.md), a site of its own at https://jam.0sk.ar, with its own pnpm packages, checks and deploy. Nothing in the jukebox imports it.
 - `src/songs.js`: every song in `music/` as text, via Vite's `import.meta.glob`.
 - `src/App.jsx`, `src/Document.jsx`, `src/App.css` and `src/ui/`: the jukebox page, in [Solid 2](https://v2.solidjs.com) through `@solidjs/vite-plugin`'s start mode (no `index.html`). `src/ui/state.js` holds the page's state and actions; each part of the page is a component beside it: `TopBar`, `SongList`, `Roll`, `ChordPad`, `Bricks`, `Editor`, `GamePanel`, `Guide`. The score (`Editor`) is CodeMirror: `cm/look.js` draws it and `cm/controls.js` finds the numbers to drag and what the pointer is over; `paint.js` colours the score, `lint.js` places its mistakes, `link.js` ties it to the roll, `nudge.js` nudges notes, numbers and drum steps, `complete.js` suggests names, `keyboard.js` makes the keyboard a piano. After Teenage Engineering, Ableton, Logic and Dance eJay: the songs on the left, filtered by tag; a black screen with the piano roll, and under it the chord pad or the loop bricks, one at a time like the OP-1's modes; the score below, its voices' names as channels; the game's sound and the guide a click away.
 
@@ -87,6 +88,6 @@ Then composing happens here, and nkgta picks up new songs with `bun update jukeb
 
 ## Licence and credits
 
-- The score format, synth and piano roll started from Simon Willison's [Scrimshaw Jukebox](https://tools.simonwillison.net/scrimshaw-jukebox), under the Apache License 2.0. `LICENSE` is that licence, and it covers this repo; the changes since are Oskar's.
+- The score format, synth and piano roll started from Simon Willison's [Scrimshaw Jukebox](https://tools.simonwillison.net/scrimshaw-jukebox), under the Apache License 2.0. `LICENSE` is that licence, and it covers the jukebox, not `jam/`; the changes since are Oskar's.
 - Most songs in `music/` were written for NK GTA; `dodgethis-theme`, `altamesa`, `overthrow` and `flagfall` are for Dodgethis. Some say in their `about` line which music they're after. There are no audio samples here: every sound is synthesised.
 - NK GTA's sound effects (`public/sfx/`) did not come over; their source isn't recorded.
