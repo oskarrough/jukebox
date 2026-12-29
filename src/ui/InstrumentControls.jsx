@@ -1,4 +1,4 @@
-// What shapes the next note, in the order given: only what this surface and this sound answer to, which can be nothing.
+// What shapes the next note: only what the surface answers to, or only what the sound does. Either can be nothing.
 import { For, Match, Show, Switch } from 'solid-js'
 import { clamp } from '../../jam/src/instruments/lib/util.js'
 import { jb } from './state.js'
@@ -58,7 +58,7 @@ function Control(props) {
 		if (grab?.id !== e.pointerId) return
 		const { min, max, step } = props.of
 		const well = e.currentTarget.getBoundingClientRect()
-		const along = clamp((e.clientX - grab.at - well.left - 3) / (well.width - 6 - grab.width), 0, 1)
+		const along = clamp((e.clientX - grab.at - well.left) / (well.width - grab.width), 0, 1)
 		props.set(+(min + Math.round((along * (max - min)) / step) * step).toFixed(4))
 	}
 	return (

@@ -1,4 +1,4 @@
-// The faceplate: the whole of the bare instrument, from the controls over the surface to the keys under it.
+// The faceplate: the whole of the bare instrument, the surface and the panel of keys under it.
 // Everything else the page has is still there at /jukebox. It's the same Surface, clock and synth, with less showing.
 import { createSignal } from 'solid-js'
 import { InstrumentControls } from './InstrumentControls.jsx'
@@ -18,10 +18,12 @@ export function Faceplate() {
 		hands.select(changes)
 		setInstrument(hands.instrument())
 	}
+	// Each control sits with what it belongs to: `owner` is 'surface' or 'sound'.
+	const owned = (owner) => (instrument() ? hands.controls().filter((c) => c.owner === owner) : [])
+	const set = (id, value) => hands.setControl(id, value)
 
 	return (
 		<div class="faceplate">
-			<InstrumentControls controls={instrument() ? hands.controls() : []} set={(id, value) => hands.setControl(id, value)} />
 			<Surface
 				onReady={(ready) => {
 					hands = ready
@@ -29,8 +31,14 @@ export function Faceplate() {
 				}}
 			/>
 			<div class="keys">
-				<SurfacePicker surface={instrument()?.surface ?? 'strum'} select={select} />
-				<SoundPicker instrument={instrument()} select={select} />
+				<div class="group">
+					<SurfacePicker surface={instrument()?.surface ?? 'strum'} select={select} />
+					<InstrumentControls controls={owned('surface')} set={set} />
+				</div>
+				<div class="group">
+					<SoundPicker instrument={instrument()} select={select} />
+					<InstrumentControls controls={owned('sound')} set={set} />
+				</div>
 				<Transport />
 			</div>
 		</div>

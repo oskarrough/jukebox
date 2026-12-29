@@ -1,5 +1,4 @@
-/* The faceplate: paper to the edges of the case, one row of keys under it, and over it
-   whatever the surface and its sound let you shape. */
+/* The faceplate: paper to the edges of the case, and one panel of keys under it. */
 main.app.bare {
 	display: block;
 	height: calc(100dvh - 2 * var(--gutter));
@@ -32,32 +31,65 @@ main.app.bare {
 .faceplate .surface :is(.strip, .readout, .tools, aside) {
 	display: none;
 }
-/* Smaller keys than the row below: you set these now and then. They wrap, never scroll. */
+/* What a picker chose shares its well: the surface with what the surface answers to, then the sound with
+   what the sound does. Crowded, a whole group moves to the next line. */
+.group {
+	display: flex;
+	gap: 0.9rem;
+	min-width: 0;
+	padding: 3px;
+	border-radius: 11px;
+	background: var(--panel);
+	box-shadow: var(--well);
+}
+/* One well each, so the keys in it have none of their own. */
+.group > .k,
+.instrument-controls > .k,
+.control > .seg {
+	padding: 0;
+	background: none;
+	box-shadow: none;
+}
+.group > .k > button {
+	height: auto;
+	min-height: var(--face);
+}
+/* Smaller keys than the picker's, which stands as tall as one of them with its name over it. */
 .instrument-controls {
-	--face: 2.2rem;
+	--name: 1.1rem;
+	--face: calc(var(--key-height) - var(--name));
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.5rem 1.4rem;
+	align-items: end;
+	gap: 0.3rem 0.9rem;
+	min-width: 0;
+	padding-right: 0.3rem;
 }
 .control {
 	display: flex;
-	align-items: center;
-	gap: 0.6rem;
+	flex-direction: column;
 	font: 600 0.8rem var(--sans);
 }
 .control > span:first-child {
+	height: var(--name);
+	font-size: 0.7rem;
+	line-height: var(--name);
 	color: var(--dim);
 }
 /* A key that slides along its well. */
 .slide {
 	--w: 3.4rem;
 	position: relative;
-	width: 12rem;
-	height: calc(var(--face) + 6px);
+	width: clamp(8rem, 12vw, 12rem);
+	height: var(--face);
 	cursor: ew-resize;
 	touch-action: none;
 	user-select: none;
+}
+.control > .slide {
+	--corner: 8px;
+	border-radius: var(--corner);
+	background: color-mix(in lab, var(--panel) 80%, var(--grey));
 }
 .slide input {
 	position: absolute;
@@ -67,8 +99,8 @@ main.app.bare {
 }
 .slide .face {
 	position: absolute;
-	top: 3px;
-	left: calc(3px + var(--v) * (100% - 6px - var(--w)));
+	top: 0;
+	left: calc(var(--v) * (100% - var(--w)));
 	display: grid;
 	place-items: center;
 	width: var(--w);
@@ -88,12 +120,11 @@ main.app.bare {
 	outline-offset: 2px;
 }
 .keys {
+	--key-height: 3.3rem;
+	--face: var(--key-height);
 	display: flex;
-	align-items: center;
+	flex-wrap: wrap;
 	gap: 0.6rem;
-}
-.keys button {
-	font-size: 0.95rem;
 }
 .keys [popovertarget] {
 	grid-auto-flow: column;
@@ -183,38 +214,44 @@ main.app.bare {
 #sound-picker h3:first-child {
 	margin-top: 0;
 }
-/* Phones: what you play with on one row, the transport under the thumb on the next. */
+/* Phones: a line for each group, its picker down the left, and the transport under the thumb. */
 @media (max-width: 720px) {
-	.instrument-controls {
-		--face: 2.5rem;
-		column-gap: 0.9rem;
+	.keys {
+		--key-height: 3.6rem;
 	}
-	.control {
-		flex: 1 1 9rem;
+	.group {
+		flex: 1 1 auto;
+		gap: 0.6rem;
 	}
-	.control > span:first-child {
-		min-width: 3rem;
+	.group > .k {
+		flex: 1 0 6rem;
 	}
-	.control > :is(.seg, .slide) {
+	.group:has(> .instrument-controls) > .k {
+		flex-grow: 0;
+	}
+	.keys [popovertarget] {
 		flex: 1;
 		min-width: 0;
+		padding-inline: 0.25rem;
+	}
+	.instrument-controls {
+		flex: 1;
+		column-gap: 0.6rem;
+	}
+	.control {
+		flex: 1 1 auto;
+	}
+	.control > .slide {
+		width: auto;
+		min-width: 7rem;
 	}
 	.control .seg > button {
 		flex: 1 1 auto;
 		min-width: 0;
 		padding-inline: 0.4rem;
 	}
-	.keys {
-		flex-wrap: wrap;
-	}
-	.keys .k:has([popovertarget]) {
-		flex: 1 0 45%;
-		min-width: 0;
-	}
-	.keys [popovertarget] {
-		flex: 1;
-	}
 	.transport {
+		--face: 3rem;
 		flex: 1 0 100%;
 	}
 	.transport .bars {
@@ -226,6 +263,8 @@ main.app.bare {
 	}
 	.faceplate .picker {
 		inset: auto 0.75rem 8.6rem;
+		position-anchor: auto;
+		bottom: calc(anchor(top, 8rem) + 0.6rem);
 		margin: 0;
 		position-area: none;
 		width: auto;
@@ -234,10 +273,8 @@ main.app.bare {
 		width: 100%;
 	}
 	.keys [popovertarget='sound-picker'] {
-		min-width: 0;
 		white-space: normal;
 		line-height: 1.05;
-		padding-inline: 0.25rem;
 		text-align: center;
 		overflow-wrap: anywhere;
 	}
