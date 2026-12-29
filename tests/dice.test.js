@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { compile, parseChord } from '../src/score.js'
-import { keyOf, scaleOf, starter } from '../src/key.js'
+import { keyOf, scaleOf, setSongKey, starter } from '../src/key.js'
 import { BRICKS, addBrick } from '../src/bricks.js'
 import { roll } from '../src/ui/dice.js'
+import { stretchNote } from '../src/ui/draw.js'
 
 const song = (name) => readFileSync(`music/${name}.song`, 'utf8')
 const HERMANN = song('hermannstrasse-um-drei')
@@ -129,5 +130,20 @@ describe('rolling a voice', () => {
 	test('nothing to roll is null', () => {
 		expect(roll(HERMANN, 'A', 'nobody', 1)).toBeNull()
 		expect(roll(HERMANN, 'nowhere', 'bass', 1)).toBeNull()
+	})
+
+	test('splitting a note or filling a rest leaves one breath intact through edits and transposition', () => {
+		for (const tail of ['D5---', '....']) {
+			const text = `key Gm\nvoice flute flute\npattern A\nflute | G5<---:novib ----:vib C6-:flutter -- ${tail} |\nloop A`
+			// With this seed Dice changes the rhythm. Only the last beat is unmarked.
+			const rolled = roll(text, 'A', 'flute', 1).text
+			const song = compile(rolled)
+			expect(song.errors).toEqual([])
+			expect(song.loop.events.map((e) => e.st)).toEqual(tail === '....' ? [0, 8, 14] : [0, 8, 12, 14])
+			const edited = stretchNote(rolled, song, { tl: 'loop', i: 0, b: 0, st: 14 }, 'flute', 1)
+			const transposed = setSongKey(edited.text, 'Am')
+			expect(compile(transposed).errors).toEqual([])
+			expect(transposed).toMatch(/<---:novib ----:vib \S+-:flutter -- /)
+		}
 	})
 })

@@ -97,11 +97,15 @@ export function nameOf(text, m, key) {
 	return null
 }
 
-// A melodic bar as notes: { tie, notes: [{ st, len, baseLen, pre, head, lead, post, holds }] }
-// with `tie` steps held over from the bar before, plus how it's written,
-// `groups` of the text each covering some steps, to keep what an edit leaves
-// alone. Null if it doesn't add up to `n` steps.
-const cloneNote = (nt) => ({ ...nt, holds: nt.holds.map((h) => ({ ...h })) })
+// Draw and Dice both start with a plain note. When copying a written note,
+// keep its original length before split holds and the marks on each segment.
+export function makeNote({ len, holds = [], ...note }) {
+	return { len, baseLen: len, pre: '', lead: '', post: '', ...note, holds: holds.map((h) => ({ ...h })) }
+}
+
+// A melodic bar as notes, `tie` steps held over from the bar before, and
+// `groups` of text to keep what an edit leaves alone. Null if it doesn't
+// add up to `n` steps.
 function readBar(src, n) {
 	const s = src.trim()
 	if (s === '_') return { tie: 0, notes: [], groups: [{ st: 0, len: n, kind: 'rest', text: s }] }
@@ -121,7 +125,6 @@ function readBar(src, n) {
 				const g = groups.at(-1)
 				g.len += len
 				g.text += ` ${tok}`
-				g.note = cloneNote(note)
 			} else {
 				if (pos === tie) tie += len
 				groups.push({ st: pos, len, kind: pos < tie ? 'tie' : 'rest', text: tok })
@@ -133,9 +136,9 @@ function readBar(src, n) {
 			note = null
 		} else if ((m = NOTE_TOKEN.exec(tok))) {
 			const len = 1 + m[4].length
-			note = { st: pos, len, baseLen: len, pre: m[1], head: m[2], lead: m[3], post: m[5], holds: [] }
+			note = makeNote({ st: pos, len, pre: m[1], head: m[2], lead: m[3], post: m[5] })
 			notes.push(note)
-			groups.push({ st: pos, len, kind: 'note', text: tok, note: cloneNote(note) })
+			groups.push({ st: pos, len, kind: 'note', text: tok, note })
 			pos += len
 		} else return null
 	}
@@ -305,7 +308,7 @@ export function editBar(text, song, place, voice, change, st, follow = false) {
 	const steps = v.drum || (follow && STEPS.test(src))
 	const old = steps ? readDrums(src, n, !v.drum) : readBar(src, n)
 	if (!old) return null
-	const next = change(steps ? [...old] : { tie: old.tie, notes: old.notes.map(cloneNote) }, n)
+	const next = change(steps ? [...old] : { tie: old.tie, notes: old.notes.map(makeNote) }, n)
 	if (!next) return null
 	const bar = steps ? writeDrums(src, next, sec.steps) : writeBar(src, old, next, n)
 	// The new bar into its line, or a line of its own.
@@ -374,7 +377,7 @@ export function addNote(text, song, place, voice, m, len, key, head) {
 		voice,
 		(bar, n) => {
 			fit = clear(bar, place.st, len, n)
-			bar.notes.push({ st: place.st, len: fit, baseLen: fit, pre: '', head: name, lead: '', post: '', holds: [] })
+			bar.notes.push(makeNote({ st: place.st, len: fit, head: name }))
 			bar.notes.sort((a, b) => a.st - b.st)
 			return bar
 		},

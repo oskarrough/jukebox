@@ -9,7 +9,7 @@ import { compile, LOW, noteToMidi, parseChord } from '../score.js'
 import { fromMidi, keyOf, prefersFlats, scaleOf } from '../key.js'
 import { barAt } from './link.js'
 import { inherited } from './cm/meaning.js'
-import { blockOf, editBar, nameOf } from './draw.js'
+import { blockOf, editBar, makeNote, nameOf } from './draw.js'
 
 // The same seed rolls the same way.
 export function dice(seed) {
@@ -138,22 +138,26 @@ function nudgeRhythm(rng, bar, n, steps) {
 	if (rng() < 0.45) return
 	const ends = (nt) => nt.st + nt.len
 	const ops = []
-	const long = notes.filter((nt) => nt.len >= 2 && single(nt.head))
+	// A marked note can change pitch, but cutting it up or merging it with
+	// a neighbour would change the gesture or lose a mark on a later hold.
+	const plain = (nt) => !nt.pre && !nt.lead && !nt.post && !nt.holds.length
+	const long = notes.filter((nt) => plain(nt) && nt.len >= 2 && single(nt.head))
 	if (long.length) ops.push('split')
-	const pairs = notes.filter((nt, i) => notes[i + 1] && ends(nt) === notes[i + 1].st)
+	const pairs = notes.filter((nt, i) => plain(nt) && notes[i + 1] && plain(notes[i + 1]) && ends(nt) === notes[i + 1].st)
 	if (pairs.length && notes.length > 2) ops.push('join')
 	const owned = Array(n).fill(false)
 	for (let k = 0; k < bar.tie; k++) owned[k] = true
 	for (const nt of notes) for (let k = nt.st; k < ends(nt); k++) owned[k] = true
 	const free = [...Array(n).keys()].filter((k) => !owned[k] && (k % steps === 0 || k % steps === steps / 2))
 	if (free.length && notes.length) ops.push('add')
-	if (notes.length > 3) ops.push('drop')
+	const removable = notes.slice(1).filter(plain)
+	if (notes.length > 3 && removable.length) ops.push('drop')
 	if (!ops.length) return
 	const op = ops[Math.floor(rng() * ops.length)]
 	if (op === 'split') {
 		const nt = pick(rng, long, (x) => x.len)
 		const at = Math.max(1, Math.round(nt.len / 2))
-		notes.splice(notes.indexOf(nt) + 1, 0, { st: nt.st + at, len: nt.len - at, pre: '', head: nt.head, marks: '', fresh: true })
+		notes.splice(notes.indexOf(nt) + 1, 0, makeNote({ st: nt.st + at, len: nt.len - at, head: nt.head, fresh: true }))
 		nt.len = at
 	} else if (op === 'join') {
 		const nt = pairs[Math.floor(rng() * pairs.length)]
@@ -165,10 +169,10 @@ function nudgeRhythm(rng, bar, n, steps) {
 		let len = 1
 		while (st + len < n && !owned[st + len] && len < steps) len++
 		const near = notes.reduce((a, b) => (Math.abs(b.st - st) < Math.abs(a.st - st) ? b : a))
-		notes.push({ st, len, pre: '', head: near.head, marks: '', fresh: true })
+		notes.push(makeNote({ st, len, head: near.head, fresh: true }))
 		notes.sort((a, b) => a.st - b.st)
 	} else {
-		const nt = notes[1 + Math.floor(rng() * (notes.length - 1))]
+		const nt = removable[Math.floor(rng() * removable.length)]
 		notes.splice(notes.indexOf(nt), 1)
 	}
 }
@@ -270,7 +274,6 @@ export function roll(text, pattern, voice, seed) {
 				if (m == null) return
 				prev = m
 				nt.head = nameOf(text, m, key) ?? fromMidi(m, flats)
-				if (nt.pre === '~' && i === 0 && !bar.tie) nt.pre = ''
 				delete nt.fresh
 			})
 			for (const nt of bar.notes) delete nt.fresh
