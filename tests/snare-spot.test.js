@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { OPTIONS, compile, parse } from '../src/score.js'
-import { render } from '../scripts/render.js'
-import { physicalDrum } from '../src/dsp.js'
+import { OfflineAudioContext } from 'node-web-audio-api'
+import { openingNotes, physicalDrum, renderPhysical, storePhysical } from '../src/dsp.js'
+import { createSynth, mtof } from '../src/synth.js'
 import { HINTS } from '../src/ui/hints.js'
 
 const SR = 44100
@@ -78,10 +79,23 @@ test('placed hits are their own renders; a hit with no spot is the one it always
 	expect(ring(rimTom)).toBeGreaterThan(-5)
 })
 
-test('the snare fixture plays the same hit in four places, level with the unplaced one where it lands', async () => {
+test('the snare fixture keeps a halfway hit within 2.5 dB of an unplaced one', async () => {
 	const song = compile(readFileSync(new URL('./fixtures/snare-spot.song', import.meta.url), 'utf8'))
 	expect(song.errors).toEqual([])
-	const [left] = await render(song, 20)
+	const audio = new OfflineAudioContext(2, SR * song.loop.dur, SR)
+	const synth = createSynth(audio, audio.destination, { strict: true })
+	synth.out.gain.value = 0.6
+	// Prepare all the hits as one chord, using the same strike jitter as snare_at in
+	// dsp/drums.blood. Otherwise earlier tests choose a different stick for each spot.
+	const events = song.loop.events.map((e) => ({ ...e, t: 0 }))
+	for (const [key, [name, sr, f, d, v, p]] of openingNotes(synth.S, { ...song, loop: { events } }, mtof)) {
+		storePhysical(synth.S, key, renderPhysical(name, sr, f, d, v, p, 51))
+	}
+	const prepared = synth.S.dsp.size
+	const session = synth.session(song)
+	for (const e of song.loop.events) session.play(e, e.t)
+	expect(synth.S.dsp.size).toBe(prepared)
+	const left = (await audio.startRendering()).getChannelData(0).slice()
 	// bars of 2.5 s: unplaced, centre, halfway, rim
 	const bar = (n) => rms(left, n * 2.5, n * 2.5 + 2.5)
 	expect(Math.abs(dB(bar(2) / bar(0)))).toBeLessThan(2.5)
