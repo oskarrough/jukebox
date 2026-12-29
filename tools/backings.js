@@ -2,11 +2,22 @@ import { DRY } from '../src/effects.js'
 import { begin } from '../src/player.js'
 import { compile, parse } from '../src/score.js'
 
-// Jam's clock divides a four-bar drawing into 64 slices. Only in 4/4 are these also score steps.
-// Swarm needs just the fraction of the flight elapsed. Never resize a saved grid to fit a waltz.
+// In 3/4 a drawing spans 48 sixteenths but Swarm still flies 64 slices. Their boundaries
+// meet on a grid of 192 ticks: four per sixteenth, three per slice. In 4/4 all three coincide.
 export function drawingTime({ tempo, beats, barDur }) {
 	const steps = 64
-	return { bpm: tempo, steps, stepDur: (4 * barDur) / steps, fits: (id) => beats === 4 || (beats === 3 && id === 'swarm') }
+	const stepDur = (4 * barDur) / steps
+	const tickDur = beats === 3 ? stepDur / 3 : stepDur
+	return { bpm: tempo, beats, steps, stepDur, tickDur, fits: (id) => beats === 4 || (beats === 3 && id === 'swarm') }
+}
+
+export function stepDrawing(clock, tick, { id, surface }) {
+	const stride = clock.beats === 3 ? (id === 'steps' ? 4 : 3) : 1
+	if (tick % stride) return
+	const step = tick / stride
+	const steps = id === 'steps' ? 4 * clock.beats * 4 : clock.steps
+	const dur = clock.tickDur * stride
+	surface.step(step % steps, clock.startTime + step * dur, dur)
 }
 
 // A passage a drawing can play over. Every section starts on a drawing boundary.

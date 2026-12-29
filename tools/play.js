@@ -5,7 +5,7 @@ import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { end } from '../src/player.js'
-import { backings, drawingTime, loadBacking, placeAt, playDry, WHOLE, whyNotLoaded } from './backings.js'
+import { backings, drawingTime, loadBacking, placeAt, playDry, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
 import { cutContour, playContour } from './contour.js'
 import { createTrack, rowPitch, sounds } from './instrument.js'
 import { recover, recoverBare, remember } from './recovery.js'
@@ -183,10 +183,12 @@ export function mountSurface(root, jb, onReady, two = false) {
 	function follow() {
 		const was = on
 		if (!load()) return
-		const previous = clock.stepDur
+		// Release the old grid before a new meter puts a different page under the pointer.
+		if (editing.active.id === 'steps' && clock.beats !== (on.why ? 4 : on.sections[0].beats)) letGo()
+		const previous = clock.tickDur
 		tune()
 		// An edit can keep the transport but change the duration of a drawing.
-		const resized = clock.stepDur !== previous || was.sections[0].beats !== on.sections[0].beats
+		const resized = clock.tickDur !== previous || was.sections[0].beats !== on.sections[0].beats
 		if (resized) {
 			next = 0
 			pending.length = 0
@@ -374,7 +376,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		// An edit swaps in the new score on the same clock; anything else is a new place in the song.
 		if (was && Math.abs(now.start - clock.startTime) < 1e-4) return
 		clock.startTime = now.start
-		next = Math.max(0, Math.ceil((audio.currentTime - now.start) / clock.stepDur - 1e-6))
+		next = Math.max(0, Math.ceil((audio.currentTime - now.start) / clock.tickDur - 1e-6))
 		pending.length = 0
 		for (const track of mine) {
 			track.strings.stop()
@@ -388,18 +390,18 @@ export function mountSurface(root, jb, onReady, two = false) {
 		show()
 		if (!on.why) for (const track of mine) yours(track)
 	}
-	// One monotonically increasing step, even at the seam. Never replay a hidden tab's backlog.
+	// One monotonically increasing tick, even at the seam. Never replay a hidden tab's backlog.
 	function schedule() {
 		sync()
 		if (!band || on.why) return
 		const now = audio.currentTime
-		next = Math.max(next, Math.floor((now - clock.startTime) / clock.stepDur))
-		while (clock.startTime + next * clock.stepDur < now + 0.06) {
+		next = Math.max(next, Math.floor((now - clock.startTime) / clock.tickDur))
+		while (clock.startTime + next * clock.tickDur < now + 0.06) {
 			for (const track of mine) {
 				const { active } = track
 				if (!clock.fits(active.id)) continue
 				const sparks = active.id === 'embers' && active.count()
-				active.surface.step(next % clock.steps, clock.startTime + next * clock.stepDur, clock.stepDur)
+				stepDrawing(clock, next, active)
 				// Embers is the only drawing that erases itself. Keep recovery and the readout in step.
 				if (sparks && (next % clock.steps === 0 || sparks !== active.count())) {
 					keepUp()
@@ -608,7 +610,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		const untuned = (active.id === 'strum' || active.id === 'tide') && !on.sections.some((s) => s.chords.length)
 		const unfit = on.why
 			? `Your drawings can’t play over this ${what}: ${on.why}.`
-			: !clock.fits(active.id) && `Only Swarm can play in 3/4. Your ${active.name} drawing stays here.`
+			: !clock.fits(active.id) && `${active.name} sits out in 3/4. Your drawing stays here.`
 		const rubbing = active.id === 'strum' && erase
 		canvas.setAttribute('aria-label', `${active.name}. ${help}`)
 		$('help').textContent = unfit
@@ -656,8 +658,8 @@ export function mountSurface(root, jb, onReady, two = false) {
 		editing.instrument = selected
 		if (reinterpret && !on.why && clock.fits('contour')) {
 			// Re-read only this track's unsounded steps inside the scheduler's lookahead, not the clock.
-			const from = Math.max(0, Math.ceil((clock.now() - clock.startTime) / clock.stepDur))
-			for (let i = from; i < next; i++) editing.active.surface.step(i % clock.steps, clock.startTime + i * clock.stepDur, clock.stepDur)
+			const from = Math.max(0, Math.ceil((clock.now() - clock.startTime) / clock.tickDur))
+			for (let i = from; i < next; i++) stepDrawing(clock, i, editing.active)
 			pending.sort((a, b) => a.time - b.time)
 		}
 		rememberHere()
