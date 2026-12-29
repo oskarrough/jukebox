@@ -13,7 +13,7 @@ import { pageKeydown } from '../src/ui/shortcuts.js'
 import { parse } from '../src/score.js'
 import { AHEAD, end, feed, synthFor } from '../src/player.js'
 import { SONGS } from '../src/songs.js'
-import { backings, loadBacking, playDry } from './backings.js'
+import { backings, loadBacking, placeAt, playDry, WHOLE } from './backings.js'
 import { strumStrings } from './strum.js'
 import { createStrumSound } from './strum-sound.js'
 import { createSurfaces, drumLevels, drumRows, madeBy, stepsGesture, strumsOf } from './surfaces.js'
@@ -46,7 +46,7 @@ import.meta.hot?.accept('../src/songs.js', (module) => {
 	texts = module.SONGS
 	inspector.songs(backings(texts))
 })
-// A backing is one passage of a song with everything that belongs to it: its mix, and the last take
+// A backing is a whole song or one passage of it, with everything that belongs to it: its mix, and the last take
 // played over it. Going back to one finds both as you left them.
 const opened = new Map()
 function open(name, passage) {
@@ -57,8 +57,8 @@ function open(name, passage) {
 	const voices = [...song.voices, ...sounds]
 	const parts = song.voices.map((voice) => ({ name: voice.name, voice, level: voice.vol, muted: false }))
 	const it = { ...loaded, name, passage, voices, parts: [...parts, yourPart], recent: [], stoppedAt: 0 }
-	it.strings = strumStrings(loaded.groove)
-	it.take = liveScore(song, voices, rows, $('roll'), (...args) => inspector.go(...args))
+	it.strings = strumStrings(loaded.sections, loaded.loopAt)
+	it.take = liveScore(it, rows, $('roll'), (...args) => inspector.go(...args))
 	opened.set(id, it)
 	return it
 }
@@ -106,9 +106,10 @@ let active = swarm
 
 // The clock and the surfaces' notes follow the song.
 function tune() {
-	const { song, groove } = on
-	clock.bpm = groove.tempo
-	clock.stepDur = groove.barDur / (groove.beats * groove.steps)
+	const { song, sections } = on
+	const { tempo, barDur, beats, steps } = sections[0]
+	clock.bpm = tempo
+	clock.stepDur = barDur / (beats * steps)
 	key.root = Object.keys(ROOTS).find((name) => ROOTS[name] % 12 === song.key.pc)
 	key.scale = song.key.minor ? 'minor pent' : 'major pent'
 }
@@ -132,15 +133,14 @@ function choose(name, passage) {
 }
 // Everything on the page that names the song.
 function show() {
-	const { name, song, groove, recent, take } = on
+	const { name, passage, song, sections, recent, take } = on
 	$('title').textContent = song.title
-	$('passage').textContent = groove.name
-	$('tempo').textContent = `${song.key.name} · ${groove.tempo} bpm`
+	$('tempo').textContent = `${song.key.name} · ${sections[0].tempo} bpm`
 	$('roll').setAttribute('aria-label', `${song.title} and your notes, read only`)
 	$('full').textContent = song.title
 	$('full').href = `/?song=${name}`
 	$('notes').replaceChildren(...(recent.length ? recent.map(chip) : ['Play to hear your part']))
-	$('lap').textContent = `last ${groove.bars} bars`
+	$('lap').textContent = passage === WHOLE ? 'the whole song' : `last ${sections[0].bars} bars`
 	take.show($('bars'))
 }
 
@@ -157,10 +157,10 @@ function playString(session, note, event, at) {
 	if (!clock.playing) input.gain.value = yourPart.muted ? 0 : yourPart.level * def.level
 	strumSound.pluck(input, note, at)
 }
-// The guitar renders in the background, so every pitch the passage can ask for is ready before a swipe.
+// The guitar renders in the background, so every pitch the song can ask for is ready before a swipe.
 function warm() {
 	if (active !== strum || guitar.inst !== 'guitar') return
-	strumSound.warm(on.groove.chords.flatMap((c) => on.strings(c.step).midi))
+	strumSound.warm([...new Set(on.sections.flatMap((s) => s.chords.flatMap((c) => on.strings(s.step + c.step).midi)))])
 }
 // A session for hearing one sound while the clock is stopped. It stays, so a strum's strings ring together.
 function sketch(voice) {
@@ -389,14 +389,18 @@ function drawTuning(w, h) {
 }
 let lastTick = -1
 function paint() {
-	const { groove, song } = on
 	crossings(clock.now())
 	on.take.draw(clock.elapsed(), muted)
 	if (!canvas.hidden) drawSurface(clock.now())
-	const beat = Math.floor(((clock.elapsed() % song.loop.dur) / groove.barDur) * groove.beats)
-	const pos = `${1 + Math.floor(beat / groove.beats)}.${1 + (beat % groove.beats)}`
-	const changed = $('position').textContent !== pos
-	if (changed) $('position').textContent = pos
+	const { section, at } = placeAt(on, clock.elapsed())
+	const beat = Math.floor((at / section.barDur) * section.beats)
+	const pos = `${1 + Math.floor(beat / section.beats)}.${1 + (beat % section.beats)}`
+	const where = on.passage === WHOLE ? `Whole song · ${section.name}` : section.name
+	const changed = $('position').textContent !== pos || $('passage').textContent !== where
+	if (changed) {
+		$('position').textContent = pos
+		$('passage').textContent = where
+	}
 	if (clock.playing) {
 		meter.getFloatTimeDomainData(samples)
 		let peak = 0
@@ -450,12 +454,12 @@ function guide() {
 	const { title, help, clear } = GUIDE[active.id]
 	const fog = active === steps && steps.surface.ink === 'fog'
 	const rub = active === steps && erase
-	const untuned = active === strum && !on.groove.chords.length
+	const untuned = active === strum && !on.sections.some((s) => s.chords.length)
 	const rubbing = active === strum && erase
 	canvas.title = title
 	canvas.setAttribute('aria-label', `${active.name}. ${help}`)
 	$('help').textContent = untuned
-		? 'This passage has no chords written down, so the strings stay quiet.'
+		? `This ${on.passage === WHOLE ? 'song' : 'passage'} has no chords written down, so the strings stay quiet.`
 		: rubbing
 			? 'Drag over strings to rub them out.'
 			: fog

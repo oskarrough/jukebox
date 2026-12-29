@@ -21,17 +21,27 @@ export function stringsFor(sym) {
 	return strings
 }
 
-// Strum's `strings` hook for one section of a compiled song. Give it a step counted from the loop's start and
+// Strum's `strings` hook for the sections of a compiled song, played once and then again from the one at
+// `loopAt`. Give it a step counted from the start and
 // it answers { chord, midi, left }: the six pitches and the steps until the chord changes. Null in a rest.
-export function strumStrings({ chords, bars, beats, steps, trans = 0 }) {
-	const total = bars * beats * steps
-	const row = Array.from({ length: total }, (_, s) => chords.find((c) => s >= c.step && s < c.step + c.len)?.sym)
+export function strumStrings(sections, loopAt = 0) {
+	const rows = sections.map(({ chords, bars, beats, steps, trans = 0 }) =>
+		Array.from({ length: bars * beats * steps }, (_, s) => {
+			const chord = chords.find((c) => s >= c.step && s < c.step + c.len)?.sym
+			return chord && { chord, trans }
+		}),
+	)
+	const row = rows.flat()
+	const total = row.length
+	const from = rows.slice(0, loopAt).flat().length
+	const fold = (s) => (s < total ? Math.max(0, s) : from + ((s - from) % (total - from)))
+	const same = (a, b) => a?.chord === b.chord && a.trans === b.trans
 	return (abs) => {
-		const at = ((Math.floor(abs) % total) + total) % total
-		const chord = row[at]
-		if (!chord) return null
+		const at = fold(Math.floor(abs))
+		if (!row[at]) return null
+		const { chord, trans } = row[at]
 		let left = 1
-		while (left < total && row[(at + left) % total] === chord) left++
+		while (left < total && same(row[fold(at + left)], row[at])) left++
 		return { chord, midi: stringsFor(chord).map((m) => m + trans), left }
 	}
 }

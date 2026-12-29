@@ -14,33 +14,77 @@ function whyNot(song, { bars, beats, steps }) {
 	return null
 }
 
-// Every song by title and its patterns in the order they're first played, each with why Flip can't
-// play it. `start` is the one to begin with: from the loop, where the whole band plays, not the intro.
+// The passage that is the whole saved arrangement, intro and then loop, as Jukebox plays it. No
+// pattern can be called this.
+export const WHOLE = ''
+
+// The whole song keeps one tempo and key under your drawings, and every section starts a drawing.
+function whyNotWhole(song, sections) {
+	if (song.errors.length || !song.key) return whyNot(song, {})
+	const odd = sections.find((s) => whyNot(song, s))
+	if (odd) return `${odd.name}: ${whyNot(song, odd)}`
+	if (sections.some((s) => s.tempo !== sections[0].tempo)) return 'changes tempo'
+	if (sections.some((s) => s.trans)) return 'changes key'
+	if (!song.loop.dur) return 'never repeats'
+	return null
+}
+
+// Every song by title, with what you can play over: the whole song, then its patterns in the order
+// they're first played, each with why Flip can't play it. `start` is the first that fits.
 // `texts` is SONGS. A pattern only used as a base for others isn't a passage.
 export function backings(texts) {
 	return Object.entries(texts)
 		.map(([name, text]) => {
 			const song = compile(text)
 			const passages = new Map()
-			for (const section of [...song.intro.sections, ...song.loop.sections])
+			const sections = [...song.intro.sections, ...song.loop.sections]
+			for (const section of sections)
 				if (!passages.has(section.name)) passages.set(section.name, { name: section.name, why: whyNot(song, section) })
 			const list = [...passages.values()]
 			const why = list.some((p) => !p.why) ? null : (list[0]?.why ?? 'nothing to play')
-			const fits = list.filter((p) => !p.why).map((p) => p.name)
-			const start = fits.find((p) => song.loop.sections.some((s) => s.name === p)) ?? fits[0]
+			if (list.length) list.unshift({ name: WHOLE, why: whyNotWhole(song, sections) })
+			const start = list.find((p) => !p.why)?.name
 			return { name, title: song.title, why, start, passages: list }
 		})
 		.sort((a, b) => a.title.localeCompare(b.title))
 }
 
-// One passage, looping, with what the compiled loop leaves out: the arrangement it came from and its
-// own swing, which it may take from the pattern it builds on.
+// One passage looping, or the WHOLE song. `song` is what plays. Beside it, once through from the top:
+// `sections`, each with its first step, and `events`, with `loopAt` the section the loop goes back to.
+// Also the arrangement it came from, and its swing, which a pattern may take from the one it builds on.
 export function loadBacking(text, passage) {
 	const song = compile(text, passage)
 	const original = parse(text).song
 	let from = original.patterns[passage]
 	while (from && from.opts.swing == null) from = original.patterns[from.from]
-	return { song, original, groove: song.loop.sections[0], swing: from?.opts.swing ?? original.swing }
+	const { intro, loop } = song
+	const loopAt = intro.sections.length
+	let step = 0
+	const sections = [...intro.sections, ...loop.sections.map((s) => ({ ...s, start: s.start + intro.dur }))].map((s) => {
+		const first = step
+		step += s.bars * s.beats * s.steps
+		return { ...s, step: first }
+	})
+	const events = [...intro.events, ...loop.events.map((e) => ({ ...e, t: e.t + intro.dur, s: e.s + loopAt }))]
+	return { song, original, sections, events, loopAt, swing: from?.opts.swing ?? original.swing }
+}
+
+// The `n`th section you hear, counted on through every repeat, and when it starts.
+export function nthSection({ song, sections, loopAt }, n) {
+	const turn = n < sections.length ? 0 : Math.floor((n - loopAt) / (sections.length - loopAt))
+	const section = sections[n - turn * (sections.length - loopAt)]
+	return { section, start: section.start + turn * song.loop.dur }
+}
+
+// Where `t` seconds from the start is: which section you hear, its number for nthSection, how far into
+// it, and how often the loop has come round. A hair late rather than early, as bars don't add up exactly.
+export function placeAt({ song, sections, loopAt }, t) {
+	t = Math.max(0, t) + 1e-6
+	const { intro, loop } = song
+	const turn = Math.max(0, Math.floor((t - intro.dur) / loop.dur))
+	const once = t - turn * loop.dur
+	const i = sections.findLastIndex((s) => s.start <= once)
+	return { section: sections[i], n: i + turn * (sections.length - loopAt), at: once - sections[i].start, turn }
 }
 
 // Plays `song` from `start` on the audio clock the way Jukebox does outside a game: the same level,

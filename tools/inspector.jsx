@@ -1,5 +1,5 @@
 import { render } from '@solidjs/web'
-import { createSignal, For, Show, onSettled } from 'solid-js'
+import { createMemo, createSignal, For, Show, onSettled } from 'solid-js'
 import { drumCell } from '../jam/src/instruments/drums.js'
 import { segDist } from '../jam/src/instruments/lib/util.js'
 import { fliesOf, flyPos } from '../jam/src/instruments/swarm.js'
@@ -7,7 +7,7 @@ import { isPhysical } from '../src/dsp.js'
 import { GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
-import { chordAtStep } from './backings.js'
+import { chordAtStep, placeAt, WHOLE } from './backings.js'
 import { drumLevels, drumRows, madeBy, strumsOf } from './surfaces.js'
 import './inspector.css'
 
@@ -22,25 +22,39 @@ const soundName = (voice) => (voice.inst === 'vibes' ? 'vibraphone' : voice.inst
 // here, never schedule music (or redraw the inspector on every canvas frame).
 export function mountInspector(root, model) {
 	const { clock, surfaces, degree, sounds, yourPart } = model
-	// The backing: a song's passage, its parts and the take over it. It only changes from the Song page.
+	// The backing: a whole song or one passage, its parts and the take over it. It only changes from the Song page.
 	const [tune, setTune] = createSignal(model.on)
 	const song = () => tune().song
 	const original = () => tune().original
-	const groove = () => tune().groove
+	const whole = () => tune().passage === WHOLE
 	const loop = () => song().loop
 	const parts = () => tune().parts
 	const pitch = (m) => fromMidi(m, prefersFlats(song().key))
 	const [songs, setSongs] = createSignal(model.songs)
 	const [playing, setPlaying] = createSignal(false)
-	const events = (part) => loop().events.filter((e) => parts()[e.v] === part)
-	const backing = () => parts().filter((p) => events(p).length)
-	const position = (beat) => `${Math.floor(beat / groove().beats) + 1}.${(beat % groove().beats) + 1}`
-	const beatAt = (time) => Math.floor(((time % loop().dur) / groove().barDur) * groove().beats)
-	const chordAt = (beat) => chordAtStep(groove(), beat * groove().steps)
-	const chordName = (beat) => chordAt(beat)?.sym ?? 'No chord'
-	const harmony = () => [song().key.name, chordAt(beat())?.sym].filter(Boolean).join(' · ')
-	const backingLabel = (event) => event.m?.map(pitch).join(' ') ?? song().voices[event.v].inst
 	const [now, update] = createSignal(0)
+	// The section sounding now. In a passage it never changes.
+	const groove = createMemo(() => placeAt(tune(), now()).section)
+	const pass = () => 1 + placeAt(tune(), now()).turn
+	// What's written in this section, and which parts play at all.
+	const here = () => tune().events.filter((e) => tune().sections[e.s] === groove())
+	const events = (part) => here().filter((e) => parts()[e.v] === part)
+	const backing = createMemo(() => parts().filter((p, v) => tune().events.some((e) => e.v === v)))
+	const position = (beat) => `${Math.floor(beat / groove().beats) + 1}.${(beat % groove().beats) + 1}`
+	const beatAt = (time) => {
+		const { section, at } = placeAt(tune(), time)
+		return Math.floor((at / section.barDur) * section.beats)
+	}
+	// Bar.beat, and in a whole song the section it's in.
+	const named = (section, beat) => (whole() ? `${section.name} ${position(beat)}` : position(beat))
+	const spot = (time) => named(placeAt(tune(), time).section, beatAt(time))
+	const chordAt = (time) => {
+		const { section, at } = placeAt(tune(), time)
+		return chordAtStep(section, Math.floor((at / section.barDur) * section.beats * section.steps))
+	}
+	const chordName = (time) => chordAt(time)?.sym ?? 'No chord'
+	const harmony = () => [song().key.name, chordAt(now())?.sym].filter(Boolean).join(' · ')
+	const backingLabel = (event) => event.m?.map(pitch).join(' ') ?? song().voices[event.v].inst
 	const [peak, setPeak] = createSignal(0)
 	const [on, setOn] = createSignal('swarm')
 	const [melody, setMelody] = createSignal(model.initial)
@@ -111,7 +125,7 @@ export function mountInspector(root, model) {
 	const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 	const count = (n) => plural(n, 'note')
 	const counts = (id = on()) => {
-		if (id === 'drums') return `${hits().flat().filter(Boolean).length} hits · ${groove().bars} bars`
+		if (id === 'drums') return `${hits().flat().filter(Boolean).length} hits · 4 bars`
 		if (id === 'strum') return plural(strumsOf(hand()).length, 'strum')
 		if (id === 'steps') return `${count(drawn().length)} · ${foggy().length} in fog`
 		return `${wires().length} / 8 wires · ${flies().length} / ${swarm.specs.count.max} flies`
@@ -363,7 +377,7 @@ export function mountInspector(root, model) {
 	function Backing() {
 		const passages = () => songs().find((s) => s.name === tune().name)?.passages ?? []
 		function chooseSong(name) {
-			// The passage you last had open in that song, else where its band comes in.
+			// The passage you last had open in that song, else the whole song if it fits.
 			const { passages, start } = songs().find((s) => s.name === name)
 			const fits = passages.filter((p) => !p.why).map((p) => p.name)
 			model.choose(name, fits.includes(last.get(name)) ? last.get(name) : start)
@@ -399,7 +413,7 @@ export function mountInspector(root, model) {
 						<For each={passages()}>
 							{(p) => (
 								<option value={p.name} disabled={!!p.why} selected={p.name === tune().passage}>
-									{p.why ? `${p.name} · ${p.why}` : p.name}
+									{[p.name === WHOLE ? 'Whole song' : p.name, p.why].filter(Boolean).join(' · ')}
 								</option>
 							)}
 						</For>
@@ -421,14 +435,16 @@ export function mountInspector(root, model) {
 			<>
 				<h2>{song().title}</h2>
 				<Backing />
-				<p>
-					Flip repeats just this passage. The{' '}
-					<a href={`/?song=${tune().name}`} data-inspect="Song" title="Open the full score in Jukebox.">
-						full score
-					</a>{' '}
-					plays the whole song.
-				</p>
-				<Link to="Arrangement">Loop {groove().name}</Link>
+				<Show when={!whole()}>
+					<p>
+						Flip repeats just this passage. The{' '}
+						<a href={`/?song=${tune().name}`} data-inspect="Song" title="Open the full score in Jukebox.">
+							full score
+						</a>{' '}
+						plays the whole song.
+					</p>
+				</Show>
+				<Link to="Arrangement">{whole() ? `Whole song · ${groove().name} now` : `Loop ${groove().name}`}</Link>
 				<Link to="Pattern">
 					{groove().name} · {groove().bars} bars
 				</Link>
@@ -445,13 +461,26 @@ export function mountInspector(root, model) {
 		Arrangement: () => (
 			<>
 				<h2>{song().title}</h2>
+				<Show
+					when={whole()}
+					fallback={
+						<p>
+							Here only {groove().name} repeats, every {seconds(loop().dur)}.
+						</p>
+					}
+				>
+					<For each={tune().sections}>
+						{(section, i) => (
+							<div class="chord-step" aria-current={section === groove() ? 'true' : undefined}>
+								{i() < tune().loopAt ? 'Intro' : 'Loop'} · {section.name} · {section.bars} bars
+							</div>
+						)}
+					</For>
+				</Show>
+				<Link to="Pattern">{groove().name}</Link>
+				<Link to="Clock & beat">Pass {pass()}</Link>
 				<p>
-					Here only {groove().name} repeats, every {seconds(loop().dur)}.
-				</p>
-				<Link to="Pattern">{groove().name} ↻</Link>
-				<Link to="Clock & beat">Pass {1 + Math.floor(now() / loop().dur)}</Link>
-				<p>
-					In the full song:{' '}
+					{whole() ? 'As written:' : 'In the full song:'}{' '}
 					{[refs(original().play), original().loop.length && `repeat ${refs(original().loop)}`].filter(Boolean).join(', then ')}.
 				</p>
 				<a href={`/?song=${tune().name}`} data-inspect="Song" title="Open the full score in Jukebox.">
@@ -465,10 +494,10 @@ export function mountInspector(root, model) {
 					{groove().name} · {groove().bars} bars
 				</h2>
 				<p>
-					{loop().events.length} events shared across {backing().length} parts. Your part plays over them.
+					{here().length} events shared across {backing().filter((p) => events(p).length).length} parts. Your part plays over them.
 				</p>
 				<Link to="Arrangement">{song().title}</Link>
-				<Link to="Harmony">{chordName(beat())}</Link>
+				<Link to="Harmony">{chordName(now())}</Link>
 				<PartList parts={backing()} />
 			</>
 		),
@@ -478,12 +507,12 @@ export function mountInspector(root, model) {
 				<p>
 					{groove().chords.length
 						? 'The backing follows these chords, and so do Strum’s strings.'
-						: 'This passage has no chords written down, so Strum stays quiet.'}{' '}
+						: `${groove().name} has no chords written down, so Strum stays quiet.`}{' '}
 					Swarm and Steps stay in {song().key.letter + song().key.acc} {song().key.minor ? 'minor' : 'major'} pentatonic.
 				</p>
 				<For each={groove().chords}>
 					{(chord) => (
-						<div class="chord-step" aria-current={chordAt(beat()) === chord ? 'true' : undefined}>
+						<div class="chord-step" aria-current={chordAt(now()) === chord ? 'true' : undefined}>
 							{position(chord.step / groove().steps)} · {chord.sym} · {chord.len / groove().steps} beats
 						</div>
 					)}
@@ -498,15 +527,15 @@ export function mountInspector(root, model) {
 					{groove().tempo} bpm · {position(beat())}
 				</h2>
 				<p>
-					Bar {Math.floor(beat() / groove().beats) + 1} of {groove().bars}, beat {(beat() % groove().beats) + 1} of {groove().beats}. Your
-					surface and Score share this clock.
+					{whole() ? `${groove().name}, bar` : 'Bar'} {Math.floor(beat() / groove().beats) + 1} of {groove().bars}, beat{' '}
+					{(beat() % groove().beats) + 1} of {groove().beats}. Your surface and Score share this clock.
 				</p>
 				<p>
 					{seconds(groove().barDur / groove().beats)} per beat · {groove().steps} steps per beat · {percent(tune().swing)} swing in the
 					backing.
 				</p>
-				<Link to="Arrangement">Pass {1 + Math.floor(now() / loop().dur)}</Link>
-				<Link to="Harmony">{chordName(beat())}</Link>
+				<Link to="Arrangement">Pass {pass()}</Link>
+				<Link to="Harmony">{chordName(now())}</Link>
 				<Link to="Song">{song().title}</Link>
 			</>
 		),
@@ -522,7 +551,7 @@ export function mountInspector(root, model) {
 		),
 		Score: () => (
 			<>
-				<h2>Your part · last {groove().bars} bars</h2>
+				<h2>Your part · {whole() ? 'the whole song' : `last ${groove().bars} bars`}</h2>
 				<p>Pick a note on the roll or in the bars below. Play starts a fresh take with the same drawings.</p>
 				<Link to="Pattern">{groove().name}</Link>
 				<Link to="Part">{yourPart.name}</Link>
@@ -562,7 +591,7 @@ export function mountInspector(root, model) {
 						)}
 					</For>
 				</Show>
-				<Show when={part === yourPart || events(part).length}>
+				<Show when={part === yourPart || backing().includes(part)}>
 					<Fader part={part} />
 				</Show>
 				<Link to="Mix">{part !== yourPart && !mix().backing ? 'Backing off' : 'All levels'}</Link>
@@ -689,10 +718,12 @@ export function mountInspector(root, model) {
 			const step = Math.floor((item.slot * clock.steps) / 64)
 			const crossed = () => hand().filter(([slot, , , steel]) => slot === item.slot && !!steel === item.steel)
 			const laps = () =>
-				Array.from({ length: (groove().bars * groove().beats * groove().steps) / clock.steps }, (_, k) => {
-					const at = k * clock.steps + step
-					return { at, tuned: tune().strings(at) }
-				})
+				tune().sections.flatMap((section) =>
+					Array.from({ length: (section.bars * section.beats * section.steps) / clock.steps }, (_, k) => {
+						const at = k * clock.steps + step
+						return { at: named(section, Math.floor(at / section.steps)), tuned: tune().strings(section.step + at) }
+					}),
+				)
 			return (
 				<>
 					<h2>Strum · Step {step + 1}</h2>
@@ -706,7 +737,7 @@ export function mountInspector(root, model) {
 					<For each={laps()}>
 						{({ at, tuned }) => (
 							<div class="chord-step">
-								{position(Math.floor(at / groove().steps))} ·{' '}
+								{at} ·{' '}
 								{tuned
 									? `${tuned.chord} · ${crossed()
 											.map(([, j]) => pitch(tuned.midi[j]))
@@ -728,7 +759,7 @@ export function mountInspector(root, model) {
 					<Link to="Playing surface" item="strum">
 						Strum
 					</Link>
-					<Link to="Harmony">{tune().strings(step)?.chord ?? 'No chord'}</Link>
+					<Link to="Harmony">{chordName(now())}</Link>
 					<Link to="Sound" item={guitar()}>
 						{soundName(guitar())}
 					</Link>
@@ -786,7 +817,7 @@ export function mountInspector(root, model) {
 							Six strings, the lowest at the top. A strum plays the chord the backing has at that moment, and where it changes mid-bar, so
 							do the strings.
 						</p>
-						<Link to="Harmony">{chordName(beat())}</Link>
+						<Link to="Harmony">{chordName(now())}</Link>
 					</Show>
 					<Show when={id() === 'steps'}>
 						<StepsRules />
@@ -925,15 +956,14 @@ export function mountInspector(root, model) {
 			const { event } = n
 			const part = () => parts()[event.v] ?? yourPart
 			const voice = () => part().voice ?? sounds[event.v - song().voices.length]
-			const at = () => beatAt(event.t)
 			return (
 				<>
 					<h2>
 						{n.label ?? backingLabel(event)} · {seconds(event.t)}
 					</h2>
 					<p>
-						{part() === yourPart ? 'From take start' : 'From pattern start'} · {voice().drum ? 'Hit' : `${seconds(event.d)} long`} ·
-						velocity {percent(event.vel)}
+						{part() === yourPart ? 'From take start' : whole() ? 'From song start' : 'From pattern start'} ·{' '}
+						{voice().drum ? 'Hit' : `${seconds(event.d)} long`} · velocity {percent(event.vel)}
 					</p>
 					<Show when={n.line}>
 						<Link to="Wire" item={n.line} label={`Wire ${n.wire + 1}`}>
@@ -970,9 +1000,9 @@ export function mountInspector(root, model) {
 						{soundName(voice())}
 					</Link>
 					<Link to="Harmony">
-						{chordName(at())} at {position(at())}
+						{chordName(event.t)} at {spot(event.t)}
 					</Link>
-					<Link to="Clock & beat">Now {position(beat())}</Link>
+					<Link to="Clock & beat">Now {spot(now())}</Link>
 					<Link to="Notes">Recent notes</Link>
 				</>
 			)
@@ -1079,7 +1109,7 @@ export function mountInspector(root, model) {
 			publish()
 		},
 		gesture(action, detail) {
-			setGesture({ action, detail, at: position(beatAt(clock.elapsed())) })
+			setGesture({ action, detail, at: spot(clock.elapsed()) })
 			publish()
 		},
 		surface: setOn,

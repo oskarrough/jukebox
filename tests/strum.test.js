@@ -32,7 +32,7 @@ test('every chord gets six rising strings carrying all its tones and nothing els
 })
 
 test("the strings follow the section's chord row, the half bar included", () => {
-	const at = strumStrings(octet)
+	const at = strumStrings([octet])
 	expect([0, 16, 32, 48, 56, 64].map((s) => at(s).chord)).toEqual(['Dm9', 'Gm9', 'C13', 'Fmaj9', 'A7b9', 'Dm9'])
 	expect([0, 15, 48, 56].map((s) => at(s).left)).toEqual([16, 1, 8, 8])
 	// A7b9 has its C# and Bb and no B natural; C13 keeps the A
@@ -42,7 +42,7 @@ test("the strings follow the section's chord row, the half bar included", () => 
 
 test('rests are silent, and a chord held over the loop seam keeps ringing', () => {
 	const song = 'title t\ntempo 96\nbeats 4\nsteps 4\nvoice v vibes\npattern a\nchords | C . | F | . | C |\n'
-	const at = strumStrings(compile(song, 'a').loop.sections[0])
+	const at = strumStrings(compile(song, 'a').loop.sections)
 	expect(at(8)).toBeNull()
 	expect(at(40)).toBeNull()
 	expect(at(0).left).toBe(8)
@@ -60,7 +60,7 @@ test('scheduled notes say where they came from and stop at the change', () => {
 	const played = []
 	const previewed = []
 	const { surface } = setup({
-		strings: strumStrings(octet),
+		strings: strumStrings([octet]),
 		playNote: (n) => played.push(n),
 		previewNote: (n) => previewed.push(n),
 	})
@@ -73,7 +73,7 @@ test('scheduled notes say where they came from and stop at the change', () => {
 	})
 	for (let i = 55; i <= 56; i++) surface.step(i, START + i * DUR, DUR)
 	const [a, b, c] = played
-	const at = strumStrings(octet)
+	const at = strumStrings([octet])
 	expect(a).toMatchObject({ midi: at(55).midi[0], chord: 'Fmaj9', string: 0, slot: 55, step: 55, steel: false, velocity: 0.6 })
 	expect(a.duration).toBeCloseTo(DUR)
 	expect(b.time).toBeCloseTo(a.time + 0.011)
@@ -86,7 +86,7 @@ test('a hand on the strings previews at the playhead and writes where it swiped'
 	const played = []
 	const previewed = []
 	const { surface } = setup({
-		strings: strumStrings(octet),
+		strings: strumStrings([octet]),
 		playNote: (n) => played.push(n),
 		previewNote: (n) => previewed.push(n),
 	})
@@ -110,7 +110,7 @@ test('without hooks Strum still plucks for itself', () => {
 
 test('in Flip the drawing comes round under a longer passage and follows its chords', () => {
 	const song = 'title t\ntempo 96\nbeats 4\nsteps 4\nvoice v vibes\npattern a\nchords | C | F | G | C | Am | Dm | . | E7 |\n'
-	const strings = strumStrings(compile(song, 'a').loop.sections[0])
+	const strings = strumStrings(compile(song, 'a').loop.sections)
 	const played = []
 	const audio = new OfflineAudioContext(1, 1, 44100)
 	const clock = { steps: 64, stepDur: DUR, startTime: 0, playing: true, now: () => 0, pos: () => 0 }

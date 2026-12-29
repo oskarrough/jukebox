@@ -5,7 +5,8 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { DRY } from '../src/effects.js'
 import { AHEAD, cueAt, feed, synthFor } from '../src/player.js'
 import { compile } from '../src/score.js'
-import { backings, chordAtStep, loadBacking, playDry } from '../tools/backings.js'
+import { backings, chordAtStep, loadBacking, nthSection, placeAt, playDry, WHOLE } from '../tools/backings.js'
+import { stringsFor, strumStrings } from '../tools/strum.js'
 
 const dir = new URL('../music/', import.meta.url)
 const texts = Object.fromEntries(
@@ -14,7 +15,13 @@ const texts = Object.fromEntries(
 		.map((f) => [f.slice(0, -5), readFileSync(new URL(f, dir), 'utf8')]),
 )
 const all = backings(texts)
-const ready = all.flatMap(({ name, passages }) => passages.filter((p) => !p.why).map((p) => [name, p.name]))
+const ready = all.flatMap(({ name, passages }) => passages.filter((p) => !p.why && p.name !== WHOLE).map((p) => [name, p.name]))
+const wholes = all.filter(({ passages }) => passages[0].name === WHOLE && !passages[0].why).map((s) => s.name)
+const loaded = new Map()
+function whole(name) {
+	if (!loaded.has(name)) loaded.set(name, loadBacking(texts[name], WHOLE))
+	return loaded.get(name)
+}
 const why = (song, passage) => all.find((s) => s.name === song).passages.find((p) => p.name === passage).why
 
 test('every song is listed, and one that does not fit says why', () => {
@@ -31,7 +38,8 @@ test('every song is listed, and one that does not fit says why', () => {
 test('every passage on offer is a whole number of drawings long, at its own tempo', () => {
 	expect(ready.length).toBeGreaterThan(0)
 	for (const [name, passage] of ready) {
-		const { song, groove } = loadBacking(texts[name], passage)
+		const { song, sections } = loadBacking(texts[name], passage)
+		const [groove] = sections
 		expect(song.errors).toEqual([])
 		expect(groove.name).toBe(passage)
 		const steps = groove.bars * groove.beats * groove.steps
@@ -44,9 +52,9 @@ test('every passage on offer is a whole number of drawings long, at its own temp
 
 test('a passage has the notes, sounds and levels Jukebox plays there', () => {
 	for (const [name, passage] of ready) {
-		const whole = compile(texts[name])
+		const full = compile(texts[name])
 		const { song } = loadBacking(texts[name], passage)
-		const line = [whole.intro, whole.loop].find((l) => l.sections.some((s) => s.name === passage))
+		const line = [full.intro, full.loop].find((l) => l.sections.some((s) => s.name === passage))
 		const at = line.sections.findIndex((s) => s.name === passage)
 		const { start, trans } = line.sections[at]
 		// Not `g`: a slide into the first note starts from whatever came before.
@@ -54,14 +62,76 @@ test('a passage has the notes, sounds and levels Jukebox plays there', () => {
 			events.map(({ t, d, v, m, vel }) => [(t - from).toFixed(6), d.toFixed(6), v, m?.map((n) => n - up), vel])
 		const there = line.events.filter((e) => e.s === at)
 		expect(plain(song.loop.events, 0, 0)).toEqual(plain(there, start, trans))
-		expect(song.voices).toEqual(whole.voices)
-		expect(song.reverb).toBe(whole.reverb)
+		expect(song.voices).toEqual(full.voices)
+		expect(song.reverb).toBe(full.reverb)
 	}
 })
 
-test('a song opens where its band plays, not on its intro', () => {
-	expect(all.find((s) => s.name === 'schiller-amapiano').start).toBe('street')
-	expect(all.find((s) => s.name === 'cello-prelude').start).toBeTruthy()
+test('a song opens whole if it fits, and says why if not', () => {
+	expect(wholes).toHaveLength(12)
+	for (const name of wholes) expect(all.find((s) => s.name === name).start).toBe(WHOLE)
+	expect(why('close-shave', WHOLE)).toBe('intro: 2 bars')
+	expect(all.find((s) => s.name === 'close-shave').start).toBe('A')
+	const odd = (lines) =>
+		backings({ t: `title T\nkey C\nvoice k kick\npattern A\nk | x... x... x... x... |${' % |'.repeat(3)}\n${lines}` })[0].passages[0].why
+	expect(odd('pattern B from A tempo=90\nloop A B')).toBe('changes tempo')
+	expect(odd('loop A A+5')).toBe('changes key')
+	expect(odd('play A')).toBe('never repeats')
+	expect(odd('loop A')).toBeNull()
+})
+
+test('the whole song schedules what Jukebox does, from the intro through two turns of the loop', () => {
+	const schedule = (song) => {
+		const heard = []
+		const band = { song, session: { play: (e, t) => heard.push([t, e]) }, start: 0, cue: cueAt(song, 0) }
+		for (let now = 0; now < song.intro.dur + 2.1 * song.loop.dur; now += 0.25) feed(band, now + AHEAD, now)
+		return heard
+	}
+	for (const name of wholes) {
+		const { song, sections, events } = loadBacking(texts[name], WHOLE)
+		const heard = schedule(song)
+		expect(heard).toEqual(schedule(compile(texts[name])))
+		// What the score and inspector show is what's heard, at the same moment, in the same section.
+		events.forEach((e, i) => {
+			expect(heard[i][1].v).toBe(e.v)
+			expect(heard[i][0]).toBeCloseTo(Math.max(e.t, 0.005))
+			expect(placeAt(whole(name), e.t).section.name).toBe(sections[e.s].name)
+		})
+	}
+})
+
+test('every bar of a whole song has its place, on each turn', () => {
+	for (const name of wholes) {
+		const on = whole(name)
+		let bar = 0
+		for (let n = 0; n < on.sections.length * 3; n++) {
+			const { section, start } = nthSection(on, n)
+			// A drawing is four bars and starts with every section.
+			expect((bar * 16) % 64).toBe(0)
+			for (let b = 0; b < section.bars; b++) {
+				const t = start + b * section.barDur
+				expect(t).toBeCloseTo(bar++ * section.barDur, 6)
+				const place = placeAt(on, t)
+				expect([place.n, Math.floor(place.at / section.barDur)]).toEqual([n, b])
+			}
+		}
+	}
+})
+
+test('Strum follows the chords from section to section and back to the loop', () => {
+	for (const name of ['midnight-octet', 'hermannstrasse-um-drei']) {
+		const on = whole(name)
+		const strings = strumStrings(on.sections, on.loopAt)
+		let step = 0
+		for (let n = 0; n < on.sections.length * 2; n++) {
+			const { section } = nthSection(on, n)
+			for (let s = 0; s < section.bars * 16; s++, step++) {
+				const sym = chordAtStep(section, s)?.sym
+				expect(strings(step)?.chord).toBe(sym)
+				if (sym) expect(strings(step).midi).toEqual(stringsFor(sym))
+			}
+		}
+	}
 })
 
 test('Flip goes through the level, tone and reverb Jukebox plays a song through', () => {
@@ -80,9 +150,9 @@ test('a passage swings as its pattern says, or the one it builds on, or the song
 })
 
 test('a chord sounds only where one is written', () => {
-	const { groove } = loadBacking(texts['midnight-octet'], 'groove')
+	const [groove] = loadBacking(texts['midnight-octet'], 'groove').sections
 	expect([0, 16, 63].map((s) => chordAtStep(groove, s).sym)).toEqual(['Dm9', 'Gm9', 'A7b9'])
-	expect(chordAtStep(loadBacking(texts['same-hand'], 'A').groove, 0)).toBeUndefined()
+	expect(chordAtStep(loadBacking(texts['same-hand'], 'A').sections[0], 0)).toBeUndefined()
 	expect(chordAtStep({ chords: [{ step: 0, len: 4, sym: 'C' }] }, 8)).toBeUndefined()
 })
 
