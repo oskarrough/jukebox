@@ -1,12 +1,14 @@
 // The top bar: songs toggle, play, Surface or Score, loop one pattern, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
-// the key, download, the game's sound and the guide. On a phone the display is on top and the
-// controls in a row at the bottom, the key, download, guide and feedback behind ⋯.
+// the key, download, Jam, the game's sound and the guide. On a phone the display is on top and the
+// controls in a row at the bottom, the key, download, Jam, guide and feedback behind ⋯.
 import { For, flush } from 'solid-js'
 import { KEY_ROOTS } from '../key.js'
+import { jamUrl } from './jam.js'
 import { jb } from './state.js'
 import { Sections } from './Sections.jsx'
 import {
 	BricksIcon,
+	DialIcon,
 	DownloadIcon,
 	FeedbackIcon,
 	GuideIcon,
@@ -119,7 +121,7 @@ export function TopBar() {
 			</span>
 			<Display />
 			<span class="k more-toggle">
-				<button type="button" popovertarget="more" aria-label="Open key, download, guide and feedback">
+				<button type="button" popovertarget="more" aria-label="Open key, download, Jam, guide and feedback">
 					<MoreIcon />
 				</button>
 			</span>
@@ -134,6 +136,21 @@ export function TopBar() {
 					>
 						<DownloadIcon />
 					</button>
+				</span>
+				<span class="k jam">
+					<a
+						href={jamUrl()}
+						target="_blank"
+						rel="noopener"
+						aria-label={
+							import.meta.env.DEV
+								? 'Open Jam · play together in a separate room (local: between tabs only)'
+								: 'Open Jam · play together in a separate room'
+						}
+					>
+						<DialIcon />
+						<span>Jam · play together</span>
+					</a>
 				</span>
 				<span class="k guide-toggle">
 					<button type="button" popovertarget="guide" aria-label="Open the song format guide">

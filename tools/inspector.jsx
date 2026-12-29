@@ -8,6 +8,7 @@ import { isPhysical } from '../src/dsp.js'
 import { GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
+import { jamUrl } from '../src/ui/jam.js'
 import { chordAtStep, placeAt, WHOLE } from './backings.js'
 import { rowPitch } from './instrument.js'
 import { drumLevels, drumRows, madeBy, strumsOf } from './surfaces.js'
@@ -29,7 +30,6 @@ const HERE = {
 	strum: 'Swipe across six strings. Faster is louder.',
 	swarm: 'Drag wires across the paths of flies. Each crossing sounds.',
 }
-const inJam = (id) => `${import.meta.env.DEV ? '/jam' : 'https://jam.0sk.ar/'}?instrument=${id}`
 
 // The engine owns the clock, the parts and their sound. Only publish changes
 // here, never schedule music (or redraw the inspector on every canvas frame).
@@ -526,7 +526,7 @@ export function mountInspector(root, model) {
 				<p>Each opens in a new tab. Your song and drawings stay in this one.</p>
 				<For each={instruments.filter(({ id }) => !HERE[id])}>
 					{(it) => (
-						<a class="instrument" href={inJam(it.id)} target="_blank" rel="noopener">
+						<a class="instrument" href={jamUrl(it.id)} target="_blank" rel="noopener">
 							<Glyph of={it} />
 							<strong>{it.name} ↗</strong>
 							<span>{it.how}</span>
