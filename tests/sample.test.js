@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import Steps from '../jam/src/instruments/steps.js'
+import Scribble, { grainOf } from '../jam/src/instruments/scribble.js'
 import { kit } from '../jam/src/instruments/lib/kit.js'
 import { wav } from '../scripts/render.js'
 import { loadSample } from '../tools/sample-sound.js'
@@ -63,4 +64,60 @@ test('rejects oversize files before reading, undecodable files, long clips and s
 	await expect(loadSample(audio, new File(['invalid'], 'bad.wav'))).rejects.toThrow('WAV')
 	await expect(loadSample(audio, file(new Float32Array(6 * rate)))).rejects.toThrow('5 seconds')
 	await expect(loadSample(audio, file(new Float32Array(rate)))).rejects.toThrow('silent')
+})
+
+test('Scribble scans the same impulse pair in stroke order: height changes spacing, speed isolates one hit', async () => {
+	const audio = new OfflineAudioContext(1, rate * 3, rate)
+	const sound = await loadSample(audio, impulses())
+	Object.assign(kit(audio).key, { root: 'C', scale: 'minor' })
+	const clock = { steps: 16, stepDur: 0.15 }
+	const sheet = Scribble.create({
+		audio,
+		clock,
+		params: { octave: 0, range: 14, density: 1, grain: 0.09 },
+		playNote: (n) => sound.play(audio.destination, n),
+	})
+	// Two strokes, each with its pace on the first point. The second runs right to left.
+	sheet.setState({
+		pts: [
+			[0.4, 0.5, 1, grainOf(0.1)],
+			[0.4, 0, 0],
+			[0.48, 0.5, 1, grainOf(1.6)],
+			[0.4, 0.5, 0],
+		],
+	})
+	for (let i = 0; i < clock.steps; i++) sheet.step(i, 0.1 + i * clock.stepDur, clock.stepDur)
+	const pcm = (await audio.startRendering()).getChannelData(0)
+	const hits = []
+	for (let i = 0; i < pcm.length; i++)
+		if (Math.abs(pcm[i]) > 0.004 && i / rate - (hits.at(-1)?.time ?? 0) > 0.001) hits.push({ time: i / rate, sign: Math.sign(pcm[i]) })
+	expect(hits.map((h) => h.sign)).toEqual([1, -1, 1, -1, -1, 1])
+	expect(hits[1].time - hits[0].time).toBeCloseTo(0.04, 3)
+	expect(hits[3].time - hits[2].time).toBeCloseTo(0.02, 3)
+	expect(hits[4].time).toBeCloseTo(1.3 + 0.4 * 0.022, 3)
+	expect(hits[5].time).toBeCloseTo(1.9 + 0.4 * 0.022, 3)
+})
+
+test('a Scribble tap previews a grain immediately; erasing neither previews nor replays it', async () => {
+	const audio = offline()
+	const sound = await loadSample(audio, impulses())
+	Object.assign(kit(audio).key, { root: 'C', scale: 'minor' })
+	const heard = []
+	function play(note) {
+		heard.push(note)
+		sound.play(audio.destination, note)
+	}
+	const sheet = Scribble.create({
+		audio,
+		clock: { steps: 16 },
+		params: { octave: 0, range: 14, density: 1, grain: 0.09 },
+		playNote: play,
+		previewNote: play,
+	})
+	for (const alt of [false, true]) for (const type of ['down', 'up']) sheet.pointer({ type, x: 0.4, y: 0.5, w: 800, h: 240, alt })
+	sheet.step(0, 0.5, 0.15)
+	expect(heard).toEqual([{ time: 0, midi: 60, scan: 0.4, duration: 0.32 }])
+	const pcm = (await audio.startRendering()).getChannelData(0)
+	expect(Math.max(...pcm.slice(0, rate / 2))).toBeGreaterThan(0.005)
+	expect(Math.max(...pcm.slice(rate / 2).map(Math.abs))).toBe(0)
 })

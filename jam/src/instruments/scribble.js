@@ -109,7 +109,9 @@ export default {
 		const th = theme(ctx)
 		const size = [1, 1]
 		const state = { pts: [] } // [x, y, strokeStart, grain]: a stroke's first point carries its grain; older ones lack it and use params.grain
-		const src = vowelBuffer(audio)
+		// A host can scan its own sound instead of the vowels. Both callbacks get
+		// { scan, midi, duration, time }; only the drawing keeps the stroke's pace.
+		const src = ctx.playNote || ctx.previewNote ? null : vowelBuffer(audio)
 		const fx = flashes()
 		let last = null
 		let stroke = null // the stroke being drawn: { head, dist, t0 }
@@ -141,11 +143,13 @@ export default {
 			})
 		}
 
-		function grain(x, y, time, d) {
+		function grain(x, y, time, d, send = ctx.playNote) {
+			const deg = Math.round((1 - y) * params.range)
+			const midi = engine.degree(deg, params.octave)
+			if (!src) return send?.({ scan: x, midi, duration: d, time })
 			const s = audio.createBufferSource()
 			s.buffer = src
-			const deg = Math.round((1 - y) * params.range)
-			s.playbackRate.value = mtof(engine.degree(deg, params.octave)) / F0
+			s.playbackRate.value = mtof(midi) / F0
 			const g = audio.createGain()
 			g.gain.setValueAtTime(0, time)
 			g.gain.linearRampToValueAtTime(params.level, time + d * 0.4)
@@ -178,7 +182,11 @@ export default {
 						stroke.d += step / Math.max(e.w, e.h)
 						pace(stroke.head, stroke.d, stroke.t0)
 					}
-				} else if (e.type === 'up') last = stroke = null
+				} else if (e.type === 'up' || (ctx.previewNote && e.type === 'cancel')) last = stroke = null
+				if (ctx.previewNote && stroke && last) {
+					const [x, y] = state.pts.at(-1)
+					grain(x, y, audio.currentTime, stroke.head[3], ctx.previewNote)
+				}
 				if (state.pts.length > MAX_PTS) {
 					const gs = grains()
 					const cut = state.pts.length - MAX_PTS
@@ -212,17 +220,19 @@ export default {
 				const t = view(clock)
 				const N = state.pts.length
 				// the vowels along the bottom, as mouths: a pursed oo, an open ah, a wide ee
-				g.strokeStyle = th.faint
-				g.lineWidth = 1.4
-				const m0 = Math.max(4, h / 50)
-				for (const [x, rx, ry] of [
-					[14, m0 * 0.7, m0 * 0.7],
-					[w / 2, m0, m0 * 1.3],
-					[w - 14 - m0 * 1.5, m0 * 1.5, m0 * 0.35],
-				]) {
-					g.beginPath()
-					g.ellipse(x, h - 10 - m0, rx, ry, 0, 0, Math.PI * 2)
-					g.stroke()
+				if (src) {
+					g.strokeStyle = th.faint
+					g.lineWidth = 1.4
+					const m0 = Math.max(4, h / 50)
+					for (const [x, rx, ry] of [
+						[14, m0 * 0.7, m0 * 0.7],
+						[w / 2, m0, m0 * 1.3],
+						[w - 14 - m0 * 1.5, m0 * 1.5, m0 * 0.35],
+					]) {
+						g.beginPath()
+						g.ellipse(x, h - 10 - m0, rx, ry, 0, 0, Math.PI * 2)
+						g.stroke()
+					}
 				}
 				// coarse grains draw a fat soft line, fine ones a thin bright one
 				const gs = grains()
@@ -243,6 +253,7 @@ export default {
 					g.stroke()
 					k = j
 				}
+				if (!src && !t.playing) return
 				for (let k = 0; k < N; k++) {
 					const glow = fx.glow(k, t.now, 0.5)
 					if (!glow) continue

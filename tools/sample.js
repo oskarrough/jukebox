@@ -1,6 +1,7 @@
+import Scribble from '../jam/src/instruments/scribble.js'
 import Steps from '../jam/src/instruments/steps.js'
 import { kit } from '../jam/src/instruments/lib/kit.js'
-import { SEAT_COLORS } from '../jam/src/palette.js'
+import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
 import { loadSample } from './sample-sound.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -12,32 +13,70 @@ const input = $('input')
 const status = $('output')
 const hint = status.textContent
 const error = $('[role=alert]')
-let audio, sound, steps, press, frame, next
-const clock = { steps: 16, stepDur: 0.15, startTime: 0, playing: false, pos: () => 0, now: () => audio.currentTime }
+const stepHint = $('#hint').textContent
+const [stepButton, scribbleButton] = document.querySelectorAll('.seg button')
+let audio, sound, steps, scribble, active, press, frame, next
+const clock = {
+	steps: 16,
+	stepDur: 0.15,
+	startTime: 0,
+	playing: false,
+	pos: () => (clock.playing ? Math.max(0, (clock.now() - clock.startTime) / clock.stepDur) % clock.steps : 0),
+	now: () => audio.currentTime,
+}
 
-function sheet() {
+function sheets() {
 	Object.assign(kit(audio).key, { root: 'C', scale: 'minor' })
-	const surface = Steps.create({
-		audio,
-		clock,
-		params: { octave: -1, swing: 0 },
-		color: SEAT_COLORS[5],
-		playNote: (note) => sound.play(audio.destination, note),
-	})
+	const playNote = (note) => sound.play(audio.destination, note)
+	const ctx = { audio, clock, playNote, color: SEAT_COLORS[5], theme: INK_THEME }
+	steps = Steps.create({ ...ctx, params: { octave: -1, swing: 0 } })
 	// Play compares the original speed with double speed before you draw anything.
-	surface.state.s[0] = [7, 8, 7, 9]
-	surface.state.s[8] = [14, 8, 7, 9]
-	return surface
+	steps.state.s[0] = [7, 8, 7, 9]
+	steps.state.s[8] = [14, 8, 7, 9]
+	let last = -Infinity
+	scribble = Scribble.create({
+		...ctx,
+		params: { octave: 0, range: 14, density: 1, grain: 0.09 },
+		previewNote(note) {
+			if (note.time - last < 0.025) return
+			last = note.time
+			playNote(note)
+		},
+	})
+	select(steps)
+}
+
+function select(surface) {
+	if (press) active.pointer({ type: 'cancel' })
+	press = null
+	active = surface
+	stepButton.ariaPressed = String(surface === steps)
+	scribbleButton.ariaPressed = String(surface === scribble)
+	canvas.ariaLabel = surface === steps ? 'Steps' : 'Scribble'
+	$('#hint').textContent =
+		surface === steps ? stepHint : 'Draw across the clip. Higher raises pitch, faster makes finer grains. Shift erases.'
+	stop()
+}
+stepButton.onclick = () => select(steps)
+scribbleButton.onclick = () => select(scribble)
+
+function waveform(w, h) {
+	g.fillStyle = INK_THEME.faint
+	const width = w / sound.peaks.length
+	sound.peaks.forEach((value, i) => {
+		const size = Math.max(1, value * h * 0.7)
+		g.fillRect(i * width, (h - size) / 2, width * 0.8, size)
+	})
 }
 
 function draw() {
 	cancelAnimationFrame(frame)
-	if (!steps) return
+	if (!active) return
 	if (clock.playing) {
 		const now = clock.now()
 		next = Math.max(next, Math.floor((now - clock.startTime) / clock.stepDur))
 		while (clock.startTime + next * clock.stepDur < now + 0.06) {
-			steps.step(next % clock.steps, clock.startTime + next * clock.stepDur, clock.stepDur)
+			active.step(next % clock.steps, clock.startTime + next * clock.stepDur, clock.stepDur)
 			next++
 		}
 	}
@@ -50,7 +89,8 @@ function draw() {
 		g.setTransform(r, 0, 0, r, 0, 0)
 	}
 	g.clearRect(0, 0, w, h)
-	steps.frame(g, w, h, clock, 'sheet')
+	if (active === scribble) waveform(w, h)
+	active.frame(g, w, h, clock, 'sheet')
 	if (clock.playing || press) frame = requestAnimationFrame(draw)
 }
 new ResizeObserver(draw).observe(canvas)
@@ -72,13 +112,13 @@ play.onclick = () => {
 	draw()
 }
 $('#clear').onclick = () => {
-	steps.clear()
+	active.clear()
 	stop()
 }
 
 function point(e, type) {
 	const { left, top, width, height } = canvas.getBoundingClientRect()
-	steps.pointer({
+	active.pointer({
 		type,
 		shape: 'sheet',
 		x: (e.clientX - left) / width,
@@ -90,7 +130,8 @@ function point(e, type) {
 }
 canvas.onpointerdown = (e) => {
 	if (press || e.button !== 0) return
-	press = { id: e.pointerId, erase: e.shiftKey, before: steps.state.s.map(String) }
+	if (active === scribble && !e.shiftKey) audio.resume()
+	press = { id: e.pointerId, erase: e.shiftKey, before: active.state.s?.map(String) }
 	canvas.setPointerCapture(e.pointerId)
 	point(e, 'down')
 	draw()
@@ -103,7 +144,7 @@ canvas.onpointerup = (e) => {
 	point(e, 'move')
 	point(e, 'up')
 	// Preview the edited step through Steps itself, including its length and velocity.
-	const k = steps.state.s.findIndex((cell, i) => cell && String(cell) !== press.before[i])
+	const k = active.state.s?.findIndex((cell, i) => cell && String(cell) !== press.before[i])
 	press = null
 	if (!clock.playing && k >= 0) {
 		audio.resume()
@@ -116,7 +157,7 @@ canvas.onpointerup = (e) => {
 }
 canvas.onlostpointercapture = (e) => {
 	if (press?.id !== e.pointerId) return
-	steps.pointer({ type: 'cancel' })
+	active.pointer({ type: 'cancel' })
 	press = null
 }
 
@@ -132,8 +173,8 @@ async function load(files) {
 		stop()
 		sound?.dispose()
 		sound = clip
-		steps ??= sheet()
-		$('section').hidden = false
+		if (!steps) sheets()
+		$('.seg').hidden = $('section').hidden = false
 		status.textContent = files[0].name
 		draw()
 	} catch (e) {
@@ -165,7 +206,7 @@ window.onpagehide = () => {
 	steps?.dispose()
 	sound?.dispose()
 	audio?.close()
-	steps = sound = audio = press = null
-	$('section').hidden = true
+	active = scribble = steps = sound = audio = press = null
+	$('.seg').hidden = $('section').hidden = true
 	status.textContent = hint
 }

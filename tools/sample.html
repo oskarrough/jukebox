@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>Sampler · Steps</title>
+		<title>Sampler</title>
 		<script type="module">
 			import '@fontsource-variable/bricolage-grotesque'
 			import '../src/theme.css'
@@ -20,6 +20,10 @@
 				<input type="file" accept="audio/*" hidden />
 				<span class="k"><button id="choose">Choose clip</button></span>
 				<output>Drop audio here · 5 seconds, 2 MB max · stays on this device</output>
+				<span class="seg moulded" hidden>
+					<button aria-pressed="true">Steps</button>
+					<button aria-pressed="false">Scribble</button>
+				</span>
 			</header>
 			<p role="alert" hidden></p>
 			<section hidden>
@@ -27,7 +31,7 @@
 				<footer>
 					<span class="k">
 						<button id="play" class="go">Play</button>
-						<button id="clear">Clear steps</button>
+						<button id="clear">Clear</button>
 					</span>
 					<span id="hint">Tap to add or remove a note. Higher plays faster. Pull a tail to hold it longer.</span>
 				</footer>
