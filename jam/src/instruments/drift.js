@@ -1,10 +1,17 @@
 // 05 Drift: place up to five stones in a pond, each a drone voice.
 // x is pitch, y is colour (low dark and still, high bright and beating).
-// A host with its own sound can pass holdNote(note), and nothing goes to ctx.out. Each stone is one held note while the
-// clock runs, however far it's dragged; with the clock stopped you hear the stone under your finger until you let go.
-// The note is { time, midi, glide, tone, pan, level } and gives back { set(changes, time), end(time) }: see lib/held.js.
+// A host with its own sound can pass these, all optional; with any of the note ones nothing goes to ctx.out.
+//   interpretation()   how its sound takes a stone, asked as it goes; 'held' if there's a holdNote, else 'struck'
+//     'held'    one note for as long as the stone lies there, bent when you drag it
+//     'struck'  a note at the crest of the stone's breath, once a loop, left to ring; a drag is heard at the next
+//     'hits'    a drum has no pitch: x is where in the loop the crest falls, to the step
+//   holdNote({ time, midi, glide, tone, pan, level }) → { set(changes, time), end(time) }, see lib/held.js. With the
+//     clock stopped you hear the stone under your finger until you let go.
+//   playNote({ interpretation, midi, time, duration, velocity, tone, pan, step, x, y })   a strike or hit; a crest can
+//     fall between steps, so go by time. A hit has no midi, and stones on one step are one hit, the hardest.
+//   previewNote(note)   the same for a stone as you drop it, or press it with the clock stopped
 //   midi    the scale note nearest the stone, slid to in about `glide` seconds
-//   tone    0 dark and still … 1 bright and beating
+//   tone    0 dark and still … 1 bright and beating; a strike is harder the brighter it is
 //   level   0..1, the stone's breath, sent a step ahead
 // For a host: pause() lets go of everything, for Stop or a change of sound; the next step takes the stones up again.
 import { rub } from './lib/erase.js'
@@ -70,12 +77,68 @@ export default {
 		}
 		const midiOf = (s) => engine.degree(Math.round(s.x * params.range), params.octave)
 		const freqOf = (s) => 440 * Math.pow(2, (midiOf(s) - 69) / 12)
-		// how full stone k of n's breath is, 0..1, at a step counted from the start of the jam
-		const breathAt = (abs, k, n) =>
-			1 - params.breathe * 0.5 * (1 + Math.cos(TAU * (abs / clock.steps + k / n)))
-
 		// for a host
-		const held = ctx.holdNote && heldNotes(ctx.holdNote)
+		const hosted = !!(ctx.holdNote || ctx.playNote || ctx.previewNote)
+		const interpretation = () =>
+			hosted ? (ctx.interpretation?.() ?? (ctx.holdNote ? 'held' : 'struck')) : 'held'
+		const held = hosted && heldNotes((note) => ctx.holdNote?.(note))
+
+		// the step a hit falls on
+		const hitStep = (s) => Math.min(clock.steps - 1, Math.round(s.x * clock.steps))
+		// how far into the loop stone k of n's breath is fullest, in steps
+		const crest = (s, k, n) =>
+			interpretation() === 'hits' ? hitStep(s) : clock.steps * ((1.5 - k / n) % 1)
+		// how full it is, 0..1, at a step counted from the start of the jam
+		const breathAt = (abs, k, n) => {
+			const ph =
+				interpretation() === 'hits'
+					? (abs - hitStep(state.stones[k])) / clock.steps + 0.5
+					: abs / clock.steps + k / n
+			return 1 - params.breathe * 0.5 * (1 + Math.cos(TAU * ph))
+		}
+
+		const struck = new WeakMap() // when each stone was last struck, in steps since the start of the jam
+		function strikeOf(s, time, step, stepDur) {
+			const as = interpretation()
+			const note = {
+				interpretation: as,
+				time,
+				duration: as === 'hits' ? stepDur : (stepDur * clock.steps) / 2,
+				velocity: 0.35 + 0.55 * (1 - s.y),
+				tone: 1 - s.y,
+				pan: (s.x - 0.5) * 1.2,
+				step,
+				x: s.x,
+				y: s.y,
+			}
+			if (as === 'struck') note.midi = midiOf(s)
+			return note
+		}
+		function strike(i, time, dur) {
+			const n = state.stones.length
+			const due = []
+			state.stones.forEach((s, k) => {
+				const late = crest(s, k, n) - i
+				if (late < -1e-6 || late >= 1 - 1e-6) return
+				if (interpretation() === 'struck') {
+					// another stone dropped or lifted moves the crests: not twice in half a loop
+					const abs = absOf(clock, time) + late
+					const since = abs - (struck.get(s) ?? -Infinity)
+					if (since >= 0 && since < clock.steps / 2) return
+					struck.set(s, abs)
+				}
+				due.push(strikeOf(s, time + Math.max(0, late) * dur, i, dur))
+			})
+			if (interpretation() === 'hits' && due.length)
+				ctx.playNote?.(due.reduce((a, b) => (b.velocity > a.velocity ? b : a)))
+			else due.forEach((note) => ctx.playNote?.(note))
+		}
+		function preview(s, fresh) {
+			if (!hosted || interpretation() === 'held' || !(fresh || clock.playing === false)) return
+			const step = Math.floor(crest(s, state.stones.indexOf(s), state.stones.length))
+			ctx.previewNote?.(strikeOf(s, audio.currentTime, step, clock.stepDur))
+		}
+
 		let pressed = null // the stone under your finger
 		const levels = new WeakMap() // each stone's breath, as last sent
 		function hold(time = audio.currentTime) {
@@ -84,8 +147,9 @@ export default {
 			state.stones.forEach((s, k) => {
 				if (playing && !levels.has(s)) levels.set(s, breathAt(absNow(clock), k, n))
 			})
+			const sounding = playing ? state.stones : state.stones.filter((s) => s === pressed)
 			held.tend(
-				playing ? state.stones : state.stones.filter((s) => s === pressed),
+				interpretation() === 'held' ? sounding : [],
 				(s) => ({
 					midi: midiOf(s),
 					glide: params.glide,
@@ -150,6 +214,7 @@ export default {
 					drag = { k, moved: 0, x0: e.px, y0: e.py, fresh }
 					pressed = state.stones[k]
 					sync()
+					preview(pressed, fresh)
 				} else if (e.type === 'move' && drag) {
 					const s = state.stones[drag.k]
 					if (!s) return // cleared under your finger
@@ -164,12 +229,14 @@ export default {
 					if (lift || held) sync()
 				}
 			}),
-			step(i, time) {
+			step(i, time, dur = clock.stepDur) {
 				const abs = absOf(clock, time)
 				const n = Math.max(1, state.stones.length)
 				if (held) {
 					state.stones.forEach((s, k) => levels.set(s, breathAt(abs, k, n)))
-					return hold(time)
+					hold(time)
+					if (interpretation() !== 'held') strike(i, time, dur)
+					return
 				}
 				state.stones.forEach((s, k) => {
 					const v = voices[k]
@@ -185,8 +252,11 @@ export default {
 				const t = view(clock)
 				const m = Math.min(w, h)
 				g.strokeStyle = th.faint
-				for (let d = 0; d <= params.range; d++) {
-					const x = Math.round((d / params.range) * (w - 1)) + 0.5
+				// what x counts: scale notes, or beats for hits
+				const hits = interpretation() === 'hits'
+				const lines = hits ? t.steps / 4 : params.range
+				for (let d = 0; d <= lines; d++) {
+					const x = Math.round((d / lines) * (w - 1)) + 0.5
 					g.beginPath()
 					g.moveTo(x, 0)
 					g.lineTo(x, h)
@@ -196,8 +266,7 @@ export default {
 				state.stones.forEach((s, k) => {
 					const x = s.x * w,
 						y = s.y * h
-					const ph = t.abs / t.steps + k / n
-					const amp = 1 - params.breathe * 0.5 * (1 + Math.cos(TAU * ph))
+					const amp = breathAt(t.abs, k, n)
 					const gap = m * (0.03 + s.y * 0.05)
 					const off = (t.now * 20 * (1.2 - s.y)) % gap
 					for (let r = off; r < m * 0.35; r += gap) {
@@ -206,7 +275,8 @@ export default {
 						g.arc(x, y, r, 0, TAU)
 						g.stroke()
 					}
-					const qx = (Math.round(s.x * params.range) / params.range) * w
+					const qx =
+						(hits ? hitStep(s) / t.steps : Math.round(s.x * params.range) / params.range) * w
 					g.strokeStyle = th.dim
 					g.beginPath()
 					g.moveTo(qx, y - 6)
@@ -228,7 +298,8 @@ export default {
 			},
 			pause() {
 				pressed = null
-				held?.tend([], null, audio.currentTime)
+				state.stones.forEach((s) => struck.delete(s))
+				if (held) held.tend([], null, audio.currentTime)
 			},
 			randomize() {
 				this.setState(gen(clock.steps, params))

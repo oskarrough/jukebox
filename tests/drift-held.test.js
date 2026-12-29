@@ -11,7 +11,7 @@ const STEPS = 16
 const AHEAD = 0.05 // how far before a step sounds it's scheduled
 
 // A host that writes down what it's told, by note. The surface's audio throws if it builds a sound of its own.
-function setup({ playing = true } = {}) {
+function setup({ playing = true, as = 'held' } = {}) {
 	const audio = {
 		currentTime: 0,
 		sampleRate: 100,
@@ -27,10 +27,16 @@ function setup({ playing = true } = {}) {
 	}
 	const params = Object.fromEntries(Object.entries(drift.params).map(([k, spec]) => [k, val(spec)]))
 	const notes = []
+	const strikes = []
+	const previews = []
+	const host = { as }
 	const surface = drift.create({
 		audio,
 		clock,
 		params,
+		interpretation: () => host.as,
+		playNote: (n) => strikes.push(n),
+		previewNote: (n) => previews.push(n),
 		holdNote(start) {
 			const note = { start, sets: [], ends: [] }
 			notes.push(note)
@@ -47,7 +53,7 @@ function setup({ playing = true } = {}) {
 	}
 	const point = (type, x, y, more) => surface.pointer({ type, x, y, w: 400, h: 400, ...more })
 	const live = () => notes.filter((n) => !n.ends.length)
-	return { audio, clock, params, surface, notes, until, point, live }
+	return { audio, clock, params, surface, notes, strikes, previews, host, until, point, live }
 }
 const told = (note, key) => note.sets.filter((s) => key in s)
 const STONES = [
@@ -159,6 +165,82 @@ test('undo or another player moving a stone bends it; a new range bends without 
 	until(1)
 	expect(told(notes[1], 'midi').length).toBe(1)
 	expect(notes.length).toBe(2)
+})
+
+test('struck: each stone once a loop at the crest of its breath, in turn, and a drag waits for the next', () => {
+	const { surface, notes, strikes, previews, until, point } = setup({ as: 'struck' })
+	surface.setState({ stones: [...STONES, { x: 0.5, y: 0 }] })
+	until(4 - AHEAD - 0.01) // two loops
+	const at = strikes.map((n) => n.time / DUR)
+	for (const [i, step] of [8, 8 / 3, 40 / 3]
+		.toSorted((a, b) => a - b)
+		.flatMap((s, i) => [
+			[i, s],
+			[i + 3, s + STEPS],
+		]))
+		expect(at[i]).toBeCloseTo(step)
+	expect(strikes.length).toBe(6)
+	const loudness = (x) => strikes.find((n) => n.x === x).velocity
+	expect(loudness(0.5)).toBeGreaterThan(loudness(0.2))
+	expect(notes).toEqual([])
+	const first = strikes.find((n) => n.x === 0.2)
+	point('down', 0.2, 0.8)
+	point('move', 0.6, 0.8)
+	point('up', 0.6, 0.8)
+	expect([strikes.length, previews.length]).toEqual([6, 0])
+	until(6 - AHEAD - 0.01)
+	expect(strikes.length).toBe(9)
+	expect(strikes.slice(6).find((n) => n.x === 0.6).midi).toBeGreaterThan(first.midi)
+	// a fresh stone is heard as it lands; it moves the others' crests, and still none sounds twice in half a loop
+	point('down', 0.9, 0.1)
+	expect(previews.length).toBe(1)
+	until(10)
+	for (const x of [0.6, 0.7, 0.5]) {
+		const times = strikes.filter((n) => n.x === x).map((n) => n.time / DUR)
+		for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(STEPS / 2)
+	}
+})
+
+test('hits: x is the step, height is how hard, and stones on one step are one hit', () => {
+	const { surface, strikes, until } = setup({ as: 'hits' })
+	surface.setState({
+		stones: [
+			{ x: 0.25, y: 0.9 },
+			{ x: 0.26, y: 0.2 },
+			{ x: 1, y: 0.5 },
+		],
+	})
+	until(2 - AHEAD - 0.01)
+	expect(strikes.map((n) => [n.step, n.time])).toEqual([
+		[4, 4 * DUR],
+		[15, 15 * DUR],
+	])
+	expect(strikes[0].y).toBe(0.2)
+	expect(strikes[0].velocity).toBeGreaterThan(strikes[1].velocity)
+	expect('midi' in strikes[0]).toBe(false)
+})
+
+test('a change of sound lets go of what is held before anything is struck, and back again', () => {
+	const { host, notes, strikes, until, live } = two()
+	host.as = 'struck'
+	until(2.5)
+	expect([notes.length, live().length]).toEqual([2, 0])
+	expect(strikes.length).toBeGreaterThan(1)
+	host.as = 'held'
+	until(3)
+	expect(live().length).toBe(2)
+})
+
+test('a host with only playNote gets strikes', () => {
+	const strikes = []
+	const { audio, clock, params } = setup()
+	const surface = drift.create({ audio, clock, params, playNote: (n) => strikes.push(n) })
+	surface.setState({ stones: STONES })
+	for (let i = 0; i < STEPS; i++) surface.step(i, i * DUR, DUR)
+	expect(strikes.map((n) => [n.interpretation, n.step])).toEqual([
+		['struck', 0],
+		['struck', 8],
+	])
 })
 
 // What Drift asked for, played by the jukebox's own strings through session.hold.
