@@ -1,0 +1,219 @@
+import '@fontsource-variable/inter'
+import '@fontsource/ia-writer-mono/400.css'
+import '../src/App.css'
+import '../src/ui/kit.css'
+import './play.css'
+import swarm from '../jam/src/instruments/swarm.js'
+import { val, clamp } from '../jam/src/instruments/lib/util.js'
+import { INK_THEME } from '../jam/src/palette.js'
+import { fromMidi } from '../src/key.js'
+import { parse } from '../src/score.js'
+import { createSynth } from '../src/synth.js'
+import { INSTRUMENTS } from '../src/instruments.js'
+
+const $ = (id) => document.getElementById(id)
+const canvas = $('swarm')
+const g = canvas.getContext('2d')
+const audio = new AudioContext()
+const meter = audio.createAnalyser()
+meter.connect(audio.destination)
+const samples = new Float32Array(meter.fftSize)
+const voices = parse('voice bars vibes\nvoice bow cello').song.voices
+let sound = 0
+let synth, session, timer, frame
+let next = 0
+const historySize = 6
+const pending = []
+const recent = []
+const clock = {
+	bpm: 96,
+	steps: 64,
+	get stepDur() {
+		return 60 / this.bpm / 4
+	},
+	startTime: 0,
+	playing: false,
+	now: () => audio.currentTime,
+	pos: () => (clock.playing ? (Math.max(0, audio.currentTime - clock.startTime) / clock.stepDur) % clock.steps : 0),
+}
+const params = Object.fromEntries(Object.entries(swarm.params).map(([name, spec]) => [name, val(spec)]))
+Object.assign(params, { seed: 1, count: 6 })
+const surface = swarm.create({
+	audio,
+	clock,
+	params,
+	theme: INK_THEME,
+	playNote(note) {
+		if (note.time < audio.currentTime - 0.02) return
+		session.play({ v: sound, m: [note.midi], vel: note.velocity, d: note.duration }, note.time)
+		pending.push({ ...note, line: surface.state.wires[note.wire], pitch: fromMidi(note.midi), inst: voices[sound].inst })
+	},
+})
+const { state } = surface
+surface.setState({ wires: [[0.19, 0.67, 0.81, 0.39]] })
+
+// One monotonically increasing step, even at the seam. Never replay a hidden tab's backlog.
+function schedule() {
+	const now = audio.currentTime
+	next = Math.max(next, Math.floor((now - clock.startTime) / clock.stepDur))
+	while (clock.startTime + next * clock.stepDur < now + 0.06) {
+		surface.step(next % clock.steps, clock.startTime + next * clock.stepDur, clock.stepDur)
+		next++
+	}
+	pending.sort((a, b) => a.time - b.time)
+	// Animation frames pause in background tabs. Keep only the latest audible notes.
+	while (pending[historySize]?.time <= now) pending.shift()
+}
+function start() {
+	audio.resume()
+	synth ??= createSynth(audio, meter, { strict: true })
+	session = synth.session({ voices })
+	next = 0
+	clock.startTime = audio.currentTime + 0.05
+	clock.playing = true
+	schedule()
+	timer = setInterval(schedule, 25)
+	$('transport').textContent = '■ Stop'
+}
+function stop() {
+	if (!clock.playing) return
+	clock.playing = false
+	clearInterval(timer)
+	session.stop(0.005)
+	synth.cut()
+	pending.length = 0
+	$('level').value = 0
+	$('transport').textContent = '▶ Play'
+}
+$('transport').onclick = () => (clock.playing ? stop() : start())
+window.addEventListener('pagehide', (e) => {
+	stop()
+	if (!e.persisted) {
+		cancelAnimationFrame(frame)
+		audio.close()
+	}
+})
+
+// Show crossings when the ear reaches them, not when the scheduler finds them.
+function showNote(note) {
+	recent.unshift(note)
+	recent.length = Math.min(historySize, recent.length)
+	$('notes').replaceChildren(
+		...recent.map((n) => {
+			const el = document.createElement('span')
+			el.textContent = n.pitch
+			const wire = document.createElement('small')
+			wire.textContent = `W${n.wire + 1}`
+			el.append(wire)
+			el.title = `Fly ${n.fly + 1} · Wire ${n.wire + 1} · ${n.inst}`
+			return el
+		}),
+	)
+	$('event').textContent = `Fly ${note.fly + 1} × wire ${note.wire + 1} → ${note.pitch} · ${note.inst}`
+}
+function paint() {
+	const w = canvas.clientWidth,
+		h = canvas.clientHeight,
+		r = devicePixelRatio
+	if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) {
+		canvas.width = Math.round(w * r)
+		canvas.height = Math.round(h * r)
+		g.setTransform(r, 0, 0, r, 0, 0)
+	}
+	const now = clock.now()
+	while (pending.length && pending[0].time <= now) showNote(pending.shift())
+	g.clearRect(0, 0, w, h)
+	surface.frame(g, w, h, clock, 'sheet')
+	g.fillStyle = INK_THEME.fg
+	g.font = 'bold 12px monospace'
+	state.wires.forEach((line, i) => {
+		const hit = recent.find((n) => n.line === line && now - n.time < 0.45)
+		const text = `W${i + 1}${hit ? ' · ' + hit.pitch : ''}`
+		g.fillText(text, clamp(line[0] * w - 7, 4, w - g.measureText(text).width - 4), clamp(line[1] * h - 11, 14, h - 4))
+	})
+	const beat = Math.floor(clock.pos() / 4)
+	const pos = `${1 + Math.floor(beat / 4)}.${1 + (beat % 4)}`
+	if ($('position').textContent !== pos) $('position').textContent = pos
+	if (clock.playing) {
+		meter.getFloatTimeDomainData(samples)
+		let peak = 0
+		for (const n of samples) peak = Math.max(peak, Math.abs(n))
+		$('level').value = peak
+	}
+	frame = requestAnimationFrame(paint)
+}
+
+function part() {
+	const flies = state.flies?.length ?? params.count
+	$('counts').textContent = `${state.wires.length} / 8 wires · ${flies} / 24 flies`
+	$('wires').textContent = state.wires
+		.map(([x, y, a, b], i) => `W${i + 1}  ${x.toFixed(2)}, ${y.toFixed(2)} → ${a.toFixed(2)}, ${b.toFixed(2)}`)
+		.join('\n')
+}
+let pointer = null
+function point(e, type) {
+	const box = canvas.getBoundingClientRect()
+	surface.pointer({
+		type,
+		x: clamp((e.clientX - box.left) / box.width, 0, 1),
+		y: clamp((e.clientY - box.top) / box.height, 0, 1),
+		shape: 'sheet',
+	})
+}
+canvas.onpointerdown = (e) => {
+	if (pointer !== null || e.button !== 0) return
+	pointer = e.pointerId
+	canvas.setPointerCapture(pointer)
+	point(e, 'down')
+}
+canvas.onpointermove = (e) => {
+	if (pointer === e.pointerId) point(e, 'move')
+}
+canvas.onpointerup = (e) => {
+	if (pointer !== e.pointerId) return
+	point(e, 'move')
+	point(e, 'up')
+	pointer = null
+	part()
+}
+canvas.onlostpointercapture = (e) => {
+	if (pointer !== e.pointerId) return
+	surface.pointer({ type: 'cancel', alt: true })
+	pointer = null
+}
+$('clear').onclick = () => {
+	state.wires.length = 0
+	part()
+}
+
+const sounds = [...$('sounds').children]
+function choose(i) {
+	sound = i
+	for (const [index, button] of sounds.entries()) button.setAttribute('aria-pressed', String(i === index))
+	const { inst } = voices[sound]
+	$('voice').textContent = `Blood · ${inst}`
+	$('description').textContent = INSTRUMENTS.find((i) => i.name === inst).sound
+}
+for (const [i, button] of sounds.entries()) button.onclick = () => choose(i)
+for (const input of document.querySelectorAll('input[type=range]')) {
+	const name = input.id
+	const { min, max, step } = swarm.params[name]
+	Object.assign(input, { min, max, step, value: params[name] })
+	input.oninput = () => {
+		params[name] = input.valueAsNumber
+		input.nextElementSibling.textContent = input.value + (name === 'decay' ? ' s' : '')
+	}
+	input.oninput()
+}
+$('trails').onchange = (e) => (params.trails = e.target.checked)
+for (const button of $('inspect').children) {
+	button.onclick = () => {
+		for (const choice of $('inspect').children) {
+			choice.setAttribute('aria-pressed', String(button === choice))
+			$(choice.getAttribute('aria-controls')).hidden = button !== choice
+		}
+	}
+}
+choose(sound)
+part()
+paint()

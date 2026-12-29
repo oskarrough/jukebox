@@ -1,0 +1,243 @@
+main {
+	max-width: 62rem;
+	margin: clamp(0rem, 3vw, 2rem) auto;
+	padding: clamp(0.7rem, 2vw, 1.4rem);
+	background: var(--body);
+	border-radius: var(--r);
+	box-shadow: var(--hi), var(--drop);
+	line-height: 1.5;
+}
+header,
+.strip,
+.readout,
+.tools,
+.clock,
+#notes,
+#notes span,
+label {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+}
+header {
+	margin-bottom: 0.85rem;
+}
+h1 {
+	margin: 0 auto 0 0;
+	font-size: 1.48rem;
+	letter-spacing: -0.05em;
+}
+h1::before {
+	content: '';
+	display: inline-block;
+	width: 0.64em;
+	height: 0.64em;
+	margin-right: 0.35em;
+	border-radius: 50%;
+	background: var(--orange);
+	box-shadow: var(--well);
+}
+h2 {
+	font-size: 1rem;
+	margin: 0;
+}
+.strip {
+	margin-bottom: 0.55rem;
+	flex-wrap: wrap;
+}
+#transport {
+	min-width: 5rem;
+}
+.clock {
+	margin-left: auto;
+	font: 0.8rem var(--score);
+}
+#position {
+	background: var(--ink);
+	color: var(--lit);
+	padding: 0.43rem 0.65rem;
+	border-radius: 0.5rem;
+	box-shadow: var(--bezel);
+}
+.instrument {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 19.5rem;
+	gap: 1rem;
+}
+.sheet {
+	overflow: hidden;
+	border-radius: var(--r);
+	background: color-mix(in lab, var(--key) 85%, var(--c-naples-yellow));
+	box-shadow: var(--well);
+}
+canvas {
+	display: block;
+	width: 100%;
+	height: clamp(17rem, 45vh, 26rem);
+	touch-action: none;
+	cursor: crosshair;
+}
+.readout {
+	padding: 0.6rem 0.8rem;
+	background: var(--screen);
+	color: var(--cap);
+	font: 0.76rem var(--score);
+	min-height: 2.9rem;
+	box-shadow: var(--bezel);
+}
+#notes {
+	overflow: hidden;
+	white-space: nowrap;
+	gap: 1rem;
+	flex: 1;
+}
+#notes span {
+	gap: 0.22rem;
+	color: var(--key);
+	font-size: 0.86rem;
+}
+#notes span:first-child {
+	color: var(--lit);
+}
+#notes small {
+	color: var(--cap);
+	font-size: 0.65rem;
+}
+meter {
+	width: 3.3rem;
+	accent-color: var(--c-emerald-green);
+}
+.tools {
+	justify-content: space-between;
+	margin-top: 0.5rem;
+	color: var(--dim);
+}
+#inspect {
+	display: flex;
+}
+#inspect button {
+	flex: 1 auto;
+	padding: 0 0.4rem;
+	white-space: nowrap;
+}
+aside {
+	min-width: 0;
+}
+aside section {
+	padding: 0.95rem 0.3rem;
+}
+aside p {
+	font-size: 0.87rem;
+	margin: 0.5rem 0 1rem;
+}
+label {
+	min-height: 2.5rem;
+	font-weight: 550;
+}
+label:has(input[type='range']) {
+	display: grid;
+	grid-template-columns: 5rem 1fr auto;
+}
+label input[type='range'] {
+	min-width: 3rem;
+}
+label output {
+	font: 0.8rem var(--score);
+	min-width: 3.4rem;
+	text-align: right;
+}
+input[type='checkbox'] {
+	accent-color: var(--ink);
+	width: 1rem;
+	height: 1rem;
+	margin: 0;
+}
+#event,
+#wires,
+#counts {
+	display: block;
+	font: 0.78rem/1.8 var(--score);
+	white-space: pre-wrap;
+}
+#event {
+	border-top: 1px solid var(--line);
+	padding: 0.7rem 0.3rem;
+	color: var(--dim);
+}
+footer {
+	margin-top: 1rem;
+	border-top: 1px solid var(--line);
+	padding-top: 0.85rem;
+}
+footer ol {
+	padding: 0;
+	margin: 0.45rem 0 0;
+	list-style: none;
+	display: grid;
+	grid-template-columns: 1fr 1.2fr 1.55fr;
+	gap: 1.6rem;
+}
+footer a {
+	color: var(--blue);
+}
+footer strong {
+	display: block;
+	font-size: 0.75rem;
+	color: var(--dim);
+}
+@media (max-width: 780px) {
+	main {
+		margin: 0 auto;
+	}
+	.instrument {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.65rem;
+	}
+	canvas {
+		height: clamp(13rem, 35vh, 21rem);
+	}
+	footer ol {
+		grid-template-columns: 1fr;
+		gap: 0.6rem;
+	}
+	footer strong {
+		display: inline;
+	}
+	#notes {
+		gap: 0.65rem;
+	}
+	aside section {
+		padding: 0.65rem 0.25rem;
+	}
+}
+@media (max-width: 510px) {
+	.clock {
+		width: 100%;
+		justify-content: space-between;
+	}
+	.strip,
+	.tools,
+	header {
+		gap: 0.25rem;
+	}
+	.k > a,
+	.k > button,
+	.seg > button {
+		padding: 0 0.5rem;
+	}
+	.tools {
+		font-size: 0.76rem;
+	}
+	#position {
+		padding: 0.2rem 0.55rem;
+	}
+	.readout {
+		padding: 0.5rem;
+	}
+	#sounds {
+		flex: 1;
+	}
+	#sounds button {
+		flex: 1;
+	}
+}

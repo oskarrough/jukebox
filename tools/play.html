@@ -1,54 +1,71 @@
 <!doctype html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Jam + Jukebox</title>
-<script type="module">
-	import '@fontsource-variable/inter'
-	import '../src/App.css'
-	import '../src/ui/kit.css'
-</script>
-<style>
-	main {
-		max-width: 39rem;
-		margin: 6vw auto;
-		padding: clamp(1.2rem, 4vw, 2.4rem);
-		background: var(--body);
-		border-radius: var(--r);
-		box-shadow: var(--hi), var(--drop);
-		font-size: 1rem;
-		line-height: 1.55;
-	}
-	h1 {
-		margin: 0 0 1rem;
-		letter-spacing: -0.05em;
-	}
-	h2 {
-		font-size: 1.15rem;
-		margin-top: 2rem;
-	}
-	li {
-		margin-block: 0.7rem;
-	}
-	ol {
-		padding-left: 1.3rem;
-	}
-</style>
+<title>Swarm · Jam + Jukebox</title>
+<script type="module" src="/tools/play.js"></script>
 <main>
-	<h1>Jam + Jukebox</h1>
-	<span class="k"><a class="go" href="/jam">Play Jam ↗</a></span>
-	<span class="k"><a href="/jukebox">Open Jukebox ↗</a></span>
-	<h2>Roadmap</h2>
-	<p>One song, two ways to play it. For now, Jam and Jukebox run separately.</p>
-	<ol>
-		<li><strong>Done.</strong> Jam and Jukebox share a repository.</li>
-		<li>
-			<strong>Next: live inspection.</strong> Open Swarm, draw wires, switch the sound from vibraphone to cello and see the notes as you
-			play.
-		</li>
-		<li>
-			<strong>Flip.</strong> Loop four bars of <a href="/?song=midnight-octet">Midnight Octet</a>, play the Blood vibraphone in Swarm, then
-			switch back to the score and see what you played. The music never stops.
-		</li>
-		<li>Play with both, then decide what else to share.</li>
-	</ol>
+	<header>
+		<h1>Swarm</h1>
+		<span class="k"><a href="/jam">Jam ↗</a></span>
+		<span class="k"><a href="/jukebox">Jukebox ↗</a></span>
+	</header>
+	<div class="strip">
+		<span class="k"><button id="transport" class="go">▶ Play</button></span>
+		<span class="seg" id="sounds" role="group" aria-label="Sound"><button>Vibraphone</button><button>Cello</button></span>
+		<div class="clock"><span>A minor pentatonic · 96 bpm</span><output id="position"></output></div>
+	</div>
+	<div class="instrument">
+		<section>
+			<div class="sheet">
+				<canvas id="swarm" aria-label="Swarm. Drag to draw a wire, tap a wire to cut it."></canvas>
+				<div class="readout">
+					<div id="notes">Play to hear the crossings</div>
+					<meter id="level" aria-label="Peak level" value="0"></meter>
+				</div>
+			</div>
+			<div class="tools">
+				Drag to draw a wire. Tap a wire to cut it.<span class="k"><button id="clear">Clear wires</button></span>
+			</div>
+		</section>
+		<aside aria-label="Live inspection">
+			<div class="seg" id="inspect">
+				<button aria-controls="surface" aria-pressed="true">Playing surface</button>
+				<button aria-controls="sound" aria-pressed="false">Sound</button>
+				<button aria-controls="part" aria-pressed="false">Part</button>
+			</div>
+			<section id="surface">
+				<h2>Swarm</h2>
+				<p>
+					A firefly crossing a wire plays a note. Higher wires play higher notes. Tap empty space to release a fly, or tap one to catch it.
+				</p>
+				<label>Pitch range<input type="range" id="range" /><output></output></label>
+				<label>Seed<input type="range" id="seed" /><output></output></label>
+				<label><input type="checkbox" id="trails" checked />Show flight paths</label>
+			</section>
+			<section id="sound" hidden>
+				<h2 id="voice"></h2>
+				<p id="description"></p>
+				<label>Note length<input type="range" id="decay" /><output></output></label>
+				<p>Switch sounds without moving the wires.</p>
+			</section>
+			<section id="part" hidden>
+				<h2>Four-bar loop</h2>
+				<p>The part keeps the wires and flight paths, not just the notes. Wire endpoints run from 0 to 1 across and down the surface.</p>
+				<output id="counts"></output>
+				<div id="wires"></div>
+			</section>
+			<output id="event">No crossings yet</output>
+		</aside>
+	</div>
+	<footer>
+		<h2>Roadmap</h2>
+		<ol>
+			<li><strong>Done</strong> Jam and Jukebox share a repository.</li>
+			<li><strong>Live inspection</strong> Swarm plays Jukebox sounds here. Change the part while it plays.</li>
+			<li>
+				<strong>Next: Flip</strong> Loop four bars of <a href="/?song=midnight-octet">Midnight Octet</a>, play in Swarm and return to the
+				score without stopping.
+			</li>
+		</ol>
+	</footer>
 </main>
