@@ -6,11 +6,18 @@
 		<title>String</title>
 		<script type="module">
 			import '@fontsource-variable/inter'
+			import '../src/theme.css'
 			import '../src/App.css'
 			import '../src/ui/kit.css'
 			import '../src/ui/corners.css'
 			import './string.css'
-			import './string.js'
+			const palm = () => location.hash === '#palm'
+			const trial = palm()
+			if (trial) import('./palm.js')
+			else import('./string.js')
+			addEventListener('hashchange', () => {
+				if (palm() !== trial) location.reload()
+			})
 		</script>
 	</head>
 	<body>
