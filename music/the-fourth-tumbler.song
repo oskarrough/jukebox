@@ -1,0 +1,112 @@
+title    The Fourth Tumbler
+about    A safecracker listens for the fourth click. 1960s spy jazz in G minor over a sly Latin pocket: three dry machine clicks, a silence, then the flute rolls into a held note. Upright, vibes and a terse trumpet each answer in turn. Written to test the flute: a slow turn, a slurred trill and a tongued one against long tones.
+key      Gm
+tags     wip jazz physical
+tempo    120
+beats    4
+steps    4
+reverb   0.34
+
+voice flute   flute   vol=0.74 pan=-0.08 glide=0.01 rev=0.40
+voice horn    trumpet vol=0.52 pan=0.24  bright=0.85 gate=0.8 rel=0.12 rev=0.30
+voice vibes   vibes   vol=0.42 pan=0.30  rel=0.5 rev=0.40 part=rootless center=D4
+voice bass    upright vol=0.95 pan=-0.04 rel=0.18 rev=0.12
+voice tick    block   vol=0.95 pan=-0.30 rev=0
+voice pin     clave   vol=0.90 pan=-0.22 rev=0
+voice rim     rim     vol=0.30 pan=0.12  rev=0.10
+voice bongo   bongo   vol=0.52 pan=0.36  rev=0.18
+voice bongolo bongolo vol=0.55 pan=0.28  rev=0.18
+voice shaker  shaker  vol=0.16 pan=-0.36 rev=0.10
+voice akick   akick   vol=0.48 rev=0.08
+
+# The gesture, alone: tick, tick, pin, nothing. Then the fourth is the flute, rolling into a held D.
+# This first roll is slurred (~); the one before the reveal is tongued. The upright answers the second time.
+pattern intro
+chords  | Gm6/9 | % | % | D7b9 |
+tick    | x..x............ | _ | x..x............ | _ |
+pin     | ......x......... | _ | ......x......... | _ |
+flute   | _ | A4 ~Bb4 ~A4 ~Bb4 ~D5----------- | _ | _ |
+bass    | _ | _ | _ | G1--- ~D2- F2- G2--- D2- F#2- |
+bongo   | _ | _ | _ | .... .... ..o. x.xo |
+bongolo | _ | _ | _ | .... .... .... .x.. |
+
+# The head. The rim plays the clave, the bass a tumbao; the flute leaves every second bar half empty.
+pattern A
+chords  | Gm6/9 | % | Cm9 | D7#9 | Gm6/9 | Ebmaj7#11 | Am7b5 | D7b9 |
+flute   | .... D5- G5- ~Bb5----- A5 G5 | E5------- .... .... | .... C5- Eb5- ~G5----- F5 Eb5 | D5--- F5- F#5- ~A5--- .... |
+flute   | .... D5- G5- ~Bb5----- C6 Bb5 | A5------- G5- D5- .... | .. Eb5- D5- C5- A4- C5- Eb5--- | Eb5--- ~D5------- .... |
+vibes   | .. x- .... . x-- .... | % | % | % | % | % | % | .. x- .... . x-- x--- |
+bass    | G1--- .. D2- .. G2- F2- D2- | G1--- .. Bb1- .. D2- G2- Bb1- | C2--- .. G2- .. C3- Bb2- G2- | D2--- .. A2- .. C3- A2- F#2- |
+bass    | G1--- .. D2- .. G2- F2- D2- | Eb2--- .. Bb2- .. Eb2- G2- Bb2- | A1--- .. Eb2- .. G2- Eb2- C2- | D2--- .. A2- .. Eb2- D2- .. |
+rim     | x..x ..x. ..x. x... | % | % | % | % | % | % | % |
+bongo   | ..o. x.o. ..o. x.xo | % | % | % | % | % | % | ..o. x.o. ..o. x... |
+bongolo | .... ...x .... ..x. | % | % | % | % | % | % | .... ...x .... .... |
+shaker  | x.oo x.oo x.oo x.oo | % | % | % | % | % | % | % |
+akick   | x... ...o x... .... | % | % | % | % | % | % | % |
+
+# The gesture again: the vibes answer, then the flute's slow turn around D, slurred, on its own.
+pattern tumbler
+chords  | Gm6/9 | % | % | D7b9 |
+tick    | x..x............ | _ | x..x............ | _ |
+pin     | ......x......... | _ | ......x......... | _ |
+vibes   | _ | D4 G4 Bb4 E5 [Gm6/9]----------- | _ | _ |
+flute   | _ | _ | _ | Eb5- ~D5- ~C#5- ~D5--------- |
+bass    | _ | _ | _ | .... .... D2--- A1- D2- |
+bongo   | _ | _ | .... .... .... ..oo | .... .... ..o. x.xo |
+
+# The bridge, for the flautist: a long G, then the same G trilled to A and slurred (~);
+# a long D, then C to D trilled and tongued. The vibes hold under both trills.
+pattern bridge
+chords  | Cm9 | % | Ebmaj9 | D7#9 | Cm9 | F13 | Am7b5 | D7b9 |
+flute   | G5--------------- | G5 ~A5 ~G5 ~A5 ~G5 ~A5 ~G5 ~A5 ~G5------- | .... Bb5--- ~D6------- | C6 D6 C6 D6 C6 D6 C6 D6 C6--- .... |
+flute   | .... Eb5- G5- Bb5- D6- ~C6--- | A5--- .. F5- D5- Eb5- F5--- | G5------- Eb5- C5- A4--- | _ |
+vibes   | .. x- .... . x-- .... | x--------------- | .. x- .... . x-- .... | x--------------- | .. x- .... . x-- .... | % | % | % |
+horn    | _ | _ | _ | _ | _ | .... .... .... .. A4+D5 . | _ | .. F#4+C5 . .. Eb5- .... C5 . ~D5- |
+bass    | C2--- .. G2- .. C3- Bb2- G2- | C2--- .. Eb2- .. G2- C3- D2- | Eb2--- .. Bb2- .. Eb2- G2- Bb2- | D2--- .. A2- .. C3- A2- F#2- |
+bass    | C2--- .. G2- .. C3- Bb2- G2- | F2--- .. C3- .. A2- F2- Eb2- | A1--- .. Eb2- .. G2- Eb2- C2- | D2--- .. A2- .. Eb2- D2- F#2- |
+rim     | x..x ..x. ..x. x... | % | % | % | % | % | % | % |
+bongo   | ..o. x.o. ..o. x.xo | ..o. .... ..o. .... | ..o. x.o. ..o. x.xo | ..o. .... ..o. .... | ..o. x.o. ..o. x.xo | % | % | ..o. x.o. x.xo xxxx |
+bongolo | .... ...x .... ..x. | _ | .... ...x .... ..x. | _ | .... ...x .... ..x. | % | % | % |
+shaker  | x.oo x.oo x.oo x.oo | % | % | % | % | % | % | % |
+akick   | x... ...o x... .... | % | % | % | % | % | % | % |
+
+# The head again; the trumpet says a few short words in the flute's gaps.
+pattern A2 from A
+horn    | _ | .... .... .. D4 . G4 A4 ~Bb4- | _ | _ | _ | .... .... .... G4+D5 ... | _ | .... .... .... F#4 . A4+C5 . |
+
+# Third time: the trumpet answers on the flat nine. Then the clicks, and the longest silence.
+# The fourth click is the flute's roll in the last beat, into the reveal.
+pattern tumbler2
+chords  | Gm6/9 | D7b9 | Gm6/9 | . |
+tick    | x..x............ | _ | x..x............ | _ |
+pin     | ......x......... | _ | ......x......... | _ |
+horn    | _ | D4 F#4 A4 C5 ~Eb5------- .... | _ | _ |
+flute   | _ | _ | _ | .... .... .... G5 Ab5 G5 Ab5 |
+
+# The safe opens a tritone away: D flat lydian, G still in it as the sharp eleven.
+# Then the diminished scale up D7b9 and back down its arpeggio, and it shuts.
+pattern reveal
+chords  | Dbmaj7#11 | % | D7b9 | % |
+flute   | C6----------- Bb5- Ab5- | G5------- F5- Eb5- Db5- C5- | D5 Eb5 F5 F#5 G#5 A5 B5 C6 D6------- | Eb6- C6- A5- F#5- Eb5--- .... |
+vibes   | x--------------- | x--------------- | .. x- .... . x-- .... | .. x- .... . x-- x--- |
+horn    | _ | _ | _ | .. F#4+C5 . .... .. F#4+C5 . .... |
+bass    | Db2----------- Ab2--- | Db2----------- Ab1--- | D2--- .. A2- .. C3- A2- F#2- | D2--- .. Eb2- .. F#2- A2- D2- |
+rim     | _ | _ | x..x ..x. ..x. x... | % |
+bongo   | _ | .... .... .... ..oo | ..o. x.o. ..o. x.xo | ..o. x.o. x.xo xxxx |
+bongolo | _ | _ | .... ...x .... ..x. | % |
+shaker  | x.oo x.oo x.oo x.oo | % | % | % |
+akick   | x... .... .... .... | % | x... ...o x... .... | % |
+
+# Nobody saw anything: four bars of the pocket, the vibes leaving one line on the way out.
+pattern vamp
+chords  | Gm6/9 | % | Cm9 | D7#9 |
+vibes   | .. x- .... . x-- .... | % | % | .... .... D5 F5 A5 C6 Eb6--- |
+bass    | G1--- .. D2- .. G2- F2- D2- | G1--- .. Bb1- .. D2- G2- Bb1- | C2--- .. G2- .. C3- Bb2- G2- | D2--- .. A2- .. C3- A2- F#2- |
+rim     | x..x ..x. ..x. x... | % | % | % |
+bongo   | ..o. x.o. ..o. x.xo | % | % | ..o. x.o. ..o. x... |
+bongolo | .... ...x .... ..x. | % | % | % |
+shaker  | x.oo x.oo x.oo x.oo | % | % | % |
+akick   | x... ...o x... .... | % | % | % |
+
+play intro
+loop A tumbler bridge A2 tumbler2 reveal vamp
