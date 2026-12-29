@@ -43,6 +43,13 @@ export function Guide() {
 				Rast, and <code>~</code> slides into quarter tones too.
 			</p>
 			<p>
+				On a <code>flute</code>, touching <code>~</code> notes slur on one breath (set <code>glide=0.01</code> for trills and turns). Shape
+				a note or split hold on that same breath with <code>&lt;</code> to swell, <code>&gt;</code> to taper, <code>&lt;&gt;</code> to bloom
+				and fade, <code>:novib</code> for straight tone, <code>:vib</code> for wider vibrato, and <code>:flutter</code> for a rolled
+				flutter-tongue. For example, <code>G5&lt;-------:novib --------:vib</code> swells straight into warm vibrato, as in{' '}
+				<a href="?song=the-fourth-tumbler">The Fourth Tumbler</a>.
+			</p>
+			<p>
 				Alone in a bar, <code>%</code> repeats the previous bar, <code>_</code> leaves it silent and <code>=</code> holds the last note
 				through it. Two lines for the same part in one pattern run on: the second line's bars follow the first's.
 			</p>

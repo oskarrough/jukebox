@@ -268,12 +268,17 @@ function voicing(c, center, prev) {
 	return best
 }
 
+const BREATH_TAGS = new Set(['vib', 'novib', 'flutter'])
+const VALID_MARK_SRC = '(?:[!?<>]|:(?:novib|vib|flutter)(?![A-Za-z]))'
 const MARK_SRC = '(?:[!?<>]|:[A-Za-z]+)'
 const T_HOLD = new RegExp(`^(${MARK_SRC}*)(-+)(${MARK_SRC}*)$`)
 const T_REST = /^(\.+)(-*)$/
 const NOTE_SRC = '[A-Ga-g](?:##|bb|#|b|q)?[0-8]'
 const T_NOTE = new RegExp(`^(~?)(\\[[^\\]]+\\]|${NOTE_SRC}(?:\\+${NOTE_SRC})*)(${MARK_SRC}*)(-*)(${MARK_SRC}*)$`)
-const BREATH_TAGS = new Set(['vib', 'novib', 'flutter'])
+// Strict note, hold and rest token matchers shared by key transposition and editor helpers.
+const HOLD_TOKEN = new RegExp(`^(${VALID_MARK_SRC}*)(-+)(${VALID_MARK_SRC}*)$`)
+const NOTE_TOKEN = new RegExp(`^(~?)(\\[[^\\]]+\\]|${NOTE_SRC}(?:\\+${NOTE_SRC})*)(${VALID_MARK_SRC}*)(-*)(${VALID_MARK_SRC}*)$`)
+const REST_TOKEN = T_REST
 
 // A bar of steps like a drum lane's, x... ..x. x---, on a voice that takes
 // notes: it plays the chord row's chord in that rhythm, - holding.
@@ -1116,6 +1121,9 @@ export {
 	parseChord,
 	voicing,
 	CHORD_RE,
+	NOTE_TOKEN,
+	HOLD_TOKEN,
+	REST_TOKEN,
 	MELODIC,
 	DRUMS,
 	LOW,

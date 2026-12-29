@@ -1,13 +1,11 @@
 // Song key: parse, infer, transpose the score text, and drop bricks into it.
 // Bricks and the new-song starter are written in C; they move with the song.
-import { CHORD_RE, compile, noteToMidi, parse, parseKey } from './score.js'
+import { CHORD_RE, NOTE_TOKEN, compile, noteToMidi, parse, parseKey } from './score.js'
 
 const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
 const MAJOR_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
 const MINOR_NAMES = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'Abm', 'Am', 'Bbm', 'Bm']
-const NOTE = '[A-Ga-g](?:##|bb|#|b|q)?[0-8]'
-const T_NOTE = new RegExp(`^(~?)(\\[([^\\]]+)\\]|${NOTE}(?:\\+${NOTE})*)([!?]*)(-*)([!?]*)$`)
 // The steps of a key's scale, in semitones above its keynote.
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 const MINOR = [0, 2, 3, 5, 7, 8, 10]
@@ -67,15 +65,15 @@ export function transposeChordBody(sym, semis, flats) {
 }
 
 export function transposeToken(tok, semis, flats) {
-	const m = T_NOTE.exec(tok)
+	const m = NOTE_TOKEN.exec(tok)
 	if (!m) return tok
 	const next = m[2].startsWith('[')
-		? `[${transposeChordBody(m[3], semis, flats)}]`
+		? `[${transposeChordBody(m[2].slice(1, -1), semis, flats)}]`
 		: m[2]
 				.split('+')
 				.map((n) => transposeNoteName(n, semis, flats))
 				.join('+')
-	return m[1] + next + m[4] + m[5] + m[6]
+	return m[1] + next + m[3] + m[4] + m[5]
 }
 
 export function transposeScore(text, semis, key) {
@@ -167,7 +165,7 @@ export function transposeBrick(brick, key) {
 				const sym = n.slice(1, -1)
 				return `[${transposeChordBody(major && /^[A-G][#b]?m$/.test(sym) ? sym.slice(0, -1) : sym, semis, flats)}]`
 			}
-			if (!T_NOTE.test(n) || !/[A-Ga-g]/.test(n)) return n
+			if (!NOTE_TOKEN.test(n) || !/[A-Ga-g]/.test(n)) return n
 			const midi = noteToMidi(n)
 			const up = major && midi != null && MINOR_STEPS.includes(((midi % 12) + 12) % 12) ? 1 : 0
 			return transposeNoteName(n, semis + up, flats)

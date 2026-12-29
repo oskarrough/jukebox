@@ -1,9 +1,17 @@
 // Colours for the score: splits a line of a .song into pieces, each with a
 // kind the page paints, and the voice it belongs to when it has one. The
 // pieces always join back into the line, character for character.
-import { SETTINGS } from '../score.js'
+import { HOLD_TOKEN, NOTE_TOKEN, SETTINGS } from '../score.js'
 
 const HEAD = new RegExp(`^(${SETTINGS.join('|')})\\b`, 'i')
+const BREATH_PART = /(<|>|:(?:novib|vib|flutter)(?![A-Za-z]))|([^<>:]+|:)/g
+
+function paintMarks(text, base, voice, push) {
+	for (const p of text.matchAll(BREATH_PART)) {
+		if (p[1]) push('opt', p[1])
+		else push(base, p[2], voice)
+	}
+}
 
 // [kind, text, voice?] for each piece of `line`, with `voices` the names in
 // the song.
@@ -56,13 +64,15 @@ export function paint(line, voices) {
 		push('name', m[2], voice)
 		push('opt', m[3])
 		push('space', m[4])
-		for (const n of m[5].matchAll(/(\|)|(\s+)|(\[[^\]]*\][-]*)|([%_=])|(\.+)|([^\s|.]+)/g)) {
+		for (const n of m[5].matchAll(/(\|)|(\s+)|([%_=])|(\.+)|([^\s|.]+)/g)) {
 			if (n[1]) push('bar', n[1])
 			else if (n[2]) push('space', n[2])
-			else if (n[3]) push('chord', n[3], voice)
-			else if (n[4]) push('same', n[4])
-			else if (n[5]) push('rest', n[5])
-			else push('note', n[6], voice)
+			else if (n[3]) push('same', n[3])
+			else if (n[4]) push('rest', n[4])
+			else if (NOTE_TOKEN.test(n[5])) paintMarks(n[5], /^~?\[/.test(n[5]) ? 'chord' : 'note', voice, push)
+			else if (HOLD_TOKEN.test(n[5])) paintMarks(n[5], 'note', voice, push)
+			else if (/^\[[^\]]*\][-]*$/.test(n[5])) push('chord', n[5], voice)
+			else push('note', n[5], voice)
 		}
 	} else if ((m = body.match(HEAD)) && !/^\s/.test(body)) {
 		push('word', m[0])

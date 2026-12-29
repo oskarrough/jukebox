@@ -1,7 +1,13 @@
 import { expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { compile, excerpt } from '../src/score.js'
+import { setSongKey, transposeScore, transposeToken } from '../src/key.js'
+import { HOLD_TOKEN, NOTE_TOKEN, compile, excerpt, parseKey } from '../src/score.js'
+import { moveNote, stretchNote } from '../src/ui/draw.js'
+import { columnOf } from '../src/ui/link.js'
+import { paint } from '../src/ui/paint.js'
+import { barText, cellsOf, place, record } from '../src/ui/record.js'
+import { ruler, stepsOf } from '../src/ui/ruler.js'
 
 const song = (bar, voice = 'flute glide=0.01', head = 'reverb 0\n') => `${head}voice a ${voice}\npattern A\na | ${bar} |\nloop A`
 
@@ -226,4 +232,112 @@ test('The Fourth Tumbler compiles cleanly with its three flute breath gestures a
 	expect(shaped.some((e) => e.breath.some((b) => b.shape === '>'))).toBe(true)
 	expect(shaped.some((e) => e.breath.some((b) => b.shape === '<' && b.vib === 'novib') && e.breath.some((b) => b.vib === 'vib'))).toBe(true)
 	expect(shaped.some((e) => e.breath.some((b) => b.flutter))).toBe(true)
+})
+
+test('shared note/hold tokens accept only real breath marks and reject arbitrary :words', () => {
+	for (const ok of ['G5<-------:novib', '~D5>---------', 'C6---:flutter', 'G5<>---', 'G5:vib']) expect(NOTE_TOKEN.test(ok)).toBe(true)
+	for (const ok of ['--------:vib', '<----', '----:flutter', '----']) expect(HOLD_TOKEN.test(ok)).toBe(true)
+	for (const bad of ['G5:bogus---', 'G5:vibrato---', 'G5:flz---', '----:nope', '----:vibrato']) {
+		expect(NOTE_TOKEN.test(bad)).toBe(false)
+		expect(HOLD_TOKEN.test(bad)).toBe(false)
+	}
+})
+
+test('The Fourth Tumbler round-trips through key transpose, beat ruler, link, paint, draw and record', () => {
+	const text = readFileSync(new URL('../music/the-fourth-tumbler.song', import.meta.url), 'utf8')
+	const lines = text.split('\n')
+
+	// Transpose Gm -> Am -> Gm preserves exact breath marks and split holds
+	const inAm = setSongKey(text, 'Am')
+	expect(compile(inAm).errors).toEqual([])
+	expect(inAm).toContain('Eb5- ~D5- ~C#5- ~D5>---------'.replace('Eb5', 'F5').replaceAll('D5', 'E5').replace('C#5', 'D#5'))
+	expect(inAm).toContain('A5<-------:novib --------:vib')
+	expect(inAm).toContain('D6---:flutter -------- C6- A#5-')
+	const back = transposeScore(inAm, -2, parseKey('Gm'))
+	expect(compile(back).errors).toEqual([])
+	expect(back).toContain('Eb5- ~D5- ~Db5- ~D5>---------')
+	expect(back).toContain('G5<-------:novib --------:vib')
+	expect(back).toContain('C6---:flutter -------- Bb5- Ab5-')
+	expect(transposeToken('G5:bogus---', 2, false)).toBe('G5:bogus---')
+
+	// Beat ruler counts 16 exact steps on all three expressive bars with no short/long warnings
+	for (const bar of ['Eb5- ~D5- ~C#5- ~D5>---------', 'G5<-------:novib --------:vib', 'C6---:flutter -------- Bb5- Ab5-']) {
+		expect(stepsOf(bar, false)).toHaveLength(16)
+		const pos = text.indexOf(bar)
+		const r = ruler(text, pos + 2)
+		expect(r.marks.filter((m) => m.cls === 'tick')).toHaveLength(4)
+		expect(r.marks.some((m) => m.cls === 'short' || m.cls === 'long')).toBe(false)
+	}
+	expect(stepsOf('G5:bogus--- ....', false)).toHaveLength(4)
+
+	// Roll-to-score navigation lands on exact columns past marked notes and split holds
+	const revealLine = lines.find((l) => l.includes('C6---:flutter'))
+	expect(revealLine.slice(columnOf(revealLine, 0, 12, false), columnOf(revealLine, 0, 12, false) + 4)).toBe('Bb5-')
+	expect(revealLine.slice(columnOf(revealLine, 0, 14, false), columnOf(revealLine, 0, 14, false) + 4)).toBe('Ab5-')
+	const bridgeLine = lines.find((l) => l.includes('G5<-------:novib'))
+	expect(bridgeLine.slice(columnOf(bridgeLine, 0, 8, false), columnOf(bridgeLine, 0, 8, false) + 12)).toBe('--------:vib')
+
+	// Syntax colouring highlights real breath marks as opt, never arbitrary :words, preserving every char
+	for (const l of lines)
+		expect(
+			paint(l, ['flute'])
+				.map((p) => p[1])
+				.join(''),
+		).toBe(l)
+	const painted = paint('flute | G5<-------:novib --------:vib | C6---:flutter G5:bogus--- |', ['flute'])
+	expect(painted.filter(([k]) => k === 'opt').map(([, t]) => t)).toEqual(['<', ':novib', ':vib', ':flutter'])
+
+	// Roll draw preserves split holds and exact marks when moving, stretching or editing neighbours
+	const compiled = compile(text)
+	const bridgeSec = compiled.loop.sections.findIndex((s) => s.name === 'bridge')
+	const moved = moveNote(
+		text,
+		compiled,
+		{ tl: 'loop', i: bridgeSec, off: 0, b: 0, st: 0 },
+		{ tl: 'loop', i: bridgeSec, off: 0, b: 0, st: 0 },
+		'flute',
+		2,
+		parseKey('Gm'),
+	)
+	expect(compile(moved.text).errors).toEqual([])
+	expect(moved.text).toContain('A5<-------:novib --------:vib')
+
+	const revealSec = compiled.loop.sections.findIndex((s) => s.name === 'reveal')
+	const movedNeighbour = moveNote(
+		text,
+		compiled,
+		{ tl: 'loop', i: revealSec, off: 0, b: 0, st: 12 },
+		{ tl: 'loop', i: revealSec, off: 0, b: 0, st: 12 },
+		'flute',
+		-2,
+		parseKey('Gm'),
+	)
+	expect(compile(movedNeighbour.text).errors).toEqual([])
+	expect(movedNeighbour.text).toContain('C6---:flutter -------- Ab5- Ab5-')
+
+	const cutFlutter = stretchNote(text, compiled, { tl: 'loop', i: revealSec, off: 0, b: 0, st: 0 }, 'flute', 6)
+	expect(compile(cutFlutter.text).errors).toEqual([])
+	expect(cutFlutter.text).toContain('C6---:flutter --')
+
+	// Record round-trips exact marks & split holds, and cleanly edits or clears them
+	for (const bar of [
+		'Eb5- ~D5- ~C#5- ~D5>---------',
+		'G5<-------:novib --------:vib',
+		'C6---:flutter -------- Bb5- Ab5-',
+		'G5:flutter--- -------- ....',
+	])
+		expect(barText(cellsOf(bar, 16), 4)).toBe(` ${bar} `)
+	const revealStart = compiled.intro.dur + compiled.loop.sections[revealSec].start
+	const recTail = record(text, compiled, { voice: 'flute', from: revealStart + 14 * 0.125, to: revealStart + 16 * 0.125, note: 'G5' })
+	expect(compile(recTail.text).errors).toEqual([])
+	expect(recTail.text).toContain('C6---:flutter -------- Bb5- G5-')
+	const recOver = record(text, compiled, { voice: 'flute', from: revealStart, to: revealStart + 2 * 0.125, note: 'D6' })
+	expect(compile(recOver.text).errors).toEqual([])
+	expect(recOver.text).toContain('D6- .. .... .... Bb5- Ab5-')
+	expect(barText(place(cellsOf('G5<-------:novib --------:vib', 16), 0, 1, 'B5', true), 4)).toBe(' G5+B5<-------:novib --------:vib ')
+
+	// On-screen Guide documents the breath marks and links natively to The Fourth Tumbler
+	const guide = readFileSync(new URL('../src/ui/Guide.jsx', import.meta.url), 'utf8')
+	for (const piece of [':novib', ':vib', ':flutter', 'G5&lt;-------:novib --------:vib', '?song=the-fourth-tumbler'])
+		expect(guide).toContain(piece)
 })

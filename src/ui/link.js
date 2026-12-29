@@ -1,6 +1,7 @@
 // What ties the score to the roll: where the caret is in the song's music,
 // which bars on the roll that is, and where in the text a note on the roll
 // was written.
+import { HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN } from '../score.js'
 
 const MUSIC = /^\s*([A-Za-z_]\w*)(?:@\d+)?\s*\|/
 
@@ -60,8 +61,23 @@ export function columnOf(line, k, step, drum) {
 	let at = 0
 	for (const m of bar.matchAll(drum ? /\S/g : /\S+/g)) {
 		const t = m[0]
-		const len = drum ? 1 : /^[.-]+$/.test(t) ? t.length : 1 + /-*$/.exec(t.replace(/[!?]+$/, ''))[0].length
-		if (step < at + len) return start + m.index + (drum || !/^[.-]+$/.test(t) ? 0 : step - at)
+		let len = 1
+		let offset = 0
+		if (!drum) {
+			let p
+			if ((p = HOLD_TOKEN.exec(t))) {
+				len = p[2].length
+				offset = p[1].length + (step - at)
+			} else if (REST_TOKEN.test(t)) {
+				len = t.length
+				offset = step - at
+			} else if ((p = NOTE_TOKEN.exec(t))) {
+				len = 1 + p[4].length
+			} else {
+				len = 1 + /-*$/.exec(t.replace(/[!?]+$/, ''))[0].length
+			}
+		}
+		if (step < at + len) return start + m.index + offset
 		at += len
 	}
 	return start + bar.search(/\S|$/)

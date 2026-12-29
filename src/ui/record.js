@@ -3,12 +3,17 @@
 // playing then, and lasts the steps you held it; it replaces what was in
 // those steps, so a take over a line rewrites it rather than piling up. While
 // it's stopped, a note goes in at the caret and lasts to the next beat.
-import { compile } from '../score.js'
+import { HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, compile } from '../score.js'
 import { barAt, caretAt, columnOf } from './link.js'
 import { stepsOf } from './ruler.js'
 
-const NOTE = '[A-Ga-g](?:##|bb|#|b|q)?[0-8]'
-const PLAY = new RegExp(`^(~?)(\\[[^\\]]+\\]|${NOTE}(?:\\+${NOTE})*)([!?]*)(-*)([!?]*)$`)
+const isHoldCell = (c) => c === '-' || c === ' -' || (typeof c === 'string' && HOLD_TOKEN.test(c))
+// A hold cell that attaches directly to the token before it (plain '-' or trailing marks '-:novib').
+const attaches = (c) => {
+	if (c === '-') return true
+	const h = typeof c === 'string' && HOLD_TOKEN.exec(c)
+	return Boolean(h && !h[1] && h[2] === '-' && h[3])
+}
 
 // A bar's text as its steps: a note where one starts, '-' where it holds,
 // '.' a rest. `before` is the bar before's steps, for a `%`.
@@ -17,13 +22,30 @@ export function cellsOf(bar, size, before) {
 	if (t === '%') return before ? [...before] : Array(size).fill('.')
 	if (t === '=') return Array(size).fill('-')
 	const out = []
+	let prevMarked = false
 	if (t !== '_')
 		for (const tok of t.split(/\s+/).filter(Boolean)) {
-			const m = PLAY.exec(tok)
-			if (/^-+$/.test(tok)) out.push(...tok)
-			else if (/^\.+-*$/.test(tok)) out.push(...'.'.repeat(tok.length))
-			else if (m) out.push(m[1] + m[2] + m[3] + m[5], ...'-'.repeat(m[4].length))
-			else out.push(tok)
+			let m
+			if ((m = HOLD_TOKEN.exec(tok))) {
+				const len = m[2].length
+				if (len === 1) out.push(m[1] || m[3] ? tok : prevMarked ? ' -' : '-')
+				else {
+					const first = m[1] ? `${m[1]}-` : prevMarked ? ' -' : '-'
+					out.push(first, ...'-'.repeat(len - 2), m[3] ? `-${m[3]}` : '-')
+				}
+				prevMarked = Boolean(m[1] && !m[3])
+			} else if (REST_TOKEN.test(tok)) {
+				out.push(...'.'.repeat(tok.length))
+				prevMarked = false
+			} else if ((m = NOTE_TOKEN.exec(tok))) {
+				const dash = m[4].length
+				if (!dash) out.push(tok)
+				else out.push(m[1] + m[2] + m[3], ...'-'.repeat(dash - 1), m[5] ? `-${m[5]}` : '-')
+				prevMarked = Boolean(m[3] && !m[5])
+			} else {
+				out.push(tok)
+				prevMarked = false
+			}
 		}
 	while (out.length < size) out.push('.')
 	return out
@@ -35,9 +57,23 @@ export function barText(cells, beat) {
 	for (let i = 0; i < cells.length;) {
 		const c = cells[i]
 		let j = i + 1
-		if (c === '.') while (j < cells.length && cells[j] === '.' && j % beat) j++
-		else while (j < cells.length && cells[j] === '-') j++
-		words.push(c === '.' ? '.'.repeat(j - i) : c + '-'.repeat(j - i - 1))
+		if (c === '.') {
+			while (j < cells.length && cells[j] === '.' && j % beat) j++
+			words.push('.'.repeat(j - i))
+		} else {
+			let word = c === ' -' ? '-' : c
+			// A token already ending with trailing marks (e.g. '-:novib') cannot absorb more dashes.
+			const closed = (h) => Boolean(h && h[3])
+			if (!closed(HOLD_TOKEN.exec(word))) {
+				while (j < cells.length && attaches(cells[j])) {
+					word += cells[j]
+					const done = cells[j] !== '-'
+					j++
+					if (done) break
+				}
+			}
+			words.push(word)
+		}
 		i = j
 	}
 	return ` ${words.join(' ')} `
@@ -48,18 +84,18 @@ export function barText(cells, beat) {
 export function place(cells, at, len, note, chord) {
 	const out = [...cells]
 	const was = out[at] ?? ''
-	if (chord && /^~?[A-G]/.test(was) && !was.includes('[')) {
+	if (chord && NOTE_TOKEN.test(was) && !was.includes('[')) {
 		let held = 1
-		while (out[at + held] === '-') held++
+		while (isHoldCell(out[at + held])) held++
 		len = Math.max(len, held)
-		const m = /^(~?)(.*?)([!?]*)$/.exec(was)
-		if (!m[2].split('+').includes(note)) note = `${m[1]}${m[2]}+${note}${m[3]}`
+		const m = NOTE_TOKEN.exec(was)
+		if (!m[2].split('+').includes(note)) note = `${m[1]}${m[2]}+${note}${m[3]}${m[5]}`
 		else note = was
 	}
 	out[at] = note
 	let i = at + 1
-	for (; i < at + len && i < out.length; i++) out[i] = '-'
-	for (; out[i] === '-'; i++) out[i] = '.'
+	for (; i < at + len && i < out.length; i++) if (!chord || !isHoldCell(out[i])) out[i] = '-'
+	for (; isHoldCell(out[i]); i++) out[i] = '.'
 	return out
 }
 
@@ -175,7 +211,7 @@ export function record(text, song, { voice, from, to, note, chord }) {
 		left -= n
 		// Ending on the bar line, a note mustn't run on into what held there.
 		if (left <= 0) {
-			if (at + n === size) edit(b + 1, (cells) => (cells[0] === '-' ? place(cells, 0, 1, '.') : cells))
+			if (at + n === size) edit(b + 1, (cells) => (isHoldCell(cells[0]) ? place(cells, 0, 1, '.') : cells))
 			break
 		}
 	}

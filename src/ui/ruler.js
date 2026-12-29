@@ -1,13 +1,8 @@
 // The beat ruler: while the caret is in a bar, where each beat starts and
 // whether the bar is full, as marks on the painted line. Works from the text
 // in the box, which is ahead of the compiled song while you type.
-import { DRUMS } from '../score.js'
+import { DRUMS, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN } from '../score.js'
 import { caretAt } from './link.js'
-
-const NOTE = '[A-Ga-g](?:##|bb|#|b|q)?[0-8]'
-const REST = /^(\.+)(-*)$/
-const HOLD = /^-+$/
-const PLAY = new RegExp(`^(~?)(\\[[^\\]]+\\]|${NOTE}(?:\\+${NOTE})*)([!?]*)(-*)([!?]*)$`)
 
 // The steps and beats a pattern's bar has: its own settings, else those of
 // the pattern it builds on, else the song's.
@@ -55,11 +50,23 @@ export function stepsOf(bar, drum) {
 			continue
 		}
 		let p
-		if (HOLD.test(tok) || REST.test(tok)) for (let i = 0; i < tok.length; i++) step(at + i, at + i + 1)
-		else if ((p = PLAY.exec(tok))) {
+		if ((p = HOLD_TOKEN.exec(tok))) {
+			const lead = p[1].length
+			for (let i = 0; i < p[2].length; i++) {
+				const a = at + (i === 0 ? 0 : lead + i)
+				const z = at + (i === p[2].length - 1 ? tok.length : lead + i + 1)
+				step(a, z)
+			}
+		} else if (REST_TOKEN.test(tok)) {
+			for (let i = 0; i < tok.length; i++) step(at + i, at + i + 1)
+		} else if ((p = NOTE_TOKEN.exec(tok))) {
 			const head = p[1].length + p[2].length + p[3].length
-			step(at, at + head)
-			for (let i = 0; i < p[4].length; i++) step(at + head + i, at + head + i + 1)
+			const dash = p[4].length
+			step(at, at + (dash ? head : tok.length))
+			for (let i = 0; i < dash; i++) {
+				const z = at + (i === dash - 1 ? tok.length : head + i + 1)
+				step(at + head + i, z)
+			}
 		}
 	}
 	return out

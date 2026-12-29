@@ -4,15 +4,11 @@
 // the one before (%) or holds (=) is written out first; a bar a pattern
 // takes from the one it's built on gets a `voice@N` line of its own, so the
 // other pattern stays as it was. Where that can't be done, the edit is null.
-import { compile, noteToMidi, parse } from '../score.js'
+import { HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, compile, noteToMidi, parse } from '../score.js'
 import { prefersFlats, scaleOf, spellPc, transposeToken } from '../key.js'
 import { barAt, columnOf } from './link.js'
 
-const T_HOLD = /^-+$/
-const T_REST = /^(\.+)(-*)$/
-const NOTE = '[A-Ga-g](?:##|bb|#|b|q)?[0-8]'
-const T_NOTE = new RegExp(`^(~?)(\\[[^\\]]+\\]|${NOTE}(?:\\+${NOTE})*)([!?]*)(-*)([!?]*)$`)
-const NAME = new RegExp(`(?<![\\w#])(${NOTE.slice(0, -5)})([0-8])(?![\\w#])`, 'g')
+const NAME = /(?<![\w#])([A-Ga-g](?:##|bb|#|b|q)?)([0-8])(?![\w#])/g
 const pcOf = (m) => ((m % 12) + 12) % 12
 
 let last = { text: null, song: null }
@@ -101,10 +97,11 @@ export function nameOf(text, m, key) {
 	return null
 }
 
-// A melodic bar as notes: { tie, notes: [{ st, len, pre, head, marks }] }
+// A melodic bar as notes: { tie, notes: [{ st, len, baseLen, pre, head, lead, post, holds }] }
 // with `tie` steps held over from the bar before, plus how it's written,
 // `groups` of the text each covering some steps, to keep what an edit leaves
 // alone. Null if it doesn't add up to `n` steps.
+const cloneNote = (nt) => ({ ...nt, holds: nt.holds.map((h) => ({ ...h })) })
 function readBar(src, n) {
 	const s = src.trim()
 	if (s === '_') return { tie: 0, notes: [], groups: [{ st: 0, len: n, kind: 'rest', text: s }] }
@@ -116,32 +113,59 @@ function readBar(src, n) {
 	let note = null
 	for (const tok of s.split(/\s+/)) {
 		let m
-		if (T_HOLD.test(tok)) {
+		if ((m = HOLD_TOKEN.exec(tok))) {
+			const len = m[2].length
 			if (note && note.st + note.len === pos) {
-				note.len += tok.length
-				groups.at(-1).len += tok.length
-				groups.at(-1).text += ` ${tok}`
+				note.len += len
+				note.holds.push({ len, pre: m[1], post: m[3] })
+				const g = groups.at(-1)
+				g.len += len
+				g.text += ` ${tok}`
+				g.note = cloneNote(note)
 			} else {
-				if (pos === tie) tie += tok.length
-				groups.push({ st: pos, len: tok.length, kind: pos < tie ? 'tie' : 'rest', text: tok })
+				if (pos === tie) tie += len
+				groups.push({ st: pos, len, kind: pos < tie ? 'tie' : 'rest', text: tok })
 			}
-			pos += tok.length
-		} else if (T_REST.test(tok)) {
+			pos += len
+		} else if (REST_TOKEN.test(tok)) {
 			groups.push({ st: pos, len: tok.length, kind: 'rest', text: tok })
 			pos += tok.length
 			note = null
-		} else if ((m = T_NOTE.exec(tok))) {
-			note = { st: pos, len: 1 + m[4].length, pre: m[1], head: m[2], marks: m[3] + m[5] }
+		} else if ((m = NOTE_TOKEN.exec(tok))) {
+			const len = 1 + m[4].length
+			note = { st: pos, len, baseLen: len, pre: m[1], head: m[2], lead: m[3], post: m[5], holds: [] }
 			notes.push(note)
-			groups.push({ st: pos, len: note.len, kind: 'note', text: tok, note: { ...note } })
-			pos += note.len
+			groups.push({ st: pos, len, kind: 'note', text: tok, note: cloneNote(note) })
+			pos += len
 		} else return null
 	}
 	return pos === n ? { tie, notes, groups } : null
 }
 
-const sameNote = (a, b) => a.st === b.st && a.len === b.len && a.pre === b.pre && a.head === b.head && a.marks === b.marks
-const token = (nt) => nt.pre + nt.head + nt.marks + '-'.repeat(nt.len - 1)
+const sameNote = (a, b) =>
+	a.st === b.st &&
+	a.len === b.len &&
+	a.baseLen === b.baseLen &&
+	a.pre === b.pre &&
+	a.head === b.head &&
+	a.lead === b.lead &&
+	a.post === b.post &&
+	a.holds.length === b.holds.length &&
+	a.holds.every((h, i) => h.len === b.holds[i].len && h.pre === b.holds[i].pre && h.post === b.holds[i].post)
+
+function token(nt) {
+	if (!nt.holds.length) return nt.pre + nt.head + nt.lead + '-'.repeat(nt.len - 1) + nt.post
+	const baseLen = Math.min(nt.len, nt.baseLen)
+	const out = [nt.pre + nt.head + nt.lead + '-'.repeat(baseLen - 1) + nt.post]
+	let left = nt.len - baseLen
+	for (let i = 0; i < nt.holds.length && left > 0; i++) {
+		const h = nt.holds[i]
+		const take = i === nt.holds.length - 1 ? left : Math.min(left, h.len)
+		out.push(h.pre + '-'.repeat(take) + h.post)
+		left -= take
+	}
+	return out.join(' ')
+}
 
 // Writes `next` (from readBar, changed) back over `src`, keeping every word
 // whose steps sound the same as before.
@@ -214,7 +238,17 @@ function sourceOf(lines, where, b, drum) {
 	const prev = b > 0 ? sourceOf(lines, where, b - 1, drum) : null
 	if (prev == null || drum) return prev
 	if (prev.trim() === '=') return ' _ '
-	return prev.replace(/^(\s*)((?:-+\s+)*-+)(?=\s|$)/, (_, sp, ties) => sp + ties.replace(/-/g, '.'))
+	return prev.replace(/^(\s*)(\S+(?:\s+\S+)*)/, (whole, sp, body) => {
+		const parts = body.split(/(\s+)/)
+		let i = 0
+		while (i < parts.length) {
+			const h = HOLD_TOKEN.exec(parts[i])
+			if (!h) break
+			parts[i] = '.'.repeat(h[2].length)
+			i += 2
+		}
+		return i ? sp + parts.join('') : whole
+	})
 }
 
 // Whether `voice` is muted in pattern `name`, as compiling works it out.
@@ -271,7 +305,7 @@ export function editBar(text, song, place, voice, change, st, follow = false) {
 	const steps = v.drum || (follow && STEPS.test(src))
 	const old = steps ? readDrums(src, n, !v.drum) : readBar(src, n)
 	if (!old) return null
-	const next = change(steps ? [...old] : { tie: old.tie, notes: old.notes.map((nt) => ({ ...nt })) }, n)
+	const next = change(steps ? [...old] : { tie: old.tie, notes: old.notes.map(cloneNote) }, n)
 	if (!next) return null
 	const bar = steps ? writeDrums(src, next, sec.steps) : writeBar(src, old, next, n)
 	// The new bar into its line, or a line of its own.
@@ -340,7 +374,7 @@ export function addNote(text, song, place, voice, m, len, key, head) {
 		voice,
 		(bar, n) => {
 			fit = clear(bar, place.st, len, n)
-			bar.notes.push({ st: place.st, len: fit, pre: '', head: name, marks: '' })
+			bar.notes.push({ st: place.st, len: fit, baseLen: fit, pre: '', head: name, lead: '', post: '', holds: [] })
 			bar.notes.sort((a, b) => a.st - b.st)
 			return bar
 		},
