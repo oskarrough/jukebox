@@ -277,35 +277,10 @@ const INST = {
 		level: 3.2,
 		play: physicalVoice('piano'),
 	},
-	// Tine electric piano: FM bark on the attack that mellows into a sine, a bell
-	// ping from the tine, and a slow tremolo. Play it harder and it growls.
 	rhodes: {
 		rev: 0.25,
 		level: 0.9,
-		play(S, out, t, d, f, v, p) {
-			const trem = G(S, 0.88)
-			trem.connect(out)
-			const tau = clamp(1.6 * Math.pow(440 / f, 0.35), 0.5, 3)
-			const g = G(S)
-			g.connect(trem)
-			const end = perc(g.gain, t, { a: 0.003, tau, peak: v * 0.62, damp: t + d + (p.rel || 0.12), dampTau: 0.09 })
-			const lfo = S.ctx.createOscillator()
-			lfo.frequency.value = 4.6
-			const lg = G(S, 0.1)
-			lfo.connect(lg).connect(trem.gain)
-			lfo.start(t)
-			lfo.stop(end)
-			const car = O(S, 'sine', f, t, end, p)
-			const mod = O(S, 'sine', f, t, end, p)
-			const idx = G(S)
-			const bark = f * (0.6 + 2.4 * v * v) * p.bright
-			idx.gain.setValueAtTime(bark, t)
-			idx.gain.setTargetAtTime(f * 0.18 * p.bright, t, 0.22)
-			mod.connect(idx).connect(car.frequency)
-			car.connect(g)
-			partial(S, trem, t, f * 7.1, { a: 0.001, tau: 0.05, peak: v * 0.08 * p.bright })
-			noise(S, trem, t, { type: 'lowpass', f: 900, q: 0.6, tau: 0.008, peak: v * 0.05 })
-		},
+		play: physicalVoice('rhodes'),
 	},
 	vibes: {
 		rev: 0.35,

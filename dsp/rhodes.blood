@@ -1,0 +1,124 @@
+/// Spring-steel cantilever and magnetic pickup, after Pfeifle, DAFx-17, Figs. 3-4 and 7.
+/// The tip's motion is nearly sinusoidal. It is the coil, not a second set of oscillators,
+/// that produces the sustained harmonics. No sampled sound or imposed brightness envelope.
+namespace jukebox.dsp
+
+/// Position in units of the horizontal pickup gap. Assumed single-pole approximation to the
+/// field integral in Pfeifle §5.4: flux falls with distance from the tip. The offset is what
+/// lets odd harmonics survive (Shear 2011, Fig. 2.5: at 196 Hz H2-H1 is about +18 dB on axis,
+/// -16 dB 5 mm off it). We don't know the absolute gap on Wendland's instrument.
+@inline
+priv fn rhodes_flux(x: f64) -> f64 {
+    1.0 / (1.0 + x * x).sqrt()
+}
+
+/// One fixed trim at note-on. Estimate rms volts over a cycle of the undamped tine so key
+/// velocity keeps its jukebox level, including the quieter individual notes in a chord.
+/// No tracking during the note: the decay and its change of colour belong to the pickup.
+priv fn rhodes_level(offset: f64, travel: f64) -> f64 {
+    let power = 0.0
+    for k in 0..48u64 {
+        let angle = std.f64.TAU * k.to_f64() / 48.0
+        let x = offset + travel * angle.sin()
+        let speed = travel * angle.cos()
+        let r2 = 1.0 + x * x
+        power += x * x * speed * speed / (r2 * r2 * r2)
+    }
+    (power / 48.0).sqrt()
+}
+
+/// Wendland, TU Berlin, p.90: measured T60 in seconds, averaged over mf and ff. Interpolate
+/// on the keyboard. Use the longer decay for two-stage notes; the strong early harmonics
+/// fall faster of their own accord as the vibrating tine covers less of the field.
+priv fn tine_decay(f: f64) -> f64 {
+    let hz: [f64; 9] = [87.31, 130.81, 196.0, 293.66, 440.0, 659.26, 1174.66, 1760.0, 2637.0]
+    let t60: [f64; 9] = [32.2, 26.3, 22.5, 15.2, 12.6, 5.0, 6.9, 2.0, 0.7]
+    for i in 1..9u64 {
+        if f <= hz[i] {
+            let u = (f / hz[i - 1]).ln() / (hz[i] / hz[i - 1]).ln()
+            return t60[i - 1] + u.max(0.0) * (t60[i] - t60[i - 1])
+        }
+    }
+    0.7
+}
+
+pub fn render_rhodes_into(
+    mut out: [f32], sr: f32, freq: f32, from_freq: f32, glide: f32, dur: f32,
+    vel: f32, bright: f32, rel: f32,
+) -> u32 {
+    let rate = sr.to_f64().clamp(8000.0, 192000.0)
+    let f = freq.to_f64().clamp(20.0, 0.40 * rate)
+    let start = if from_freq > 0.0 { from_freq.to_f64().clamp(20.0, 0.40 * rate) } else { f }
+    let slide = glide.to_f64().clamp(0.001, 2.0)
+    let bend = (start / f).ln()
+    let v = vel.to_f64().clamp(0.0, 1.15)
+    let key_up = dur.to_f64().clamp(0.0, 18.0) + rel.to_f64().clamp(0.0, 3.0)
+    let frames = std.num.min(((key_up + 0.63) * rate).ceil().to_u64(), out.len())
+    // Travel for a given impulse goes as 1/f. Tuned hammer response and voicing, not measured
+    // distances or hammer speeds. Brightness moves the resting tine toward the pickup axis.
+    let travel = (0.32 * 440.0 / f).min(1.5) * (v / 0.8).pow(1.85)
+    let offset = (0.30 * (f / 440.0).pow(0.86)).max(0.15 * (196.0 / f).pow(0.86)).min(0.39) / bright.to_f64().clamp(0.6, 1.8).sqrt()
+    let trim = 0.38 * v / rhodes_level(offset, travel).max(0.000001)
+    let free = (-6.907755 / (rate * tine_decay(f))).exp()
+    // The existing release is the time to damper contact, then a 90 ms damping time constant.
+    let damp = (-1.0 / (rate * 0.09)).exp()
+    // First bending overtone of an ideal cantilever (Wendland Fig. 2.7). Its participation and
+    // short lifetime are assumed; the tuning spring and the second prong aren't modelled.
+    let ring = (1.0 - (6.27 * f.max(start) / rate - 0.27) / 0.12).clamp(0.0, 1.0)
+    let overtone = travel * 0.021 * ring
+    let ring_loss = (-1.0 / (rate * 0.045)).exp()
+    let step = std.f64.TAU * f / rate
+    let phase = 0.0
+    let previous = rhodes_flux(offset)
+    let amp = travel
+    for i in 0..frames {
+        let t = i.to_f64() / rate
+        let w = if t < slide && start != f { step * (bend * (1.0 - t / slide)).exp() } else { step }
+        phase += w
+        let displacement = amp * phase.sin() + overtone * (6.27 * phase).sin()
+        let flux = rhodes_flux(offset + displacement)
+        // Faraday's law (Shear, Eq. 2.5); divide by phase step for the per-key voltage trim.
+        let signal = (previous - flux) / w
+        previous = flux
+        // Wendland p.89: 1-2 ms to near peak in the middle register. Retain the old amp tremolo.
+        let attack = (t / 0.002).min(1.0)
+        let trem = 0.88 + 0.10 * (std.f64.TAU * 4.6 * t).sin()
+        out[i] = (signal * trim * trem * attack).to_f32()
+        amp *= if t < key_up { free } else { damp }
+        overtone *= ring_loss
+    }
+    frames.to_u32()
+}
+
+priv fn rhodes_balance(samples: Vec<f32>, from: u64, f: f64) -> f64 {
+    let h1 = partial_level(samples, 44100.0, from, 7497, f)
+    let h2 = partial_level(samples, 44100.0, from, 7497, 2.0 * f)
+    20.0 * (h2 / h1).ln() / 10.0f64.ln()
+}
+
+test "a hard Rhodes strike barks more, and the same pickup warms as the tine settles" {
+    // Wendland, Figs. 7.12-14 (1975 Mark I): H2-H1 read from the 170 ms spectra.
+    // G3, D4, A4 at mf: +9, 0, -8 dB; about -1, -8, -16 dB when the note is 10 dB down.
+    // The plots do not give hammer speeds. Mapping mf to 0.8 and tolerance of 3 dB are ours.
+    let samples: Vec<f32> = Vec.filled(180000, 0.0f32)
+    let notes: [f64; 3] = [196.0, 293.66, 440.0]
+    let early: [f64; 3] = [9.0, 0.0, -8.0]
+    let late: [f64; 3] = [-1.0, -8.0, -16.0]
+    for i in 0..3u64 {
+        let f = notes[i]
+        let _ = render_rhodes_into(mut samples.slice_mut(0, 180000), 44100.0f32, f.to_f32(), 0.0f32, 0.07f32, 3.8f32, 0.8f32, 1.0f32, 0.12f32)
+        assert (rhodes_balance(samples, 0, f) - early[i]).abs() < 3.0
+        let target = rms_slice(samples, 0, 7497) * 0.31623
+        let k: u64 = 441
+        while k < 150000 && rms_slice(samples, k, k + 7497) > target { k += 441 }
+        assert k < 150000
+        assert (rhodes_balance(samples, k, f) - late[i]).abs() < 3.0
+        let period = 44100.0 / f
+        let pitch = estimate_freq(samples, 44100.0, 8820, 8820, (period - 4.0).to_u64(), (period + 4.0).to_u64())
+        assert (pitch / f - 1.0).abs() < 0.002
+    }
+    let _ = render_rhodes_into(mut samples.slice_mut(0, 180000), 44100.0f32, 440.0f32, 0.0f32, 0.07f32, 0.6f32, 0.48f32, 1.0f32, 0.12f32)
+    let soft = rhodes_balance(samples, 0, 440.0)
+    let _ = render_rhodes_into(mut samples.slice_mut(0, 180000), 44100.0f32, 440.0f32, 0.0f32, 0.07f32, 0.6f32, 1.0f32, 1.0f32, 0.12f32)
+    assert rhodes_balance(samples, 0, 440.0) > soft + 10.0
+}

@@ -137,6 +137,27 @@ const PHYSICAL = {
 			return e.dsp_piano_note(ptr, maxFrames, sr, f, dur, v, p.bright || 1, p.rel || 0, seed) >>> 0
 		},
 	},
+	rhodes: {
+		key(sr, f, d, v, p) {
+			return [
+				'rhodes',
+				sr,
+				f,
+				p.from || 0,
+				p.from ? p.glide || 0.07 : 0,
+				quant(d, 0.01),
+				quant(v, 0.01),
+				p.bright || 1,
+				p.rel || 0.12,
+			].join(':')
+		},
+		tail(f, p) {
+			return Math.min(3, p.rel || 0.12) + 0.63
+		},
+		render(e, ptr, maxFrames, sr, f, dur, v, p) {
+			return e.dsp_rhodes_note(ptr, maxFrames, sr, f, p.from || 0, p.glide || 0.07, dur, v, p.bright || 1, p.rel || 0.12) >>> 0
+		},
+	},
 	upright: {
 		variants: 3,
 		key(sr, f, d, v, p) {
