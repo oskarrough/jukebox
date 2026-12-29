@@ -1,23 +1,47 @@
 /// First-principles physical plucked strings:
-/// - `upright`: acoustic double bass with exact zero-mean flesh-smoothed triangular pluck,
-///   Valimaki (1996) 2-frequency T60 IIR upper-partial damping, Tolonen et al. (2000)
-///   Kirchhoff-Carrier tension-modulation pitch drop, unilateral fingerboard grazing ("mwah")
-///   on forte pizzicato, and measured double-bass body modes (A0=61 Hz, T1=116 Hz; no drones)
+/// - `upright`: acoustic double bass with flesh-on-winding triangular pluck, Woodhouse (2004)
+///   passive symmetric 2x2 bridge admittance matrix coupling vertical (prompt woody attack) &
+///   horizontal (warm round aftersound) polarizations, register-scaled Valimaki (1996) T60 IIR
+///   damping, energy-initialized Tolonen et al. (2000) tension-modulation pitch settling,
+///   velocity-gated unilateral ebony fingerboard grazing (forte pulls only), left-hand flesh
+///   stopping & slide friction, and double-bass cavity body modes + early wood reflections.
 /// - `guitar`: acoustic guitar with zero-mean flesh/pick-angle triangular pluck, Woodhouse (2004)
 ///   passive symmetric 2x2 bridge admittance matrix coupling horizontal & vertical polarizations
 ///   for two-stage decay, Tolonen tension-modulation pitch glide, pitch-scaled stiffness,
 ///   and measured guitar body modes (A0=99 Hz, T1=196 Hz, back plate=238 Hz)
 namespace jukebox.dsp
 
-/// Measured acoustic double-bass body (Askenfelt / Fletcher & Rossing; NO sympathetic drones
-/// so walking bass lines stay crisp, woody, and dead in tune).
+/// Acoustic double-bass body resonator (NO sympathetic drones so walking/tumbao lines stay crisp).
+///
+/// Source note (distinguishing measured literature values, extrapolations, and tuned approximations):
+/// - Measured (Askenfelt 1982, QPSR 23(4), §Radiated spectra Fig. 13; E1/G1 mf, anechoic 1 m):
+///   on G1 across three full-toned basses, H2 exceeds H1 by roughly +3 to +13 dB (bow/pizz and
+///   window unspecified, used as a loose directional check, not a fit target); typical Helmholtz
+///   air mode A0 ~65 Hz, main top-plate mode T1 ~110 Hz.
+/// - Measured (Brown 2004, ch. 6 ~p. 77): A0 ~67 Hz, T1 ~115 Hz.
+/// - Measured (Zehetner bachelor thesis, §2.1 Fig. 9; E string forte pizz): pluck in lower third
+///   (beta ~0.28), pulled ~30-45 deg toward the top; supports only that a hard pluck may graze
+///   early (does not measure contact timestamps or hit counts).
+/// - Extrapolated (Mansour, Woodhouse & Scavone 2016, §2.1.2, cello -> bass): left-hand finger
+///   stopping increases string friction loss so stopped notes decay sooner than open strings.
+/// - Modeling framework: Woodhouse (2004) passive 2x2 bridge admittance coupling (prompt vertical
+///   vs sustaining horizontal polarization); Valimaki et al. (1996) 2-frequency T60 IIR loss;
+///   Tolonen et al. (2000) tension-modulation pitch settling.
+/// - Tuned / assumed (no bass-specific measurement): upper corpus mode frequencies (162/265/445/820 Hz),
+///   all modal Qs and gains, 84 Hz box-radiation rolloff on direct bridge bleed, 3-stage cavity
+///   WoodDiffuser delays (3.17/5.41/8.63 ms), fingertip release transient, left-hand slide rub,
+///   exact tension-modulation coefficient, ebony grazing clearance/buzz timbre, and left-hand stop thud.
 pub struct UprightBody {
     m0: Biquad
     m1: Biquad
     m2: Biquad
     m3: Biquad
     m4: Biquad
-    thump: Biquad
+    m5: Biquad
+    dir_hp: Biquad
+    wood: WoodDiffuser
+    knock_bp: Biquad
+    flesh_bp: Biquad
     hp: Biquad
     lp: Biquad
 }
@@ -25,29 +49,70 @@ pub struct UprightBody {
 priv fn upright_body_new(sr: f64, bright: f64) -> UprightBody {
     let b = bright.clamp(0.25, 3.0)
     UprightBody {
-        // Measured orchestral double-bass modes: A0 ~61 Hz, T1 ~116 Hz, corpus ~205/295/540 Hz.
-        m0: biquad_bandpass(sr, 61.0, 5.2, 1.05),
-        m1: biquad_bandpass(sr, 116.0, 4.8, 0.88),
-        m2: biquad_bandpass(sr, 205.0, 4.0, 0.58),
-        m3: biquad_bandpass(sr, 295.0, 3.6, 0.50),
-        m4: biquad_bandpass(sr, 540.0, 3.2, 0.34 * b),
-        thump: biquad_lowpass(sr, 380.0, 0.85),
-        hp: biquad_highpass(sr, 32.0, 0.707),
-        lp: biquad_lowpass(sr, (1450.0 * b).clamp(480.0, 4800.0), 0.70),
+        // Measured A0 ~66 Hz (Askenfelt 65 / Brown 67) and T1 ~112 Hz (Askenfelt 110 / Brown 115);
+        // upper corpus/wood modes (162/265/445/820 Hz) and all Qs/gains are tuned approximations.
+        m0: biquad_bandpass(sr, 66.0, 4.6, 0.82),
+        m1: biquad_bandpass(sr, 112.0, 3.4, 1.48),
+        m2: biquad_bandpass(sr, 162.0, 3.5, 1.12),
+        m3: biquad_bandpass(sr, 265.0, 3.4, 0.86),
+        m4: biquad_bandpass(sr, 445.0, 3.1, 0.68),
+        m5: biquad_bandpass(sr, 820.0, 2.7, 0.52 * b.sqrt()),
+        // Acoustic box radiation rolls off below A0 (~66 Hz), keeping low E1/G1 H2 >= H1.
+        dir_hp: biquad_highpass(sr, 84.0, 0.65),
+        wood: wood_diffuser_new(sr, 3.17, 5.41, 8.63, 0.28, 0.36),
+        knock_bp: biquad_bandpass(sr, 285.0, 1.35, 1.0),
+        flesh_bp: biquad_bandpass(sr, (1120.0 * b.sqrt()).clamp(650.0, 2500.0), 1.0, 1.0),
+        hp: biquad_highpass(sr, 34.0, 0.707),
+        lp: biquad_lowpass(sr, (2350.0 * b).clamp(680.0, 5800.0), 0.70),
     }
 }
 
 @inline
-priv fn upright_body_tick(mut body: UprightBody, x: f64, graze_thump: f64) -> f64 {
+priv fn upright_body_tick(
+    mut body: UprightBody,
+    x_v: f64,
+    x_h: f64,
+    knock_sig: f64,
+    flesh_sig: f64,
+) -> f64 {
+    // Horizontal bridge rocking drives warm low body modes (A0/T1) into round sustain;
+    // vertical top-plate push excites the woody mid/upper corpus modes strongly on the prompt attack.
+    let x_low = 0.72 * x_h + 0.52 * x_v
+    let x_wood = 0.88 * x_v + 0.32 * x_h
+    let x_dir = 0.58 * x_v + 0.48 * x_h
     let modes =
-        biquad_tick(mut body.m0, x)
-        + biquad_tick(mut body.m1, x)
-        + biquad_tick(mut body.m2, x)
-        + biquad_tick(mut body.m3, x)
-        + biquad_tick(mut body.m4, x)
-    let th = biquad_tick(mut body.thump, graze_thump)
-    let raw = 0.54 * x + 0.46 * modes + th
+        biquad_tick(mut body.m0, x_low)
+        + biquad_tick(mut body.m1, x_low)
+        + biquad_tick(mut body.m2, x_wood)
+        + biquad_tick(mut body.m3, x_wood)
+        + biquad_tick(mut body.m4, x_wood)
+        + biquad_tick(mut body.m5, x_wood)
+    let x_rad = biquad_tick(mut body.dir_hp, x_dir)
+    let kn = biquad_tick(mut body.knock_bp, knock_sig)
+    let fl = biquad_tick(mut body.flesh_bp, flesh_sig)
+    let box_in = 0.24 * x_rad + 0.76 * modes + kn + fl
+    let diff = wood_diffuser_tick(mut body.wood, box_in)
+    let raw = 0.78 * box_in + 0.22 * diff
     biquad_tick(mut body.lp, biquad_tick(mut body.hp, raw))
+}
+
+priv fn is_open_bass_string(f: f64) -> bool {
+    let opens: [f64; 4] = [41.203, 55.000, 73.416, 97.999]
+    for k in 0..4u64 {
+        let o = opens[k]
+        if (f - o).abs() / o < 0.012 {
+            return true
+        }
+    }
+    false
+}
+
+@derive(Copy)
+priv struct UprightProbe {
+    frames: u32
+    graze_early: u32
+    graze_late: u32
+    max_neg_disp: f64
 }
 
 /// Render a physical upright double bass note into `out`, returning frames written.
@@ -63,59 +128,120 @@ pub fn render_upright_into(
     rel: f32,
     seed: u32,
 ) -> u32 {
+    let mut_empty: [f32; 0] = []
+    let p = render_upright_core(
+        mut out,
+        mut mut_empty,
+        sr,
+        freq,
+        from_freq,
+        glide,
+        dur,
+        vel,
+        bright,
+        rel,
+        seed,
+    )
+    p.frames
+}
+
+priv fn render_upright_core(
+    mut out: [f32],
+    mut str_out: [f32],
+    sr: f32,
+    freq: f32,
+    from_freq: f32,
+    glide: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    rel: f32,
+    seed: u32,
+) -> UprightProbe {
     let max_frames = out.len()
-    if max_frames == 0 { return 0 }
+    if max_frames == 0 {
+        return UprightProbe { frames: 0, graze_early: 0, graze_late: 0, max_neg_disp: 0.0 }
+    }
 
     let sr64 = sr.to_f64().clamp(8000.0, 192000.0)
     let fs2 = sr64 * 2.0
     let dt = 1.0 / sr64
 
     let f_target = freq.to_f64().clamp(32.0, 600.0)
-    let f_start = if from_freq > 20.0 { from_freq.to_f64().clamp(32.0, 600.0) } else { f_target }
+    let is_slide = from_freq > 20.0 && (from_freq.to_f64() - f_target).abs() > 0.25
+    let f_start = if is_slide { from_freq.to_f64().clamp(32.0, 600.0) } else { f_target }
     let glide_t = glide.to_f64().clamp(0.005, 2.0)
     let dur_t = dur.to_f64().clamp(0.03, 12.0)
     let v_in = vel.to_f64().clamp(0.05, 1.5)
     let br = bright.to_f64().clamp(0.25, 3.0)
     let rel_t = if rel > 0.0 { rel.to_f64().clamp(0.03, 1.8) } else { 0.14 }
 
-    // 2-frequency T60 IIR upper-partial damping (thick wound/gut bass strings kill highs 8-10x faster!).
-    let t60_lo = (2.1 * (65.41 / f_target).pow(0.45)).clamp(0.75, 3.2)
-    let t60_hi = (t60_lo * 0.11 * br.pow(0.45)).clamp(0.08, 0.55)
-    let (g_nat, b_loss) = solve_iir_loss(fs2, f_target, 650.0, t60_lo, t60_hi, 0.94)
-    let om_b = 1.0 - b_loss
+    // Continuous player pull-strength coordinate: 0 = soft pad (? ~0.48), 0.5 = normal jazz (0.8), 0.75-1 = forte (! / !!).
+    let v_norm = ((v_in - 0.40) / 0.80).clamp(0.0, 1.0)
+
+    // Register-scaled 2-frequency T60 IIR loss for vertical (prompt wood) and horizontal (round sustain) polarizations.
+    // Extrapolated from Mansour/Woodhouse/Scavone 2016 (cello §2.1.2): finger-stopped notes decay sooner than open strings.
+    let open_string = !is_slide && is_open_bass_string(f_target)
+    let stop_loss_scale = if open_string { 1.18 } else { 0.88 }
+    let ring_tau = (2.20 * stop_loss_scale * (65.41 / f_target).pow(0.42)).clamp(0.75, 3.2)
+    let t60_lo_v = ring_tau * 0.40
+    let t60_lo_h = ring_tau * 1.14
+    let f_hi = (f_target * 4.6).clamp(300.0, 1300.0)
+    let hi_stop_scale = if open_string { 1.10 } else { 0.90 }
+    let t60_hi_v = (t60_lo_v * 0.14 * hi_stop_scale * br.pow(0.45)).clamp(0.055, 0.36)
+    let t60_hi_h = (t60_lo_h * 0.13 * hi_stop_scale * br.pow(0.45)).clamp(0.075, 0.52)
+    let (g_v_base, b_v_base) = solve_iir_loss(fs2, f_target, f_hi, t60_lo_v, t60_hi_v, 0.92)
+    let (g_h_base, b_h_base) = solve_iir_loss(fs2, f_target, f_hi, t60_lo_h, t60_hi_h, 0.92)
 
     let tail_t = (rel_t * 2.4).clamp(0.18, 1.8)
     let want_frames = ((dur_t + tail_t) * sr64).ceil().to_u64()
     let frames = if want_frames < max_frames { want_frames } else { max_frames }
 
-    // Pluck over the fingerboard (~28% from bridge) + pitch-scaled string stiffness.
-    let beta = (0.28 / br.sqrt()).clamp(0.14, 0.36)
-    let disp_c = (-0.06 - 0.08 * ((f_target - 41.2) / 200.0).clamp(0.0, 1.0)).clamp(-0.18, -0.05)
+    // Deterministic finger-alternation micro-variation (index/middle finger pluck position, angle & pad compliance).
+    let mut_rng = if seed == 0 { 0x243f_6a88u32 } else { seed }
+    let j_pos = next_noise(mut mut_rng) * 0.65
+    let j_ang = next_noise(mut mut_rng) * 0.65
+    let j_pad = next_noise(mut mut_rng) * 0.65
 
+    // Pluck in lower third (beta ~0.28, Zehetner §2.1) + pitch-scaled wound-string stiffness dispersion (tuned).
+    let beta = ((0.29 - 0.045 * v_norm) / br.sqrt() + 0.030 * j_pos).clamp(0.14, 0.36)
+    let disp_c = (-0.055 - 0.085 * ((f_target - 41.2) / 200.0).clamp(0.0, 1.0)).clamp(-0.18, -0.045)
+
+    // Woodhouse (2004) passive symmetric 2x2 bridge admittance matrix tilted theta_p = 0.34 rad.
+    let theta_p: f64 = 0.34
+    let c_p = theta_p.cos()
+    let s_p = theta_p.sin()
+    let c2 = c_p * c_p
+    let s2 = s_p * s_p
+    let cs = c_p * s_p
+
+    // Pluck angle alpha_p: measured 30-45 deg toward top (Zehetner §2.1: 0.52-0.79 rad);
+    // soft pad leans ~30 deg (parallel/round), harder pull leans ~45 deg (top-plate punch & fingerboard excursion).
+    let alpha_p = (0.52 + 0.28 * v_norm + 0.09 * j_ang).clamp(0.42, 0.90)
+
+    // Dual-polarization spatial-slope waveguides initialized with exact zero-mean flesh-smoothed triangular pluck.
+    let wave_h: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let wave_v: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
     let w0_init = std.f64.TAU * f_start / fs2
-    let init_filter_delay = 1.0 + iir1_phase_delay(b_loss, w0_init) + allpass1_phase_delay(disp_c, w0_init)
-
-    // Single closed-loop spatial-slope waveguide initialized with exact zero-mean triangular pluck.
-    let wave: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
-    let init_d = ((fs2 / f_start) - init_filter_delay).clamp(16.0, (DELAY_LEN - 16).to_f64())
+    let init_fd = 1.0 + iir1_phase_delay(0.5 * (b_v_base + b_h_base), w0_init) + allpass1_phase_delay(disp_c, w0_init)
+    let init_d = ((fs2 / f_start) - init_fd).clamp(16.0, (DELAY_LEN - 16).to_f64())
     let init_n = init_d.round().clamp(16.0, (DELAY_LEN - 16).to_f64()).to_u64()
     let split = (init_n.to_f64() * beta).round().clamp(3.0, (init_n - 3).to_f64()).to_u64()
-    let amp = 0.86 * v_in * (0.80 + 0.28 * v_in)
-
-    let mut_rng = if seed == 0 { 0x243f_6a88u32 } else { seed }
+    let amp = 0.94 * v_in * (0.80 + 0.28 * v_in)
 
     let pos_val = amp * (1.0 - beta)
     let neg_val = -amp * beta
     let raw_init: Vec<f64> = Vec.filled(init_n, 0.0)
     for k in 0..init_n {
-        let jitter = 1.0 + 0.035 * next_noise(mut mut_rng)
+        let jitter = 1.0 + 0.028 * next_noise(mut mut_rng)
         raw_init[k] = (if k < split { pos_val } else { neg_val }) * jitter
     }
 
-    // Circular finger-flesh smoothing rounds off the sharp pluck corner authentically.
-    let smooth_a = (0.84 - 0.14 * v_in.clamp(0.2, 1.3) * br.sqrt()).clamp(0.52, 0.90)
+    // Sample-rate-independent finger-flesh corner smoothing: soft pull rounds warmly, hard pull snaps crisper.
+    let tau_flesh = ((0.000165 - 0.000115 * v_norm + 0.000018 * j_pad) / br.sqrt()).clamp(0.000032, 0.000290)
+    let smooth_a = (-1.0 / (fs2 * tau_flesh)).exp().clamp(0.32, 0.95)
     let lp_s = raw_init[init_n - 1]
-    for _pass in 0..3u64 {
+    for _pass in 0..2u64 {
         for k in 0..init_n {
             lp_s = (1.0 - smooth_a) * raw_init[k] + smooth_a * lp_s
             raw_init[k] = lp_s
@@ -124,98 +250,215 @@ pub fn render_upright_into(
     let mean = 0.0
     for k in 0..init_n { mean += raw_init[k] }
     mean /= init_n.to_f64()
+    let vh_gain = alpha_p.cos()
+    let vv_gain = alpha_p.sin()
+    let init_e = 0.0
     for k in 0..init_n {
+        let v0 = raw_init[k] - mean
+        let h0 = v0 * vh_gain
+        let vv0 = v0 * vv_gain
         let idx = (DELAY_LEN - init_n + k) & DELAY_MASK
-        wave[idx] = raw_init[k] - mean
+        wave_h[idx] = h0
+        wave_v[idx] = vv0
+        init_e += h0 * h0 + vv0 * vv0
     }
 
     let w_idx: u64 = DELAY_LEN - 1
-    let lp_state = 0.0
-    let mut_disp = allpass1_new(disp_c)
+    let lph_state = 0.0
+    let lpv_state = 0.0
+    let mut_disp_h = allpass1_new(disp_c)
+    let mut_disp_v = allpass1_new(disp_c)
     let mut_body = upright_body_new(sr64, br)
 
-    // Tolonen et al. (2000) Kirchhoff-Carrier tension-modulation state (exact on spatial-slope wave!).
-    let alpha_e = 1.0 - (-1.0 / (fs2 * (0.018 + 0.65 / f_target))).exp()
-    let gamma_tm = 0.18 * (65.41 / f_target).pow(0.60).clamp(0.35, 2.2)
-    let env_e = 0.0
-    // Leaky displacement estimator for unilateral ebony fingerboard grazing ("mwah").
-    let y_disp_est: f64 = 0.0
-    let y_fb_clear: f64 = 0.36
+    // Energy-initialized Tolonen et al. (2000) tension-modulation: peak sharpness at release (t = 0),
+    // settling monotonically downward as string energy decays (coefficient tuned/assumed).
+    let alpha_e = 1.0 - (-1.0 / (fs2 * (0.010 + 0.38 / f_target))).exp()
+    let gamma_tm = 0.19 * (55.0 / f_target).pow(0.45).clamp(0.45, 1.45)
+    let env_e = init_e / init_n.to_f64()
+    let rel_energy = 0.0
+    let rel_captured = false
 
-    let aa_prev = 0.0
-    let dc_x = 0.0
-    let dc_y = 0.0
+    // Centered frequency-normalized vertical displacement tracker for unilateral ebony fingerboard grazing
+    // (assumed/tuned: starts pulled away from fingerboard at t = 0 so there is zero DC settling lag across
+    // E1..C3; soft & normal plucks v <= 0.85 stay strictly free, hard pulls v >= 1.0 graze early and clear).
+    let init_disp_span = amp * vv_gain * beta * (1.0 - beta) * std.f64.TAU
+    let y_disp: f64 = 0.48 * init_disp_span
+    let fb_clear: f64 = 0.255
+    let graze_early: u32 = 0
+    let graze_late: u32 = 0
+    let max_neg_disp: f64 = 0.0
+    let record_str = str_out.len() >= frames
+
+    // Shorter pocket notes get crisper left-hand stopping on release.
+    let short_fac = ((0.36 - dur_t) / 0.24).clamp(0.0, 1.0)
+    let slide_interval = if is_slide { (f_target / f_start).ln().abs().clamp(0.05, 1.5) } else { 0.0 }
+
+    let aav_prev = 0.0
+    let aah_prev = 0.0
+    let dcv_x = 0.0
+    let dcv_y = 0.0
+    let dch_x = 0.0
+    let dch_y = 0.0
     let log_ratio = (f_target / f_start).ln()
 
     for i in 0..frames {
         let t = i.to_f64() * dt
-        let f_now = if from_freq > 20.0 && t < glide_t {
-            f_start * (log_ratio * (t / glide_t)).exp()
+        let mut_slide_u = 0.0
+        let f_now = if is_slide && t < glide_t {
+            let u = t / glide_t
+            mut_slide_u = (std.f64.PI * u).sin()
+            let s = u * u * (3.0 - 2.0 * u)
+            f_start * (log_ratio * s).exp()
         } else {
             f_target
         }
 
-        let w0 = std.f64.TAU * f_now / fs2
-        let filter_delay = 1.0 + iir1_phase_delay(b_loss, w0) + allpass1_phase_delay(disp_c, w0)
-
-        let g = if t < dur_t {
-            g_nat
+        // Release: left-hand flesh damps upper partials rapidly and stops short notes cleanly.
+        let mut_stop_thud = 0.0
+        let damp_mul = if t < dur_t {
+            1.0
         } else {
-            let tau_d = (rel_t * 0.38).max(0.025)
-            let gd = (-1.0 / (f_now * tau_d)).exp().clamp(0.62, 0.994)
-            g_nat * gd
+            if !rel_captured {
+                rel_energy = env_e
+                rel_captured = true
+            }
+            let t_rel = t - dur_t
+            if t_rel < 0.018 && rel_energy > 0.0004 {
+                let stop_amp = rel_energy.sqrt().min(0.65) * (0.30 + 0.70 * short_fac)
+                let env_thud = (t_rel / 0.0025).min(1.0) * (-t_rel / 0.0055).exp()
+                mut_stop_thud = stop_amp * env_thud * (0.55 + 0.45 * next_noise(mut mut_rng)) * 0.28
+            }
+            let stop_tau = (rel_t * (0.36 - 0.16 * short_fac)).max(0.018)
+            (-1.0 / (f_now * stop_tau)).exp().clamp(0.58, 0.992)
         }
 
-        let mut_sig_aa = 0.0
-        let mut_graze = 0.0
+        let stop_blend = if t < dur_t { 0.0 } else { ((t - dur_t) / 0.014).clamp(0.0, 1.0) }
+        let slide_damp = 0.05 * mut_slide_u
+        let b_v = (b_v_base + slide_damp + (0.94 - b_v_base) * stop_blend).clamp(0.05, 0.95)
+        let b_h = (b_h_base + slide_damp + (0.94 - b_h_base) * stop_blend).clamp(0.05, 0.95)
+        let om_bv = 1.0 - b_v
+        let om_bh = 1.0 - b_h
+
+        let w0 = std.f64.TAU * f_now / fs2
+        let disp_pd = allpass1_phase_delay(disp_c, w0)
+        let fd_v = 1.0 + iir1_phase_delay(b_v, w0) + disp_pd
+        let fd_h = 1.0 + iir1_phase_delay(b_h, w0) + disp_pd
+
+        let g_v = g_v_base * damp_mul
+        let g_h = g_h_base * damp_mul
+        let s_vv = g_v * c2 + g_h * s2
+        let s_hh = g_v * s2 + g_h * c2
+        let s_vh = (g_v - g_h) * cs
+
+        let w_disp = w0.clamp(0.001, 0.25)
+        let leak_disp = (1.0 - w_disp * 0.10).clamp(0.95, 0.9999)
+
+        let mut_v_aa = 0.0
+        let mut_h_aa = 0.0
+        let mut_graze_wood = 0.0
+        let mut_graze_buzz = 0.0
         for _sub in 0..2 {
-            // Tension-modulation pitch boost settles naturally as string energy decays.
-            let pitch_mul = (1.0 + (gamma_tm * env_e).min(0.042)).sqrt()
-            let delay = ((fs2 / (f_now * pitch_mul)) - filter_delay).clamp(12.0, (DELAY_LEN - 16).to_f64())
+            // Tension-modulation pitch settles smoothly downward from peak at t = 0.
+            let pitch_mul = (1.0 + (gamma_tm * env_e).min(0.040)).sqrt()
+            let f_eff = f_now * pitch_mul
+            let d_h = ((fs2 / f_eff) - fd_h).clamp(12.0, (DELAY_LEN - 16).to_f64())
+            // Tiny 0.8-cent bridge-slot split between V and H polarizations for organic warmth.
+            let d_v = ((fs2 / (f_eff * 1.00046)) - fd_v).clamp(12.0, (DELAY_LEN - 16).to_f64())
 
-            let y_del = read_cubic(wave, w_idx, delay)
-            env_e += alpha_e * (y_del * y_del - env_e)
+            let yh_del = read_cubic(wave_h, w_idx, d_h)
+            let yv_del = read_cubic(wave_v, w_idx, d_v)
 
-            lp_state = om_b * y_del + b_loss * lp_state
-            let y_lp = g * lp_state
-            let y_loop = allpass1_tick(mut mut_disp, y_lp)
+            let e_inst = yh_del * yh_del + yv_del * yv_del
+            env_e += alpha_e * (e_inst - env_e)
 
-            // Unilateral ebony fingerboard grazing on strong plucks (organic "mwah" + body knock).
-            y_disp_est = 0.9988 * y_disp_est + y_lp * (f_now * 0.0022)
-            let pen = (-y_disp_est - y_fb_clear).max(0.0)
-            if pen > 0.0 && t < 0.085 {
-                let fb_f = (0.30 * pen * (1.0 + 0.14 * next_noise(mut mut_rng))).min(0.45)
-                y_loop += fb_f
-                y_loop *= 1.0 - 0.15 * pen.min(1.0)
-                mut_graze += fb_f * 0.35
+            lph_state = om_bh * yh_del + b_h * lph_state
+            lpv_state = om_bv * yv_del + b_v * lpv_state
+
+            let yh_ref = s_hh * lph_state + s_vh * lpv_state
+            let yv_ref = s_vh * lph_state + s_vv * lpv_state
+
+            let yh_out = allpass1_tick(mut mut_disp_h, yh_ref)
+            let yv_out = allpass1_tick(mut mut_disp_v, yv_ref)
+
+            // Unilateral ebony fingerboard grazing: fires ONLY when vertical excursion exceeds clearance
+            // (forte pulls v >= 1.0), leaving wave_h intact so fundamental stays warm and round.
+            // Per-sample contact damping is scaled to fs2 so each contact loses ~12-18% vertical
+            // amplitude across ~2-3 early cycles, then clears naturally into a free string.
+            y_disp = leak_disp * y_disp - yv_del * w_disp
+            if -y_disp > max_neg_disp { max_neg_disp = -y_disp }
+            let pen = (-y_disp - fb_clear).max(0.0)
+            if pen > 0.0 {
+                if t < 0.14 { graze_early += 1 } else { graze_late += 1 }
+                // Soft nonlinear contact impulse + ebony/winding chatter (tuned/assumed).
+                let fb_imp = (0.52 * pen.pow(0.70)).min(0.28)
+                yv_out = yv_out * (1.0 - (0.014 * pen).min(0.005)) + fb_imp * 0.012
+                let chatter = next_noise(mut mut_rng)
+                mut_graze_wood += fb_imp * (0.45 + 0.55 * chatter) * 0.65
+                mut_graze_buzz += fb_imp * chatter * 2.75
             }
 
             let next_w = (w_idx + 1) & DELAY_MASK
-            wave[next_w] = y_loop.clamp(-4.0, 4.0)
+            wave_h[next_w] = yh_out.clamp(-4.5, 4.5)
+            wave_v[next_w] = yv_out.clamp(-4.5, 4.5)
             w_idx = next_w
 
-            mut_sig_aa = 0.5 * (y_lp + aa_prev)
-            aa_prev = y_lp
+            mut_v_aa = 0.5 * (yv_ref + aav_prev)
+            aav_prev = yv_ref
+            mut_h_aa = 0.5 * (yh_ref + aah_prev)
+            aah_prev = yh_ref
         }
 
-        // Subtle finger-pad release tick during first 8 ms.
-        let mut_pad = 0.0
-        if t < 0.010 {
-            mut_pad = next_noise(mut mut_rng) * (-t / 0.0024).exp() * 0.032 * v_in
+        // Finger-pad pull/slip off the wound string during the first ~14 ms (woody knock + winding rub).
+        // Superlinear pull scaling: soft (?) is dark/velvety, forte (!) snaps crisply off the windings.
+        let mut_release_knock = 0.0
+        let mut_release_flesh = 0.0
+        if t < 0.016 {
+            let n1 = next_noise(mut mut_rng)
+            let n2 = next_noise(mut mut_rng)
+            let attack_rise = (t / 0.0018).min(1.0)
+            let knock_env = attack_rise * (-t / 0.0056).exp()
+            let flesh_env = attack_rise * (-t / 0.0040).exp()
+            let pull_scale = v_in * (0.32 + 1.50 * v_norm)
+            mut_release_knock = (0.45 + 0.55 * n1) * knock_env * 0.22 * pull_scale
+            mut_release_flesh = n2 * flesh_env * 0.26 * pull_scale * br.sqrt()
         }
 
-        let dc_out = mut_sig_aa - dc_x + 0.996 * dc_y
-        dc_x = mut_sig_aa
-        dc_y = dc_out
+        // Left-hand finger sliding along wound string during `~` glide.
+        let mut_slide_rub = 0.0
+        if mut_slide_u > 0.0 {
+            mut_slide_rub = next_noise(mut mut_rng) * mut_slide_u * 0.14 * v_in * slide_interval
+        }
 
-        let y = upright_body_tick(mut mut_body, dc_out, mut_graze + mut_pad)
+        let dcv_out = mut_v_aa - dcv_x + 0.996 * dcv_y
+        dcv_x = mut_v_aa
+        dcv_y = dcv_out
+        let dch_out = mut_h_aa - dch_x + 0.996 * dch_y
+        dch_x = mut_h_aa
+        dch_y = dch_out
+
+        if record_str {
+            str_out[i] = (0.65 * dch_out + 0.55 * dcv_out).to_f32()
+        }
+        let y = upright_body_tick(
+            mut mut_body,
+            dcv_out,
+            dch_out,
+            mut_release_knock + mut_graze_wood + mut_stop_thud,
+            mut_release_flesh + mut_graze_buzz + mut_slide_rub,
+        )
         let rem = (frames - 1 - i).to_f64() * dt
         let end_fade = (rem / 0.012).clamp(0.0, 1.0)
-        let start_fade = (t / 0.002).clamp(0.0, 1.0)
-        out[i] = ((y * 1.12).tanh() * start_fade * end_fade).to_f32()
+        let start_fade = (t / 0.0016).clamp(0.0, 1.0)
+        // High-headroom soft saturation keeps forte attacks crisp without crushing upper transients.
+        out[i] = (((y * 1.48).tanh() * 1.24).clamp(-0.99, 0.99) * start_fade * end_fade).to_f32()
     }
 
-    frames.to_u32()
+    UprightProbe {
+        frames: frames.to_u32(),
+        graze_early: graze_early,
+        graze_late: graze_late,
+        max_neg_disp: max_neg_disp,
+    }
 }
 
 /// Measured acoustic guitar body: Helmholtz soundhole A0 (99 Hz) + top plate T1 (196 Hz) +
@@ -486,34 +729,80 @@ pub fn render_guitar_into(
 
 // ── Plucked String Physics Tests ──────────────────────────────────────────────
 
-test "upright E1 and A2 pluck cleanly with accurate pitch and finite samples" {
+test "upright register E1 through C3 plucks cleanly with accurate pitch and finite samples" {
     let sr = 44100.0
-    let targets: [f64; 2] = [55.0, 110.0]
-    for k in 0..2u64 {
+    let targets: [f64; 6] = [41.203, 49.0, 55.0, 73.416, 97.999, 130.813]
+    for k in 0..6u64 {
         let target = targets[k]
-        let buf: Vec<f32> = Vec.filled(28000, 0.0f32)
+        let buf: Vec<f32> = Vec.filled(32000, 0.0f32)
         let n = render_upright_into(
-            mut buf.slice_mut(0, 28000),
+            mut buf.slice_mut(0, 32000),
             44100.0f32,
             target.to_f32(),
             0.0f32,
             0.07f32,
-            0.40f32,
-            0.85f32,
+            0.45f32,
+            0.80f32,
             1.0f32,
-            0.14f32,
+            0.18f32,
             (k + 3).to_u32(),
         )
-        assert n > 18000
+        assert n > 22000
         for i in 0..n.to_u64() {
             assert buf[i].is_finite()
         }
-        let sustain = rms_slice(buf, 800, 12000)
+        let sustain = rms_slice(buf, 1200, 16000)
         assert sustain > 0.02
         let expected_lag = (sr / target).round().to_u64()
-        let est = estimate_freq(buf, sr, 9000, 2400, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
-        assert (est - target).abs() / target < 0.008
+        let est = estimate_freq(buf, sr, 9500, 3200, (expected_lag * 85) / 100, (expected_lag * 115) / 100)
+        assert (est - target).abs() / target < 0.005
     }
+}
+
+test "upright string pitch settles downward from release and grazing fires only on hard pulls" {
+    let sr = 44100.0
+    let f = 49.0
+    let buf: Vec<f32> = Vec.filled(28000, 0.0f32)
+    let str_soft: Vec<f32> = Vec.filled(28000, 0.0f32)
+    let str_norm: Vec<f32> = Vec.filled(28000, 0.0f32)
+    let str_hard: Vec<f32> = Vec.filled(28000, 0.0f32)
+
+    let p_soft = render_upright_core(mut buf.slice_mut(0, 28000), mut str_soft.slice_mut(0, 28000), 44100.0f32, 49.0f32, 0.0f32, 0.07f32, 0.45f32, 0.45f32, 1.0f32, 0.18f32, 7u32)
+    let p_norm = render_upright_core(mut buf.slice_mut(0, 28000), mut str_norm.slice_mut(0, 28000), 44100.0f32, 49.0f32, 0.0f32, 0.07f32, 0.45f32, 0.80f32, 1.0f32, 0.18f32, 7u32)
+    let p_hard = render_upright_core(mut buf.slice_mut(0, 28000), mut str_hard.slice_mut(0, 28000), 44100.0f32, 49.0f32, 0.0f32, 0.07f32, 0.45f32, 1.00f32, 1.0f32, 0.18f32, 7u32)
+
+    // Grazing gate: strictly free on soft and normal plucks; hard pull grazes early then clears free.
+    assert p_soft.graze_early == 0
+    assert p_soft.graze_late == 0
+    assert p_norm.graze_early == 0
+    assert p_norm.graze_late == 0
+    assert p_hard.graze_early > 0
+    assert p_hard.graze_late == 0
+
+    // Measure pitch settling on the pre-body string signal (avoids body A0 ringing bias).
+    let lag0 = (sr / f).round().to_u64()
+    let lo_l = (lag0 * 90) / 100
+    let hi_l = (lag0 * 110) / 100
+    let f_hard_early = estimate_freq(str_hard, sr, 440, 2200, lo_l, hi_l)
+    let f_hard_late = estimate_freq(str_hard, sr, 11000, 3600, lo_l, hi_l)
+    let f_soft_early = estimate_freq(str_soft, sr, 440, 2200, lo_l, hi_l)
+    assert f_hard_early > f_hard_late + 0.25
+    assert f_hard_early > f_soft_early + 0.20
+    assert (f_hard_late - f).abs() / f < 0.004
+}
+
+test "upright open string decays slower than stopped neighbor and short notes stop cleanly" {
+    let open_buf: Vec<f32> = Vec.filled(32000, 0.0f32)
+    let stop_buf: Vec<f32> = Vec.filled(32000, 0.0f32)
+    let _ = render_upright_into(mut open_buf.slice_mut(0, 32000), 44100.0f32, 73.416f32, 0.0f32, 0.07f32, 0.55f32, 0.80f32, 1.0f32, 0.18f32, 11u32)
+    let _ = render_upright_into(mut stop_buf.slice_mut(0, 32000), 44100.0f32, 77.782f32, 0.0f32, 0.07f32, 0.55f32, 0.80f32, 1.0f32, 0.18f32, 11u32)
+    let open_ratio = rms_slice(open_buf, 15000, 21000) / rms_slice(open_buf, 2200, 6600)
+    let stop_ratio = rms_slice(stop_buf, 15000, 21000) / rms_slice(stop_buf, 2200, 6600)
+    assert open_ratio > stop_ratio * 1.15
+
+    let short_buf: Vec<f32> = Vec.filled(32000, 0.0f32)
+    let _ = render_upright_into(mut short_buf.slice_mut(0, 32000), 44100.0f32, 73.416f32, 0.0f32, 0.07f32, 0.25f32, 0.80f32, 1.0f32, 0.18f32, 11u32)
+    assert rms_slice(short_buf, 14000, 18000) < rms_slice(open_buf, 14000, 18000) * 0.35
 }
 
 test "guitar E2, D3, and E4 pluck cleanly with accurate pitch and decay" {

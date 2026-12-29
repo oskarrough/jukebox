@@ -113,6 +113,7 @@ const PHYSICAL = {
 		},
 	},
 	upright: {
+		variants: 3,
 		key(sr, f, d, v, p) {
 			const from = p.from || 0
 			return [
@@ -258,7 +259,7 @@ function cachePut(S, key, buf) {
 
 // One note as bare samples, with no AudioContext: a worker can call this off the main thread.
 // Blocks while it renders (tens of ms for a long guitar note).
-export function renderPhysical(name, sr, f, d, v, p = {}) {
+export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
 	const spec = PHYSICAL[name]
 	const e = getWasm()
 	const maxFrames = Math.ceil((d + spec.tail(f, p) + 0.02) * sr)
@@ -266,7 +267,7 @@ export function renderPhysical(name, sr, f, d, v, p = {}) {
 	const ptr = e.blood_alloc(byteLen, 16) >>> 0
 	if (!ptr) throw new Error(`${name} wasm allocation failed`)
 	try {
-		const seed = (seedCounter++ * 2654435761) >>> 0 || 1
+		const seed = fixedSeed >>> 0 || (seedCounter++ * 2654435761) >>> 0 || 1
 		const written = spec.render(e, ptr, maxFrames, sr, f, d, v, p, seed)
 		const len = Math.max(1, Math.min(written, maxFrames))
 		return new Float32Array(e.memory.buffer, ptr, len).slice()
@@ -275,15 +276,28 @@ export function renderPhysical(name, sr, f, d, v, p = {}) {
 	}
 }
 
-function synthesize(S, name, f, d, v, p) {
+function synthesize(S, name, f, d, v, p, slot = null) {
 	const spec = PHYSICAL[name]
 	const sr = S.ctx.sampleRate
 	const dur = Math.max(0.02, Math.min(MAX_NOTE_SEC - 3.2, d))
-	const key = spec.key(sr, f, dur, v, p)
+	const baseKey = spec.key(sr, f, dur, v, p)
+	let key = baseKey
+	let fixedSeed = 0
+	if (spec.variants > 1) {
+		let idx = slot
+		if (idx == null) {
+			if (!S.dspTake) S.dspTake = new Map()
+			idx = S.dspTake.get(baseKey) || 0
+			S.dspTake.set(baseKey, (idx + 1) % spec.variants)
+		}
+		key = `${baseKey}#${idx}`
+		// Deterministic per-slot finger seed so repeated plucks alternate physically without cloning one sample.
+		fixedSeed = (((idx + 1) * 2654435761) ^ 0x517cc1b7) >>> 0 || 1
+	}
 
 	let buf = S.dsp?.get(key)
 	if (!buf) {
-		const samples = renderPhysical(name, sr, f, dur, v, p)
+		const samples = renderPhysical(name, sr, f, dur, v, p, fixedSeed)
 		buf = S.ctx.createBuffer(1, samples.length, sr)
 		buf.getChannelData(0).set(samples)
 	}
@@ -361,10 +375,14 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 			const from = ev.g != null && i === n - 1 ? mtof(ev.g) : 0
 			const p = { bright: voice.bright, att: voice.att, rel: voice.rel, glide: voice.glide, from }
 			const f = mtof(m)
-			const key = spec.key(S.ctx.sampleRate, f, ev.d, vs, p)
-			if (seen.has(key)) return
-			seen.add(key)
-			todo.push(['note', voice.inst, f, ev.d, vs, p])
+			const baseKey = spec.key(S.ctx.sampleRate, f, ev.d, vs, p)
+			const slots = spec.variants > 1 ? spec.variants : 1
+			for (let slot = 0; slot < slots; slot++) {
+				const key = slots > 1 ? `${baseKey}#${slot}` : baseKey
+				if (seen.has(key)) continue
+				seen.add(key)
+				todo.push(['note', voice.inst, f, ev.d, vs, p, slots > 1 ? slot : null])
+			}
 		})
 	}
 	if (!todo.length) return
@@ -374,7 +392,7 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 		while (i < todo.length && performance.now() - t0 < budgetMs) {
 			const item = todo[i++]
 			if (item[0] === 'drum') synthesizeDrum(S, item[1], item[2])
-			else synthesize(S, item[1], item[2], item[3], item[4], item[5])
+			else synthesize(S, item[1], item[2], item[3], item[4], item[5], item[6])
 		}
 		if (i < todo.length) setTimeout(step, 15)
 	}
