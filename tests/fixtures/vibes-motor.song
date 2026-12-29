@@ -8,7 +8,7 @@ reverb   0
 
 voice each  vibes vol=0.6  rev=0 rel=0.6
 voice one   vibes vol=0.6  rev=0 rel=0.6 motor=4
-voice off   vibes vol=0.55 rev=0 rel=0.6 motor=0
+voice off   vibes vol=0.52 rev=0 rel=0.6 motor=0
 voice slow  vibes vol=0.6  rev=0 rel=0.6 motor=1.5
 
 # 0:00 each bar its own fan; 0:04 one motor; 0:08 motor off; 0:12 slow motor

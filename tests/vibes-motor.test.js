@@ -59,3 +59,9 @@ test('a note struck later joins the motor where it is', () => {
 	expect(rms(first, 0.375)).toBeLessThan(0.75 * rms(first, 0.5))
 	expect(rms(late, 0.275)).toBeLessThan(0.75 * rms(late, 0.4))
 })
+
+test('with the motor off a bar rings as long as the measured one: 8 s to fall 60 dB at A5', () => {
+	const note = renderPhysical('vibes', SR, 880, 4.65, 0.8, { motor: 0 }, 7)
+	const db = (t) => 20 * Math.log10(Math.hypot(...note.subarray(Math.round(t * SR), Math.round((t + 0.1) * SR))))
+	expect(120 / (db(2.5) - db(4.5))).toBeCloseTo(8, 0)
+})

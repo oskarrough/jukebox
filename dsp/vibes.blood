@@ -23,6 +23,7 @@ pub struct BarMode {
     r_damp: f64
     phi: f64
     rad: f64
+    r_max: f64
 }
 
 priv fn bar_mode_new(
@@ -44,6 +45,7 @@ priv fn bar_mode_new(
             r_damp: 0.0,
             phi: 0.0,
             rad: 0.0,
+            r_max: 0.99999,
         }
     }
     let w = std.f64.TAU * freq / sr
@@ -59,6 +61,7 @@ priv fn bar_mode_new(
         r_damp: rd,
         phi,
         rad,
+        r_max: 0.99999,
     }
 }
 
@@ -67,7 +70,7 @@ priv fn bar_mode_new(
 @inline
 priv fn bar_mode_tick(mut m: BarMode, force: f64, damp_blend: f64, r_mod: f64) -> (f64, f64) {
     let r_base = m.r_free + damp_blend * (m.r_damp - m.r_free)
-    let r = (r_base * r_mod).clamp(0.0, 0.99999)
+    let r = (r_base * r_mod).clamp(0.0, m.r_max)
     // Sign-correct rotation: positive velocity impulse drives positive displacement away from mallet!
     let nu = r * (m.c * m.u + m.s * m.v)
     let nv = r * (-m.s * m.u + m.c * m.v) + force * m.phi
@@ -152,6 +155,31 @@ pub fn render_vibes_into(
     let shared = motor >= 0.0
     let j_phase = if shared { (disc.to_f64() - disc.to_f64().floor()) * std.f64.PI } else { ((seed & 255u32).to_f64() / 255.0) * std.f64.TAU }
     let motor_rate = if shared { motor.to_f64().min(MOTOR_MAX) } else { 5.05 }
+    // Motor off, discs parked: how long the fundamental rings, set from measured decay times.
+    // Evidence: Rossing, "Acoustics of Bar Percussion" (Percussive Notes 1982) p.15, vibraphone, 60 dB
+    //   decay: 220 Hz 9 s with the tube full open and 40 s without the resonator; 880 Hz 8 s open and
+    //   24 s "with the resonator closed" (measured; method and mic not given). The tube makes the bar
+    //   louder "at the expense of shortening the decay time" (p.12); Soares et al. measured about 55% of
+    //   a tuned aluminium bar's energy leaving through the tube.
+    // Assumed: between the two measured bars the times follow log frequency, and outside them they
+    //   stay at the nearest one (no source has decay across a vibraphone keyboard); a shut disc at
+    //   220 Hz rings as long as the bar with no tube; and between open and shut the loss follows the
+    //   aperture curve below.
+    // Not applied to a turning motor: the one decay measured with the motor running (Rossing Fig. 5,
+    //   7 s at ~4 pulses/s) is of a bar whose pitch the caption leaves unclear and is shorter than either
+    //   open time, so it does not say how the loss averages over a turn. That path keeps its tuned decay.
+    let parked = shared && motor_rate == 0.0
+    if parked {
+        let across = ((f0 / 220.0).ln() / 4.0f64.ln()).clamp(0.0, 1.0) // 0 at 220 Hz, 1 at 880 Hz
+        let t60_open = 9.0 + (8.0 - 9.0) * across
+        let t60_shut = 40.0 + (24.0 - 40.0) * across
+        let raw0 = j_phase.cos().abs()
+        let open0 = 0.75 * raw0 * raw0 + 0.25 * raw0
+        let loss = 1.0 / t60_shut + (1.0 / t60_open - 1.0 / t60_shut) * open0 // in 1/T60
+        let tau = 1.0 / (loss * 1000.0f64.ln())
+        mut_m0.r_free = (-1.0 / (tau * sr64)).exp()
+        mut_m0.r_max = 1.0
+    }
     let mut_rng = if seed == 0 { 0x0bad_f00du32 } else { seed }
     let mut_knock_bp = biquad_bandpass(sr64, (f0 * 2.8).clamp(420.0, 5200.0), 1.3, 1.0)
 
@@ -183,7 +211,7 @@ pub fn render_vibes_into(
         let open = 0.75 * raw_open * raw_open + 0.25 * raw_open
 
         // Open resonator tube drains fundamental slightly faster via radiation damping (~±14% tau).
-        let r_tube_mod = 1.0 + 0.000018 * (0.5 - open)
+        let r_tube_mod = if parked { 1.0 } else { 1.0 + 0.000018 * (0.5 - open) }
 
         // Advance all 5 undercut aluminum bar modes.
         let imp = mut_force * 0.018
@@ -281,6 +309,27 @@ test "vibes struck at different moments share one motor: the tremolo keeps the s
     // Had the second bar restarted the motor, its tube would be open where the shaft has it shut.
     let restarted = motor_note(4.0f32, 0.0f32)
     assert rms_slice(second, 16537 - at - w, 16537 - at + w) < 0.75 * rms_slice(restarted, 16537 - at - w, 16537 - at + w)
+}
+
+/// The 60 dB decay time in seconds of a parked note, read between 2.5 s and 4.5 s, once the upper modes have gone.
+priv fn parked_t60(sr: f32, freq: f32, disc: f32) -> f64 {
+    let n = (sr.to_f64() * 4.7).to_u64()
+    let buf: Vec<f32> = Vec.filled(n, 0.0f32)
+    let _ = render_vibes_into(mut buf.slice_mut(0, n), sr, freq, 4.65f32, 0.85f32, 1.0f32, 0.25f32, 7u32, 0.0f32, disc)
+    let s = sr.to_f64().to_u64()
+    let w = s / 10
+    let fall = 20.0 * (rms_slice(buf, 5 * s / 2, 5 * s / 2 + w) / rms_slice(buf, 9 * s / 2, 9 * s / 2 + w)).log10()
+    120.0 / fall
+}
+
+test "vibes parked open ring for the measured 9 s at 220 Hz and 8 s at 880 Hz, at either sample rate" {
+    let rates: [f32; 2] = [44100.0f32, 48000.0f32]
+    for k in 0..2u64 {
+        assert (parked_t60(rates[k], 220.0f32, 0.0f32) - 9.0).abs() < 0.5
+        assert (parked_t60(rates[k], 880.0f32, 0.0f32) - 8.0).abs() < 0.5
+    }
+    // Shut, the tube takes nothing: 24 s measured at 880 Hz.
+    assert (parked_t60(44100.0f32, 880.0f32, 0.5f32) - 24.0).abs() < 2.0
 }
 
 test "vibes with the motor off ring without a tremolo, louder parked open than parked shut" {
