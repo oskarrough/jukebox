@@ -318,6 +318,32 @@ pub fn dsp_conga_free(handle: u64) {
     let _ = std.hot.try_box_drop<Conga>(handle)
 }
 
+@export("dsp_crash_new")
+pub fn dsp_crash_new(sr: f32, seed: u32) -> u64 {
+    let r = std.hot.try_box_new(move crash_new(sr, seed))
+    if r is .Ok(h) { return h }
+    0
+}
+
+@export("dsp_crash_event")
+pub fn dsp_crash_event(handle: u64, vel: f32, edge: f32) {
+    let .Some(h) = std.hot.try_box_take<Crash>(handle) else { return }
+    crash_hit(mut h, vel, edge)
+    let _ = std.hot.try_box_put(handle, move h)
+}
+
+@export("dsp_crash_process")
+pub fn dsp_crash_process(handle: u64, mut out: [f32]) {
+    let .Some(h) = std.hot.try_box_take<Crash>(handle) else { return }
+    crash_process(mut h, mut out)
+    let _ = std.hot.try_box_put(handle, move h)
+}
+
+@export("dsp_crash_free")
+pub fn dsp_crash_free(handle: u64) {
+    let _ = std.hot.try_box_drop<Crash>(handle)
+}
+
 /// Keep-alive anchor for `--emit cdylib` so every instrument export stays rooted in the WASM binary.
 @export("dsp_root")
 pub fn root(flag: u32) -> u32 {
@@ -344,6 +370,10 @@ pub fn root(flag: u32) -> u32 {
         dsp_ride_event(ride, 0.8f32, 1.0f32)
         dsp_ride_process(ride, mut mut_one)
         dsp_ride_free(ride)
+        let crash = dsp_crash_new(44100.0f32, 1u32)
+        dsp_crash_event(crash, 0.8f32, 1.0f32)
+        dsp_crash_process(crash, mut mut_one)
+        dsp_crash_free(crash)
         let conga = dsp_conga_new(44100.0f32, 1u32)
         dsp_conga_event(conga, 0.8f32, 1.0f32)
         dsp_conga_process(conga, mut mut_one)

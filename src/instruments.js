@@ -103,7 +103,7 @@ export const GROUPS = [
 			['hat', 'closed hi-hat, O opens, p closes by foot'],
 			['ohat', 'open hi-hat, c strikes closed, p shuts by foot'],
 			['ride', 'ride, x X o on the bow, b B O on the bell'],
-			['crash', 'crash cymbal'],
+			['crash', 'crash cymbal, a hard stroke blooms late'],
 			['tomlo', 'low tom'],
 			['tommid', 'mid tom'],
 			['tomhi', 'high tom'],

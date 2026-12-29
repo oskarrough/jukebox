@@ -1,0 +1,248 @@
+/// Crash: immediate flexural response and scattered bending energy in a
+/// single bronze plate. The second strike adds to both motions in progress.
+namespace jukebox.dsp
+
+priv const CM: u64 = 896
+
+@derive(Copy)
+priv struct CrashMode {
+    c: f64
+    s: f64
+    x: f64
+    v: f64
+    q: f64
+    p: f64
+    bleed: f64
+}
+
+@derive(Copy)
+priv struct CrashShape {
+    angle: f64
+    slope: f64
+    listen: f64
+    prompt: f64
+    store: f64
+    fast: bool
+    band: u32
+}
+
+@derive(Copy)
+priv struct Flex {
+    c: f64
+    s: f64
+    width: f64
+}
+
+pub struct Crash {
+    flex: Vec<Flex>
+    phase: u32
+    block: u64
+    left: u64
+    tail: u64
+    remaining: u64
+    initial: u32
+    modes: Vec<CrashMode>
+    shapes: Vec<CrashShape>
+    seed: u32
+}
+
+pub fn crash_new(sr: f32, seed: u32) -> Crash {
+    let flex: Vec<Flex> = Vec.with_capacity(CM)
+    let modes: Vec<CrashMode> = Vec.with_capacity(CM)
+    let shapes: Vec<CrashShape> = Vec.with_capacity(CM)
+    // Assumed 18 inch plate, bending constant 1.95 m²/s; quasi-uniform
+    // spacing inspired by the Weyl count. Randomised, fixed on the plate.
+    // Mode groups and losses fitted to the overhead, not a measured shell.
+    let plate = 0xcbaa6233u32
+    let fs = sr.to_f64().clamp(8000.0, 192000.0)
+    for i in 0..CM {
+        let f = 170.0 + 20.25 * (i.to_f64() + 0.5 + 0.49 * next_noise(mut plate))
+        let high = f * 0.001
+        let fast = next_noise(mut plate) < -0.22
+        let band = if f < 1960.0 { 0u32 } else if f < 3960.0 { 1u32 } else if f < 7950.0 { 2u32 } else { 3u32 }
+        let spread = 1.0 + 0.19 * next_noise(mut plate)
+        let rate = if band == 0 { if fast { 9.0 } else { 1.14 + 0.39 / (1.0 + high * high) } } else if band == 1 { if fast { 5.0 } else { 1.21 } } else if band == 2 { if fast { 4.0 } else { 1.80 } } else { 4.2 }
+        let loss = (-rate * spread / fs).exp()
+        let w = std.f64.TAU * f / fs
+        let flow = if band == 0 { if fast { 28.0 } else { 30.0 } } else if band == 1 { 11.5 } else if band == 2 { 5.9 } else { 3.8 }
+        let bleed = 1.0 - (-flow * spread / fs).exp()
+        modes.push(CrashMode { c: loss * w.cos(), s: loss * w.sin(), x: 0.0, v: 0.0, q: 0.0, p: 0.0, bleed: bleed })
+        let width = std.f64.TAU / fs * (high / 4.0).pow(0.96).min(2.5)
+        flex.push(Flex { c: loss * w.cos(), s: loss * w.sin(), width: width })
+        let angle = std.f64.PI * next_noise(mut plate)
+        let slope = 0.23 * (std.f64.TAU * f / 1.95).sqrt() * (0.32 + 0.68 * next_noise(mut plate).abs())
+        let a = next_noise(mut plate)
+        let b = next_noise(mut plate)
+        let fade = (1.0 - 10.0 * (f / fs - 0.37)).clamp(0.0, 1.0)
+        let pickup = if band == 0 { 1.0 / (1.0 + (high / 1.13).pow(2.0)) } else if band == 1 { 0.60 } else if band == 2 { 0.44 * (5.0 / high) } else { 0.26 * (9.0 / high).pow(2.0) }
+        shapes.push(CrashShape { angle: angle, slope: slope, listen: fade * pickup, prompt: a, store: b, fast: fast, band: band })
+    }
+    Crash { flex: move flex, phase: seed ^ 741873774u32, left: 0, tail: (9.0 * fs).round().to_u64(), remaining: 0, initial: seed, block: (fs * 0.017).round().to_u64(), modes: move modes, shapes: move shapes, seed: seed }
+}
+
+pub fn crash_hit(mut cym: Crash, vel: f32, edge: f32) {
+    let v = vel.to_f64().clamp(0.0, 1.25)
+    // After nine seconds (about -90 dB) the live player can retire the
+    // plate. A kept or offline track uses the same fresh state after a rest.
+    let fresh = cym.remaining == 0
+    if fresh {
+        cym.seed = cym.initial
+        cym.phase = cym.seed ^ 741873774u32
+    }
+    cym.remaining = cym.tail
+    cym.left = 0
+    let r = edge.to_f64() + 0.044 * next_noise(mut cym.seed)
+    // Bergerud, Sampson & Shepherd, Figs. 6–7: stick dynamics change the
+    // upper spectrum (20 inch cymbal); not a measurement of bloom time.
+    // Here use CC0 Virtuosity Drums 9f04cf9, normal crash, four strikes per
+    // layer. From 20–60 to 200–300 ms, 4–8 kHz power changes by -5.0,
+    // +0.7 and +5.8 dB (overhead medians). A strong wash moves up through
+    // 2–4 then 4–8 kHz, not broadband hiss. Velocity mapping assumed.
+    let speed = (v / 0.8).pow(1.38)
+    let soft = ((0.8 - v) / 0.38).clamp(0.0, 1.0)
+    let hard = ((v - 0.8) / 0.25).clamp(0.0, 1.0)
+    for i in 0..CM {
+        let s = cym.shapes[i]
+        let m = cym.modes[i]
+        if fresh {
+            m.x = 0.0
+            m.v = 0.0
+            m.p = 0.0
+            m.q = 0.0
+        }
+        let impulse = (s.angle + s.slope * r).sin() * speed * s.listen
+        let a = 0.0
+        let b = 0.0
+        if s.band == 0 {
+            a = if s.fast { 1.22 - 1.01 * soft + 0.16 * hard } else { 0.49 - 0.41 * soft }
+            b = if s.fast { 0.85 + 2.35 * soft - 0.81 * hard } else { 0.68 - 0.10 * hard + 0.33 * soft }
+        } else if s.band == 1 {
+            a = 0.294 + 0.12 * soft
+            b = if s.fast { 0.0 } else { 1.07 - 0.63 * soft + 0.43 * hard }
+        } else if s.band == 2 {
+            a = if s.fast { 0.55 + 0.18 * soft } else { 0.15 + 0.13 * soft }
+            b = if s.fast { 0.0 } else { 0.89 - 0.70 * soft + 1.46 * hard }
+        } else {
+            a = 0.273 + 0.238 * soft
+            b = 0.15 + 0.67 * hard
+        }
+        // Prompt velocity and an indirect path to the *same* partial.
+        // Their relative excitation changes with touch, not the delay.
+        m.v += impulse * s.prompt * a
+        m.p += impulse * s.store * b
+        cym.modes[i] = m
+    }
+}
+
+// Miquel & Mordant, arXiv:1112.1331, Figs. 13c–14: on a continuously
+// driven steel plate, broader spectral lines at stronger drive; Lorentzian
+// modes in 13c are a toy model. Here phase diffusion stands in for unresolved
+// wave interactions on a decaying bronze cymbal. Rate vs remaining motion,
+// frequency dependence and time scale assumed, not measured plate constants.
+// Fit target: successive 150 ms power spectra of one hard Virtuosity crash
+// (2–8 kHz, 0.62–1.96 s) have cosine similarity ~0.61, not ~0.99.
+priv fn scatter_crash(mut cym: Crash) {
+    let energy = 0.0
+    for i in 0..CM {
+        let m = cym.modes[i]
+        energy += m.x * m.x + m.v * m.v + m.p * m.p + m.q * m.q
+    }
+    if energy == 0.0 { return }
+    let motion = energy.sqrt()
+    let shade = 12.6 * motion / (motion + 0.20)
+    for i in 0..CM {
+        let m = cym.modes[i]
+        let f = cym.flex[i]
+        let u = (next_noise(mut cym.phase) + next_noise(mut cym.phase)) * shade * f.width
+        // Half-angle rotation preserves the modal loss. Stored motion and
+        // direct motion still rotate together, so the bloom is unchanged.
+        let g = 1.0 / (1.0 + u * u)
+        let r = 2.0 * u * g
+        let q = 2.0 * g - 1.0
+        m.c = q * f.c - r * f.s
+        m.s = q * f.s + r * f.c
+        cym.modes[i] = m
+    }
+}
+
+pub fn crash_process(mut cym: Crash, mut out: [f32]) {
+    let frames = if out.len() < cym.remaining { out.len() } else { cym.remaining }
+    cym.remaining -= frames
+    for n in frames..out.len() { out[n] = 0.0f32 }
+    for n in 0..frames {
+        if cym.left == 0 {
+            scatter_crash(mut cym)
+            cym.left = (cym.block.to_f64() * (1.0 + 0.32 * next_noise(mut cym.phase))).round().to_u64()
+        }
+        cym.left -= 1
+        let y = 0.0
+        for i in 0..CM {
+            let m = cym.modes[i]
+            let v = m.c * m.v - m.s * m.x
+            let x = m.s * m.v + m.c * m.x
+            let p = m.c * m.p - m.s * m.q
+            let q = m.s * m.p + m.c * m.q
+            // A first-order transfer of modal amplitude. p,q rotate at
+            // the mode frequency and leak into the radiating quadrature.
+            // Approximation to spreading, not nonlinear shell dynamics.
+            m.v = v + p * m.bleed
+            m.x = x + q * m.bleed
+            m.p = p * (1.0 - m.bleed)
+            m.q = q * (1.0 - m.bleed)
+            y += m.x
+            cym.modes[i] = m
+        }
+        out[n] = (y * 0.055).to_f32()
+    }
+}
+
+priv fn crash_rise(vel: f32) -> f64 {
+    let cym = crash_new(48000.0f32, 27119u32)
+    let y: Vec<f32> = Vec.filled(14400, 0.0f32)
+    crash_hit(mut cym, vel, 0.90f32)
+    crash_process(mut cym, mut y.slice_mut(0, 14400))
+    let a = biquad_bandpass(48000.0, 5700.0, 1.4, 1.0)
+    let b = biquad_bandpass(48000.0, 5700.0, 1.4, 1.0)
+    for i in 0..14400u64 {
+        let t = biquad_tick(mut a, y[i].to_f64())
+        y[i] = biquad_tick(mut b, t).to_f32()
+    }
+    let hit = rms_slice(y, 960, 2880)
+    assert hit > 0.001
+    rms_slice(y, 9600, 14400) / hit
+}
+
+test "the crash opens in the stick's wake only on a hard stroke" {
+    assert crash_rise(0.42f32) < 0.80
+    assert crash_rise(1.05f32) > 1.5
+}
+
+test "a quiet stroke into the wash leaves energy already spreading" {
+    let drum = crash_new(44100.0f32, 27119u32)
+    let soft = crash_new(44100.0f32, 27119u32)
+    let x: Vec<f32> = Vec.filled(4410, 0.0f32)
+    let y: Vec<f32> = Vec.filled(4410, 0.0f32)
+    crash_hit(mut drum, 1.05f32, 0.9f32)
+    crash_process(mut drum, mut x.slice_mut(0, 4410))
+    soft.seed = drum.seed
+    crash_hit(mut drum, 0.42f32, 0.9f32)
+    crash_hit(mut soft, 0.42f32, 0.9f32)
+    crash_process(mut drum, mut x.slice_mut(0, 4410))
+    crash_process(mut soft, mut y.slice_mut(0, 4410))
+    assert rms_slice(x, 2205, 4410) > 2.0 * rms_slice(y, 2205, 4410)
+}
+
+test "two equal strokes at the same landing do not replay one frozen wash" {
+    let a = crash_new(32000.0f32, 27119u32)
+    let b = crash_new(32000.0f32, 34567u32)
+    b.seed = a.seed
+    crash_hit(mut a, 1.05f32, 0.90f32)
+    crash_hit(mut b, 1.05f32, 0.90f32)
+    let x: Vec<f32> = Vec.filled(48000, 0.0f32)
+    let y: Vec<f32> = Vec.filled(48000, 0.0f32)
+    crash_process(mut a, mut x.slice_mut(0, 48000))
+    crash_process(mut b, mut y.slice_mut(0, 48000))
+    let corr = 0.0
+    for i in 32000..48000u64 { corr += x[i].to_f64() * y[i].to_f64() }
+    assert corr.abs() < 0.3 * 16000.0 * rms_slice(x, 32000, 48000) * rms_slice(y, 32000, 48000)
+}

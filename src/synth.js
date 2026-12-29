@@ -2,7 +2,7 @@
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
 
-import { physicalDrum, physicalVoice, strikeConga, strikeHat, strikeRide, warmDsp } from './dsp.js'
+import { physicalDrum, physicalVoice, strikeConga, strikeCrash, strikeHat, strikeRide, warmDsp } from './dsp.js'
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12)
@@ -117,13 +117,6 @@ function vibrato(S, t, stop, targets, { rate = 5, depth = 10, delay = 0.2, rise 
 	if (stop < Infinity) lfo.stop(stop)
 	return lfo
 }
-function metal(S, out, t, stop, mult = 1) {
-	const sum = G(S, 0.16)
-	sum.connect(out)
-	for (const f of [205.3, 304.4, 369.6, 522.7, 540, 800]) O(S, 'square', f * mult, t, stop).connect(sum)
-	return sum
-}
-
 /* -------------------------------------------------------------- waveforms */
 const WAVES = {
 	organ: [1, 0.8, 0.5, 0.42, 0, 0.25, 0, 0.2],
@@ -1407,14 +1400,9 @@ const DRUM = {
 	},
 	crash: {
 		rev: 0.3,
-		level: 0.75,
+		level: 0.61,
 		hit(S, out, t, v) {
-			noise(S, out, t, { type: 'highpass', f: 3500, q: 0.5, a: 0.002, tau: 0.55, peak: v * 0.4 })
-			const g = G(S)
-			const bp = F(S, 'bandpass', 4500, 0.7)
-			bp.connect(g).connect(out)
-			const end = perc(g.gain, t, { a: 0.002, tau: 0.45, peak: v * 0.35 })
-			metal(S, bp, t, end, 1.1)
+			strikeCrash(S.ctx, out, t, v)
 		},
 	},
 	shaker: {
@@ -1862,19 +1850,20 @@ const soundState = (ctx) => ({ ctx, nyq: ctx.sampleRate / 2, waves: {}, ks: new 
 // One note of one sound into `out`, without a song, a mix or a room. Jam plays through this.
 // `db` trims it; `p` takes what a voice line would: bright, att, rel, glide, drive.
 const states = new WeakMap()
-const congas = new WeakMap()
+const seats = { conga: new WeakMap(), crash: new WeakMap() }
 function playSound(ctx, out, name, { midi, t, d, vel = 0.7, db = 0, p }) {
-	// Keep one head per Jam seat and trim, not a fresh output on each strike.
-	if (name === 'conga') {
-		if (!congas.has(out)) congas.set(out, new Map())
-		const seat = congas.get(out)
+	// Keep one head or plate per Jam seat and trim, not a fresh output on each strike.
+	if (Object.hasOwn(seats, name)) {
+		const outputs = seats[name]
+		if (!outputs.has(out)) outputs.set(out, new Map())
+		const seat = outputs.get(out)
 		if (!seat.has(db)) {
 			const level = ctx.createGain()
-			level.gain.value = DRUM.conga.level * 10 ** (db / 20)
+			level.gain.value = DRUM[name].level * 10 ** (db / 20)
 			level.connect(out)
 			seat.set(db, level)
 		}
-		return strikeConga(ctx, seat.get(db), t, vel)
+		return DRUM[name].hit({ ctx }, seat.get(db), t, vel)
 	}
 	const def = INST[name]
 	if (!states.has(ctx)) states.set(ctx, soundState(ctx))

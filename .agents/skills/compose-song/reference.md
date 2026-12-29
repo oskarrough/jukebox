@@ -82,6 +82,8 @@ On `brush`, `x` taps the snare. Hold it with `-` for a single sweep: `x---` take
 
 Each `hat` or `ohat` track has its own pair of cymbals. `x`, `X` and `o` strike it closed on `hat`, open on `ohat`. On either, `O` (capital O) strikes open, `c` strikes closed and `p` closes the ringing pair with just the foot. Put the foot on the same track as the open strike: `x.oo X.o. x.o. O.p.`.
 
+On `crash`, a soft `o` fades straight away, while the bright wash of an `X` swells after the strike. Use one voice so the next tap lands on the ringing cymbal.
+
 On `ride`, `x X o` strike the bow (ordinary, accented, soft). `b B O` strike the bell at the same three strengths; the soft bell is a capital O. Keep both on one track so the wash carries under the next tap. At three steps per beat, try `x.. x.o b.. x.O`.
 
 ## Patterns and the loop

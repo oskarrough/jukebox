@@ -373,12 +373,12 @@ const PHYSICAL_DRUMS = {
 // One ringing instrument per channel, not per instrument name or AudioContext. Jam gives every seat
 // its own output. No rendered-hit cache: the same hit on a moving surface isn't the same sound.
 export const isHat = (name) => name === 'hat' || name === 'ohat'
-export const isRingingDrum = (name) => isHat(name) || name === 'ride' || name === 'conga'
-const live = { hat: new WeakMap(), ride: new WeakMap(), conga: new WeakMap() }
+export const isRingingDrum = (name) => isHat(name) || name === 'ride' || name === 'conga' || name === 'crash'
+const live = { hat: new WeakMap(), ride: new WeakMap(), conga: new WeakMap(), crash: new WeakMap() }
 const worklets = new WeakMap()
 const offline = new WeakMap()
 let drumModule
-const seeds = { hat: 981273, ride: 736871, conga: 78871 } // the landings from the auditions
+const seeds = { hat: 981273, ride: 736871, conga: 78871, crash: 27119 } // the landings from the auditions
 
 // Only --voices opts in. A mix and its solo can share one complete, unprocessed
 // performance, not hits or a running cymbal. The caller owns the take for this render.
@@ -426,7 +426,7 @@ function renderOfflineRingingDrum(ctx, dest, kind, events) {
 function offlineRingingDrum(ctx, out, kind, event) {
 	let tracks = offline.get(ctx)
 	if (!tracks) {
-		tracks = { hat: new Map(), ride: new Map(), conga: new Map() }
+		tracks = { hat: new Map(), ride: new Map(), conga: new Map(), crash: new Map() }
 		offline.set(ctx, tracks)
 		const start = ctx.startRendering
 		const own = Object.hasOwn(ctx, 'startRendering')
@@ -495,6 +495,15 @@ export function strikeRide(ctx, out, time, vel, zone) {
 	})
 }
 
+export function strikeCrash(ctx, out, time, vel) {
+	sendRingingDrum(ctx, out, time, 'crash', {
+		frame: Math.max(0, Math.round(time * ctx.sampleRate)),
+		vel,
+		spot: 0.9,
+		tail: Math.round(9 * ctx.sampleRate),
+	})
+}
+
 export function strikeConga(ctx, out, time, vel, tapMs) {
 	sendRingingDrum(ctx, out, time, 'conga', {
 		tapMs,
@@ -523,7 +532,7 @@ function sendRingingDrum(ctx, out, time, kind, event) {
 		}
 		setTimeout(retire, 5000)
 	}
-	pair.end = Math.max(pair.end, time + 5)
+	pair.end = Math.max(pair.end, time + Math.max(5, event.tail / ctx.sampleRate + 1))
 	pair.send(event)
 }
 
