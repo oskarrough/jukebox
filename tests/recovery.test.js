@@ -46,8 +46,8 @@ test('reload restores both tracks, including hidden drawings, sound defaults ver
 	expect(JSON.parse(here.sessionStorage.getItem('jukebox:surface')).parts).toHaveLength(2)
 	const draft = surfaceDraft('a', here)
 	expect(JSON.stringify(draft)).not.toContain('not the drawing')
-	// Twenty-two example drawings, including Tide’s 256 points each, fit in a quarter of the tab limit.
-	expect(JSON.stringify(draft).length).toBeLessThan(8192)
+	// Both tracks with an example on every surface still fit in a third of the tab limit.
+	expect(JSON.stringify(draft).length).toBeLessThan(32768 / 3)
 	const { mine, editing } = recover(draft, newTrack)
 	expect(editing).toBe(mine[1])
 	expect(mine.map((p) => p.active.id)).toEqual(['drums', 'steps'])
@@ -101,6 +101,7 @@ test('a broken drawing cannot break the other track; unknown sounds and malforme
 	remember('a', [one, two], one, here)
 	for (const corrupt of [
 		(p) => delete p.drawings.strum,
+		(p) => p.drawings.drift.state.stones.push(...Array(6).fill({ x: 0.1, y: 0.2 })),
 		(p) => p.drawings.contour.state.ys.pop(),
 		(p) => (p.drawings.contour.state.ys[0] = 1.01),
 		(p) => p.drawings.embers.state.sparks.push({ s: 0, x: 0.5, y: 0.25, born: 1, id: 1 }),

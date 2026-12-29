@@ -97,6 +97,10 @@ export function mountSurface(root, jb, onReady, two = false) {
 				if (note.surface === 'contour') playContour(note, on.song.key, clock.startTime, pending, play)
 				else pending.push(note)
 			},
+			holdNote(note, channel) {
+				if (on.why || !clock.fits(note.surface) || silent(track) || track.active.id !== note.surface) return null
+				return yours(track).hold(note, channel)
+			},
 			stopNote({ time }) {
 				stopContour(track, time)
 			},
@@ -152,6 +156,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 	}
 	function leave() {
 		if (bare) letGo()
+		for (const track of mine) if (track.active.sustains) pauseDrawing(track)
 		if (liveStrings) for (const track of mine) stopStrings(track)
 		if (resting) rememberHere()
 		else keepUp()
@@ -201,7 +206,14 @@ export function mountSurface(root, jb, onReady, two = false) {
 		}
 		for (const track of mine) {
 			track.strings.stop()
-			if (resized || was.name !== on.name || was.passage !== on.passage || was.why !== on.why) pauseDrawing(track)
+			if (
+				(track.active.sustains && was.song.reverb !== on.song.reverb) ||
+				resized ||
+				was.name !== on.name ||
+				was.passage !== on.passage ||
+				was.why !== on.why
+			)
+				pauseDrawing(track)
 			// Steps leans with the song, unless you've swung it yourself.
 			const { params, specs } = track.surfaces.steps
 			if (params.swing === Math.min(was.swing, specs.swing.max)) params.swing = Math.min(on.swing, specs.swing.max)
@@ -241,6 +253,8 @@ export function mountSurface(root, jb, onReady, two = false) {
 	// A kept loop, heard from the inspector: while the song plays it takes the place of its track's drawing.
 	const keptPlayer = createKeptPlayer({ audio, synth, changed: () => mix() })
 	const silent = (track) => track.muted || !track.level || keptPlayer.holds(track)
+
+	for (const track of mine) track.quiet = silent(track)
 
 	// Each track gets its own fader and channels on the same synth, even if both use the same sound.
 	function yours(track) {
@@ -309,12 +323,13 @@ export function mountSurface(root, jb, onReady, two = false) {
 	}
 	function preview(track, gesture) {
 		if (gesture.surface === 'contour' && (clock.playing || on.why)) return
+		if (track.active.sustains && (on.why || silent(track))) return
 		if (track.muted || !track.level || !clock.fits(gesture.surface) || (on.why && gesture.surface === 'embers')) return
 		play(track, track.note(gesture, on.song.key), clock.now() + 0.005)
 	}
 	function audition(sound) {
 		// On the faceplate choosing a sound also auditions it. A running line already does that.
-		if (jb.faceplate() && clock.playing && editing.active.id === 'contour' && editing.active.count()) return
+		if (jb.faceplate() && clock.playing && (editing.active.id === 'contour' || editing.active.sustains) && editing.active.count()) return
 		if (editing.muted || !editing.level) return
 		const recent = on.recent.find((n) => n.track === editing && n.surface === editing.active.id)
 		play(editing, editing.audition(on.song.key, sound, recent), clock.now() + 0.005)
@@ -406,7 +421,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		pending.length = 0
 		for (const track of mine) {
 			track.strings.stop()
-			if (was || track.active.id === 'contour') pauseDrawing(track)
+			if (was || track.active.id === 'contour' || track.active.sustains) pauseDrawing(track)
 		}
 		if (was) return
 		// Each Play is a new take.
@@ -425,7 +440,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		while (clock.startTime + next * clock.tickDur < now + 0.06) {
 			for (const track of mine) {
 				const { active } = track
-				if (!clock.fits(active.id)) continue
+				if (!clock.fits(active.id) || (active.sustains && silent(track))) continue
 				const sparks = active.id === 'embers' && active.count()
 				stepDrawing(clock, next, active)
 				// Embers is the only drawing that erases itself. Keep recovery and the readout in step.
@@ -451,7 +466,13 @@ export function mountSurface(root, jb, onReady, two = false) {
 		onRoll()
 	}
 	function mix() {
-		for (const track of mine) level(track)
+		for (const track of mine) {
+			// A muted drawing must let go, including notes sent ahead. On return, take up its marks afresh.
+			const quiet = silent(track)
+			if (track.active.sustains && !!track.quiet !== quiet) pauseDrawing(track)
+			track.quiet = quiet
+			level(track)
+		}
 		inspector.mix()
 	}
 	const offPlay = jb.onPlay(schedule)
@@ -679,13 +700,14 @@ export function mountSurface(root, jb, onReady, two = false) {
 			pauseDrawing(editing)
 		}
 		const selected = changes.instrument ?? editing.instrument.change(changes)
-		const reinterpret =
-			clock.playing && editing.active.id === 'contour' && selected.surface === 'contour' && editing.instrument.sound() !== selected.sound()
-		if (reinterpret) pauseDrawing(editing)
+		const { id, sustains } = editing.active
+		const reinterpret = (id === 'contour' || sustains) && selected.surface === id && editing.instrument.sound() !== selected.sound()
+		if (reinterpret && clock.playing) pauseDrawing(editing)
+		else if (reinterpret && sustains) editing.active.surface.pause()
 		const leftStrings = liveStrings && editing.active.id === 'strum' && selected.surface !== 'strum'
 		if (leftStrings || editing.instrument.sound('strum') !== selected.sound('strum')) stopStrings(editing)
 		editing.instrument = selected
-		if (reinterpret && !on.why && clock.fits('contour')) {
+		if (reinterpret && clock.playing && !on.why && clock.fits(id) && !(sustains && silent(editing))) {
 			// Re-read only this track's unsounded steps inside the scheduler's lookahead, not the clock.
 			const from = Math.max(0, Math.ceil((clock.now() - clock.startTime) / clock.tickDur))
 			for (let i = from; i < next; i++) stepDrawing(clock, i, editing.active)

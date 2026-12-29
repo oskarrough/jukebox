@@ -171,6 +171,28 @@ const sheets = {
 			return { short: `L${n.slot + 1}`, full: `${from} · ${step} · ${Math.round((1 - n.y) * 100)}% up` }
 		},
 	},
+	drift: {
+		sound: 'strings',
+		sustains: true,
+		empty: { stones: [] },
+		example: {
+			stones: [
+				{ x: 0.2, y: 0.65 },
+				{ x: 0.51, y: 0.31 },
+				{ x: 0.8, y: 0.57 },
+			],
+		},
+		help: 'Tap to drop a stone. Drag sideways for pitch, up for brightness. Tap again to lift it.',
+		how: 'Strings and plain waves bend as you drag. Other notes strike at the crest of each ripple. Drums hit at the stone’s place across the loop. Only strikes go into the take.',
+		what: 'stones',
+		trigger: 'stone',
+		count: ({ stones }) => stones.length,
+		controls: ['octave', 'range'],
+		source: (n) => ({
+			short: `D${n.step + 1}`,
+			full: `Stone ${Math.round(n.x * 100)}% across, ${Math.round((1 - n.y) * 100)}% up · Step ${n.step + 1}`,
+		}),
+	},
 }
 
 // Both pickers show exactly the modules we can play, in the same order.
@@ -193,7 +215,7 @@ export function validSetting(x, spec) {
 // ctx is what Jam gives an instrument, less params; swing is the song's, so Steps leans with the backing.
 // Each note says which surface made it, so it still can after you switch. previewNote is for what's
 // under your hand; strings(step) tunes Strum and Tide to the backing.
-export function createSurfaces({ swing = 0, playNote, previewNote, ...ctx }) {
+export function createSurfaces({ swing = 0, playNote, previewNote, holdNote, interpretation, ...ctx }) {
 	return Object.fromEntries(
 		playable.map(({ id, name, params: specs, create, sample, how, playhead }) => {
 			const start = sheets[id]
@@ -201,7 +223,14 @@ export function createSurfaces({ swing = 0, playNote, previewNote, ...ctx }) {
 			Object.assign(params, start.params)
 			if ('swing' in params) params.swing = Math.min(swing, specs.swing.max)
 			const tag = (send) => send && ((note) => send({ ...note, surface: id }))
-			const host = { ...ctx, params, playNote: tag(playNote), previewNote: tag(previewNote) }
+			const host = {
+				...ctx,
+				params,
+				playNote: tag(playNote),
+				previewNote: tag(previewNote),
+				holdNote: tag(holdNote),
+				interpretation: interpretation && (() => interpretation(id)),
+			}
 			const surface = id === 'steps' ? stepPages(create, host) : create(host)
 			surface.setState(structuredClone(start.empty))
 			function example() {
@@ -210,9 +239,12 @@ export function createSurfaces({ swing = 0, playNote, previewNote, ...ctx }) {
 				else if (id === 'steps' && ctx.clock.beats === 3) surface.setState(start.waltz)
 				else surface.setState(start.example ? structuredClone(start.example) : sample(ctx.clock.steps))
 			}
-			const { help, what, trigger, controls } = start
+			const { help, what, trigger, controls, sustains } = start
 			const count = () => start.count(surface.state, params)
-			return [id, { id, name, specs, params, surface, example, how: start.how ?? how, help, what, trigger, controls, count, playhead }]
+			return [
+				id,
+				{ id, name, specs, params, surface, example, how: start.how ?? how, help, what, trigger, controls, count, playhead, sustains },
+			]
 		}),
 	)
 }

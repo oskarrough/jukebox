@@ -4,6 +4,7 @@ import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { parse } from '../src/score.js'
+import { HELD } from '../src/synth.js'
 import { INK } from './strum-guitar.js'
 import { controlFits, createSurfaces, defaultSound, drumRows, rowLayout, validSetting } from './surfaces.js'
 
@@ -87,17 +88,6 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 		level: instrument.sound().vol,
 		muted: false,
 		erase: false,
-		surfaces: createSurfaces({
-			...ctx,
-			interpretation: () => interpretationOf(track.instrument.sound('contour')),
-			playFire(noise) {
-				if (track.surfaces.embers.params.crackle) ctx.playFire?.(noise)
-			},
-			playNote(note) {
-				if (note.surface === 'swarm') note.line = track.surfaces.swarm.surface.state.wires[note.wire]
-				playNote({ ...note, track })
-			},
-		}),
 		// A throw can be in flight when Crackle reaches zero. Check again on landing,
 		// and give fire alone a path we can cut even after Web Audio has the strike.
 		fire(input, noise) {
@@ -176,5 +166,23 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 			return track.note({ midi, duration }, key, 0, sound ? track.instrument.change({ sound }) : track.instrument)
 		},
 	}
+	track.surfaces = createSurfaces({
+		...ctx,
+		interpretation(id) {
+			const sound = track.instrument.sound(id)
+			if (id === 'contour') return interpretationOf(sound)
+			if (sound.drum) return 'hits'
+			return ctx.holdNote && HELD.includes(sound.inst) ? 'held' : 'struck'
+		},
+		// Live bends are not fixed notes. Send them straight to the selected channel, never through the take.
+		holdNote: ctx.holdNote && ((note) => ctx.holdNote(note, sounds.indexOf(track.instrument.sound(note.surface)))),
+		playFire(noise) {
+			if (track.surfaces.embers.params.crackle) ctx.playFire?.(noise)
+		},
+		playNote(note) {
+			if (note.surface === 'swarm') note.line = track.surfaces.swarm.surface.state.wires[note.wire]
+			playNote({ ...note, track })
+		},
+	})
 	return track
 }
