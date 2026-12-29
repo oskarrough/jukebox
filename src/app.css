@@ -641,7 +641,7 @@ input[type='range']::-moz-range-thumb {
 	border-radius: 50%;
 	background: currentColor;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
 	.list .entry:has(.on) .drop {
 		opacity: 1;
 	}

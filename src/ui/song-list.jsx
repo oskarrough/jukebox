@@ -27,6 +27,9 @@ const sidebar = folders(
 	load('jukebox:closed-folders', []).map((tag) => [tag, false]),
 )
 
+// At Home the list is for browsing: only Home itself has a ×.
+const droppable = (s) => (s.home || !jb.faceplate()) && jb.fateOf(s.name)
+
 // Sends a song away, and leaves the focus in the list for ⌘Z.
 function discard(name) {
 	if (jb.fateOf(name) === 'delete' && !confirm(`Delete music/${name}.song from disk?`)) return
@@ -72,6 +75,9 @@ export function SongSidebar() {
 			</span>
 			<SongList />
 			<Show when={jb.gone()}>
+				<Show when={jb.gone()?.what === 'reset'}>
+					<p class="kept">Home reset. Drawings and clips kept.</p>
+				</Show>
 				<span class="k undo">
 					<button type="button" aria-description="Restore the song (⌘Z)" onClick={jb.undo}>
 						Undo
@@ -111,7 +117,7 @@ function SongList() {
 									class="entry"
 									data-name={s().name}
 									onKeyDown={(e) => {
-										if (jb.faceplate() || (e.key !== 'Backspace' && e.key !== 'Delete')) return
+										if (!droppable(s()) || (e.key !== 'Backspace' && e.key !== 'Delete')) return
 										e.preventDefault()
 										discard(s().name)
 									}}
@@ -136,20 +142,26 @@ function SongList() {
 										<span>{s().song.title}</span>
 										<Show when={folder().tag === 'demo' && s().song.voices[0]?.inst}>{(inst) => <SoundKind inst={inst()} />}</Show>
 									</button>
-									<Show when={!jb.faceplate() && jb.fateOf(s().name)}>
+									<Show when={droppable(s())}>
 										<button
 											type="button"
 											class="drop"
 											aria-label={
-												s().made
-													? 'Discard browser draft (⌫)'
-													: jb.unsaved(s().name)
-														? 'Discard unsaved changes (⌫)'
-														: `Delete music/${s().name}.song from disk… (⌫)`
+												s().home
+													? 'Reset Home’s score and title, but keep drawings and clips (⌫)'
+													: s().made
+														? 'Discard browser draft (⌫)'
+														: jb.unsaved(s().name)
+															? 'Discard unsaved changes (⌫)'
+															: `Delete music/${s().name}.song from disk… (⌫)`
 											}
-											onClick={() => discard(s().name)}
+											onClick={(e) => {
+												// On touch only the open song has a visible ×. A tap on another row still chooses the song.
+												if (e.pointerType === 'touch' && s().name !== jb.name()) return e.currentTarget.previousElementSibling.click()
+												discard(s().name)
+											}}
 										>
-											<Show when={jb.fateOf(s().name) === 'delete'} fallback={s().made ? '×' : '↶'}>
+											<Show when={jb.fateOf(s().name) === 'delete'} fallback={s().made || s().home ? '×' : '↶'}>
 												<svg viewBox="0 0 20 20" aria-hidden="true">
 													<path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12M8.5 8v6m3-6v6" />
 												</svg>

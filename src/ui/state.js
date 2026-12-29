@@ -97,8 +97,11 @@ export const jb = createRoot(() => {
 	}
 	const setText = (t) => {
 		setTexts((s) => void (s[name()] = t))
-		if (faceplate()) store(HOME_SCORE, t)
-		else keepDrafts()
+		if (faceplate()) {
+			store(HOME_SCORE, t)
+			// Once you've started a new score at Home, Undo mustn't replace it with the old one.
+			if (t !== START && untrack(gone)?.what === 'reset') setGone(null)
+		} else keepDrafts()
 	}
 
 	// Where the caret is in the score (from caretAt), and the pattern the song
@@ -886,13 +889,21 @@ export const jb = createRoot(() => {
 	}
 
 	// What the × on song `n` does, if anything (see discard.js).
-	const fateOf = (n) => (n === HOME ? null : fate({ made: made().includes(n), unsaved: unsaved(n), canDelete: canSave }))
+	// Home always stays, so its × only resets the score, title included. The drawings and clips aren't part of it.
+	const fateOf = (n) =>
+		n === HOME ? (unsaved(n) ? 'reset' : null) : fate({ made: made().includes(n), unsaved: unsaved(n), canDelete: canSave })
 	// The song just sent away, kept a few seconds to bring back.
 	const [gone, setGone] = createSignal(null)
 	let goneTimer
+	function putHome(t) {
+		// The pattern you loop may not be in the other score.
+		if (untrack(faceplate)) loop()
+		setTexts((s) => void (s[HOME] = t))
+		store(HOME_SCORE, t)
+	}
 	// Sends song `n` away: a new song is forgotten, a saved one's edits are
 	// dropped, then its file is removed. The song open goes to the next one,
-	// stopped. Returns the song to leave the focus on.
+	// stopped. Home starts over where it is. Returns the song to leave the focus on.
 	function discard(n) {
 		const what = untrack(() => fateOf(n))
 		if (!what) return null
@@ -901,8 +912,15 @@ export const jb = createRoot(() => {
 			untrack(folders).flatMap((folder) => folder.entries.map((s) => s.name)),
 			n,
 		)
-		const g = { what, name: n, text: texts[n], order: untrack(fileNames), at: untrack(made).indexOf(n) }
-		if (what === 'revert') setTexts((s) => void (s[n] = files()[n]))
+		const g = {
+			what,
+			name: n,
+			text: what === 'reset' && open ? score() : texts[n],
+			order: untrack(fileNames),
+			at: untrack(made).indexOf(n),
+		}
+		if (what === 'reset') putHome(START)
+		else if (what === 'revert') setTexts((s) => void (s[n] = files()[n]))
 		else {
 			if (open && playing) stop()
 			if (what === 'forget') setMade((m) => m.filter((x) => x !== n))
@@ -921,7 +939,7 @@ export const jb = createRoot(() => {
 		clearTimeout(goneTimer)
 		setGone(g)
 		goneTimer = setTimeout(() => setGone(null), 6000)
-		return what === 'revert' ? n : next
+		return what === 'revert' || what === 'reset' ? n : next
 	}
 	// Brings back what discard sent away, as it was; the song that opened in
 	// its place gives way if nothing else was chosen since.
@@ -930,6 +948,7 @@ export const jb = createRoot(() => {
 		if (!g) return
 		clearTimeout(goneTimer)
 		setGone(null)
+		if (g.what === 'reset') return putHome(g.text)
 		if (g.what === 'forget') setMade((m) => m.toSpliced(g.at, 0, g.name))
 		if (g.what === 'delete') {
 			setFiles((f) => reinsert(f, g.name, g.text, g.order))
