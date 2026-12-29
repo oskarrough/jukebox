@@ -1,18 +1,21 @@
 title    Atom
-about    The first accent lands in the centre. Listen for a higher note ringing alongside it when the stick moves to the rim.
-tempo    84
-beats    3
-reverb   0.37
+about    One drum, two notes. A roll walks from the centre to the rim until a fifth opens above the low note, then walks back and shuts it.
+tempo    104
+swing    0.1
+reverb   0.26
 tags     demo physical
 game     demo
 
-voice centre atom vol=0.83 spot=0
-voice half   atom vol=0.83 spot=0.6
-voice rim    atom vol=0.83 spot=1
+# One drum: each track is a place on the same head, and only one is struck at a time.
+voice centre atom vol=0.52 spot=0
+voice in     atom vol=0.52 spot=0.4
+voice out    atom vol=0.56 spot=0.7
+voice rim    atom vol=0.64 spot=1
 
 pattern A
-centre | X... .... .... | x... .... .... | .... .... X... | .... .... .... |
-half   | .... .... .... | ...o ..x. .... | x... x.xx .... | .... .... ..o. |
-rim    | .... .... .... | .... .... ..oo | ..oo .... .... | X... .... .... |
+centre | X..x .... ..x. .... | X..x .... oo.. .... | .... .... ..x. ..x. | .... ..oo ..x. .... |
+in     | .... .... .o.. ...o | .... .... ..ox .... | .... .... .o.. .... | .... xo.. .... ...o |
+out    | ..o. .o.. .... ..o. | ..o. .o.. .... ox.. | .... .... .... .... | ..xo .... .... .... |
+rim    | .... ..x. .... x... | .... ..x. .... ..xx | X... .oxo .... xo.. | Xx.. .... .... ..o. |
 
 loop A
