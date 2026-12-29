@@ -15,6 +15,7 @@ import { AHEAD, end, feed, synthFor } from '../src/player.js'
 import { SONGS } from '../src/songs.js'
 import { backings, loadBacking, playDry } from './backings.js'
 import { strumStrings } from './strum.js'
+import { createStrumSound } from './strum-sound.js'
 import { createSurfaces, drumLevels, drumRows, madeBy, stepsGesture, strumsOf } from './surfaces.js'
 import { liveScore } from './take.js'
 import { mountInspector } from './inspector.jsx'
@@ -31,6 +32,7 @@ const sounds = parse(INSTRUMENTS.map(({ name }) => `voice your_${name} ${name}`)
 const rows = drumRows.map(({ inst }) => sounds.find((v) => v.inst === inst))
 let melody = sounds.find((v) => v.inst === 'vibes')
 let guitar = sounds.find((v) => v.inst === 'guitar') // Strum's sound
+const strumSound = createStrumSound(audio)
 // Whatever surface and sound you play is one part with one fader, independent of Backing.
 const yourPart = { name: 'Your part', level: melody.vol, muted: false }
 const muted = new Set()
@@ -93,10 +95,10 @@ const surfaces = createSurfaces({
 	},
 	strings: (step) => on.strings(step),
 	// Heard under your hand, never part of the take.
-	previewNote({ midi, velocity, duration }) {
+	previewNote(note) {
 		const session = clock.playing ? band.session : sketch(guitar)
 		const v = clock.playing ? on.voices.indexOf(guitar) : 0
-		playString(session, { v, m: [midi], vel: velocity, d: duration }, audio.currentTime + 0.005)
+		playString(session, note, { v, m: [note.midi], vel: note.velocity, d: note.duration }, audio.currentTime + 0.005)
 	},
 })
 const { swarm, steps, drums, strum } = surfaces
@@ -114,6 +116,7 @@ function tune() {
 function choose(name, passage) {
 	if (clock.playing || (name === on.name && passage === on.passage)) return
 	endPreview()
+	strumSound.stop()
 	const { swing } = on
 	on = open(name, passage)
 	tune()
@@ -125,6 +128,7 @@ function choose(name, passage) {
 	inspector.notes(on.recent)
 	mix()
 	guide()
+	warm()
 }
 // Everything on the page that names the song.
 function show() {
@@ -144,10 +148,19 @@ function endPreview() {
 	if (preview) end(preview, audio, 0.005)
 	preview = null
 }
-// Every Strum string sounds through here, scheduled or under your hand. session.ch[event.v].input is
-// its place in the mix.
-function playString(session, event, at) {
-	session.play(event, at)
+// Every Strum string sounds through here, scheduled or under your hand. `note` is Strum's own, with its
+// string; `event` is the same for the synth, and session.ch[event.v].input is its place in the mix.
+function playString(session, note, event, at) {
+	const { v, input, def } = session.ch[event.v]
+	if (v.inst !== 'guitar') return session.play(event, at)
+	// A session made for listening while stopped has no fader of its own.
+	if (!clock.playing) input.gain.value = yourPart.muted ? 0 : yourPart.level * def.level
+	strumSound.pluck(input, note, at)
+}
+// The guitar renders in the background, so every pitch the passage can ask for is ready before a swipe.
+function warm() {
+	if (active !== strum || guitar.inst !== 'guitar') return
+	strumSound.warm(on.groove.chords.flatMap((c) => on.strings(c.step).midi))
 }
 // A session for hearing one sound while the clock is stopped. It stays, so a strum's strings ring together.
 function sketch(voice) {
@@ -182,8 +195,11 @@ const inspector = mountInspector($('inspector'), {
 	yourPart,
 	use(voice, row) {
 		if (voice.drum) rows[row] = voice
-		else if (active === strum) guitar = voice
-		else melody = voice
+		else if (active === strum) {
+			strumSound.stop()
+			guitar = voice
+			warm()
+		} else melody = voice
 	},
 	audition,
 	mixState: () => ({ backing, channels: on.parts.map(({ level, muted }) => ({ level, muted })) }),
@@ -231,6 +247,7 @@ $('backing').onclick = () => {
 function start() {
 	const { song, voices, take, recent } = on
 	endPreview()
+	strumSound.stop()
 	audio.resume()
 	synth ??= synthFor(audio, meter)
 	take.reset()
@@ -249,6 +266,7 @@ function start() {
 }
 function stop() {
 	endPreview()
+	strumSound.stop()
 	if (!clock.playing) return
 	crossings(clock.now())
 	on.stoppedAt = clock.elapsed()
@@ -271,6 +289,7 @@ window.addEventListener('pagehide', (e) => {
 	stop()
 	if (!e.persisted) {
 		cancelAnimationFrame(frame)
+		strumSound.dispose()
 		audio.close()
 	}
 })
@@ -286,7 +305,7 @@ function crossings(now) {
 		n.label = voice.drum ? voice.inst : fromMidi(n.midi, prefersFlats(on.song.key))
 		n.event = { v: on.voices.indexOf(voice), t: n.time - clock.startTime, vel: n.velocity, d: n.duration }
 		if (!voice.drum) n.event.m = [n.midi]
-		if (n.surface === 'strum') playString(band.session, n.event, n.time)
+		if (n.surface === 'strum') playString(band.session, n, n.event, n.time)
 		else band.session.play(n.event, n.time)
 	}
 	while (pending.length && pending[0].time <= now) {
@@ -469,6 +488,7 @@ function select(id) {
 	active = surfaces[id]
 	guide()
 	inspector.surface(id)
+	warm()
 }
 for (const button of $('surfaces').children) button.onclick = () => select(button.dataset.surface)
 
@@ -543,6 +563,7 @@ canvas.onlostpointercapture = (e) => {
 $('clear').onclick = () => {
 	const { state } = active.surface
 	const count = drawn()
+	if (active === strum) strumSound.stop()
 	if (active === swarm) state.wires.length = 0
 	else active.surface.clear()
 	guide()
