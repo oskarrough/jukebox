@@ -1,0 +1,92 @@
+title    Intermittent
+about    A parked car at night, rain, the wipers still on: out, back, out, back. A dark half-time groove in E minor for the 12 physical instruments. One hi-hat pair is the wiper, and the cello learns its two strokes and makes them the tune.
+key      Em
+tags     wip physical
+tempo    92
+beats    4
+steps    4
+swing    0.1
+reverb   0.3
+
+# The wiper is an open pair shut by the foot: out (x....p), back (o....p).
+voice wiper  ohat    vol=0.95 pan=0.12  rev=0.12
+voice cello  cello   vol=1.0  pan=-0.08 bright=0.9 glide=0.12 rel=0.3 rev=0.3
+voice bass   upright vol=0.9  spot=0.6 rel=0.18 rev=0.06
+voice kick   akick   vol=0.72 rev=0.05
+voice snare  asnare  vol=0.52 spot=0.15 pan=0.05 rev=0.16
+voice roof   asnare  vol=0.4  spot=0.9 pan=-0.35 rev=0.24
+voice tom    atom    vol=0.5  spot=0.6 pan=0.3 rev=0.2
+voice keys   rhodes  vol=0.6 pan=-0.3 bright=0.8 rel=0.3 rev=0.3 part=rootless center=D4
+voice felt   piano   vol=0.6  pan=-0.15 bright=0.7 rel=0.5 rev=0.3
+voice gtr    guitar  vol=0.42 pan=0.35 bright=0.8 gate=0.5 rel=0.1 rev=0.12
+voice lamps  vibes   vol=0.45 pan=0.28 motor=1.6 rel=0.6 rev=0.4
+voice sax    sax     vol=0.75 pan=0.2  bright=0.8 rel=0.16 glide=0.09 rev=0.32
+voice horn   trumpet vol=0.55 pan=-0.38 bright=0.7 rel=0.2 rev=0.5
+
+# The wiper alone. The cello copies it, then bows along with it.
+pattern interval
+wiper | x....po....p.... | _ | x....po....p.... | _ |
+cello | _ | B2<>----- C3<>----- .... | B2<>----- C3<>----- .... | _ |
+bass  | _ | _ | _ | .... .... E1!--- B1- D#2- |
+roof  | _ | _ | .... .... .... ..o. | ..o. ...o .... .... |
+tom   | _ | _ | _ | .... .... .... x.ox |
+
+# Slow speed. One wipe out and back is three beats, so it crosses the bars
+# and meets the downbeat again every third bar. The cello bows on its strokes.
+pattern slow
+chords | Em9 | % | Fmaj7#11 | Em9 | Am6 | B7b9 |
+wiper  | x....po....px... | .po....px....po. | ...px....po....p | x....po....px... | .po....px....po. | ...px....po....p |
+cello  | B3<>----- C4<>----- B3<--- | --> ...... G3<>----- A3<- | ----> B3<>----------- |
+cello  | E4<>----- D4<>----- B3<--- | --> ...... C4<>----- A3<- | ----> F#3<>----- D#3<>----- |
+bass   | E1!-- . .. E1? . G1- .. B1- A1- | E1-- . .. B1? . D2- .. ~E2- D2?- | F1!-- . .. F1? . A1- .. C2- B1- |
+bass   | E1!-- . .. E1? . G1- .. B1- A1- | A1-- . .. E1? . F#1- .. A1- C2- | B1!-- . .. F#1? . A1- .. C2- D#2- |
+kick   | X... ..o. ..x. .... | X... ..o. ..x. ...o | X... ..o. ..x. .... | X... ..o. ..x. .... | X... ..o. ..x. ...o | X... ..o. ..x. .... |
+snare  | .... .... X... .... | % | % | % | % | .... .... X... ..ox |
+roof   | ...o .... .... .o.. | .... o..o .... .... | ...o .... .... .oo. | ...o .... .... .o.. | .... o..o .... .... | ...o .... .... .... |
+
+# The others answer only where the cello lifts its bow.
+pattern slow2 from slow
+keys  | _ | ..x----- ........ | _ | _ | ..x----- ........ | _ |
+gtr   | .... .... .... .... | _ | .. E3 . .... B3 . G3 . .... | _ | _ | .. A3 . .... F#3 . D#3 . .... |
+tom   | _ | _ | .... .... .... ..ox | _ | _ | .... .... .... x.x. |
+
+# Back to interval. The cello alone, long bows, one low piano string under it.
+pattern pause
+wiper | x....po....p.... | _ | ........x....po. | ...p............ |
+cello | ............ E3<--- | --------> ~A3<------- | --------> ~G3<>------- | F#3<------- ~D#3>------- |
+felt  | _ | F1+C2?--------------- | _ | B1+F#2?--------------- |
+roof  | _ | _ | _ | .... .... .... .oox |
+
+# Fast speed. The wipe shrinks to two beats and falls into step: now it's the
+# hi-hat. The sax breathes in, a car horn blooms far off, then the cello returns.
+pattern fast
+chords | Em9 | % | Fmaj7#11 | % | Am6 | % | Cmaj7#11 | B7b9 |
+wiper  | p.x.p.o.p.x.p.o. | % | % | % | % | % | % | p.x.p.o.p.x.p... |
+kick   | X..x .... ..x. .... | X..x .... ..x. ..o. | X..x .... ..x. .... | X..x .... ..x. ..o. | X..x .... ..x. .... | X..x .... ..x. ..o. | X..x .... ..x. .... | X..x .... x... .... |
+snare  | .... X... .... X... | .... X..o .... X... | % | % | % | % | % | .... X... ..x. X.xx |
+tom    | _ | .... .... .... ..xo | _ | .... .... .... ..xo | _ | .... .... .... ..xo | _ | .... .... .x.x ..x. |
+bass   | E1! . E1? . .. G1- E1! . B1- .. D2- | % | F1! . F1? . .. A1- F1! . C2- .. B1- | % |
+bass   | A1! . A1? . .. C2- A1! . E1- .. F#1- | % | C2! . C2? . .. G1- C2! . B1- .. G1- | B1! . B1? . .. F#1- A1! . C2- D#2- .. |
+gtr    | .. E3 . B2 . .. E3 . G3 . .. F#3 . | % | .. E3 . C3 . .. E3 . A3 . .. B3 . | % |
+gtr    | .. E3 . C3 . .. E3 . A3 . .. F#3 . | % | .. E3 . B2 . .. E3 . G3 . .. F#3 . | .. D#3 . A2 . .. D#3 . F#3 . .... |
+felt   | E1+E2!--- .... .... .... | _ | F1+F2!--- .... .... .... | _ | A1+A2!--- .... .... .... | _ | C2+C3!--- .... .... .... | _ |
+sax    | .... D4<----------- | ---- B3- ~G3--- .... .. | _ | .... .. C4- B3- ~A3----- | _ | _ | _ | _ |
+horn   | _ | _ | B4<>--------------- | _ | _ | _ | _ | _ |
+cello  | _ | _ | _ | _ | E4<>------- C4<>------- | B3<>------- A3<>------- | G3<>------- ~B3<>------- | A3<>------- F#3>--- D#3?--- |
+
+# Slow again, no drums. The vibes take the wiper's tune.
+pattern lights from slow
+mute cello kick snare
+lamps | B4----- C5----- B4--- | -- ...... G4----- A4- | ---- B4----------- | E5----- D5----- B4--- | -- ...... C5----- A4- | ---- F#4----------- |
+keys  | _ | ..x----- ........ | x--------------- | _ | ..x----- ........ | x--------------- |
+bass  | E1!--------------- | _ | F1--------------- | E1--------------- | A1--------------- | B1!------- .... F#1- D#2- |
+tom   | _ | .... .... .... ..o. | _ | _ | .... .... .... ..o. | .... .... ..o. x.xx |
+
+# All the way home: the tune once more, the sax breathing under its rests.
+pattern home from slow2
+sax   | _ | D4<------- ........ | _ | _ | _ | _ |
+keys  | _ | _ | _ | _ | ..x----- ........ | _ |
+horn  | _ | _ | _ | _ | _ | .... .... A4<>------- |
+
+play interval
+loop slow slow2 pause fast lights home
