@@ -1,8 +1,9 @@
 // Jam's playing surfaces under the roll. Load on recovery or when a surface first shows,
 // so a link to a score never waits for it.
-import { createEffect, createSignal, onSettled, Show } from 'solid-js'
+import { createEffect, createSignal, onSettled, Show, untrack } from 'solid-js'
 import { Faceplate } from './faceplate.jsx'
 import { jb } from './state.js'
+import { drawing } from './surface-draft.js'
 import './surface.css'
 
 export function Surface(props) {
@@ -25,21 +26,22 @@ export function Surface(props) {
 	function drop(e) {
 		if (!e.dataTransfer.files.length) return
 		e.preventDefault()
-		if (!props.home || !hands()) return
+		if (!hands()) return
 		const track = e.target.closest('[data-track]')
 		if (track) hands().focus(Number(track.dataset.track))
 		loadClip([...e.dataTransfer.files])
 	}
+	const store = untrack(() => drawing(props.song))
 	let asked = false
 	let gone = false
 	let unmount
 	createEffect(
-		() => jb.view() === 'surface' || !!jb.recovery(),
+		() => jb.view() === 'surface' || !!store.draft || !!store.clips,
 		(needed) => {
 			if (!needed || asked) return
 			asked = true
 			import('../../tools/play.js').then(({ mountSurface }) => {
-				if (!gone) unmount = mountSurface(root, jb, setHands, props.tracks)
+				if (!gone) unmount = mountSurface(root, jb, setHands, store)
 			})
 		},
 	)
@@ -52,16 +54,7 @@ export function Surface(props) {
 		<section class="surface" hidden={jb.view() !== 'surface'} ref={root} onDragOver={(e) => e.preventDefault()} onDrop={drop}>
 			<div class="faceplate">
 				<Show when={hands()} keyed>
-					{(ready) => (
-						<Faceplate
-							hands={ready}
-							home={props.home}
-							pair={props.pair}
-							onPick={props.onPick}
-							loadClip={props.home ? loadClip : undefined}
-							error={error()}
-						/>
-					)}
+					{(ready) => <Faceplate hands={ready} pair={props.pair} onPick={props.onPick} loadClip={loadClip} error={error()} />}
 				</Show>
 				<span class="k options">
 					<button type="button" popovertarget="edit" aria-description="Drawing tools and help">

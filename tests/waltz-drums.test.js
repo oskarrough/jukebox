@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { createSynth } from '../src/synth.js'
-import { surfaceDraft } from '../src/ui/surface-draft.js'
+import { drawing } from '../src/ui/surface-draft.js'
 import { drawingTime, loadBacking, stepDrawing, WHOLE } from '../tools/backings.js'
 import { createTrack, sounds } from '../tools/instrument.js'
-import { recover, remember } from '../tools/recovery.js'
+import { recover, snapshot } from '../tools/recovery.js'
 
 const on = loadBacking(readFileSync('music/nocturne-in-g-minor.song', 'utf8'), WHOLE)
 const waltz = drawingTime(on.sections[0])
@@ -58,10 +58,11 @@ test('Drums strikes the last sixteenth and next one once each across all four ba
 test('Drums pages keep their own velocities, share the chosen kit and survive reload with the visible page cleared', () => {
 	const { clock, track, make, surface, tap } = kit(four)
 	let saved
-	const tab = { sessionStorage: { getItem: () => saved, setItem: (_, value) => (saved = value), removeItem: () => (saved = null) } }
+	const tab = { localStorage: { getItem: () => saved, setItem: (_, value) => (saved = value), removeItem: () => (saved = null) } }
+	const store = drawing('song', tab)
 	function reload() {
-		remember('song', [track], track, tab)
-		return recover(surfaceDraft('song', tab), make).editing
+		store.save([snapshot(track)], 0, true)
+		return recover(store, make).editing
 	}
 	track.instrument = track.instrument.change({ row: 1, sound: sounds.find((v) => v.inst === 'clap') })
 	tap(63, 1, 7)
@@ -69,7 +70,7 @@ test('Drums pages keep their own velocities, share the chosen kit and survive re
 	Object.assign(clock, waltz)
 	expect(surface.state.hits).toHaveLength(48)
 	expect(reload().active.count()).toBe(0)
-	expect(surfaceDraft('song', tab).tracks[0].drawings.drums.state).toEqual(original)
+	expect(store.draft.tracks[0].drawings.drums.state).toEqual(original)
 	tap(47, 1, 2)
 	tap(47, 2, 9)
 	const three = structuredClone(surface.state)
@@ -80,9 +81,10 @@ test('Drums pages keep their own velocities, share the chosen kit and survive re
 	expect(both.active.surface.state).toEqual(original)
 	expect(original.hits).toHaveLength(64)
 	expect(original.vel[63][1]).toBe(7)
-	const damaged = surfaceDraft('song', tab)
+	const damaged = store.draft
 	damaged.tracks[0].drawings.drums.state.waltz.vel[47][1] = 10
-	expect(recover(damaged, make).editing.active.id).toBe('swarm')
+	saved = JSON.stringify(damaged)
+	expect(recover(store, make).editing.active.count()).toBe(0)
 	surface.clear()
 	const hidden = reload()
 	expect(hidden.active.count()).toBe(0)
@@ -93,8 +95,10 @@ test('Drums pages keep their own velocities, share the chosen kit and survive re
 		expect(restored.instrument.row).toBe(1)
 	}
 	surface.clear()
-	reload()
-	expect(surfaceDraft('song', tab)).toBeNull()
+	const cleared = reload()
+	expect(cleared.active.count()).toBe(0)
+	Object.assign(clock, four)
+	expect(cleared.active.count()).toBe(0)
 })
 
 test('The Drums example accents each waltz downbeat without replacing the other example', () => {

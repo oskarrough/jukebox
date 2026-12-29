@@ -7,7 +7,7 @@
 // The song behind an address that names none.
 export const FIRST = 'midnight-octet'
 
-// What an address asks for. `dev` is the dev server, where the plain address opens the faceplate alone.
+// What an address asks for. `dev` is the dev server, which also accepts the old drawing links.
 export function read(pathname, search, dev = false) {
 	const q = new URLSearchParams(search)
 	const path = /^\/song\/([^/]+)\/?$/.exec(pathname)?.[1]
@@ -21,11 +21,11 @@ export function read(pathname, search, dev = false) {
 	}
 	// Old links can still name an existing setup. They never choose the number of keys.
 	const legacy = dev && pathname === '/' && q.size === 1 && q.has('tracks')
-	// Also there: /play/contour/flute is the faceplate on that surface with that sound. The names are
+	// /play/contour/flute shows a surface and a sound on the current song. The names are
 	// as written; the faceplate knows which exist.
 	const play = dev && !q.size ? /^\/play\/([a-z]+)\/([a-z0-9_]+)\/?$/.exec(pathname) : null
 	return {
-		faceplate: legacy || !!play || (dev && pathname === '/' && !q.size),
+		resume: legacy || !!play || (pathname === '/' && !q.size),
 		tracks: legacy && (q.get('tracks') === '4' ? 4 : 2),
 		pair: play ? { surface: play[1], sound: play[2] } : null,
 		song: named ?? FIRST,
@@ -47,6 +47,8 @@ export function read(pathname, search, dev = false) {
 // The address for what's playing. `deep` gives the song its own path; without it the song stays in
 // the query, for a host that only serves the page at /.
 export function write(now, deep = true) {
+	if (deep && now.pair && now.view === 'surface' && !now.panel && !now.game && !now.guide)
+		return `/play/${now.pair.surface}/${now.pair.sound}`
 	const q = new URLSearchParams()
 	if (!deep) q.set('song', now.song)
 	if (now.view === 'surface') q.set('view', now.view)

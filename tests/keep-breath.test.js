@@ -9,7 +9,8 @@ import { cutContour, playContour } from '../tools/contour.js'
 import { createTrack } from '../tools/instrument.js'
 import { keep, underway, whyNotKeep } from '../tools/keep.js'
 import { toScore } from '../tools/keep-score.js'
-import { readKept, writeKept } from '../tools/keep-store.js'
+import { checkLoop } from '../tools/keep-check.js'
+import { createKept } from '../tools/keep-store.js'
 import { createWait } from '../tools/keep-wait.js'
 import { createTake, yours } from '../tools/take.js'
 import { rendersAlike } from './fixtures/renders-alike.js'
@@ -87,8 +88,10 @@ for (const breath of ['normal', 'swell'])
 		const tab = {
 			sessionStorage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) },
 		}
-		expect(writeKept({ loops: [{ id: 1, name: 'a', passage: '', take: kept, crackle: false }], copy: null }, tab)).toEqual([1])
-		const reloaded = readKept(tab).loops[0].take
+		createKept(tab).set('a', [{ place: 0, passage: '', take: kept, crackle: false }])
+		const [stored] = createKept(tab).loops('a')
+		expect(checkLoop(stored)).toBe(true)
+		const reloaded = stored.take
 		for (const { loop } of [kept, reloaded]) {
 			expect(loop.events.map((e) => e.run)).toEqual([0, 0, 0, 0, 0, 1, 1])
 			expect(loop.events.map((e) => [e.slur.i, e.slur.run[e.slur.i] === e])).toEqual([0, 1, 2, 3, 4, 0, 1].map((i) => [i, true]))
@@ -286,6 +289,6 @@ test('damaged storage never joins notes that weren’t one breath', () => {
 	const tab = {
 		sessionStorage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) },
 	}
-	writeKept({ loops: [{ id: 1, name: 'a', passage: '', take, crackle: false }], copy: null }, tab)
-	expect(readKept(tab).loops).toEqual([])
+	createKept(tab).set('a', [{ place: 0, passage: '', take, crackle: false }])
+	expect(createKept(tab).loops('a').map(checkLoop)).toEqual([false])
 })

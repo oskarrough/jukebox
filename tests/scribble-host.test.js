@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { surfaceDraft } from '../src/ui/surface-draft.js'
+import { drawing } from '../src/ui/surface-draft.js'
 import { createTrack } from '../tools/instrument.js'
 import { keep, whyNotKeep } from '../tools/keep.js'
-import { recover, remember } from '../tools/recovery.js'
+import { recover, snapshot } from '../tools/recovery.js'
 import { madeBy } from '../tools/surfaces.js'
 
 function setup() {
@@ -30,7 +30,8 @@ function setup() {
 test('two full Scribble drawings fit alongside every other example, keeping exact pitch, stroke timing and grain length without storing the clip', () => {
 	const { make, play, previews, notes } = setup()
 	let raw
-	const tab = { sessionStorage: { getItem: () => raw, setItem: (_, s) => (raw = s) } }
+	const tab = { localStorage: { getItem: () => raw, setItem: (_, s) => (raw = s) } }
+	const store = drawing('song', tab)
 	const tracks = ['hat', 'piano'].map((inst, i) => {
 		const t = make(`Track ${i + 1}`, 'scribble')
 		for (const sheet of Object.values(t.surfaces)) sheet.example()
@@ -47,11 +48,11 @@ test('two full Scribble drawings fit alongside every other example, keeping exac
 		return t
 	})
 	tracks[1].instrument = tracks[1].instrument.change({ sample: { name: 'not-in-draft', data: 'never-store-this' } })
-	remember('song', tracks, tracks[1], tab)
+	store.save(tracks.map(snapshot), 1, true)
 	expect(raw.length).toBeLessThan(32768)
 	expect(raw).not.toContain('not-in-draft')
 	expect(raw).not.toContain('never-store-this')
-	const { mine, editing } = recover(surfaceDraft('song', tab), make)
+	const { mine, editing } = recover(store, make)
 	expect(editing).toBe(mine[1])
 	expect(mine.map((t) => t.instrument.sound().inst)).toEqual(['hat', 'piano'])
 	expect(notes).toEqual([])

@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { registry } from '../jam/src/instruments/index.js'
 import { createSynth } from '../src/synth.js'
-import { surfaceDraft } from '../src/ui/surface-draft.js'
+import { drawing } from '../src/ui/surface-draft.js'
 import { drawingTime, loadBacking, stepDrawing, WHOLE } from '../tools/backings.js'
 import { createTrack } from '../tools/instrument.js'
-import { recover, remember } from '../tools/recovery.js'
+import { recover, snapshot } from '../tools/recovery.js'
 
 const on = loadBacking(readFileSync(new URL('../music/nocturne-in-g-minor.song', import.meta.url), 'utf8'), WHOLE)
 const waltz = drawingTime(on.sections[0])
@@ -62,26 +62,28 @@ test('the example sounds on all three beats and comes back on beat one', async (
 test('turning, clearing and recovering a meter page keeps the other one, even when hidden and alone', () => {
 	const { clock, track, make, surface, tap } = setup(four)
 	let saved
-	const tab = { sessionStorage: { getItem: () => saved, setItem: (_, value) => (saved = value), removeItem: () => (saved = null) } }
+	const tab = { localStorage: { getItem: () => saved, setItem: (_, value) => (saved = value), removeItem: () => (saved = null) } }
+	const store = drawing('song', tab)
 	function reload() {
-		remember('song', [track], track, tab)
-		return recover(surfaceDraft('song', tab), make).editing
+		store.save([snapshot(track)], 0, true)
+		return recover(store, make).editing
 	}
 	tap(15)
 	track.active.params.swing = 0.25
 	const original = structuredClone(surface.state)
 	Object.assign(clock, waltz)
 	expect(reload().active.count()).toBe(0)
-	expect(surfaceDraft('song', tab).tracks[0].drawings.steps.state).toEqual(original)
+	expect(store.draft.tracks[0].drawings.steps.state).toEqual(original)
 	tap(11)
 	const three = structuredClone(surface.state)
 	Object.assign(clock, four)
 	expect(surface.state).toEqual(original)
 	const both = reload()
 	expect(both.active.surface.state).toEqual(original)
-	const damaged = surfaceDraft('song', tab)
+	const damaged = store.draft
 	damaged.tracks[0].drawings.steps.state.waltz.s[11][1] = 13
-	expect(recover(damaged, make).editing.active.id).toBe('swarm')
+	saved = JSON.stringify(damaged)
+	expect(recover(store, make).editing.active.count()).toBe(0)
 	surface.clear()
 	const hidden = reload()
 	expect(hidden.active.id).toBe('steps')
@@ -92,8 +94,10 @@ test('turning, clearing and recovering a meter page keeps the other one, even wh
 		expect(restored.active.params.swing).toBe(0.25)
 	}
 	surface.clear()
-	reload()
-	expect(surfaceDraft('song', tab)).toBeNull()
+	const cleared = reload()
+	expect(cleared.active.count()).toBe(0)
+	Object.assign(clock, four)
+	expect(cleared.active.count()).toBe(0)
 })
 
 test('Jam still starts with 16 steps; a host can explicitly request bars of 12', () => {

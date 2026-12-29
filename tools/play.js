@@ -5,13 +5,13 @@ import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { prepareDrumTap, usesTapClock } from '../src/dsp.js'
-import { backings, drawingTime, loadBacking, placeAt, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
+import { drawingTime, loadBacking, placeAt, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
 import { cutContour, playContour } from './contour.js'
 import { bloomChord, channelOf, createTrack, rowPitch, sounds } from './instrument.js'
 import { createScribbleSound } from './scribble-sound.js'
 import { loadSample } from './sample-sound.js'
 import { createKeptPlayer } from './keep-play.js'
-import { recover, recoverBare, remember } from './recovery.js'
+import { recover } from './recovery.js'
 import { onGrid } from './steps.js'
 import { createStepInHand } from './step-in-hand.js'
 import { createPalm } from './palm.js'
@@ -24,18 +24,19 @@ import { createTake, yours as roll } from './take.js'
 
 const QUIET = { events: [], sections: [], dur: 0 }
 
-// A trip to a named song unmounts Home. Only this document can bring its clips back.
-let homeClips = null
-
 // `root` is the pane's markup (src/ui/surface.jsx); `jb` is the page's state. `onReady` gets what
-// the shared keys need. `legacy` identifies an old Home setup.
-export function mountSurface(root, jb, onReady, legacy = false) {
+// the shared keys need. Save moves the store to its new name, but a new pane takes over playback.
+export function mountSurface(root, jb, onReady, store) {
+	const name = store.song
+	let gone = false
+	const here = () => !gone && jb.name() === name
+	if (!here()) return
 	const $ = (id) => root.querySelector(`#${id}`)
 	const canvas = $('surface')
 	const g = canvas.getContext('2d')
 	const { context: audio, playAlong, meter } = jb.audio()
-	// The full player and browsers without worklets keep the rendered guitar.
-	const liveStrings = jb.faceplate() && !!audio.audioWorklet && !!Uint8Array.fromBase64
+	// Browsers without worklets keep the rendered guitar.
+	const liveStrings = !!audio.audioWorklet && !!Uint8Array.fromBase64
 	const samples = new Float32Array(meter.fftSize)
 	const key = kit(audio).key
 	// The song you play over: the whole of it, or the one pattern the page loops, as its text stands now,
@@ -43,37 +44,32 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	const played = new Map()
 	const mixed = new Map()
 	let on = null
-	const current = (name, passage) => on?.name === name && on.passage === passage
-	const take = createTake(() => current(jb.name(), jb.only() ?? WHOLE))
+	const take = createTake(() => here() && on.passage === (jb.only() ?? WHOLE))
 	function load() {
-		const [name, passage, text] = [jb.name(), jb.only() ?? WHOLE, jb.text()]
-		const same = current(name, passage)
+		const passage = jb.only() ?? WHOLE
+		const text = jb.text()
+		const same = on?.passage === passage
 		if (same && on.text === text) return false
 		let loaded = loadBacking(text, passage)
 		const why = whyNotLoaded(loaded, passage)
-		// A song with nothing written yet: there is still a key and a clock to show, from any song that has them.
-		if (!loaded.sections.length)
-			loaded = loadBacking(
-				Object.values(jb.texts()).find((t) => loadBacking(t, WHOLE).sections.length),
-				WHOLE,
-			)
+		// The inspector still needs a clock for a broken score. No other song supplies it.
+		if (!loaded.sections.length) loaded = loadBacking('', WHOLE)
 		// A score with a slip in it plays as it last did.
 		if (same && loaded.song.errors.length) {
 			on.text = text
 			return false
 		}
-		const id = `${name}/${passage}`
 		// A take belongs to what it was played over.
 		if (!same) take.reset()
-		if (!played.has(id)) played.set(id, [])
+		if (!played.has(passage)) played.set(passage, [])
 		const { song } = loaded
 		// A voice stays the same track while the score around it is edited or one pattern loops.
 		const tracks = song.voices.map((voice) => {
-			const track = mixed.get(`${name}/${voice.name}`) ?? { name: voice.name }
-			mixed.set(`${name}/${voice.name}`, track)
+			const track = mixed.get(voice.name) ?? { name: voice.name }
+			mixed.set(voice.name, track)
 			return Object.assign(track, { voice })
 		})
-		on = { ...loaded, name, passage, text, why, tracks, recent: played.get(id) }
+		on = { ...loaded, name, passage, text, why, tracks, recent: played.get(passage) }
 		on.stoppedAt = Math.max(0, jb.elapsed())
 		return true
 	}
@@ -131,24 +127,9 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		track.strings = createStrumSound(audio, liveStrings ? createLiveStrum : undefined)
 		return track
 	}
-	// The bare instrument keeps a setup of its own, and leaves the drawing kept from the whole page alone.
-	const bare = jb.faceplate() ? recoverBare(newTrack, globalThis, legacy) : null
-	const draft = jb.recovery()
-	const setup = bare ?? recover(draft, newTrack)
+	const setup = recover(store, newTrack)
 	const { mine } = setup
-	if (bare && homeClips) {
-		const same = homeClips.version === bare.version()
-		for (const [i, sample] of homeClips.clips.entries()) {
-			if (!sample) continue
-			const track = mine[i]
-			if (same && track && !rowLayout(track.active.id)) track.instrument = track.instrument.change({ sample })
-			else sample.dispose()
-		}
-		homeClips = null
-	}
 	let { editing } = setup
-	// Coming back via Home can put the same drawing over a different song.
-	if (!bare && draft && draft.song !== on.name) remember(on.name, mine, editing)
 	const hasPalm = () => liveStrings && editing.active.id === 'strum' && editing.instrument.sound().inst === 'guitar'
 	const palm = liveStrings ? createPalm(canvas, hasPalm, (depth) => editing.strings.damp(depth)) : null
 	// Key these snapshots by id. Reads follow the current track immediately; a selection, a
@@ -175,21 +156,16 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		clearTimeout(resting)
 		resting = null
 		if (mine.some((track) => track.preview)) return
-		if (bare) {
-			bare.remember(true, editing)
-			// You changed something there yourself, so there's no going back to the clip.
-			if (aside && bare.linked !== aside.track) dropAside()
-		} else remember(on.name, mine, editing)
+		setup.remember(true, editing)
 	}
 	// Not your doing: a spark died, or the page is closing.
 	function keepUp() {
 		if (mine.some((track) => track.preview)) return
-		if (bare) bare.remember(false, editing)
-		else rememberHere()
+		setup.remember(false, editing)
 	}
 	function leave() {
 		inspector.settle()
-		if (bare) letGo()
+		letGo()
 		for (const track of mine) if (track.active.cutOnChange) pauseDrawing(track)
 		if (liveStrings) for (const track of mine) stopStrings(track)
 		if (resting) rememberHere()
@@ -201,11 +177,10 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		if (track) focus(track, true)
 	}
 	function deleteTrack() {
-		if (!bare || mine.length < 2) return
+		if (mine.length < 2) return
 		const track = editing
 		inspector.settle()
 		const i = mine.indexOf(track)
-		if (bare.linked === track) bare.left()
 		mine.splice(i, 1)
 		for (const [index, other] of mine.entries()) other.name = `Track ${index + 1}`
 		focus(mine[i] ?? mine[i - 1])
@@ -244,7 +219,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		key.root = Object.keys(ROOTS).find((name) => ROOTS[name] % 12 === song.key.pc)
 		key.scale = song.key.minor ? 'minor pent' : 'major pent'
 	}
-	// The song, the pattern looped or the score changed: the clock and everything that names the song follow.
+	// Only follow edits and pattern changes within this song.
 	function follow() {
 		const was = on
 		if (!load()) return
@@ -262,22 +237,12 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		}
 		for (const track of mine) {
 			track.strings.stop()
-			if (
-				(track.active.cutOnChange && was.song.reverb !== on.song.reverb) ||
-				resized ||
-				was.name !== on.name ||
-				was.passage !== on.passage ||
-				was.why !== on.why
-			)
+			if ((track.active.cutOnChange && was.song.reverb !== on.song.reverb) || resized || was.passage !== on.passage || was.why !== on.why)
 				pauseDrawing(track)
 			// Steps leans with the song, unless you've swung it yourself.
 			const { params, specs } = track.surfaces.steps
 			if (params.swing === Math.min(was.swing, specs.swing.max)) params.swing = Math.min(on.swing, specs.swing.max)
 			warm(track)
-		}
-		if (was.name !== on.name) {
-			inspector.songs(backings(jb.texts(), on.name))
-			keepUp()
 		}
 		show()
 		inspector.backing(on)
@@ -459,7 +424,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		if (source && listen) {
 			const pick = track.instrument
 			ready.then((ok) => {
-				if (!ok || track.listen !== pick || track !== editing || silent(track) || clock.playing) return
+				if (!ok || !here() || track.listen !== pick || track !== editing || silent(track) || clock.playing) return
 				preview(track, { surface: 'scribble', midi: 60, scan: 0.2, duration: 0.32 })
 			})
 		}
@@ -478,17 +443,17 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		play(track, note, clock.now() + 0.005)
 	}
 	function audition(sound) {
-		if (jb.faceplate() && editing.active.id === 'scribble') return // after the new source is ready, in warm()
+		if (editing.active.id === 'scribble') return // after the new source is ready, in warm()
 		// On the faceplate choosing a sound also auditions it. A running line already does that.
-		if (jb.faceplate() && clock.playing && (editing.active.id === 'contour' || editing.active.cutOnChange) && editing.active.count()) return
+		if (clock.playing && (editing.active.id === 'contour' || editing.active.cutOnChange) && editing.active.count()) return
 		if (editing.muted || !editing.level) return
 		const recent = on.recent.find((n) => n.track === editing && n.surface === editing.active.id)
 		play(editing, editing.audition(on.song.key, sound, recent), clock.now() + 0.005)
 	}
 
 	const inspector = mountInspector($('inspector'), {
+		store,
 		on,
-		songs: backings(jb.texts(), on.name),
 		score: () => jb.setView('score'),
 		choose,
 		sounds,
@@ -587,6 +552,8 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	}
 	// One monotonically increasing tick, even at the seam. Never replay a hidden tab's backlog.
 	function schedule() {
+		// Play can fire after the song changes but before this pane unmounts.
+		if (!here()) return
 		sync()
 		if (!band || on.why) return
 		const now = audio.currentTime
@@ -777,6 +744,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	}
 	let lastTick = -1
 	function paint() {
+		if (!here()) return
 		frame = requestAnimationFrame(paint)
 		sync()
 		// Under the score there is nothing to draw, and the song plays on.
@@ -883,7 +851,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		if (leftStrings || track.instrument.sound('strum') !== selected.sound('strum')) stopStrings(track)
 		const { sample } = track.instrument
 		if (sample && sample !== selected.sample) {
-			if (sample === aside?.sample) sample.stop()
+			if (asked) sample.stop()
 			else sample.dispose()
 		}
 		track.instrument = selected
@@ -899,14 +867,13 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 			inspector.instrument(selected)
 		}
 		level(track)
-		warm(track, !asked && jb.faceplate() && !!changes.sound && !clock.playing)
+		warm(track, !asked && !!changes.sound && !clock.playing)
 	}
 
 	// A chosen or dropped clip belongs to the track and selection at the start of decoding.
 	let loading = false
-	let gone = false
 	async function loadClip(files) {
-		if (!bare || loading) return
+		if (loading) return
 		inspector.settle()
 		if (files.length !== 1) throw new Error('Choose one audio clip.')
 		const before = editing.instrument
@@ -914,49 +881,30 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		loading = true
 		try {
 			const sample = await loadSample(audio, files[0])
-			if (gone || editing.instrument !== before) return sample.dispose()
+			if (!here() || editing.instrument !== before) return sample.dispose()
 			select({ sample })
 		} finally {
 			loading = false
 		}
 	}
 
-	// The clip a link's sound took the place of, only in memory, for when the link is left untouched.
-	let aside = null
-	function dropAside() {
-		aside?.sample.dispose()
-		aside = null
-	}
-	// A link's surface and sound go to the track you hold. The other keeps its own.
+	// A link's surface and sound go to the track you hold, never over another track's choice.
 	function open(changes) {
 		inspector.settle()
-		if (editing.instrument.surface === changes.surface && editing.instrument.sound().inst === changes.sound.inst) return
-		if (bare.linked !== editing) home()
-		const { sample } = editing.instrument
-		if (sample) aside = { track: editing, sample }
+		if (resting) rememberHere()
+		if (setup.linked && setup.linked !== editing) leaveLink()
+		const before = editing.instrument
+		if (before.surface === changes.surface && before.sound().inst === changes.sound.inst) return
 		select(changes, true)
-		bare.opened(editing)
+		setup.opened(editing, before)
 	}
-	// A link is left with nothing changed: back to what the browser keeps, a sound never picked still unpicked.
-	function home() {
+	function leaveLink() {
 		inspector.settle()
-		const track = bare.linked
+		if (resting) rememberHere()
+		const track = setup.linked
 		if (!track) return
-		const kept = bare.home(track).change({ sample: aside?.sample })
-		bare.left()
-		const now = track.instrument
-		// Unless what it goes back to has no place for a clip.
-		if (kept.sample) aside = null
-		else dropAside()
-		if (
-			kept.sample === now.sample &&
-			kept.surface === now.surface &&
-			kept.row === now.row &&
-			kept.chosen === now.chosen &&
-			kept.rows.every((v, i) => v === now.rows[i])
-		)
-			return
-		select({ surface: kept.surface, instrument: kept }, true, track)
+		const instrument = setup.leaveLink()
+		select({ surface: instrument.surface, instrument }, true, track)
 	}
 
 	// What the drawing was when the press began, to say what the gesture did.
@@ -1096,7 +1044,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		picking: inspector.picking,
 		toggleInspect: inspector.toggle,
 		open,
-		home,
+		leaveLink,
 		audition,
 		controls,
 		setControl,
@@ -1127,11 +1075,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 			stopHand(track)
 			track.grains.dispose()
 		}
-		if (bare) {
-			// An untouched /play link temporarily covered the clip, but hasn't replaced it.
-			const clips = mine.map((track) => (track === aside?.track ? aside.sample : track.instrument.sample))
-			if (clips.some(Boolean)) homeClips = { version: bare.version(), clips }
-		}
+		setup.stashClips()
 		take.reset()
 		roll.pick = roll.hold = roll.nudge = roll.letGo = roll.keys = roll.picked = null
 	}

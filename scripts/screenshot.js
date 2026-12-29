@@ -31,17 +31,17 @@ async function open(page, url) {
 	const response = await page.goto(url.href)
 	// Use the original request (after HTTP redirects), not a fallback the router wrote later.
 	const { pathname, search } = new URL(response.url())
-	const { faceplate, pair, song, view, panel } = read(pathname, search, true)
-	if (!pair && !/^\/(?:song\/[^/]+\/?)?$/.test(pathname)) throw new Error(`Unknown Jukebox path ${pathname}`)
-	await page.locator(faceplate || view === 'surface' ? '#surface' : '.cm-content').waitFor()
+	const { resume, pair, song, view, panel } = read(pathname, search, true)
+	if (!pair && !/^\/(?:song\/[^/]+\/?|jukebox)?$/.test(pathname)) throw new Error(`Unknown Jukebox path ${pathname}`)
+	await page.locator(resume ? '#surface:visible, .cm-content:visible' : view === 'surface' ? '#surface' : '.cm-content').waitFor()
 	if (pair) {
 		await page.locator(`[data-surface="${pair.surface}"][aria-pressed=true]`).waitFor({ state: 'attached' })
 		await page.getByRole('button', { name: pair.sound, exact: true }).waitFor()
 	}
-	if (!faceplate) {
+	if (!resume) {
 		await page.locator(`[data-name=${JSON.stringify(song)}] .song.on`).waitFor({ state: 'attached' })
-		if (view === 'surface') await page.locator('.faceplate [popovertarget="surface-picker"]').waitFor()
 	}
+	if (await page.isVisible('#surface')) await page.locator('.faceplate [popovertarget="surface-picker"]').waitFor()
 	await painted(page)
 	const inspector = page.locator('#inspector:popover-open')
 	if (panel) {

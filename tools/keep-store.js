@@ -1,101 +1,123 @@
-// Kept loops through a reload, in this tab only. Beside the drawings' draft (src/ui/surface-draft.js), not in
-// it: a long loop must never cost you your drawings. Each track's draft names its loops by id (recovery.js).
-import { sounds } from './instrument.js'
-import { joinBreaths } from './keep.js'
-import { toScore } from './keep-score.js'
-
+// Kept loops, by the song they were kept over, and the way back from a copy of one. They last as long as this
+// tab: through a reload in its sessionStorage, or only until then if it has no room. The drawings are kept
+// apart from them (src/ui/surface-draft.js), for every tab. src/ui/state.js loads this for a score too, so the
+// check that needs the synth's sounds is in keep-check.js.
 const KEY = 'jukebox:kept'
 
-// The most a drawings' draft can be (surface-draft.js), in characters. A new loop has to leave it that much.
-const ROOM = 'x'.repeat(32768)
+export function createKept(tab = globalThis) {
+	// Song name → { loops, origin }. A loop is { place, passage, take, crackle }, `place` being its track's among
+	// the song's; `origin` is what the song was copied from, { name, passage, title }.
+	let songs = null
+	// The loops a reload will bring back.
+	let saved = new Set()
 
-// `loops` are { id, name, passage, take, crackle }, and `copy` what keep-aside.js needs to put things back.
-// Answers the ids a reload will bring back. A loop there's no room for is left out, never at the cost of one
-// already saved; one that isn't in `loops` any more was discarded, and goes even if that takes the rest.
-export function writeKept({ loops, copy }, tab = globalThis) {
-	const before = savedIds(tab)
-	const saved = loops.filter((k) => before.includes(k.id))
-	// A write that fails leaves what was there.
-	if (!put(saved, copy, tab) && saved.length < before.length) {
-		put([], null, tab)
-		put(saved, copy, tab)
-	}
-	for (const loop of loops) if (!saved.includes(loop) && hasRoom(() => put([...saved, loop], copy, tab), tab)) saved.push(loop)
-	return savedIds(tab)
-}
-
-function put(loops, copy, tab) {
-	try {
-		if (!loops.length && !copy) tab.sessionStorage.removeItem(KEY)
-		else {
-			const saved = loops.map(({ id, name, passage, take, crackle }) => ({ id, name, passage, take, crackle }))
-			tab.sessionStorage.setItem(KEY, JSON.stringify({ v: 1, loops: saved, copy }))
+	function all() {
+		if (songs) return songs
+		songs = new Map()
+		try {
+			const read = JSON.parse(tab.sessionStorage.getItem(KEY))
+			if (read?.v === 1) older(read)
+			else if (read?.v === 2)
+				for (const [name, { loops, origin }] of read.songs) songs.set(name, { loops: loops.filter(Boolean), origin: way(origin) })
+		} catch {
+			// Blocked, or not ours: as if nothing was kept.
+			songs = new Map()
 		}
-		return true
-	} catch {
-		return false
+		saved = new Set(loopsIn())
+		return songs
 	}
-}
-
-// Whether `write` succeeds with ROOM to spare.
-function hasRoom(write, tab) {
-	const key = `${KEY}-room`
-	try {
-		tab.sessionStorage.setItem(key, ROOM)
-		const fits = write()
-		tab.sessionStorage.removeItem(key)
-		return fits
-	} catch {
-		return false
-	}
-}
-
-function savedIds(tab) {
-	try {
-		return JSON.parse(tab.sessionStorage.getItem(KEY)).loops.map((k) => k.id)
-	} catch {
-		return []
-	}
-}
-
-// What was written, less anything that couldn't be played. Each loop comes with its `score` (toScore's).
-export function readKept(tab = globalThis) {
-	try {
-		const { v, loops, copy } = JSON.parse(tab.sessionStorage.getItem(KEY)) ?? {}
-		if (v !== 1) return { loops: [], copy: null }
-		return { loops: loops.flatMap(whole), copy: typeof copy?.name === 'string' && typeof copy.from?.name === 'string' ? copy : null }
-	} catch {
-		// Blocked, or not ours: as if nothing was kept.
-		return { loops: [], copy: null }
-	}
-}
-
-const seconds = (x) => Number.isFinite(x) && x >= 0
-function whole(loop) {
-	try {
-		const { id, name, passage, take, crackle } = loop
-		const { intro, loop: turn, voices } = take
-		const plays = voices.every((v) => sounds.some((s) => s.inst === v.inst && s.drum === v.drum) && seconds(v.vol))
-		const sounding = turn.events.every(
-			({ v, t, d, vel, m }) =>
-				voices[v] &&
-				seconds(t) &&
-				t < turn.dur &&
-				seconds(d) &&
-				seconds(vel) &&
-				(voices[v].drum || (m.length > 0 && m.every(Number.isFinite))),
-		)
-		const named = Number.isInteger(id) && typeof name === 'string' && typeof passage === 'string'
-		if (!named || !plays || !sounding || !turn.events.length || intro.events.length || !seconds(intro.dur)) return []
-		joinBreaths(take)
-		// Each note of a breath takes over from the one before.
-		const touching = ({ slur, t, v }) => {
-			const from = slur?.run[slur.i - 1]
-			return !from || (from.v === v && Math.abs(from.t + from.d - t) < 1e-6)
+	// From when one drawing followed you between songs, and its tracks named their loops by id.
+	function older({ loops, copy }) {
+		let tracks = []
+		try {
+			tracks = JSON.parse(tab.sessionStorage.getItem('jukebox:surface')).parts ?? []
+		} catch {}
+		for (const { id, name, passage, take, crackle } of loops.filter(Boolean)) {
+			const place = Math.max(
+				0,
+				tracks.findIndex((track) => track?.kept?.includes(id)),
+			)
+			at(name).loops.push({ place, passage, take, crackle })
 		}
-		if (!turn.events.every(touching)) return []
-		return [{ id, name, passage, take, crackle: crackle === true, score: toScore(take) }]
-	} catch {
-		return []
+		if (typeof copy?.name === 'string') at(copy.name).origin = way(copy.from)
+	}
+	const way = (from) => (typeof from?.name === 'string' ? from : null)
+	function at(name) {
+		if (!all().has(name)) songs.set(name, { loops: [], origin: null })
+		return songs.get(name)
+	}
+	const loopsIn = () => [...songs.values()].flatMap((song) => song.loops)
+
+	function put(some) {
+		const out = []
+		for (const [name, { loops, origin }] of songs) {
+			const fits = loops.filter((k) => some.has(k)).map(({ place, passage, take, crackle }) => ({ place, passage, take, crackle }))
+			if (fits.length || origin) out.push([name, { loops: fits, origin }])
+		}
+		try {
+			if (out.length) tab.sessionStorage.setItem(KEY, JSON.stringify({ v: 2, songs: out }))
+			else tab.sessionStorage.removeItem(KEY)
+			return true
+		} catch {
+			// What was there still is.
+			return false
+		}
+	}
+	// A loop there's no room for is left out, never at the cost of one already saved. One you discarded goes,
+	// even if that takes the rest.
+	function save() {
+		const loops = loopsIn()
+		const still = new Set(loops.filter((k) => saved.has(k)))
+		if (!put(still) && still.size < saved.size) {
+			try {
+				tab.sessionStorage.removeItem(KEY)
+			} catch {}
+			if (!put(still)) still.clear()
+		}
+		for (const k of loops) if (!still.has(k) && !put(still.add(k))) still.delete(k)
+		saved = still
+	}
+
+	return {
+		loops: (name) => all().get(name)?.loops ?? [],
+		// All of one song's loops. The other songs' stay.
+		set(name, loops) {
+			at(name).loops = loops
+			save()
+		},
+		// Whether a reload will bring this loop back.
+		safe: (loop) => saved.has(loop),
+		origin: (name) => all().get(name)?.origin ?? null,
+		copied(name, from) {
+			at(name).origin = from
+			save()
+		},
+		// The song has another name now. So does the way back to it.
+		move(from, to) {
+			if (from === to) return
+			const song = all().get(from)
+			songs.delete(from)
+			songs.delete(to)
+			if (song) songs.set(to, song)
+			for (const other of songs.values()) if (other.origin?.name === from) other.origin = { ...other.origin, name: to }
+			save()
+		},
+		// The song is gone: its loops, and the way back to it, which mustn't lead to a later song of that name.
+		// Answers what `restore` needs.
+		remove(name) {
+			const song = all().get(name)
+			songs.delete(name)
+			const copies = [...songs.values()].filter((other) => other.origin?.name === name).map((copy) => ({ copy, origin: copy.origin }))
+			for (const { copy } of copies) copy.origin = null
+			save()
+			return { name, song, copies }
+		},
+		restore({ name, song, copies }) {
+			if (song) all().set(name, song)
+			for (const { copy, origin } of copies) copy.origin ??= origin
+			save()
+		},
 	}
 }
+
+export const kept = createKept()

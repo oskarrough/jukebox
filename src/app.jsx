@@ -1,7 +1,7 @@
 // The jukebox page: every song in music/, to play over, write, edit and replay.
 // The address bar links to what's playing. State and actions live in ui/state.js;
 // each part of the page is a component in ui/.
-import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, onSettled, untrack } from 'solid-js'
 import { createRouter, useLocation, useNavigate } from '@solidjs/router'
 import { read, write } from './ui/address.js'
 import { jb } from './ui/state.js'
@@ -29,29 +29,22 @@ import './ui/corners.css'
 // does; the production host answers 404 there, so until it's told otherwise the song stays in ?song=.
 const DEEP = import.meta.env.DEV
 
-// In development the plain address opens your own drawing and its score.
+// A /play link names only a pairing. Back should also know which song it was on.
 function useAsked() {
 	const location = useLocation()
-	return createMemo(() => read(location.pathname, location.search, import.meta.env.DEV))
+	return createMemo(() => ({ ...read(location.pathname, location.search, import.meta.env.DEV), owner: location.state?.song }))
 }
 
-// One editor, one transport. Only the drawing setup changes between Home and named songs.
+// One editor and transport. A song change puts away the old drawing before opening the next one.
 function Machine() {
 	const asked = useAsked()
-	const [roll, setRoll] = createSignal(() => !jb.faceplate())
+	const [roll, setRoll] = createSignal(!untrack(asked).resume)
 	const visible = () => jb.view() === 'score' || roll() || jb.piano() || jb.padOpen() || jb.bricksOpen()
 	function toggleRoll() {
 		if (jb.piano()) jb.togglePiano()
 		if (jb.padOpen()) jb.togglePad()
 		if (jb.bricksOpen()) jb.toggleBricks()
 		setRoll(!visible())
-	}
-	const navigate = useNavigate()
-	// On a link to a surface and sound, the address follows what you then choose by hand. A surface
-	// with a sound for each row has no such link, so there it's the plain address.
-	const picked = (pair) => {
-		if (!asked().pair) return
-		navigate(pair ? `/play/${pair.surface}/${pair.sound}` : '/', { replace: true, scroll: false, resolve: false })
 	}
 	return (
 		<>
@@ -61,8 +54,8 @@ function Machine() {
 				<Roll />
 			</Show>
 			<Editor />
-			<Show when={jb.faceplate()} fallback={<Surface />}>
-				<Surface home tracks={asked().tracks} pair={asked().pair} onPick={picked} />
+			<Show when={jb.link()?.song} keyed>
+				{(song) => <Surface song={song} pair={jb.pair()} onPick={jb.pickedPair} />}
 			</Show>
 			<Guide />
 			<Feedback />
@@ -107,12 +100,15 @@ function Session(props) {
 			if (!now) return
 			const to = write(now, DEEP)
 			// Against the last one written if it's still on its way, else the one in the address bar.
-			if (to === (latest ?? window.location.pathname + window.location.search)) return
+			const state = now.pair ? { song: now.song } : undefined
+			if (to === (latest ?? window.location.pathname + window.location.search)) {
+				if (!latest && now.pair && history.state?.song !== now.song) history.replaceState({ ...history.state, ...state }, '')
+				return
+			}
 			wrote.add((latest = to))
 			// Picking a song adds one Back step. Editing, saving and changing views stay on that step.
-			const home = read(window.location.pathname, window.location.search, DEEP).faceplate
 			const picked = before && before.visit !== now.visit
-			navigate(to, { replace: !home && !picked, scroll: false, resolve: false })
+			navigate(to, { replace: !picked, scroll: false, resolve: false, state })
 		},
 	)
 	onSettled(tooltips)

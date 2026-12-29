@@ -40,7 +40,7 @@ export function Faceplate(props) {
 			if (pair) open(pair)
 			// A link left without a change goes back to what this browser keeps. After a change of your
 			// own that's what is showing, and nothing moves.
-			else if (was) props.hands.home()
+			else if (was) props.hands.leaveLink()
 		},
 	)
 	// Each control sits beside what it belongs to: `owner` is 'surface' or 'sound'.
@@ -68,7 +68,7 @@ export function Faceplate(props) {
 							</button>
 						)}
 					</For>
-					<Show when={tracks().length < (props.home ? FACEPLATE_TRACKS.length : 2)}>
+					<Show when={tracks().length < FACEPLATE_TRACKS.length}>
 						<button
 							type="button"
 							aria-label="Add track"
@@ -78,7 +78,7 @@ export function Faceplate(props) {
 							<PlusIcon />
 						</button>
 					</Show>
-					<Show when={props.home && tracks().length > 1}>
+					<Show when={tracks().length > 1}>
 						<button type="button" aria-label="Delete selected track" onClick={deleteTrack}>
 							<svg viewBox="0 0 20 20" aria-hidden="true">
 								<path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12M8.5 8v6m3-6v6" />

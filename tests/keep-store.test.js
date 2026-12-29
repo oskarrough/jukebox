@@ -2,12 +2,11 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
-import { surfaceDraft } from '../src/ui/surface-draft.js'
 import { createTrack, sounds } from '../tools/instrument.js'
 import { keep } from '../tools/keep.js'
 import { toScore } from '../tools/keep-score.js'
-import { readKept, writeKept } from '../tools/keep-store.js'
-import { recover, remember } from '../tools/recovery.js'
+import { checkLoop } from '../tools/keep-check.js'
+import { createKept } from '../tools/keep-store.js'
 import { createTake, yours } from '../tools/take.js'
 
 const song = compile('key Am\ntempo 97\nvoice kick kick\npattern a\nkick | x... .... .... .... | % | % | % |\nplay a\nloop a')
@@ -22,7 +21,7 @@ function played(surface = 'steps') {
 	track.active.example()
 	for (let i = 64; i < 128; i++) track.active.surface.step(i % 64, i * stepDur, stepDur)
 	take.show(1, true)
-	return { track, loop: { id: 3, name: 'konvoi', passage: '', take: keep(yours.take, track, song), crackle: false } }
+	return { track, loop: { place: 0, passage: '', take: keep(yours.take, track, song), crackle: false } }
 }
 function tab() {
 	const data = new Map()
@@ -35,19 +34,85 @@ function tab() {
 		},
 	}
 }
-const copy = { name: 'new', from: { name: 'konvoi', passage: '', title: 'Konvoi' }, quiet: true }
-const none = { loops: [], copy: null }
+const from = { name: 'konvoi', passage: '', title: 'Konvoi' }
+const KEY = 'jukebox:kept'
+const written = (here) => JSON.parse(here.data.get(KEY)).songs
 
-test('a kept loop comes back exactly as heard, with the way back from its copy; discarded, it’s gone', () => {
+test('a kept loop comes back exactly as heard, in this tab only; discarded, it’s gone', () => {
 	for (const surface of ['steps', 'drums']) {
 		const here = tab()
 		const { loop } = played(surface)
-		expect(writeKept({ loops: [loop], copy }, here)).toEqual([3])
-		expect(readKept(here)).toEqual({ loops: [{ ...loop, score: toScore(loop.take) }], copy })
-		expect(readKept(tab())).toEqual(none)
-		writeKept({ loops: [], copy: null }, here)
+		createKept(here).set('konvoi', [loop])
+		const [back] = createKept(here).loops('konvoi')
+		expect(checkLoop(back)).toBe(true)
+		expect(back).toEqual({ ...loop, score: toScore(loop.take) })
+		expect(createKept(tab()).loops('konvoi')).toEqual([])
+		createKept(here).set('konvoi', [])
 		expect(here.data.size).toBe(0)
 	}
+})
+
+test('keeping and discarding over one song never touches another’s loops', () => {
+	const here = tab()
+	const { loop } = played()
+	const second = { ...loop, place: 3 }
+	const kept = createKept(here)
+	kept.set('konvoi', [loop])
+	kept.set('dorian', [second])
+	kept.set('konvoi', [])
+	for (const now of [kept, createKept(here)]) expect([now.loops('konvoi'), now.loops('dorian')]).toEqual([[], [second]])
+})
+
+test('loops and the way back follow a song through Save, and through deleting it and Undo', () => {
+	const here = tab()
+	const { loop } = played()
+	const kept = createKept(here)
+	const state = (k) => [
+		k.loops('konvoi').length,
+		k.loops('new').length,
+		k.origin('new')?.name,
+		k.loops('saved').length,
+		k.origin('saved')?.name,
+	]
+	const both = () => [state(kept), state(createKept(here))]
+	const twice = (x) => [x, x]
+	kept.set('konvoi', [loop])
+	kept.copied('new', from)
+	kept.set('new', [loop, loop])
+	expect(both()).toEqual(twice([1, 2, 'konvoi', 0, undefined]))
+	kept.move('new', 'saved')
+	expect(both()).toEqual(twice([1, 0, undefined, 2, 'konvoi']))
+	// Without the original there's no way back, even if another song takes its name.
+	const original = kept.remove('konvoi')
+	expect(both()).toEqual(twice([0, 0, undefined, 2, undefined]))
+	kept.restore(original)
+	expect(both()).toEqual(twice([1, 0, undefined, 2, 'konvoi']))
+	const copy = kept.remove('saved')
+	expect(both()).toEqual(twice([1, 0, undefined, 0, undefined]))
+	kept.restore(copy)
+	expect(both()).toEqual(twice([1, 0, undefined, 2, 'konvoi']))
+	kept.move('konvoi', 'convoy')
+	expect(kept.origin('saved')).toEqual({ ...from, name: 'convoy' })
+})
+
+test('loops kept before each song had its own drawings come back over the right song and track', () => {
+	const here = tab()
+	const { loop } = played()
+	const { passage, take, crackle } = loop
+	const loops = [
+		{ id: 3, passage, take, crackle, name: 'konvoi' },
+		{ id: 4, passage, take, crackle, name: 'dorian' },
+	]
+	here.data.set(KEY, JSON.stringify({ v: 1, loops, copy: { name: 'new', from, quiet: true } }))
+	here.data.set('jukebox:surface', JSON.stringify({ v: 1, song: 'new', parts: [{ kept: [3] }, { kept: [4] }] }))
+	const kept = createKept(here)
+	expect([kept.loops('konvoi'), kept.loops('dorian'), kept.origin('new')]).toEqual([[loop], [{ ...loop, place: 1 }], from])
+	kept.set('new', [loop])
+	expect(written(here).map(([name, { loops }]) => [name, loops.length])).toEqual([
+		['konvoi', 1],
+		['dorian', 1],
+		['new', 1],
+	])
 })
 
 test('changing a sound mid-loop survives replay, reload and Edit as new song', () => {
@@ -86,8 +151,9 @@ test('changing a sound mid-loop survives replay, reload and Edit as new song', (
 	expect(strikes(kept)).toEqual(heard)
 	expect(kept.voices.filter((v) => v.inst === 'asnare').map((v) => v.spot)).toEqual([null, 0, 1])
 	const here = tab()
-	writeKept({ loops: [{ id: 1, name: 'Tune', passage: '', take: kept }] }, here)
-	const [back] = readKept(here).loops
+	createKept(here).set('tune', [{ place: 0, passage: '', take: kept, crackle: false }])
+	const [back] = createKept(here).loops('tune')
+	expect(checkLoop(back)).toBe(true)
 	expect(strikes(back.take)).toEqual(heard)
 	expect(back.score.why).toBeNull()
 	// Only the two pedal strokes need rounding, to the nearest o and X.
@@ -105,12 +171,14 @@ test('blocked, older or damaged storage keeps nothing rather than something wron
 			throw new Error('denied')
 		},
 	}
-	expect(writeKept({ loops: [loop], copy: null }, blocked)).toEqual([])
-	expect(readKept(blocked)).toEqual(none)
+	const only = createKept(blocked)
+	only.set('konvoi', [loop])
+	// Still there until you reload.
+	expect([only.loops('konvoi'), only.safe(loop), createKept(blocked).loops('konvoi')]).toEqual([[loop], false, []])
 	const here = tab()
-	for (const raw of ['{', 'null', '[]', '{"v":2,"loops":[]}', '{"v":1}']) {
-		here.data.set('jukebox:kept', raw)
-		expect(readKept(here)).toEqual(none)
+	for (const raw of ['{', 'null', '[]', '{"v":3,"songs":[]}', '{"v":1}', '{"v":2}']) {
+		here.data.set(KEY, raw)
+		expect(createKept(here).loops('konvoi')).toEqual([])
 	}
 	const good = played().loop
 	const bad = [
@@ -126,15 +194,14 @@ test('blocked, older or damaged storage keeps nothing rather than something wron
 		return l
 	})
 	const other = tab()
-	writeKept({ loops: [...bad, good], copy: { name: 'new' } }, other)
-	const back = readKept(other)
-	expect(back.loops.map((l) => l.take)).toEqual([good.take])
-	expect(back.copy).toBeNull()
+	createKept(other).set('konvoi', [...bad, good])
+	const back = createKept(other).loops('konvoi').filter(checkLoop)
+	expect(back.map((l) => l.take)).toEqual([good.take])
 })
 
 test('a full tab: a loop that doesn’t fit costs no other, is told apart, and never comes back once discarded', () => {
 	const { loop } = played()
-	const [one, two, three] = [1, 2, 3].map((id) => ({ ...loop, id }))
+	const [one, two, three] = [0, 1, 2].map((place) => ({ ...loop, place }))
 	const size = JSON.stringify(loop).length
 	const here = tab()
 	let limit = Infinity
@@ -145,40 +212,34 @@ test('a full tab: a loop that doesn’t fit costs no other, is told apart, and n
 		if (used > limit) throw new Error('quota')
 		setItem(key, value)
 	}
-	const ids = () => readKept(here).loops.map((l) => l.id)
-	expect(writeKept({ loops: [one, two], copy: null }, here)).toEqual([1, 2])
-	// Room for a third, but then not for the drawings' next draft.
-	limit = 32768 + 2.5 * size
-	expect(writeKept({ loops: [one, two, three], copy: null }, here)).toEqual([1, 2])
-	expect(ids()).toEqual([1, 2])
-	expect([...here.data.keys()]).toEqual(['jukebox:kept'])
-	here.sessionStorage.setItem('jukebox:surface', 'x'.repeat(32768))
-	// Discarding one that was saved makes room for the one that wasn't.
-	limit = 2 * 32768 + 2.5 * size
-	expect(writeKept({ loops: [two, three], copy: null }, here)).toEqual([2, 3])
-	expect(ids()).toEqual([2, 3])
+	const kept = createKept(here)
+	const places = () => [createKept(here).loops('a'), createKept(here).loops('b')].map((loops) => loops.map((k) => k.place))
+	const safe = () => [one, two, three].map(kept.safe)
+	kept.set('a', [one])
+	kept.set('b', [two])
+	limit = 2.5 * size
+	kept.set('a', [one, three])
+	expect([safe(), places()]).toEqual([
+		[true, true, false],
+		[[0], [1]],
+	])
+	// Discarding one that was saved, over another song, makes room for the one that wasn't.
+	kept.set('b', [])
+	expect([safe(), places()]).toEqual([
+		[true, false, true],
+		[[0, 2], []],
+	])
 	// Not a character to spare: the loops saved stay, and what's discarded still goes.
 	limit = 0
-	expect(writeKept({ loops: [two, three, one], copy }, here)).toEqual([2, 3])
-	expect(ids()).toEqual([2, 3])
-	expect(writeKept({ loops: [three], copy: null }, here)).toEqual([])
-	expect(ids()).toEqual([])
-})
-
-test('the drawings’ draft names a track’s loops, even with its drawing cleared, and never saves a mute that wasn’t yours', () => {
-	const here = tab()
-	const { track } = played()
-	const reload = () => recover(surfaceDraft('konvoi', here), newTrack).mine[0]
-	Object.assign(track, { kept: [3], muted: true, resting: true, level: 0.4 })
-	remember('konvoi', [track], track, here)
-	expect(surfaceDraft('konvoi', here).tracks[0]).toMatchObject({ muted: false, resting: true, kept: [3] })
-	expect(reload()).toMatchObject({ muted: true, resting: true, kept: [3], level: 0.4 })
-	Object.assign(track, { muted: true, resting: false })
-	track.active.surface.clear()
-	remember('konvoi', [track], track, here)
-	expect(reload()).toMatchObject({ muted: true, resting: false, kept: [3] })
-	// Discarded too, there's nothing left to come back.
-	track.kept = []
-	remember('konvoi', [track], track, here)
-	expect(surfaceDraft('konvoi', here)).toBeNull()
+	kept.set('b', [two])
+	expect([safe(), places()]).toEqual([
+		[true, false, true],
+		[[0, 2], []],
+	])
+	kept.set('a', [three])
+	expect([safe(), places()]).toEqual([
+		[false, false, false],
+		[[], []],
+	])
+	expect(kept.loops('a')).toEqual([three])
 })

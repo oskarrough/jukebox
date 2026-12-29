@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { kit } from '../jam/src/instruments/lib/kit.js'
 import { createSynth } from '../src/synth.js'
-import { surfaceDraft } from '../src/ui/surface-draft.js'
+import { drawing } from '../src/ui/surface-draft.js'
 import { drawingTime, loadBacking, stepDrawing, WHOLE } from '../tools/backings.js'
 import { createTrack } from '../tools/instrument.js'
-import { recover, remember } from '../tools/recovery.js'
+import { recover, snapshot } from '../tools/recovery.js'
 
 const on = loadBacking(readFileSync('music/nocturne-in-g-minor.song', 'utf8'), WHOLE)
 const waltz = drawingTime(on.sections[0])
@@ -101,10 +101,11 @@ test('the knot halves a waltz without rounding off the last pickup at the B to A
 test('a 48-cell riff in four stays separate from a waltz with its own knot on reload and clear', () => {
 	const { clock, track, make, surface, tap, pull, play, notes } = bass(four)
 	let saved
-	const tab = { sessionStorage: { getItem: () => saved, setItem: (_, s) => (saved = s), removeItem: () => (saved = null) } }
+	const tab = { localStorage: { getItem: () => saved, setItem: (_, s) => (saved = s), removeItem: () => (saved = null) } }
+	const store = drawing('song', tab)
 	const reload = () => {
-		remember('song', [track], track, tab)
-		return recover(surfaceDraft('song', tab), make).editing.active.surface
+		store.save([snapshot(track)], 0, true)
+		return recover(store, make).editing.active.surface
 	}
 	pull(48)
 	tap(47, 5)
@@ -121,9 +122,10 @@ test('a 48-cell riff in four stays separate from a waltz with its own knot on re
 	expect(notes.filter((n) => n.cell === 0).map((n) => n.step)).toEqual([0, 13, 26, 39, 0])
 	const both = reload()
 	expect(both.state).toMatchObject({ riff: surface.state.riff, len: 13 })
-	const damaged = surfaceDraft('song', tab)
+	const damaged = store.draft
 	damaged.tracks[0].drawings.bass.state.waltz.len = 49
-	expect(recover(damaged, make).editing.active.id).toBe('swarm')
+	saved = JSON.stringify(damaged)
+	expect(recover(store, make).editing.active.count()).toBe(0)
 	tap(1, 7)
 	expect(surface.state.riff.length).toBe(13)
 	surface.clear()

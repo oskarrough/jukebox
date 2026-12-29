@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { surfaceDraft } from '../src/ui/surface-draft.js'
+import { drawing } from '../src/ui/surface-draft.js'
 import { drawingTime, loadBacking, stepDrawing, WHOLE } from '../tools/backings.js'
 import { createTrack } from '../tools/instrument.js'
-import { recover, remember } from '../tools/recovery.js'
+import { recover, snapshot } from '../tools/recovery.js'
 import { stringsFor, strumStrings } from '../tools/strum.js'
 
 const waltz = 'title Waltz\nkey Gm\ntempo 100\nbeats 3\nsteps 4\nvoice g guitar\npattern A\nchords | Gm | Eb | Cm | D7 |\nloop A'
@@ -74,10 +74,11 @@ test('turning a swipe at 48 writes the return at 1, each string 11 ms apart and 
 test('a 48-hit legacy strum stays in four, even when reloaded over a waltz with its own drawing', () => {
 	const { tap, track, surface, load, make } = setup(song('midnight-octet'))
 	let saved
-	const tab = { sessionStorage: { getItem: () => saved, setItem: (_, s) => (saved = s), removeItem: () => (saved = null) } }
+	const tab = { localStorage: { getItem: () => saved, setItem: (_, s) => (saved = s), removeItem: () => (saved = null) } }
+	const store = drawing('song', tab)
 	const reload = () => {
-		remember('song', [track], track, tab)
-		return recover(surfaceDraft('song', tab), make).editing.active.surface
+		store.save([snapshot(track)], 0, true)
+		return recover(store, make).editing.active.surface
 	}
 	for (let i = 16; i < 64; i++) tap(i)
 	const four = structuredClone(surface.state)
@@ -88,9 +89,10 @@ test('a 48-hit legacy strum stays in four, even when reloaded over a waltz with 
 	expect([...new Set(three.hits.map((h) => h[0]))]).toEqual([0, 6, 12, 18, 24, 30, 36, 42])
 	const both = reload()
 	expect(both.state).toEqual(three)
-	const damaged = surfaceDraft('song', tab)
+	const damaged = store.draft
 	damaged.tracks[0].drawings.strum.state.waltz.hits[0][0] = 48
-	expect(recover(damaged, make).editing.active.id).toBe('swarm')
+	saved = JSON.stringify(damaged)
+	expect(recover(store, make).editing.active.count()).toBe(0)
 	surface.clear()
 	const hidden = reload()
 	load(song('midnight-octet'))

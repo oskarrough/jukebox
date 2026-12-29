@@ -6,7 +6,8 @@ import { kit } from '../jam/src/instruments/lib/kit.js'
 import { wav } from '../scripts/render.js'
 import { loadSample } from '../tools/sample-sound.js'
 import { createTrack, sounds } from '../tools/instrument.js'
-import { recoverBare } from '../tools/recovery.js'
+import { drawing } from '../src/ui/surface-draft.js'
+import { recover } from '../tools/recovery.js'
 
 const rate = 44100
 const offline = () => new OfflineAudioContext(1, rate, rate)
@@ -164,7 +165,7 @@ test('a local clip strikes on Drift and Bloom; only the ordinary sound survives 
 		})
 	let saved
 	const tab = { localStorage: { getItem: () => saved, setItem: (_, value) => (saved = value) } }
-	const setup = recoverBare(make, tab)
+	const setup = recover(drawing('song', tab), make)
 	const track = setup.mine[1]
 	const drums = setup.add()
 	track.instrument = track.instrument.change({ sound: { inst: 'sine' } }).change({ sample })
@@ -188,7 +189,7 @@ test('a local clip strikes on Drift and Bloom; only the ordinary sound survives 
 	clock.playing = false
 	setup.remember(true, track)
 	expect(saved).not.toMatch(/sample|impulse|\.wav|blob:/i)
-	expect(recoverBare(make, tab).editing.instrument.sound().inst).toBe('sine')
+	expect(recover(drawing('song', tab), make).editing.instrument.sound().inst).toBe('sine')
 	expect(track.instrument.change({ sound: { inst: 'strings' } }).sample).toBeNull()
 	expect(track.instrument.change({ surface: 'drums' }).sample).toBeNull()
 })

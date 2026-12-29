@@ -8,7 +8,7 @@ const canon = (pathname, search, deep = true) => {
 }
 
 test('a song has its own address', () => {
-	expect(read('/song/konvoi', '')).toMatchObject({ song: 'konvoi', linked: true, view: 'score', game: false, faceplate: false })
+	expect(read('/song/konvoi', '')).toMatchObject({ song: 'konvoi', linked: true, view: 'score', game: false, resume: false })
 	expect(canon('/song/konvoi', '')).toBe('/song/konvoi')
 })
 
@@ -30,15 +30,15 @@ test('a host that only serves / keeps the song in the query', () => {
 })
 
 test('/jukebox is the whole page on the first song, not a place of its own', () => {
-	expect(read('/jukebox', '', true)).toMatchObject({ faceplate: false, song: FIRST, linked: false, view: 'surface' })
+	expect(read('/jukebox', '', true)).toMatchObject({ resume: false, song: FIRST, linked: false, view: 'surface' })
 	expect(canon('/jukebox', '?view=score')).toBe(`/song/${FIRST}`)
 })
 
-test('the plain address is the faceplate alone on the dev server only', () => {
-	expect(read('/', '', true).faceplate).toBe(true)
-	expect(read('/', '?view=score', true).faceplate).toBe(false)
-	expect(read('/song/konvoi', '', true).faceplate).toBe(false)
-	expect(read('/', '')).toMatchObject({ faceplate: false, song: FIRST, linked: false, view: 'surface' })
+test('the plain address resumes the last song on both hosts', () => {
+	expect(read('/', '', true).resume).toBe(true)
+	expect(read('/', '?view=score', true).resume).toBe(false)
+	expect(read('/song/konvoi', '', true).resume).toBe(false)
+	expect(read('/', '')).toMatchObject({ resume: true, song: FIRST, linked: false, view: 'surface' })
 })
 
 test('a room stays in the address', () => {
@@ -46,33 +46,33 @@ test('a room stays in the address', () => {
 })
 
 test('/?tracks identifies the old two-track setup, on the dev server only', () => {
-	expect(read('/', '?tracks', true)).toMatchObject({ faceplate: true, tracks: 2 })
-	expect(read('/', '', true)).toMatchObject({ faceplate: true, tracks: false })
-	expect(read('/', '?tracks&view=score', true)).toMatchObject({ faceplate: false, tracks: false })
-	expect(read('/', '?tracks')).toMatchObject({ faceplate: false, tracks: false })
+	expect(read('/', '?tracks', true)).toMatchObject({ resume: true, tracks: 2 })
+	expect(read('/', '', true)).toMatchObject({ resume: true, tracks: false })
+	expect(read('/', '?tracks&view=score', true)).toMatchObject({ resume: false, tracks: false })
+	expect(read('/', '?tracks')).toMatchObject({ resume: false, tracks: false })
 })
 
 test('/?tracks=4 identifies the old four-track setup, on the dev server only', () => {
-	expect(read('/', '?tracks=4', true)).toMatchObject({ faceplate: true, tracks: 4 })
+	expect(read('/', '?tracks=4', true)).toMatchObject({ resume: true, tracks: 4 })
 	expect(read('/', '?tracks=40', true).tracks).toBe(2)
 	expect(read('/', '?tracks=4&view=score', true).tracks).toBe(false)
 	expect(read('/song/konvoi', '?tracks=4', true).tracks).toBe(false)
-	expect(read('/', '?tracks=4')).toMatchObject({ faceplate: false, tracks: false })
+	expect(read('/', '?tracks=4')).toMatchObject({ resume: false, tracks: false })
 })
 
-test('/play/contour/flute is the faceplate with that pairing, on the dev server only', () => {
+test('/play/contour/flute opens with that pairing, on the dev server only', () => {
 	expect(read('/play/contour/flute', '', true)).toMatchObject({
-		faceplate: true,
+		resume: true,
 		tracks: false,
 		pair: { surface: 'contour', sound: 'flute' },
 	})
 	expect(read('/play/steps/cello/', '', true).pair).toEqual({ surface: 'steps', sound: 'cello' })
 	expect(read('/', '', true).pair).toBe(null)
 	expect(read('/song/konvoi', '', true).pair).toBe(null)
-	expect(read('/play/contour', '', true)).toMatchObject({ faceplate: false, pair: null })
+	expect(read('/play/contour', '', true)).toMatchObject({ resume: false, pair: null })
 	// A song link wins, as everywhere.
-	expect(read('/play/contour/flute', '?song=konvoi', true)).toMatchObject({ faceplate: false, pair: null, song: 'konvoi' })
-	expect(read('/play/contour/flute', '')).toMatchObject({ faceplate: false, pair: null })
+	expect(read('/play/contour/flute', '?song=konvoi', true)).toMatchObject({ resume: false, pair: null, song: 'konvoi' })
+	expect(read('/play/contour/flute', '')).toMatchObject({ resume: false, pair: null })
 })
 
 test("the inspector's page rides along on the surface", () => {

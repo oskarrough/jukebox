@@ -1,115 +1,85 @@
-// node tests/navigation.browser.js — only this private, muted tab writes drafts.
+// node tests/navigation.browser.js — only this private, muted browser writes drafts.
 import assert from 'node:assert/strict'
 import { screenshot } from '../scripts/screenshot.js'
 
 await screenshot('/', async (page) => {
 	const button = (name) => page.getByRole('button', { name, exact: true })
 	const title = page.getByRole('textbox', { name: 'Title' })
-	const rename = async (label) => {
-		await title.fill(label)
-		await title.press('Enter')
+	const row = (n) => page.locator(`#songs [data-name="${n}"] .song`)
+	const at = async (n) => {
+		await page.waitForURL((u) => u.pathname === `/song/${n}`)
+		await page.locator(`[data-name="${n}"] .song.on`).waitFor({ state: 'attached' })
 	}
-	const row = (name) => page.locator(`#songs [data-name="${name}"] .song`)
-	const at = async (name) => {
-		await page.waitForURL((url) => url.pathname === (name ? `/song/${name}` : '/'))
-		await page.locator(`#songs [data-name="${name || 'Untitled'}"] .song.on`).waitFor({ state: 'attached' })
-	}
-	const choose = async (name) => {
+	const choose = async (n) => {
 		if (!(await page.isVisible('#songs'))) await button('Songs').click()
-		if (!(await row(name).isVisible())) await row(name).locator('xpath=ancestor::details/summary').click()
-		await row(name).click()
-		await at(name)
+		if (!(await row(n).isVisible())) await row(n).locator('xpath=ancestor::details/summary').click()
+		await row(n).click()
+		await at(n)
 	}
-	const home = async () => {
-		await at(null)
-		await page.locator('[data-track="1"][aria-pressed=true]').waitFor()
-		assert.equal(await title.inputValue(), 'Untitled 222')
-		await button('Steps').waitFor()
+	async function draw(sound, count) {
+		await page.click('[popovertarget=surface-picker]')
+		await page.click('[data-surface=swarm]')
+		await page.click('[popovertarget=sound-picker]')
+		await page.locator('#sound-picker').getByRole('button', { name: sound, exact: true }).click()
+		await page.keyboard.press('Escape')
+		const { x, y, width, height } = await page.locator('#surface').boundingBox()
+		for (const [a, b] of [
+			[0.2, 0.64],
+			[0.8, 0.36],
+		].slice(0, count)) {
+			await page.mouse.move(x + width * 0.1, y + height * a)
+			await page.mouse.down()
+			await page.mouse.move(x + width * 0.9, y + height * b, { steps: 8 })
+			await page.mouse.up()
+		}
 	}
-	const surface = page.locator('#surface')
-	const show = async () => {
-		await button('Surface').click()
-		await button('Swarm').waitFor()
-	}
-	const track = () => page.locator('[data-track][aria-pressed=true]').click()
-	const wires = async () => {
-		await button('flute').waitFor()
-		await page.waitForURL(/\?view=surface&panel=track$/)
-		await page
+	async function check(p, sound, count) {
+		await p.getByRole('button', { name: sound, exact: true }).waitFor()
+		if (!(await p.isVisible('#inspector'))) await p.click('[data-track][aria-pressed=true]')
+		await p
 			.locator('#inspector')
-			.getByText(/2 \/ 8 wires/)
+			.getByText(new RegExp(`${count} / 8 wires`))
 			.waitFor()
+		await p.keyboard.press('Escape')
+		await p.waitForURL(/\?view=surface$/)
 	}
-	await page.click('[data-track="1"]')
-	await surface.click({ position: { x: 200, y: 240 } })
-	await rename('Untitled 222')
+	await title.fill('Sketch')
+	await title.press('Enter')
+	await draw('vibes', 1)
 	await choose('dorian')
-	await show()
-	await button('vibes').click()
-	await page.locator('#sound-picker').getByRole('button', { name: 'flute', exact: true }).click()
-	await page.keyboard.press('Escape')
-	const { x, y, width, height } = await surface.boundingBox()
-	for (const [a, b] of [
-		[0.2, 0.64],
-		[0.8, 0.36],
-	]) {
-		await page.mouse.move(x + width * 0.1, y + height * a)
-		await page.mouse.down()
-		await page.mouse.move(x + width * 0.9, y + height * b, { steps: 8 })
-		await page.mouse.up()
-	}
-	await track()
-	await wires()
-	await page.getByRole('link', { name: 'Home' }).click()
-	await home()
-	await choose('dorian')
-	await show()
-	await track()
-	await wires()
-	await page.reload()
-	await wires()
-	await page.getByRole('link', { name: 'Home' }).click()
-	await home()
-	await page.reload()
-	await home()
-	await choose('buschkrugallee')
-	await choose('dorian')
-	await show()
-	await track()
-	await wires()
-	await rename('My Dorian')
-	await choose('akick')
-	await button('Score').click()
+	await button('Strum').waitFor()
+	await draw('flute', 2)
+	await choose('new')
+	await check(page, 'vibes', 1)
 	await page.goBack()
 	await at('dorian')
-	assert.equal(await title.inputValue(), 'My Dorian')
-	await track()
-	await wires()
-	await page.goBack()
-	await at('buschkrugallee')
-	await page.goBack()
-	await home()
-	for (const name of ['buschkrugallee', 'dorian', 'akick']) {
-		await page.goForward()
-		await at(name)
-		if (name === 'dorian') await wires()
-	}
-
-	// A direct link in a new tab gets a copy of sessionStorage, not a request to recover it.
-	await page.waitForFunction(() => JSON.parse(sessionStorage['jukebox:surface']).song === 'akick')
+	await check(page, 'flute', 2)
+	await page.goForward()
+	await at('new')
+	await page.reload()
+	await check(page, 'vibes', 1)
 	const opened = page.waitForEvent('popup')
 	await page.evaluate(() => {
-		window.open('/song/akick?view=surface&panel=track')
+		window.open('/song/dorian?view=surface&panel=track')
 	})
 	const fresh = await opened
 	try {
-		assert.equal(await fresh.evaluate(() => JSON.parse(sessionStorage['jukebox:surface']).song), 'akick')
-		await fresh.getByRole('button', { name: 'vibes', exact: true }).waitFor()
-		await fresh
-			.locator('#inspector')
-			.getByText(/0 \/ 8 wires/)
-			.waitFor()
+		await check(fresh, 'flute', 2)
 	} finally {
 		await fresh.close()
 	}
+	await page.goto(new URL('/play/contour/cello', page.url()).href)
+	await button('cello').waitFor()
+	assert.equal(await title.inputValue(), 'Dorian')
+	await choose('new')
+	await page.goBack()
+	await page.waitForURL('**/play/contour/cello')
+	await button('cello').waitFor()
+	assert.equal(await title.inputValue(), 'Dorian')
+	await page.goto(new URL('/', page.url()).href)
+	await check(page, 'flute', 2)
+	await button('Song and pattern').click()
+	await page.locator('#inspector [data-inspect=Song] select').selectOption('new')
+	await at('new')
+	await check(page, 'vibes', 1)
 })

@@ -42,13 +42,6 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 export function TopBar(props) {
 	return (
 		<header class="top">
-			<Show when={import.meta.env.DEV && !jb.faceplate()}>
-				<span class="k wobbly home">
-					<a href="/" link aria-description="Back to your drawing">
-						Home
-					</a>
-				</span>
-			</Show>
 			<span class="k wobbly songs-toggle">
 				<button
 					type="button"

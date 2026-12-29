@@ -5,7 +5,8 @@ import { HELD } from '../src/synth.js'
 import { compile, CHORDS, parseKey } from '../src/score.js'
 import { stringsFor, strumStrings } from '../tools/strum.js'
 import { bloomChord, createTrack, sounds } from '../tools/instrument.js'
-import { recoverBare } from '../tools/recovery.js'
+import { drawing } from '../src/ui/surface-draft.js'
+import { recover } from '../tools/recovery.js'
 import { madeBy } from '../tools/surfaces.js'
 
 function setup(id) {
@@ -84,12 +85,12 @@ test('Drift: opening a draft restores the stone and sound silently; a broken coo
 	const { make, held, kept, preview } = setup('drift')
 	let saved
 	const tab = { localStorage: { getItem: () => saved, setItem: (_, s) => (saved = s) } }
-	const setupA = recoverBare(make, tab)
+	const setupA = recover(drawing('song', tab), make)
 	const a = setupA.editing
 	a.instrument = a.instrument.change({ surface: 'drift', sound: { inst: 'strings' } })
 	a.active.example()
 	setupA.remember(true, a)
-	const b = recoverBare(make, tab).editing
+	const b = recover(drawing('song', tab), make).editing
 	expect(b.active.id).toBe('drift')
 	expect(b.active.surface.state).toEqual(a.active.surface.state)
 	expect(b.instrument.chosen.inst).toBe('strings')
@@ -97,7 +98,7 @@ test('Drift: opening a draft restores the stone and sound silently; a broken coo
 	const broken = JSON.parse(saved)
 	broken.tracks[0].drawings.drift.state.stones[0].x = 2
 	saved = JSON.stringify(broken)
-	expect(recoverBare(make, tab).editing.active.id).toBe('strum')
+	expect(recover(drawing('song', tab), make).editing.active.id).toBe('strum')
 })
 
 test('Drift: drums use position for time and have no pitch controls', () => {
@@ -118,7 +119,7 @@ test('Drift: drums use position for time and have no pitch controls', () => {
 	expect(kept.every((n) => n.inst === 'kick' && !n.event.m)).toBe(true)
 })
 
-test('Bloom: colour comes from the actual chord, including the half-bar under the bare instrument', () => {
+test('Bloom: colour comes from the actual chord, including a half-bar change', () => {
 	const key = parseKey('Dm')
 	const chords = 'chords | Dm9 | Gm9 | C13 | Fmaj9 A7b9 |'
 	const at = strumStrings(compile(`key Dm\npattern A\n${chords}\nloop A`).loop.sections)

@@ -2,7 +2,7 @@
 
 Oskar's jukebox: the place to compose music for his games. Songs are plain-text `.song` files in `music/`, played live by a small Web Audio synth (no samples). Surface and Score share one song, clock and piano roll. Switch between playing over the song and writing it without stopping.
 
-On Surface, press Tools → Try an example, then Play. Open Tools → Instruments to browse the surfaces and see how many sounds you can play. Pair any surface with any [sound in the catalog](src/instruments.js), in either order. Your take appears on the roll in both views. Pick one of your notes to trace it back to the drawing. Press Inspect, then a mark or a control to see what it does. Your drawings and take aren’t saved with the song. To keep what you heard, open Notes and press Keep last loop: it lasts until you close the tab, and Edit as new song opens a copy in Score when the score can hold it.
+On Surface, press Tools → Try an example, then Play. Open Tools → Instruments to browse the surfaces and see how many sounds you can play. Pair any surface with any [sound in the catalog](src/instruments.js), in either order. Your take appears on the roll in both views. Pick one of your notes to trace it back to the drawing. Press Inspect, then a mark or a control to see what it does. Each song keeps its own drawings in this browser, not in the `.song` file. The take is temporary. To keep what you heard, open Notes and press Keep last loop: it lasts until you close the tab, and Edit as new song opens a copy in Score when the score can hold it.
 
 On Score, the song replays as you type. The bar you're writing lights up on the roll. Click to add a note, drag to move or stretch it, double-click to delete. Click a score note to put the caret on it. The loop button loops the pattern you're in.
 
@@ -16,21 +16,21 @@ Where it is heading, alongside [Jam](jam/README.md): [the shared music model](do
 
 ```sh
 bun install
-bun run dev      # http://localhost:5173/ for Surface, /?view=score for Score, /jam for Jam
+bun run dev      # http://localhost:5173/ to resume, /?view=score for Score, /jam for Jam
 bun run build    # lint + format check, then a static build in dist/client/
 bun test         # every song compiles and loops, plus the format and playback rules
 bun run render konvoi --seconds 20  # offline WAV and levels, no audio device needed
 ```
 
-In development `/` opens Home, an editable Untitled song on Surface. Draw on two tracks to start, up to four with +. Score opens the text without stopping your drawing. Home keeps both in this browser. `/jukebox` opens Midnight Octet instead.
+`/` reopens the last song and view, stopped. The first visit and Songs → + open a new song on Surface: four bars, chords to tune the strings, no backing notes. Draw on two tracks to start, up to four with +. Score opens the text without stopping your drawing. In development `/jukebox` opens Midnight Octet in Score.
 
-On the built site `/` opens Midnight Octet on Surface, stopped. A song link like `/?song=konvoi` opens Score; add `&view=surface` to open Surface instead. The address bar keeps the song, view and game placement, for example `/?song=konvoi&kind=convoy&d=20&car=1`. Song links play straight away if the browser allows it, except in development.
+A song link like `/?song=konvoi` opens Score; add `&view=surface` to open Surface instead. The address bar keeps the song, view and game placement, for example `/?song=konvoi&kind=convoy&d=20&car=1`. Song links play straight away if the browser allows it, except in development.
 
 ## Writing songs
 
 The format is Simon Willison's [Scrimshaw](https://tools.simonwillison.net/scrimshaw-jukebox), with some additions: quarter tones (`Eq4`), many more sounds, `drive=` dirt on an 808, a log drum or a guitar, and `lead@3 | … |` in a `from` pattern to patch one bar. The page's "Guide" lists every sound and option; the same in plain text is [`.agents/skills/compose-song/reference.md`](.agents/skills/compose-song/reference.md), with every sound described in `src/instruments.js`. A `key G` or `key Dm` line in the head sets the song's key; the key switch transposes what you wrote, and loop bricks land in that key.
 
-To add a song, click "New", write it, click "Export" (downloads the current song as a `.song` file, the same format `music/` and `bun test` already use), and put it in `music/`. It shows up on its own, and `bun test` checks it compiles and loops.
+To add a song, press + in Songs, switch to Score, write it, then use Download on the built site (downloads the current song as a `.song` file, the same format `music/` and `bun test` already use), and put it in `music/`. It shows up on its own, and `bun test` checks it compiles and loops.
 
 `bun run render <song> [--from pattern] [--seconds 20] [--voices]` accepts a name from `music/` or a `.song` path. It uses Node 22+ and the dev dependency `node-web-audio-api` to run the same synth offline, writing a stereo PCM16 WAV into `renders/` beside the song (gitignored). Without `--seconds`, it renders the intro and one whole loop; with it, it starts at the intro and repeats the loop to fill that duration. `--from drop` starts at the first played occurrence of `drop`, without earlier notes or reverb tails, and continues in play order to the end of the first loop, or for `--seconds` if given. The cutoff is exact, including any unfinished note or reverb tail. Renders are limited to ten minutes. Progress prints as it goes; the mix levels come first, and only `--voices` adds the slower solo renders.
 

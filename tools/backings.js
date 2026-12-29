@@ -1,4 +1,5 @@
 import { compile, parse } from '../src/score.js'
+import { playingScore } from '../src/ui/playing-score.js'
 import { onGrid } from './steps.js'
 
 // In 3/4 a drawing spans 48 sixteenths but Swarm still flies 64 slices. Their boundaries
@@ -59,7 +60,7 @@ function whyNotWhole(song, sections) {
 
 // Why your drawings can't play over what loadBacking loaded for `passage`, or null if they can.
 export function whyNotLoaded({ song, sections }, passage) {
-	if (!sections.length) return song.errors.length && !song.empty ? 'has mistakes' : 'nothing written'
+	if (!sections.length) return song.errors.length && song.errors[0].kind !== 'nothing' ? 'has mistakes' : 'nothing written'
 	return passage === WHOLE ? whyNotWhole(song, sections) : whyNot(song, sections[0])
 }
 
@@ -69,7 +70,9 @@ export function whyNotLoaded({ song, sections }, passage) {
 export function backings(texts, current) {
 	return Object.entries(texts)
 		.flatMap(([name, text]) => {
-			const song = compile(text)
+			const score = compile(text)
+			const playable = playingScore(text, score)
+			const song = playable === text ? score : compile(playable)
 			if (song.game === 'demo' && name !== current) return []
 			const passages = new Map()
 			const sections = [...song.intro.sections, ...song.loop.sections]
@@ -78,6 +81,8 @@ export function backings(texts, current) {
 			const list = [...passages.values()]
 			const why = list.some((p) => !p.why) ? null : (list[0]?.why ?? 'nothing to play')
 			if (list.length) list.unshift({ name: WHOLE, why: whyNotWhole(song, sections) })
+			// Don’t offer a pattern the player hasn’t written.
+			if (playable !== text) list.splice(1)
 			const start = list.find((p) => !p.why)?.name
 			return { name, title: song.title, why, start, passages: list }
 		})
@@ -88,7 +93,9 @@ export function backings(texts, current) {
 // `sections`, each with its first step, and `events`, with `loopAt` the section the loop goes back to.
 // Also the arrangement it came from, and its swing, which a pattern may take from the one it builds on.
 export function loadBacking(text, passage) {
-	const song = compile(text, passage)
+	let song = compile(text, passage)
+	const playable = playingScore(text, song)
+	if (playable !== text) song = compile(playable, passage)
 	const original = parse(text).song
 	let from = original.patterns[passage]
 	while (from && from.opts.swing == null) from = original.patterns[from.from]

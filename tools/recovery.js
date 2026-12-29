@@ -1,18 +1,9 @@
 import { W } from '../jam/src/instruments/tide.js'
-import { bareDraft, FACEPLATE_TRACKS, rememberSurface } from '../src/ui/surface-draft.js'
+import { FACEPLATE_TRACKS } from '../src/ui/surface-draft.js'
 import { createInstrument, sounds } from './instrument.js'
 import { rowLayout, validSetting } from './surfaces.js'
 
-// Jam's state is the drawing itself. Swarm's `flies` are edited path templates and phases,
-// never the positions, trails or flashes computed for a frame.
-function drawn({ surfaces }) {
-	return surfaces.swarm.surface.state.flies != null || Object.values(surfaces).some((sheet) => sheet.surface.drawn?.() ?? sheet.count())
-}
-
-// Loops kept from a track are worth as much as its drawings, which you may have cleared since.
-const worthKeeping = (track) => drawn(track) || !!track.kept?.length
-
-// Two 400-point scribbles in a 32 KiB draft. Each point is 12 bytes (16 characters):
+// Four 400-point scribbles in a 64 KiB draft. Each point is 12 bytes (16 characters):
 // keep y exact, even a hair either side of a pitch boundary. x, the scan into a clip of
 // at most 5 s, loses at most 0.25 µs. A stroke head carries its grain in whole ms;
 // 1 is a head using the default, 0 a continuation. Never save the scanned audio.
@@ -43,7 +34,7 @@ function unpack(text) {
 	return { pts }
 }
 
-function snapshot({ instrument, surfaces, level, muted, tones, resting, kept }) {
+export function snapshot({ instrument, surfaces, level, muted, tones }) {
 	const { surface, chosen, row, rows } = instrument
 	return {
 		surface,
@@ -51,10 +42,7 @@ function snapshot({ instrument, surfaces, level, muted, tones, resting, kept }) 
 		row,
 		rows: rows.map((v) => v.inst),
 		level,
-		// Muted only while a copy is open (keep-aside.js) isn't muted by you.
-		muted: muted && !resting,
-		...(resting && { resting }),
-		...(kept?.length && { kept }),
+		muted,
 		tones,
 		drawings: Object.fromEntries(
 			Object.values(surfaces).map(({ id, surface, params }) => [
@@ -63,12 +51,6 @@ function snapshot({ instrument, surfaces, level, muted, tones, resting, kept }) 
 			]),
 		),
 	}
-}
-
-export function remember(song, mine, editing, tab) {
-	// Browsing sounds and adding a blank track aren't drawings. Clearing the last one forgets the setup.
-	const tracks = mine.filter(worthKeeping)
-	rememberSurface(song, tracks.map(snapshot), Math.max(0, tracks.indexOf(editing)), tab)
 }
 
 const int = (x, min, max) => Number.isInteger(x) && x >= min && x <= max
@@ -182,80 +164,78 @@ function restore(track, data) {
 	}
 	track.instrument = createInstrument(surface, row, rows.map(sound), chosen)
 	track.level = level
-	track.resting = data.resting === true
-	track.muted = muted || track.resting
-	track.kept = Array.isArray(data.kept) ? data.kept.filter(Number.isInteger) : []
+	track.muted = muted
 	// Drafts from before these were kept have none.
 	track.restoreTones(data.tones)
 	return true
 }
 
-// `blank` is for the bare instrument, where a setup is kept even with nothing drawn: the surface each track
-// starts on. One that can't be read starts again in its own place, and the others stay in theirs.
-export function recover(draft, newTrack, blank) {
-	const mine = []
-	let editing
-	for (const [i, data] of draft?.tracks.entries() ?? []) {
-		let track = newTrack('Your track', 'swarm')
-		const good = data && restore(track, data)
-		if (blank && !good) track = newTrack('Your track', blank[i])
-		else if (!good || !(blank || worthKeeping(track))) continue
-		mine.push(track)
-		if (i === draft.editing) editing = track
-	}
-	for (const surface of (blank ?? ['swarm']).slice(mine.length)) mine.push(newTrack('Your track', surface))
-	if (mine.length > 1) for (const [i, track] of mine.entries()) track.name = `Track ${i + 1}`
+// Every song starts with Strum and Steps. Keep the slots you left, even a single blank one.
+export function recover(store, newTrack) {
+	const { draft } = store
+	const mine = FACEPLATE_TRACKS.slice(0, draft?.tracks.length ?? 2).map((surface, i) => {
+		const name = `Track ${i + 1}`
+		const track = newTrack(name, surface)
+		const data = draft?.tracks[i]
+		// A damaged drawing starts fresh in its own slot. Never shift the others.
+		return draft && (!data || !restore(track, data)) ? newTrack(name, surface) : track
+	})
+	const editing = int(draft?.editing, 0, mine.length - 1) ? mine[draft.editing] : mine[0]
 	function add() {
-		if (!blank && mine.length > 1) return
-		const surface = blank ? FACEPLATE_TRACKS[mine.length] : rowLayout(mine[0].active.id) ? 'steps' : 'drums'
+		const surface = FACEPLATE_TRACKS[mine.length]
 		if (!surface) return
-		mine[0].name = 'Track 1'
 		const track = newTrack(`Track ${mine.length + 1}`, surface)
 		mine.push(track)
 		return track
 	}
-	return { mine, editing: editing ?? mine[0], add }
-}
 
-// Start with two keys. Added tracks come back in their own places, even when blank.
-export function recoverBare(newTrack, tab, legacy = false) {
-	const store = bareDraft(tab, legacy)
-	const blank = FACEPLATE_TRACKS.slice(0, Math.max(store.draft?.single ? 1 : 2, store.draft?.tracks.length ?? 0))
-	const { mine, editing, add } = recover(store.draft, newTrack, blank)
-	const first = FACEPLATE_TRACKS.map((surface, i) => mine[i]?.instrument ?? createInstrument(surface))
-	const at = (track) => Math.max(0, mine.indexOf(track))
-	// The track a link's surface and sound are showing on, until you change something there yourself.
+	// A link temporarily replaces the instrument in hand. Follow the track, not its number:
+	// another track can be deleted while the link is showing.
 	let link = null
 	const look = (track) => JSON.stringify(snapshot(track))
-	// What the browser keeps for this track now, to go back to when a link is left: its surface, its
-	// row and sounds, and whether its sound was ever picked. The drawings stay as they are.
-	function home(track) {
-		const kept = store.current()?.tracks[at(track)]
-		if (!kept) return first[at(track)]
-		const { surface, row, rows } = kept
-		const chosen = kept.sound === null ? null : sound(kept.sound)
-		const fits = Object.hasOwn(track.surfaces, surface) && int(row, 0, 2) && tuple(rows, 3) && rows.every(sound) && chosen !== undefined
-		return fits ? createInstrument(surface, row, rows.map(sound), chosen) : first[at(track)]
+	const kept = (track) => (track === link?.track ? { ...track, instrument: link.before } : track)
+	const setup = () => mine.map((track) => snapshot(kept(track)))
+	store.opened(setup(), mine.indexOf(editing))
+	// A clip stays in this document, and belongs only to the setup we left, not a newer edit in another tab.
+	if (store.clips) {
+		const same = store.clips.version === store.version()
+		for (const [i, sample] of store.clips.clips.entries()) {
+			if (!sample) continue
+			const track = mine[i]
+			if (same && track && !rowLayout(track.active.id)) track.instrument = track.instrument.change({ sample })
+			else sample.dispose()
+		}
+		store.clips = null
 	}
-	// Whatever you do on another track, a link's choice isn't kept in place of yours.
-	const setup = () => mine.map((track) => snapshot(track === link?.track ? { ...track, instrument: home(track) } : track))
-	store.opened(setup(), at(editing))
 	return {
 		mine,
 		editing,
 		add,
-		home,
-		version: store.version,
-		remember(edited, track) {
-			// A clip isn't in what's kept, but dropping one is a change all the same.
-			if (edited && link && track === link.track && (look(track) !== link.look || track.instrument.sample !== link.sample)) link = null
-			store.save(setup(), at(track), edited)
+		remember(edited, track = editing) {
+			// A clip isn't in the snapshot, but dropping one is a change all the same.
+			if (edited && link) {
+				const changed = track === link.track && (track.instrument.sample || look(track) !== link.look)
+				if (changed || !mine.includes(link.track)) {
+					link.before.sample?.dispose()
+					link = null
+				}
+			}
+			store.save(setup(), Math.max(0, mine.indexOf(track)), edited)
 		},
-		// A link chose the surface and sound, not the player: nothing to keep yet.
-		opened: (track) => (link = { track, look: look(track), sample: track.instrument.sample }),
+		stashClips() {
+			const clips = mine.map((track) => kept(track).instrument.sample)
+			store.clips = clips.some(Boolean) ? { version: store.version(), clips } : null
+		},
+		opened(track, before) {
+			link = { track, before: link?.before ?? before, look: look(track) }
+		},
 		get linked() {
 			return link?.track ?? null
 		},
-		left: () => (link = null),
+		leaveLink() {
+			const before = link?.before
+			link = null
+			return before
+		},
 	}
 }

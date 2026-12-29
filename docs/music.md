@@ -25,10 +25,10 @@ A track keeps whatever is needed to reproduce it. For Swarm that's wires, fly pa
 ### On the faceplate
 
 - **Faceplate**: the strip of keys above the drawing.
-- **Songs**: browse the song list while the drawing plays. Picking a song from Home opens its score. Back retraces your song choices, not your edits or view changes. Home returns to your drawing, also listed by its title under Browser drafts. × on Home resets its score and title; drawings and clips stay. Undo brings the score back.
+- **Songs**: pick a song to open its score and drawings in the current view. Back retraces your song choices, not your edits or view changes. Press + for a new song. Discarding a browser draft removes its drawings too; Undo brings both back.
 - **Instrument controls**: what shapes the next note, such as swing, octave, breath or strings. Only what the surface and sound in use answer to.
 - **Surface**: where you play.
-- **Track keys**: at Home, 1 and 2 to start; + adds another, up to four. The surface and sound pickers belong to the one you hold. Press its number again for level, mute and Keep last loop.
+- **Track keys**: 1 and 2 to start; + adds another, up to four. The surface and sound pickers belong to the one you hold. Press its number again for level, mute and Keep last loop.
 - **Surface picker**: how you play, such as Steps or Strum.
 - **Sound picker**: what you hear. A filled diamond marks a physical model, a hollow circle a synth. The `demo` folder uses the same marks for its four-bar solos.
 - **Transport**: play or stop, volume and which bar you're on.
@@ -44,11 +44,11 @@ The Guide and the editor's hints use the words above. `.song` files and saved Ja
 
 ### Surface and Score
 
-On the dev server `/` opens Home on Surface. You start with an Untitled song: four bars of chords for your drawing to follow, no voices playing over it. Press Songs to open the list or the staggered bars to see the piano roll. Switch to Score to edit the song while it plays. Home keeps your score and title in this browser. Saving writes the score, not the drawing.
+`/` reopens the last song and view, stopped. On your first visit, or when you press + in Songs, Surface opens with four bars of chords for your drawing to follow and no backing notes. Even an older draft with only a title, key and tempo plays: the strings follow the home chord for four bars until you write a pattern. Saving that draft adds the four silent bars to the file. Press Songs for the list or the staggered bars for the piano roll. Switch to Score to edit the song while it plays. Saving writes the score, not the drawing.
 
-A song link opens on Score. `/jukebox` and the public homepage start on Surface with Midnight Octet. Both views share the clock and mix. Unsaved score edits are heard too. Muting a track in one view mutes it in the other; the faders in Mix don’t write to the score.
+A song link opens on Score unless it asks for Surface. On the dev server `/jukebox` opens Midnight Octet in Score. Both views share the clock and mix. Unsaved score edits are heard too. Muting a track in one view mutes it in the other; the faders in Mix don’t write to the score.
 
-Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, one meter, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay when you change songs.
+Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, one meter, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay with the song you drew them on.
 
 Every surface plays in 4/4. In 3/4, play Steps, Drums, Bass or Swarm over Nocturne in G Minor. Strum also plays in 3/4 if the score has a chord row. Steps repeats every twelve sixteenths. The flies take four bars to come round, crossing wires between steps. Other surfaces sit out until you return to 4/4.
 
@@ -60,7 +60,7 @@ In Songs, the `demo` folder has solos for every physical instrument and a select
 
 - Swarm: a fly crossing a wire plays a note. Higher wires give higher pitches. Range spreads them out and Length sets how long they ring. Seed changes the flight paths without moving the wires. Trails shows or hides the paths.
 - Steps: draw one bar of twelve steps in 3/4 or sixteen in 4/4. Each meter keeps its own drawing, with the same sound and swing. Hold for loudness, pull the knob for length. Fog makes a step play less often.
-- Strum: swipe six strings. Each meter keeps its own four bars of swipes. The strings follow the backing chord, even if it changes mid-bar. No chord means silence, even with an unpitched sound. At Home the guitar is six live strings: swipe one that’s still ringing and you pluck that same string again. Touch the blue strip to damp all six, lightly on the left or firmly on the right, or hold D. The touch is live, not drawn.
+- Strum: swipe six strings. Each meter keeps its own four bars of swipes. The strings follow the backing chord, even if it changes mid-bar. No chord means silence, even with an unpitched sound. The guitar has six live strings: swipe one that’s still ringing and you pluck that same string again. Touch the blue strip to damp all six, lightly on the left or firmly on the right, or hold D. The touch is live, not drawn.
 - Drums: draw four bars, 48 steps in 3/4 or 64 in 4/4. Each meter keeps its own hits, with the same kit. Tap or drag to paint hits, higher in the row for louder. Shift-drag to erase. Each row has its own sound. Pitched sounds play the root, fifth and octave from bottom to top. Put cello on all three rows in D minor and a simultaneous hit plays D3, A3 and D4.
 - Bass: draw a riff, then pull the knot to stretch it or squeeze it. Each meter keeps its own riff and knot. Drawing again snaps the notes to the nearest sixteenth.
 - Bell: drag up to drop a marble from higher. Each bounce sounds a little softer.
@@ -111,19 +111,19 @@ The roll shows your take in both views. Pitched notes sit at their pitches, even
 
 Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be shared by link.
 
-To hold on to what you heard, open Notes under the drawing and press Keep last loop. It keeps one loop per track for each song or pattern, whatever you draw next, until you discard it or close the tab. At Home, kept loops last only until you leave Home or reload, and can’t include local clips.
+To hold on to what you heard, open Notes under the drawing and press Keep last loop. It keeps one loop per track for each song or pattern, whatever you draw next, until you discard it or close the tab. A kept loop can’t include local clips.
 
 - It holds only what you heard from that track in the loop: no intro, no muted notes, and gaps if you press before the loop has come round. Embers’ crackle isn’t in it, and a line Contour plays on flute can be kept only whole: pressed part way through a breath, Keep waits for its last note, and a line across the start of the loop can’t be kept. Scribble’s grains and Sweep’s moving filter can’t be kept, nor can notes held on Drift and Bloom, which aren’t in the take.
 - Hear kept loop plays it in place of that track’s drawing while the song plays, or alone when it’s stopped.
-- Edit as new song opens it in Score as a song of its own, without the backing; the song you’re in doesn’t change, unsaved edits included. On a named song, your drawings are muted while the copy is open, so they don’t double it. Back to, in Notes, returns you to the song with your drawings and Backing as they were. A score rounds lengths and loudness, so Notes lists what differs. When a score can’t hold the loop, as with Strum’s guitar or notes off the grid, it says why instead.
+- Edit as new song opens it in Score as a song of its own, without the backing; the song you’re in doesn’t change, unsaved edits included. The copy starts with no drawings of its own. Back to, in Notes, returns you to the song with your drawings and Backing as they were. A score rounds lengths and loudness, so Notes lists what differs. When a score can’t hold the loop, as with Strum’s guitar or notes off the grid, it says why instead.
 
-Reload the same song in the same tab and your drawings reopen, even from Score. Each track you drew on keeps its surfaces, sounds, settings, mute and level. Playback waits for Play. Kept loops come back too, even if you cleared the drawing, and so does the way back from an editable copy. A loop kept over one pattern is linked in Notes, since a reload opens the whole song. Empty tracks and the take don’t come back, nor do Backing’s switch and the mutes and levels of the song’s own tracks. If the browser has no room for a kept loop, Notes says it lasts only until you reload; the ones already saved stay.
+Each song keeps its tracks in this browser, even empty ones. The drawings, sounds, settings, mute and level come back when you switch songs, reload or open the same song in another tab. With two tabs open, the last edit wins. The take, Backing switch and the mix of the score’s own voices don’t survive a reload.
 
-This is one temporary setup per tab. It follows you between songs, even if you stop at Home to play a different drawing. A fresh link starts without it. It depends on browser session storage, so don’t count on it after closing the tab.
+Kept loops and the way back from an editable copy survive a reload in the same tab. A loop kept over one pattern is linked in Notes, since a reload opens the whole song. If the browser has no room for a kept loop, Notes says it lasts only until you reload; the ones already saved stay.
 
-Home starts with two tracks. Press + to add a blank track and draw on it. Whichever you hold is the one you draw on and change; the others keep going. On a pitched surface, open the sound picker and press Choose clip, or drop audio on the track (up to five seconds and 2 MB). Steps plays the clip at the pitch and length you draw. On Scribble, draw across its waveform to play tiny pieces in stroke order. The clip never leaves the page and is gone after a reload.
+On a pitched surface, open the sound picker and press Choose clip, or drop audio on the track (up to five seconds and 2 MB). Steps plays the clip at the pitch and length you draw. On Scribble, draw across its waveform to play tiny pieces in stroke order. The clip stays on its track when you switch songs. It never leaves the page and is gone after a reload.
 
-Home keeps one setup of its own in this browser, even after you close it: all tracks, each with its surface, sounds, drawings and controls. It opens as you left it, silent until Play. With two tabs open, the last edit wins. A link such as `/play/contour/flute` shows on the track you hold and isn’t kept until you change something there. Leave it untouched and Back returns what that track had, a dropped clip included.
+A link such as `/play/contour/flute` shows on the track you hold and isn’t kept until you change something there. Leave it untouched and Back returns what that track had, a dropped clip included.
 
 ### Jam
 
