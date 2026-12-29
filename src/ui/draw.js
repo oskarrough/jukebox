@@ -4,7 +4,7 @@
 // the one before (%) or holds (=) is written out first; a bar a pattern
 // takes from the one it's built on gets a `voice@N` line of its own, so the
 // other pattern stays as it was. Where that can't be done, the edit is null.
-import { HAT_MARKS, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, compile, noteToMidi, parse } from '../score.js'
+import { HAT_MARKS, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, RIDE_MARKS, compile, noteToMidi, parse } from '../score.js'
 import { prefersFlats, scaleOf, spellPc, transposeToken } from '../key.js'
 import { barAt, columnOf } from './link.js'
 
@@ -216,8 +216,8 @@ function writeBar(src, old, next, n) {
 function readDrums(src, n, { drum, inst }) {
 	const s = src.replace(/\s+/g, '')
 	if (s === '_') return Array(n).fill('.')
-	const pair = inst === 'hat' || inst === 'ohat'
-	if (s.length !== n || [...s].some((c) => !'.oxX-'.includes(c) && !(pair && HAT_MARKS[c]))) return null
+	const marks = inst === 'ride' ? RIDE_MARKS : inst === 'hat' || inst === 'ohat' ? HAT_MARKS : null
+	if (s.length !== n || [...s].some((c) => !'.oxX-'.includes(c) && !marks?.[c])) return null
 	return [...(drum && inst !== 'brush' ? s.replace(/-/g, '.') : s)]
 }
 const STEPS = /^[xXo.\-\s]*[xXo][xXo.\-\s]*$/

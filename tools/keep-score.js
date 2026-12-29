@@ -1,7 +1,7 @@
 // A kept loop (tools/keep.js) as a .song of its own: its tracks, and one pattern to edit. The kept loop stays
 // the take. The score has fewer lengths and loudnesses, so what comes back lists every note it changes.
 import { isPhysical } from '../src/dsp.js'
-import { compile, HAT_MARKS, OPTIONS, parse } from '../src/score.js'
+import { compile, HAT_MARKS, OPTIONS, parse, RIDE_MARKS } from '../src/score.js'
 import { nameOf } from '../src/ui/draw.js'
 import { barText } from '../src/ui/record.js'
 
@@ -67,7 +67,7 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 			if (!lane) lanes.push((lane = { events: [], cells: Array(total).fill('.') }))
 			lane.end = step + len
 			lane.events.push(event)
-			if (voice.drum) lane.cells[step] = HATS[event.hat] ?? nearest(HITS, event.vel)
+			if (voice.drum) lane.cells[step] = HATS[event.hat] ?? nearest(event.ride === 'bell' ? RIDE_MARKS : HITS, event.vel)
 			else {
 				const name = event.m.length === 1 && nameOf('', event.m[0], key)
 				if (!name) return no('a pitch has no name in the score')
@@ -75,7 +75,8 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 			}
 			if (len > 1) lane.cells.fill('-', step + 1, step + len)
 		}
-		// A second lane would be another pair of cymbals: the foot could no longer stop both.
+		// A second lane would be another cymbal: neither the ringing ride nor the hat pedal could reach both.
+		if (lanes.length > 1 && voice.inst === 'ride') return no('two hits play the same ride on one step')
 		if (lanes.length > 1 && (voice.inst === 'hat' || voice.inst === 'ohat')) return no('two hits play the same hi-hat on one step')
 		for (const lane of lanes) tracks.push({ ...lane, voice: { ...voice, gate } })
 	}
@@ -148,6 +149,7 @@ function compare(text, tracks, dur) {
 			const e = played[i]
 			if (Math.abs(e.t - event.t) > HAIR || String(e.m) !== String(event.m)) return no('a note moved')
 			if (e.hat !== event.hat) return no('the hi-hat would play a different stroke')
+			if (e.ride !== event.ride) return no('the stick would land on a different part of the ride')
 			const change = (what, heard, written) => changes.push({ event, inst: voice.inst, what, heard, written })
 			if (Math.abs(e.vel - event.vel) > HAIR) change('loudness', event.vel, e.vel)
 			if (!!e.sweep !== !!event.sweep) return no('the brush would play a different stroke')

@@ -98,6 +98,7 @@ const hat = { name: 'articulation', initial: 'closed', choices: { closed: 'close
 const tones = {
 	hat,
 	ohat: { ...hat, initial: 'open' },
+	ride: { name: 'zone', initial: 'bow', choices: { bow: false, bell: true } },
 	brush: { name: 'stroke', initial: 'tap', choices: { tap: false, sweep: true } },
 	flute: breath,
 	trumpet: breath,
@@ -216,6 +217,11 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 					} else if (gesture.track) {
 						// The synth fills in which tap it played so Keep can replay that exact one.
 						note.event.brushSlot = null
+					}
+				} else if (note.inst === 'ride') {
+					if (value) {
+						note.event.ride = 'bell'
+						note.title = note.label = 'ride bell'
 					}
 				} else if (spec.name === 'articulation') {
 					// Gears can open one tooth. A foot stroke never strikes with the stick.

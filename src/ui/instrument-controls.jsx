@@ -62,6 +62,11 @@ const words = {
 		does: 'Where the stick lands on the head',
 		options: { centre: 'Middle of the head', normal: 'The original strike', rim: 'By the rim, more ring' },
 	},
+	zone: {
+		label: 'Strike',
+		does: 'Where the stick lands on the ride cymbal',
+		options: { bow: 'Play the broad slope of the cymbal', bell: 'Strike the raised centre for a clearer ping' },
+	},
 	stroke: {
 		label: 'Stroke',
 		does: 'How the wire brush touches the drumhead',
