@@ -67,7 +67,7 @@
 			<p class="jamline" id="recline" aria-live="polite"></p>
 		</header>
 
-		<!-- the deck, in three groups: your ear (sound) · your ring (pen or eraser; the broom to wipe it sits by your badge) · the whole jam (tempo, robots, record).
+		<!-- the deck, in three groups: your ear (sound, volume) · your ring (pen or eraser; the broom to wipe it sits by your badge) · the whole jam (tempo, robots, record).
      Fixed-size glyph tokens, nothing reflows when they toggle. -->
 		<menu class="deck" id="deck">
 			<li>
@@ -87,6 +87,25 @@
 						<g class="off"><path d="M21 12l7 8M28 12l-7 8" /></g>
 					</svg>
 				</button>
+				<div
+					id="volume"
+					class="token"
+					role="slider"
+					tabindex="0"
+					aria-label="Volume"
+					aria-valuemin="0"
+					aria-valuemax="100"
+					title="volume, only for you · drag up or down"
+				>
+					<svg viewBox="0 0 32 32" aria-hidden="true">
+						<path class="track" d="M7.5 24.5A12 12 0 1 1 24.5 24.5" />
+						<path class="arc" d="M7.5 24.5A12 12 0 1 1 24.5 24.5" pathLength="1" />
+						<g class="knob">
+							<circle cx="16" cy="16" r="7.5" />
+							<path d="M16 13V9" />
+						</g>
+					</svg>
+				</div>
 			</li>
 			<li class="group">
 				<button

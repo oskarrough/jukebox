@@ -370,6 +370,31 @@ svg .fill {
 #sound[aria-pressed='true'] {
 	background: var(--ochre);
 }
+/* the volume dial turns under the finger instead of pressing in */
+.deck li:has(#volume) {
+	gap: inherit;
+}
+#volume {
+	cursor: ns-resize;
+	touch-action: none;
+}
+#volume:active {
+	transform: none;
+	box-shadow: 3px 4px 0 var(--shadow);
+}
+#volume .track {
+	opacity: 0.2;
+}
+#volume .arc {
+	stroke: var(--vermilion);
+	stroke-width: 2.4;
+	stroke-linecap: butt;
+	stroke-dasharray: var(--v, 1) 2;
+}
+#volume .knob {
+	transform: rotate(calc(-135deg + var(--v, 1) * 270deg));
+	transform-origin: 16px 16px;
+}
 #erase[aria-pressed='true'] {
 	background: #e8a7b3;
 }

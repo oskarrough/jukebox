@@ -26,7 +26,10 @@ export function createEngine(transport, { seatIds, instruments }) {
 	const emit = (ev, d) => (listeners[ev] || []).forEach((fn) => fn(d))
 	const on = (ev, fn) => (listeners[ev] ||= []).push(fn)
 
-	const { master, roomIn, analyser } = mixBus(audio)
+	// your own listening volume, last in the chain: the limiter and everything drawn from the level never see it
+	const volume = audio.createGain()
+	volume.connect(audio.destination)
+	const { master, roomIn, analyser } = mixBus(audio, volume)
 	master.gain.value = 0
 
 	// The loop a note belongs to is the one playing when it sounds. Steps are scheduled a little ahead, so
@@ -250,6 +253,11 @@ export function createEngine(transport, { seatIds, instruments }) {
 		emit('sound', on)
 	}
 
+	// 0..1, squared so the dial's travel sounds even; 1 is the mix as it is
+	function setVolume(v) {
+		volume.gain.setTargetAtTime(v * v, audio.currentTime, 0.02)
+	}
+
 	const buf = new Float32Array(512)
 	function rms(an) {
 		if (!soundOn) return 0
@@ -276,6 +284,7 @@ export function createEngine(transport, { seatIds, instruments }) {
 		pushSoon,
 		applyMix,
 		setSound,
+		setVolume,
 		level,
 		// one seat's loudness as heard (after its level, tone and mute), about 0..0.5
 		seatLevel: (i) => rms(seats[i].meter),

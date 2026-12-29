@@ -16,6 +16,7 @@ import { createGhost } from './ghost.js'
 import { createRecorder, createReplayTransport, loadRecording, saveRecording } from './record.js'
 import { songOf, loadSong, encodeSong, decodeSong } from './song.js'
 import { createPresence } from './presence.js'
+import { createVolume } from './volume.js'
 
 const SEAT_IDS = ['seat1', 'seat2', 'seat3', 'seat4']
 
@@ -624,6 +625,7 @@ $('sound').onclick = () => {
 	engine.setSound(!engine.soundOn)
 	$('sound').setAttribute('aria-pressed', engine.soundOn)
 }
+createVolume($('volume'), engine.setVolume)
 // the first tap or key anywhere wakes the sound (the speaker token and space toggle it themselves); after that it's theirs
 if (!replay) {
 	const wake = (e) => {
@@ -778,7 +780,7 @@ import('./debug.js')
 	)
 	.catch((e) => console.warn('debug panel unavailable', e))
 
-document.querySelectorAll('.token').forEach((el) => jellify(el))
+document.querySelectorAll('.token:not(#volume)').forEach((el) => jellify(el))
 jellify(document.querySelector('.tempo'), { amount: 0.08 })
 
 const sheetbar = $('sheetbar')
