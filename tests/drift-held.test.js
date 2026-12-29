@@ -1,9 +1,9 @@
 // Drift under a host's own sounds, silently: pressed through its own pointer and stepped as Jam steps it, then the same
 // gestures bending one of the jukebox's own sounds offline.
 import { expect, test } from 'bun:test'
-import { spawnSync } from 'node:child_process'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import drift from '../jam/src/instruments/drift.js'
+import { brightness, pitchRatio, renderAll, rms } from './fixtures/held-audio.js'
 import { val } from '../jam/src/instruments/lib/util.js'
 
 const DUR = 0.125
@@ -266,8 +266,8 @@ test('a drawing put back before there is a clock to play it stays silent, with o
 })
 
 // What Drift asked for, played by the jukebox's own strings through session.hold.
-test('the real strings slide under one attack while the other stone holds, and nothing is left after Stop', () => {
-	const { notes, until, point, surface, audio } = two()
+test('the real strings slide under one attack while the other stone holds, and nothing is left after Stop', async () => {
+	const { notes, until, point, surface } = two()
 	point('down', 0.2, 0.8)
 	for (let i = 1; i <= 20; i++) {
 		until(1 + i * 0.05)
@@ -275,63 +275,44 @@ test('the real strings slide under one attack while the other stone holds, and n
 	}
 	point('up', 0.6, 0.2)
 	until(3.5)
-	const stopAt = audio.currentTime
 	surface.pause()
-	const code = `
-		import { OfflineAudioContext } from 'node-web-audio-api'
-		import { compile } from './src/score.js'
-		import { createSynth, mtof } from './src/synth.js'
-		const SR = 44100
-		async function render({ start, sets, ends }) {
-			const ctx = new OfflineAudioContext(1, SR * 5, SR)
-			let made = 0
-			const make = ctx.createOscillator.bind(ctx)
-			ctx.createOscillator = () => (made++, make())
-			const song = compile('reverb 0\\nvoice a strings rev=0\\npattern A\\na | C4 |\\nloop A')
-			const held = createSynth(ctx, ctx.destination, { raw: true, strict: true }).session(song).hold(start)
-			for (const { time, ...changes } of sets) held.set(changes, time)
-			held.end(ends[0])
-			const wave = (await ctx.startRendering()).getChannelData(0).slice() // a copy: the library frees its own while it is read
-			if (!wave.every(Number.isFinite)) throw new Error('non-finite sample')
-			const rms = (a, b) => Math.sqrt(wave.subarray(a * SR, b * SR).reduce((s, x) => s + x * x, 0) / ((b - a) * SR))
-			// how strongly a pitch sounds in a stretch, give or take the vibrato
-			const at = (midi, a, b) => {
-				let best = 0
-				for (let c = -15; c <= 15; c += 5) {
-					const w = (2 * Math.PI * mtof(midi + c / 100)) / SR
-					let re = 0, im = 0
-					for (let i = Math.round(a * SR); i < b * SR; i++) (re += wave[i] * Math.cos(w * i)), (im += wave[i] * Math.sin(w * i))
-					best = Math.max(best, Math.hypot(re, im) / ((b - a) * SR))
-				}
-				return best
+	// Replay the surface's timestamped gestures. Pointer moves are not audio-clock suspensions.
+	const tracks = await renderAll(
+		5,
+		notes.map(({ start, sets, ends }) => ({ openSession }) => {
+			const h = openSession('strings').hold(start)
+			for (const { time, ...changes } of sets) h.set(changes, time)
+			h.end(ends[0])
+			return {
+				initMidi: start.midi,
+				finalMidi: sets.findLast((s) => 'midi' in s)?.midi ?? start.midi,
 			}
-			const last = sets.filter((s) => 'midi' in s).at(-1)?.midi ?? start.midi
-			const bright = (a, b) => {
-				let d = 0
-				for (let i = Math.round(a * SR) + 1; i < b * SR; i++) d += (wave[i] - wave[i - 1]) ** 2
-				return Math.sqrt(d / ((b - a) * SR)) / rms(a, b)
-			}
-			const quietest = Math.min(...Array.from({ length: 20 }, (_, i) => rms(1 + i * 0.05, 1.05 + i * 0.05)))
-			return { made, last, first: start.midi, before: [at(start.midi, 0.6, 0.95), at(last, 0.6, 0.95)], after: [at(start.midi, 2.8, 3.4), at(last, 2.8, 3.4)],
-				bright: [bright(0.6, 0.95), bright(2.8, 3.4)], quietest, loud: rms(0.6, 3.4), left: rms(${stopAt} + 1, 5) }
+		}),
+	)
+	const [movingSamples, stationarySamples] = tracks.map((t) => t.samples)
+	const [movingNote, stationaryNote] = tracks.map((t) => ({ ...t.extra, oscs: t.oscs }))
+	expect(notes).toHaveLength(2)
+	expect(movingNote.oscs).toBeGreaterThan(0)
+	expect(movingNote.oscs).toBe(stationaryNote.oscs)
+
+	// Moving stone: higher final pitch, >5x pitch dominance before & after, >2x brightness.
+	expect(movingNote.finalMidi).toBeGreaterThan(movingNote.initMidi)
+	expect(pitchRatio(movingSamples, 0.6, 0.95, movingNote.initMidi, movingNote.finalMidi, 15)).toBeGreaterThan(5)
+	expect(pitchRatio(movingSamples, 2.8, 3.4, movingNote.finalMidi, movingNote.initMidi, 15)).toBeGreaterThan(5)
+	expect(brightness(movingSamples, 2.8, 3.4) / brightness(movingSamples, 0.6, 0.95)).toBeGreaterThan(2)
+
+	// Stationary stone: unchanged pitch, stable brightness ratio within 0.5 of 1.
+	expect(stationaryNote.finalMidi).toBe(stationaryNote.initMidi)
+	expect(Math.abs(brightness(stationarySamples, 2.8, 3.4) / brightness(stationarySamples, 0.6, 0.95) - 1)).toBeLessThan(0.5)
+
+	// Both notes: positive level on every 50 ms window in 1–2, decayed < 1/1000 by 4.5–5.
+	for (const samples of [movingSamples, stationarySamples]) {
+		for (let k = 0; k < 20; k++) {
+			expect(rms(samples, 1 + k * 0.05, 1 + (k + 1) * 0.05)).toBeGreaterThan(0)
 		}
-		console.log(JSON.stringify(await Promise.all(${JSON.stringify(notes)}.map(render))))
-		process.exit()
-	`
-	const r = spawnSync('node', ['--input-type=module', '-e', code], { encoding: 'utf8' })
-	expect(r.stderr).toBe('')
-	const [moved, still] = JSON.parse(r.stdout)
-	if (process.env.SHOW) console.log(moved, still)
-	expect(moved.made).toBe(still.made)
-	expect(moved.last).toBeGreaterThan(moved.first)
-	expect(moved.before[0]).toBeGreaterThan(moved.before[1] * 5)
-	expect(moved.after[1]).toBeGreaterThan(moved.after[0] * 5)
-	expect(moved.bright[1]).toBeGreaterThan(moved.bright[0] * 2)
-	expect(still.last).toBe(still.first)
-	expect(still.bright[1] / still.bright[0]).toBeCloseTo(1, 0)
-	for (const n of [moved, still]) {
-		expect(n.quietest).toBeGreaterThan(0)
-		expect(n.left).toBeLessThan(n.loud / 1000)
+		const active = rms(samples, 0.6, 3.4)
+		expect(active).toBeGreaterThan(0.01)
+		expect(rms(samples, 4.5, 5)).toBeLessThan(active / 1000)
 	}
 })
 
