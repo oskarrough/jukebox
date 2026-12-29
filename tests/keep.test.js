@@ -3,10 +3,10 @@ import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { feed, join } from '../src/player.js'
 import { compile } from '../src/score.js'
-import { createSynth } from '../src/synth.js'
 import { createTrack, sounds } from '../tools/instrument.js'
 import { keep, whyNotKeep } from '../tools/keep.js'
 import { createTake, yours } from '../tools/take.js'
+import { rendersAlike } from './fixtures/renders-alike.js'
 
 const score = (tempo) => `title Bed
 key Am
@@ -213,34 +213,23 @@ test('the downbeat is kept once, at the top, however the clock rounds', () => {
 	}
 })
 
-test('the synth renders a kept loop as it rendered the notes you heard', async () => {
+test('the synth renders a kept loop as it rendered the notes you heard', () => {
 	const { tracks, heard, play } = stage('steps')
 	const [track] = tracks
-	// Most sounds draw some noise afresh at each strike; a glockenspiel is the same every time.
 	track.instrument = track.instrument.change({ sound: sound('glock') })
 	track.active.example()
 	play(16, 16 + 64)
 	const kept = keep(yours.take, track, song)
 	track.active.surface.clear()
-	async function render(voices, notes) {
-		const audio = new OfflineAudioContext(2, Math.ceil((loop.dur + 1) * 44100), 44100)
-		// Without the room, whose echoes are random each time.
-		const session = createSynth(audio, audio.destination, { strict: true }).session({ voices }, audio.destination, audio.createGain())
-		for (const { event, at } of notes) session.play(event, at + 0.01)
-		return (await audio.startRendering()).getChannelData(0)
-	}
-	const was = await render(
-		track.voices,
-		heard.map((n) => ({ event: n.event, at: n.event.t - intro.dur })),
+	const [was, is] = rendersAlike(
+		[
+			{ voices: track.voices, notes: heard.map((n) => ({ event: n.event, at: n.event.t - intro.dur })) },
+			{ voices: kept.voices, notes: kept.loop.events.map((event) => ({ event, at: event.t })) },
+		],
+		loop.dur + 1,
 	)
-	const is = await render(
-		kept.voices,
-		kept.loop.events.map((event) => ({ event, at: event.t })),
-	)
-	const peak = was.reduce((most, x) => Math.max(most, Math.abs(x)), 0)
-	const apart = was.reduce((most, x, i) => Math.max(most, Math.abs(x - is[i])), 0)
-	expect(peak).toBeGreaterThan(0.01)
-	expect(apart).toBeLessThan(peak * 1e-3)
+	expect(was.peak).toBeGreaterThan(0.01)
+	expect(is.apart).toBeLessThan(was.peak * 1e-3)
 })
 
 test('what you didn’t hear isn’t kept: muted notes, and notes from before the score’s timing changed', () => {

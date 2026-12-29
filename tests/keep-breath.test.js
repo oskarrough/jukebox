@@ -7,10 +7,12 @@ import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { cutContour, playContour } from '../tools/contour.js'
 import { createTrack } from '../tools/instrument.js'
-import { keep, whyNotKeep } from '../tools/keep.js'
+import { keep, underway, whyNotKeep } from '../tools/keep.js'
 import { toScore } from '../tools/keep-score.js'
 import { readKept, writeKept } from '../tools/keep-store.js'
+import { createWait } from '../tools/keep-wait.js'
 import { createTake, yours } from '../tools/take.js'
+import { rendersAlike } from './fixtures/renders-alike.js'
 
 const song = compile('key Am\ntempo 180\nreverb 0\nvoice kick kick\npattern a\nkick | x... .... .... .... | % | % | % |\nplay a\nloop a')
 const { intro, loop } = song
@@ -34,6 +36,8 @@ function stage() {
 		take,
 		struck,
 		surface,
+		// The track's notes as the inspector gets them, newest first.
+		notes: () => recent,
 		draw: (f) => surface.setState({ ys: Array.from({ length: 64 }, (_, s) => f(s) ?? null) }),
 		stop(step) {
 			surface.pause()
@@ -58,26 +62,6 @@ function stage() {
 // Two lines, the first over five heights, with a gap between and after.
 const two = (s) => (s >= 4 && s < 24 ? 0.8 - 0.12 * Math.floor((s - 4) / 4) : s >= 30 && s < 38 ? (s < 34 ? 0.3 : 0.6) : null)
 
-// Offline, with the same "random" air each time, so two renders of the same playing are the same samples.
-async function render(voices, notes, seconds) {
-	const { random } = Math
-	let seed = 1
-	Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
-	try {
-		const audio = new OfflineAudioContext(1, Math.ceil(seconds * 44100), 44100)
-		let airs = 0
-		const make = audio.createBufferSource.bind(audio)
-		audio.createBufferSource = () => (airs++, make())
-		// Into no room, whose echoes would only blur the comparison.
-		const session = createSynth(audio, audio.destination, { strict: true }).session({ voices }, audio.destination, audio.createGain())
-		for (const { event, at } of notes) session.play(event, at + 0.02)
-		const wave = (await audio.startRendering()).getChannelData(0)
-		return { airs, wave }
-	} finally {
-		Math.random = random
-	}
-}
-const most = (a, b) => a.reduce((m, x, i) => Math.max(m, Math.abs(x - (b?.[i] ?? 0))), 0)
 // What the page's player gives the synth over one turn of `take`, counted from the top of the loop.
 function scheduled(take) {
 	const out = []
@@ -87,7 +71,7 @@ function scheduled(take) {
 }
 
 for (const breath of ['normal', 'swell'])
-	test(`a whole line stays one breath, sample for sample, with the drawing gone and after a reload (${breath})`, async () => {
+	test(`a whole line stays one breath, sample for sample, with the drawing gone and after a reload (${breath})`, () => {
 		const { track, take, struck, surface, draw, play } = stage()
 		if (breath !== 'normal') track.setControl('flute.breath', breath)
 		draw(two)
@@ -95,7 +79,7 @@ for (const breath of ['normal', 'swell'])
 		expect(struck).toHaveLength(2)
 		const heard = struck.map(({ event, at }) => ({ event, at: at - intro.dur }))
 		const kept = keep(yours.take, track, song)
-		const was = await render(track.voices, heard, loop.dur + 0.5)
+		const { voices } = track
 
 		surface.clear()
 		take.reset()
@@ -104,29 +88,33 @@ for (const breath of ['normal', 'swell'])
 			sessionStorage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) },
 		}
 		expect(writeKept({ loops: [{ id: 1, name: 'a', passage: '', take: kept, crackle: false }], copy: null }, tab)).toEqual([1])
-		const [reloaded] = readKept(tab).loops
-
-		for (const copy of [kept, reloaded.take]) {
-			const { events } = copy.loop
-			expect(events.map((e) => e.run)).toEqual([0, 0, 0, 0, 0, 1, 1])
-			expect(events.map((e) => [e.slur.i, e.slur.run[e.slur.i] === e])).toEqual([0, 1, 2, 3, 4, 0, 1].map((i) => [i, true]))
-			const is = await render(copy.voices, scheduled(copy), loop.dur + 0.5)
-			expect(is.airs).toBe(2)
-			expect(most(was.wave)).toBeGreaterThan(0.05)
-			expect(most(was.wave, is.wave)).toBeLessThan(1e-6)
+		const reloaded = readKept(tab).loops[0].take
+		for (const { loop } of [kept, reloaded]) {
+			expect(loop.events.map((e) => e.run)).toEqual([0, 0, 0, 0, 0, 1, 1])
+			expect(loop.events.map((e) => [e.slur.i, e.slur.run[e.slur.i] === e])).toEqual([0, 1, 2, 3, 4, 0, 1].map((i) => [i, true]))
 		}
-		// The comparison would notice: the same notes without the slur are struck seven times.
-		const again = await render(
-			kept.voices,
-			scheduled(kept).map(({ event, at }) => ({ event: { ...event }, at })),
+		const [was, is, back, struckAgain] = rendersAlike(
+			[
+				{ voices, notes: heard },
+				{ voices: kept.voices, notes: scheduled(kept) },
+				{ voices: reloaded.voices, notes: scheduled(reloaded) },
+				{ voices: kept.voices, notes: scheduled(kept).map(({ event, at }) => ({ event: { ...event }, at })) },
+			],
 			loop.dur + 0.5,
 		)
-		expect(again.airs).toBe(7)
-		expect(most(was.wave, again.wave)).toBeGreaterThan(0.01)
+		expect(was.airs).toBe(2)
+		expect(was.peak).toBeGreaterThan(0.05)
+		for (const same of [is, back]) {
+			expect(same.airs).toBe(2)
+			expect(same.apart).toBeLessThan(1e-6)
+		}
+		// The comparison would notice: the same notes without the slur are struck seven times.
+		expect(struckAgain.airs).toBe(7)
+		expect(struckAgain.apart).toBeGreaterThan(0.01)
 	})
 
 for (const breath of ['normal', 'swell'])
-	test(`the score's ~ is the same slur, so its copy is the same breath (${breath})`, async () => {
+	test(`the score's ~ is the same slur, so its copy is the same breath (${breath})`, () => {
 		const { track, draw, play } = stage()
 		if (breath !== 'normal') track.setControl('flute.breath', breath)
 		// The second line holds a height over a barline, which a swell can't be written over.
@@ -137,14 +125,15 @@ for (const breath of ['normal', 'swell'])
 		expect([why, changes]).toEqual([null, []])
 		expect(text.match(/~/g)).toHaveLength(breath === 'normal' ? 5 : 4)
 		const score = compile(text)
-		const was = await render(kept.voices, scheduled(kept), loop.dur + 0.5)
-		const is = await render(
-			score.voices,
-			score.loop.events.map((event) => ({ event, at: event.t })),
+		const [was, is] = rendersAlike(
+			[
+				{ voices: kept.voices, notes: scheduled(kept) },
+				{ voices: score.voices, notes: score.loop.events.map((event) => ({ event, at: event.t })) },
+			],
 			loop.dur + 0.5,
 		)
 		expect(is.airs).toBe(was.airs)
-		expect(most(was.wave, is.wave)).toBeLessThan(1e-4)
+		expect(is.apart).toBeLessThan(1e-4)
 	})
 
 test('a swell held over a barline would be another breath in the score, so there is no copy', () => {
@@ -214,6 +203,77 @@ test('Keep works from a line’s last note until its next first note, and at no 
 		if (!whyNotKeep(yours.take, track, song)) open.push(i - 128)
 	}
 	expect(open).toEqual(Array.from({ length: 64 }, (_, i) => i).filter((i) => i < 4 || i >= 20))
+})
+
+// Presses Keep `at` a step of the second turn, does `act` before step `then`, and answers what became of the wait
+// and when, looking after every step as the inspector does after every note and on each tick.
+function wait(at, then = null, act = () => {}) {
+	const s = stage()
+	s.draw((k) => (k < 28 ? two(k) : null))
+	s.play(64, 128 + at)
+	const run = underway(yours.take, s.track, song)
+	if (!run) return null
+	const waiting = createWait(s.track, run)
+	let playing = true
+	for (let i = 128 + at; i < 192 + 16; i++) {
+		if (i - 128 === then) playing = act(s, i) !== 'stop'
+		if (playing) s.play(i, i + 1)
+		const state = waiting.state(s.notes(), (i + 1) * stepDur, playing)
+		if (state !== 'waiting') return { state, step: i - 128, run, ...s }
+	}
+	return { state: 'waiting' }
+}
+
+test('pressed mid-breath, it waits for that breath’s last note and keeps the turn that ends with it', () => {
+	for (const at of [5, 12, 19]) {
+		const { state, step, run, track } = wait(at)
+		expect([state, step]).toEqual(['done', 20])
+		const kept = keep(yours.take, track, song)
+		expect(kept.loop.events.map((e) => e.m[0])).toEqual(run.map((e) => e.m[0]))
+		// The pass you pressed in, not the one before.
+		expect(yours.take.events.slice(-5).map((e) => e.source.event)).toEqual(run)
+	}
+	// Nothing to wait for before the line, or once its last note has begun.
+	expect(wait(3)).toBeNull()
+	expect(wait(21)).toBeNull()
+})
+
+test('the wait is over when the breath is cut, wherever that lands, or can’t be heard', () => {
+	const over = (then, act) => {
+		const { state, step } = wait(6, then, act)
+		expect(state).toBe('over')
+		return step
+	}
+	const clear = (s, i) => {
+		s.surface.clear()
+		s.stop(i)
+	}
+	const stop = (s, i) => {
+		s.stop(i)
+		return 'stop'
+	}
+	for (const act of [clear, stop, (s, i) => s.stop(i)]) expect(over(10, act)).toBe(10)
+	expect(over(10, (s) => void (s.track.muted = true))).toBe(10)
+	expect(over(10, (s) => void (s.track.level = 0))).toBe(10)
+	// Another line from here on: what sounds next isn't the breath.
+	expect(over(10, (s) => s.draw((k) => (k < 24 ? 0.05 : null)))).toBe(10)
+	// Right between two notes, neither is shortened: the last one's time comes and goes.
+	expect(over(12, clear)).toBeLessThan(24)
+	// An edit after the line is no matter.
+	const { state } = wait(6, 10, (s) => s.draw((k) => (k < 28 ? two(k) : k > 40 ? 0.5 : null)))
+	expect(state).toBe('done')
+})
+
+test('a line cut or across the seam isn’t waited for', () => {
+	const s = stage()
+	s.draw((k) => (k >= 56 || k < 8 ? 0.2 + (k % 8 < 4 ? 0 : 0.4) : null))
+	s.play(64, 130)
+	expect(underway(yours.take, s.track, song)).toBeNull()
+	const cut = stage()
+	cut.draw(two)
+	cut.play(64, 74)
+	cut.stop(74)
+	expect(underway(yours.take, cut.track, song)).toBeNull()
 })
 
 test('damaged storage never joins notes that weren’t one breath', () => {

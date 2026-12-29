@@ -27,6 +27,8 @@ function lastTurn(take, track, { intro, loop }) {
 	return heard
 }
 
+const UNDERWAY = 'Contour’s flute is part way through a breath. Press again on the line’s last note, or in the gap after it.'
+
 // Why there's nothing to keep, or null.
 export function whyNotKeep(take, track, song) {
 	const heard = lastTurn(take, track, song)
@@ -39,20 +41,28 @@ export function whyNotKeep(take, track, song) {
 // A flute plays an unbroken line in one breath, begun at its first note. Only a whole one can be kept: a copy
 // of any less would have to strike again where the flute didn't.
 function whyNotBreath(heard, { intro, loop }) {
-	for (const run of new Set(heard.map((n) => n.event.slur?.run).filter(Boolean))) {
+	const runs = [...new Set(heard.map((n) => n.event.slur?.run).filter(Boolean))]
+	const crosses = (run) => {
 		const [first, last] = [run[0], run.at(-1)]
 		const turn = Math.floor((first.t - intro.dur + HAIR) / loop.dur)
-		if (turn < 0 || last.t + last.d > intro.dur + (turn + 1) * loop.dur + HAIR)
-			return 'Contour’s flute holds one breath across the start of the loop, which can’t be kept. Leave a gap in the line there.'
-		// Its later notes join the take as they sound, and an edit or Stop cuts what's left of it short.
-		const notes = heard.filter((n) => n.event.slur?.run === run)
-		const planned = new Map(run.map((e, i) => [e, notes[0].notes[i].duration]))
-		if (notes.some((n) => n.event.d < planned.get(n.event) - HAIR))
-			return 'Contour’s flute was cut off in a breath. Let the line play through once, then keep it.'
-		if (notes.length < run.length)
-			return 'Contour’s flute is part way through a breath. Press again on the line’s last note, or in the gap after it.'
+		return turn < 0 || last.t + last.d > intro.dur + (turn + 1) * loop.dur + HAIR
 	}
+	if (runs.some(crosses))
+		return 'Contour’s flute holds one breath across the start of the loop, which can’t be kept. Leave a gap in the line there.'
+	// Its later notes join the take as they sound, and an edit or Stop cuts what's left of it short.
+	const cut = ({ event, notes }) => event.slur && event.d < notes[event.slur.i].duration - HAIR
+	if (heard.some(cut)) return 'Contour’s flute was cut off in a breath. Let the line play through once, then keep it.'
+	if (runs.some((run) => heard.filter((n) => n.event.slur?.run === run).length < run.length)) return UNDERWAY
 	return null
+}
+
+// The breath `track` is part way through, if that's all that stops it being kept: its notes, heard and still to
+// come (keep-wait.js waits for them). Else null.
+export function underway(take, track, song) {
+	if (whyNotKeep(take, track, song) !== UNDERWAY) return null
+	const { event } = lastTurn(take, track, song).at(-1)
+	const run = event.slur?.run
+	return run && event !== run.at(-1) ? run : null
 }
 
 // Notes with the same `run` are one breath. The synth knows a breath by the slur its notes share, which can't be

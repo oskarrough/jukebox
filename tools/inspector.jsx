@@ -13,9 +13,10 @@ import { jamUrl } from '../src/ui/jam.js'
 import { jb } from '../src/ui/state.js'
 import { chordAtStep, placeAt, WHOLE } from './backings.js'
 import { rowPitch } from './instrument.js'
-import { keep, whyNotKeep } from './keep.js'
+import { keep, underway, whyNotKeep } from './keep.js'
 import { createAside } from './keep-aside.js'
 import { readKept, writeKept } from './keep-store.js'
+import { createWait } from './keep-wait.js'
 import { differences, toScore } from './keep-score.js'
 import { controlFits, drumLevels, drumRows, madeBy, playable, rowLayout, rowLabel, strumsOf } from './surfaces.js'
 import { yours } from './take.js'
@@ -138,9 +139,26 @@ export function mountInspector(root, model) {
 	}
 	const [said, say] = createSignal(null)
 	const keptHere = createMemo(() => kept().find((k) => k.track === yourTrack() && k.name === tune().name && k.passage === tune().passage))
+	// Keep pressed part way through a breath, and the notes it goes by.
+	let wait = null
+	let heard = []
+	const [waiting, setWaiting] = createSignal(null)
+	const waitFor = (next) => setWaiting((wait = next))
+	function stillWaiting(time = clock.elapsed()) {
+		const state = wait?.state(heard, time, clock.playing)
+		if (!wait || state === 'waiting') return
+		waitFor(null)
+		if (state === 'done') keepLoop()
+		else say('The breath was cut off, so nothing was kept.')
+	}
 	function keepLoop() {
 		const track = yourTrack()
 		const { name, passage, song } = tune()
+		const breath = underway(yours.take, track, song)
+		if (breath) {
+			say(null)
+			return waitFor(createWait(track, breath))
+		}
 		const why = whyNotKeep(yours.take, track, song)
 		say(why)
 		if (why) return
@@ -391,10 +409,15 @@ export function mountInspector(root, model) {
 						<span class="k">
 							<button
 								data-inspect="Notes"
-								aria-description="Hold on to the last loop you heard from this track, whatever you draw next."
-								onClick={keepLoop}
+								aria-pressed={waiting() ? 'true' : undefined}
+								aria-description={
+									waiting()
+										? 'It keeps the loop when this line’s last note sounds. Press again to cancel.'
+										: 'Hold on to the last loop you heard from this track, whatever you draw next.'
+								}
+								onClick={() => (wait ? waitFor(null) : keepLoop())}
 							>
-								Keep last loop
+								{waiting() ? 'Keeping after this breath…' : 'Keep last loop'}
 							</button>
 						</span>
 					}
@@ -1510,17 +1533,21 @@ export function mountInspector(root, model) {
 		tick(time, level) {
 			update(time)
 			setPeak(level)
+			stillWaiting(time)
 		},
 		mix() {
 			setMix(model.mixState())
+			stillWaiting()
 		},
 		notes(recent) {
-			setNotes(recent.slice())
+			setNotes((heard = recent.slice()))
+			stillWaiting()
 		},
 		songs: setSongs,
 		// Pages about the old song's tracks and notes go; what you drew is still here.
 		backing(on) {
 			last.set(on.name, on.passage)
+			waitFor(null)
 			say(null)
 			aside.at(on)
 			setTune(on)
@@ -1539,6 +1566,7 @@ export function mountInspector(root, model) {
 			publish()
 		},
 		focus(track) {
+			waitFor(null)
 			say(null)
 			setMine(model.mine.slice())
 			setYourTrack(track)
@@ -1555,6 +1583,7 @@ export function mountInspector(root, model) {
 			yourTrack().gesture = { action, detail, at: spot(clock.elapsed()) }
 			setGesture(yourTrack().gesture)
 			publish()
+			stillWaiting()
 		},
 		drawing: publish,
 		instrument: setSelection,

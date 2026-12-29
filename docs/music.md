@@ -95,7 +95,7 @@ Each Play starts a new take. Loop notes stay until the music comes round again; 
 
 To hold on to what you heard, open Notes in the full page’s inspector and press Keep last loop. It keeps one loop per track for each song or pattern, whatever you draw next, until you discard it or close the tab.
 
-- It holds only what you heard from that track in the loop: no intro, no muted notes, and gaps if you press before the loop has come round. Embers’ crackle isn’t in it, and a line Contour plays on flute can be kept only whole: not part way through a breath, and not across the start of the loop. Scribble’s grains and Sweep’s moving filter can’t be kept, nor can notes held on Drift and Bloom, which aren’t in the take.
+- It holds only what you heard from that track in the loop: no intro, no muted notes, and gaps if you press before the loop has come round. Embers’ crackle isn’t in it, and a line Contour plays on flute can be kept only whole: pressed part way through a breath, Keep waits for its last note, and a line across the start of the loop can’t be kept. Scribble’s grains and Sweep’s moving filter can’t be kept, nor can notes held on Drift and Bloom, which aren’t in the take.
 - Hear kept loop plays it in place of that track’s drawing while the song plays, or alone when it’s stopped.
 - Edit as new song opens it in Score as a song of its own, without the backing; the song you’re in doesn’t change, unsaved edits included. Your drawings are muted while the copy is open, so they don’t double it. Back to, in Notes, returns you to the song with your drawings and Backing as they were. A score rounds lengths and loudness, so the inspector lists what differs. When a score can’t hold the loop, as with Strum’s guitar or notes off the grid, it says why instead.
 
