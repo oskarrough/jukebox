@@ -5,7 +5,7 @@ import { createEffect, createMemo, createRoot, createSignal, createStore, flush,
 import { BRICKS, addBrick, brickBar, brickInto, brickVoice, growRepeats, tonic } from '../bricks.js'
 import { EFFECTS, SOURCES, effectState, runChain } from '../effects.js'
 import { inferKey, newTitle, setSongKey, starter } from '../key.js'
-import { chordToMidis, compile, noteToMidi, parse, parseKey } from '../score.js'
+import { chordToMidis, compile, excerpt, noteToMidi, parse, parseKey } from '../score.js'
 import { addSection as addPattern, moveSection, removeSection, repeatSection, sectionsOf } from './arrange.js'
 import { fate, neighbour, reinsert } from './discard.js'
 import { columnOf, marksFor } from './link.js'
@@ -413,9 +413,11 @@ export const jb = createRoot(() => {
 		const [a, b] = [seam - beat, seam + beat]
 		const off = untrack(mutedSet)
 		const all = [...s.intro.events.map((e) => [e, e.t]), ...s.loop.events.map((e) => [e, e.t + s.intro.dur])]
-		const events = all
-			.filter(([e, t]) => t >= a && t < b && !off.has(s.voices[e.v].name))
-			.map(([e, t]) => ({ ...e, t: t - a, d: Math.min(e.d, b - t) }))
+		const events = excerpt(
+			all.filter(([e]) => !off.has(s.voices[e.v].name)),
+			a,
+			b,
+		)
 		sample(s.voices, events, s.reverb)
 	}
 

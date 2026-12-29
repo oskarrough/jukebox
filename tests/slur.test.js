@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { compile } from '../src/score.js'
+import { compile, excerpt } from '../src/score.js'
 
 const song = (bar, voice = 'flute glide=0.01', head = '') => `${head}voice a ${voice}\npattern A\na | ${bar} |\nloop A`
 const runs = (text) => compile(text).loop.events.map((e) => e.slur?.i ?? null)
@@ -56,4 +56,22 @@ test('a slur is one breath that changes pitch, also when joined mid-phrase', () 
 	expect(played(`${load}.slice(1)`, voices)).toEqual({ breaths: 1, pitches: [587, 523], sound: true })
 	// a copy is that note alone
 	expect(played(`${load}.map((e) => ({ ...e }))`, voices).breaths).toBe(3)
+})
+
+test('a window cut out of a slur is one breath that ends with the window', () => {
+	const text = song('C5--- ~D5--- ~E5--- ~F5---')
+	const whole = compile(text)
+	const step = 60 / 120 / 4
+	// from inside the D to inside the E
+	const [a, b] = [3 * step, 10 * step]
+	const entries = whole.loop.events.map((e) => [e, e.t])
+	const cut = excerpt(entries, a, b)
+	expect(cut.map((e) => e.slur.i)).toEqual([0, 1])
+	const end = Math.max(...cut.map((e) => e.t + e.d))
+	expect(end).toBeCloseTo(b - a)
+	expect(whole.loop.events.map((e) => e.slur.run.length)).toEqual([4, 4, 4, 4])
+	const load = `(await import('./src/score.js')).compile(${JSON.stringify(text)}).loop.events`
+	// copied once more, as the preview's player does
+	const cutNotes = `(await import('./src/score.js')).excerpt(${load}.map((e) => [e, e.t]), ${a}, ${b}).map((e) => ({ ...e }))`
+	expect(played(cutNotes, whole.voices)).toEqual({ breaths: 1, pitches: [587, 659], sound: true })
 })

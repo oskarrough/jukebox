@@ -774,6 +774,26 @@ function parseDrumBars(bars, barSteps, voice, ctx) {
 	return events
 }
 
+/* ---------------------------------------------------------------- excerpt */
+// The notes starting in [a, b) of `entries`, [event, its time] pairs in order,
+// as copies timed from `a` and cut off at `b`. The copies of a slur make a
+// slur of their own, so it sounds on one breath and ends inside the window.
+function excerpt(entries, a, b) {
+	const runs = new Map()
+	return entries
+		.filter(([, t]) => t >= a && t < b)
+		.map(([e, t]) => {
+			const copy = { ...e, t: t - a, d: Math.min(e.d, b - t) }
+			if (e.slur) {
+				if (!runs.has(e.slur.run)) runs.set(e.slur.run, [])
+				const run = runs.get(e.slur.run)
+				// an ordinary property, so it survives being copied again to play
+				copy.slur = { run, i: run.push(copy) - 1 }
+			}
+			return copy
+		})
+}
+
 /* ---------------------------------------------------------------- compile */
 // With `only`, the song loops that one pattern.
 function compile(text, only) {
@@ -986,8 +1006,7 @@ function compile(text, only) {
 		return { events, sections, dur: t }
 	}
 
-	// Not enumerable: a copy of one event, as a preview cuts from a song, plays
-	// that note alone.
+	// Not enumerable: a plain copy of one event plays that note alone.
 	function slur(ev, run) {
 		Object.defineProperty(ev, 'slur', { value: { run, i: run.push(ev) - 1 } })
 	}
@@ -1033,6 +1052,7 @@ function compile(text, only) {
 export {
 	parse,
 	compile,
+	excerpt,
 	noteToMidi,
 	chordToMidis,
 	parseChord,
