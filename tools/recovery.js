@@ -162,5 +162,11 @@ export function recoverBare(newTrack, tab, two = false) {
 	}
 	const at = (track) => Math.max(0, mine.indexOf(track))
 	store.opened(mine.map(snapshot), at(editing))
-	return { mine, editing, remember: (edited, track) => store.save(mine.map(snapshot), at(track), edited) }
+	return {
+		mine,
+		editing,
+		remember: (edited, track) => store.save(mine.map(snapshot), at(track), edited),
+		// A link chose the surface and sound, not the player: as with opening the page, nothing to keep yet.
+		opened: (track) => store.opened(mine.map(snapshot), at(track)),
+	}
 }

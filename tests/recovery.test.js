@@ -304,3 +304,29 @@ test('two tracks open as you left them, on the one you were playing, and leave t
 	here.data.set('jukebox:bare-tracks', JSON.stringify(saved))
 	expect(recoverBare(newTrack, here, true).mine.map((t) => t.active.id)).toEqual(['steps', 'drums'])
 })
+
+test("a link's surface and sound show without replacing what the faceplate was left with, until you change something", () => {
+	const here = browser()
+	const first = recoverBare(newTrack, here)
+	first.editing.instrument = first.editing.instrument.change({ surface: 'steps', sound: sound('cello') })
+	first.editing.surfaces.steps.example()
+	first.remember(true, first.editing)
+	const kept = [...here.data.values()].join()
+
+	const linked = recoverBare(newTrack, here)
+	const track = linked.editing
+	track.instrument = track.instrument.change({ surface: 'contour', sound: sound('flute') })
+	linked.opened(track)
+	linked.remember(true, track)
+	linked.remember(false, track)
+	expect([...here.data.values()].join()).toBe(kept)
+	// The drawing left on Steps is still under the link's surface.
+	expect(track.surfaces.steps.count()).toBe(first.editing.surfaces.steps.count())
+
+	track.surfaces.contour.example()
+	linked.remember(true, track)
+	const after = recoverBare(newTrack, here).editing
+	expect(after.active.id).toBe('contour')
+	expect(after.instrument.sound().inst).toBe('flute')
+	expect(after.surfaces.steps.count()).toBe(first.editing.surfaces.steps.count())
+})
