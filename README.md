@@ -2,7 +2,7 @@
 
 Oskar's jukebox: the place to compose music for his games. Songs are plain-text `.song` files in `music/`, played live by a small Web Audio synth (no samples). Surface and Score share one song, clock and piano roll. Switch between playing over the song and writing it without stopping.
 
-On Surface, press Try an example, then Play. Open Instruments to browse 15 surfaces. Swarm, Steps, Drums, Strum, Bass, Bell, Orbits, Tide, Gears and Embers work here; the rest open in Jam. Pair a surface with any of 88 sounds, in either order. Your take appears on the roll in both views. Pick one of your notes to trace it back to the drawing in Surface’s inspector. Only the score can be saved.
+On Surface, press Try an example, then Play. Open Instruments to browse 15 surfaces, all playable here. Pair a surface with any of 88 sounds, in either order. Your take appears on the roll in both views. Pick one of your notes to trace it back to the drawing in Surface’s inspector. Your drawings and take aren’t saved with the song. To keep what you heard, open Notes and press Keep last loop: it lasts until you close the tab, and Edit as new song opens a copy in Score when the score can hold it.
 
 On Score, the song replays as you type. The bar you're writing lights up on the roll. Click to add a note, drag to move or stretch it, double-click to delete. Click a score note to put the caret on it. The loop button loops the pattern you're in.
 
@@ -22,7 +22,7 @@ bun test         # every song compiles and loops, plus the format and playback r
 bun run render konvoi --seconds 20  # offline WAV and levels, no audio device needed
 ```
 
-In development `/` is an experiment, just the instrument (`src/ui/Faceplate.jsx`): a surface, a sound and Play, starting empty with nothing behind it. `/jukebox` opens the whole page.
+In development `/` is an experiment, just the instrument (`src/ui/Faceplate.jsx`): a surface, a sound and Play, with no song behind it. It opens as you left it in this browser. `/jukebox` opens the whole page.
 
 On the built site `/` opens Midnight Octet on Surface, stopped. A song link like `/?song=konvoi` opens Score; add `&view=surface` to open Surface instead. The address bar keeps the song, view and game placement, for example `/?song=konvoi&kind=convoy&d=20&car=1`. Song links play straight away if the browser allows it, except in development.
 
