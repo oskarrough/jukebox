@@ -1047,7 +1047,5 @@ export const jb = createRoot(() => {
 		go,
 		link,
 		faceplate,
-		// tools/play.js still asks by the old name.
-		bare: faceplate,
 	}
 })

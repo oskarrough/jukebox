@@ -107,8 +107,8 @@ export function mountSurface(root, jb, onReady) {
 	}
 	const draft = jb.recovery()
 	const setup = recover(draft?.song === on.name ? draft : null, newPart)
-	const mine = jb.bare() ? [newPart('Your part', 'strum')] : setup.mine
-	let editing = jb.bare() ? mine[0] : setup.editing
+	const mine = jb.faceplate() ? [newPart('Your part', 'strum')] : setup.mine
+	let editing = jb.faceplate() ? mine[0] : setup.editing
 	// Key these snapshots by id. Reads follow the current part immediately; a selection, a
 	// control edit or a drag on the sheet tells Solid to read again. Audition is opt-in.
 	const [revision, revise] = createSignal(0)
@@ -125,7 +125,7 @@ export function mountSurface(root, jb, onReady) {
 		return true
 	}
 	// The bare instrument leaves the drawing kept from the whole page alone.
-	const rememberHere = () => jb.bare() || remember(jb.name(), mine, editing)
+	const rememberHere = () => jb.faceplate() || remember(jb.name(), mine, editing)
 	window.addEventListener('pagehide', rememberHere)
 	function addPart() {
 		if (mine.length === 2) return
@@ -268,7 +268,7 @@ export function mountSurface(root, jb, onReady) {
 		score: () => jb.setView('score'),
 		choose,
 		sounds,
-		surfaceButton: jb.bare() ? null : $('surfaces'),
+		surfaceButton: jb.faceplate() ? null : $('surfaces'),
 		soundButton: $('sounds'),
 		partButtons: $('hands'),
 		mine,
