@@ -129,6 +129,55 @@ pub fn dsp_vibes_note(
     render_vibes_into(mut out, sr, freq, dur, vel, bright, rel, seed)
 }
 
+/// Live guitar string (`dsp/live.blood`): one persistent voice the host renders block by block.
+/// `dsp_live_guitar_new` returns an opaque handle (0 on failure) and is the only call that
+/// allocates; every other call takes the handle back.
+@export("dsp_live_guitar_new")
+pub fn dsp_live_guitar_new(sr: f32, seed: u32) -> u64 {
+    let r = std.hot.try_box_new(move live_guitar_new(sr, seed))
+    if r is .Ok(h) { return h }
+    0
+}
+
+/// Dispose a live guitar voice.
+@export("dsp_live_guitar_free")
+pub fn dsp_live_guitar_free(handle: u64) {
+    let _ = std.hot.try_box_drop<LiveGuitar>(handle)
+}
+
+/// Silence a live guitar voice at once; controls keep their values.
+@export("dsp_live_guitar_reset")
+pub fn dsp_live_guitar_reset(handle: u64) {
+    let .Some(st) = std.hot.try_box_take<LiveGuitar>(handle) else { return }
+    live_guitar_reset(mut st)
+    let _ = std.hot.try_box_put(handle, move st)
+}
+
+/// Set one continuous control: 0 freq (Hz), 1 damp, 2 touch, 3 touchPos, 4 bright.
+@export("dsp_live_guitar_set")
+pub fn dsp_live_guitar_set(handle: u64, id: u32, value: f32) {
+    let .Some(st) = std.hot.try_box_take<LiveGuitar>(handle) else { return }
+    live_guitar_set(mut st, id, value)
+    let _ = std.hot.try_box_put(handle, move st)
+}
+
+/// Pluck the string as it is, without resetting it.
+@export("dsp_live_guitar_pluck")
+pub fn dsp_live_guitar_pluck(handle: u64, vel: f32, pos: f32, hard: f32) {
+    let .Some(st) = std.hot.try_box_take<LiveGuitar>(handle) else { return }
+    live_guitar_pluck(mut st, vel, pos, hard)
+    let _ = std.hot.try_box_put(handle, move st)
+}
+
+/// Write the next `out.len()` samples. Returns 1 while sounding, 0 when idle or the handle is bad.
+@export("dsp_live_guitar_process")
+pub fn dsp_live_guitar_process(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(st) = std.hot.try_box_take<LiveGuitar>(handle) else { return 0u32 }
+    let live = live_guitar_process(mut st, mut out)
+    let _ = std.hot.try_box_put(handle, move st)
+    live
+}
+
 /// Keep-alive anchor for `--emit cdylib` so every instrument export stays rooted in the WASM binary.
 @export("dsp_root")
 pub fn root(flag: u32) -> u32 {
@@ -142,6 +191,12 @@ pub fn root(flag: u32) -> u32 {
         let _ = dsp_sax_note(mut mut_one, 44100.0f32, 220.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.03f32, 0.1f32, 1u32)
         let _ = dsp_drum_hit(mut mut_one, 44100.0f32, 0.8f32, 0u32, 1u32)
         let _ = dsp_vibes_note(mut mut_one, 44100.0f32, 440.0f32, 0.05f32, 0.8f32, 1.0f32, 0.2f32, 1u32)
+        let live = dsp_live_guitar_new(44100.0f32, 1u32)
+        dsp_live_guitar_set(live, 0u32, 146.83f32)
+        dsp_live_guitar_pluck(live, 0.8f32, 0.175f32, 1.0f32)
+        let _ = dsp_live_guitar_process(live, mut mut_one)
+        dsp_live_guitar_reset(live)
+        dsp_live_guitar_free(live)
     }
     0x4a42_4453u32
 }

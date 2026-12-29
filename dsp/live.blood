@@ -1,0 +1,653 @@
+/// Live guitar string: the `guitar` model of strings.blood kept alive between calls.
+///
+/// One persistent voice holds the two polarization waveguides, the bridge loss filters and the
+/// guitar body. The host asks for raw samples block after block, and may change a control or pluck
+/// again between any two blocks. Nothing is rendered ahead, looped or restarted: a second pluck is
+/// added to the string as it moves, and a finger damps whatever is ringing.
+///
+/// Reused unchanged from `render_guitar_into`: the two-polarization loop, Woodhouse (2004) 2x2
+/// bridge coupling, Valimaki (1996) two-frequency loss, Tolonen (2000) tension modulation, the
+/// pluck shape and `GuitarBody`.
+///
+/// New here, and what each rests on:
+/// - Point finger (`touch`, `touchPos`): a dashpot of resistance R on a string of impedance Z is
+///   the two-tap scattering junction `delta = k * (a - b); a -= delta; b += delta` on the outgoing
+///   and returning wave at the finger, with `k = R / (R + 2Z)`. Derived, not tuned: it is passive
+///   for `0 <= k <= 1` and damps partial n in proportion to `sin^2(n * pi * pos)`, so a finger at
+///   1/2 leaves the octave and at 1/3 the twelfth. The finger has no mass, stiffness or width.
+/// - Assumed (Cuzzucoli & Lombardo, "A physical model of the classical guitar, including the
+///   player's touch", p. 3): fingertip `R/Z` of 2-5, up to 8 when heavy, so k = 0.5-0.71 (0.8).
+///   They state it without a measurement. Tuned here: `k = touch^2`, which puts that range at
+///   touch 0.7-0.85 and leaves the low end for the light touch a harmonic needs.
+/// - Whole-string damping (`damp`): the uniform loop loss `render_guitar_into` already uses for
+///   its release, made continuous. Tuned: decay rate `83 * damp^2` per second, so full damping
+///   empties the string in about 80 ms. Erkut et al. (2000, "Extraction of physical and expressive
+///   parameters for model-based sound synthesis of the classical guitar", Fig. 7) show one
+///   recorded flesh damp where the string is mostly gone 15-30 ms after the touch (read off the
+///   plot) and the body rings on for about 100 ms.
+/// - Pluck on a moving string: the pluck shape is added to the waves. Pluta et al. (2022,
+///   Appl. Sci. 12(3) 1659) find that a plectrum touching before release also damps and bends the
+///   pitch; that contact is not modelled here. The host can play it as `touch` at the pluck point
+///   before `pluck`.
+/// - Tuned: 4 ms control smoothing, and the idle threshold (output under -100 dBFS for 100 ms; the body's
+///   sympathetic strings ring for a few seconds after the played string is damped).
+namespace jukebox.dsp
+
+pub const LIVE_FREQ: u32 = 0u32
+pub const LIVE_DAMP: u32 = 1u32
+pub const LIVE_TOUCH: u32 = 2u32
+pub const LIVE_TOUCH_POS: u32 = 3u32
+pub const LIVE_BRIGHT: u32 = 4u32
+
+/// One guitar string and its body, alive between process calls.
+pub struct LiveGuitar {
+    sr: f64
+    fs2: f64
+    wave_h: Vec<f64>
+    wave_v: Vec<f64>
+    shape: Vec<f64>
+    w_idx: u64
+    lph: f64
+    lpv: f64
+    disp_h: Allpass1
+    disp_v: Allpass1
+    body: GuitarBody
+    env_e: f64
+    aa_prev: f64
+    dc_x: f64
+    dc_y: f64
+    rng: u32
+    freq_t: f64
+    damp_t: f64
+    touch_t: f64
+    pos_t: f64
+    bright_t: f64
+    freq: f64
+    damp: f64
+    touch: f64
+    pos: f64
+    bright: f64
+    smooth_a: f64
+    loss_f: f64
+    loss_br: f64
+    g_v: f64
+    g_h: f64
+    b_loss: f64
+    disp_c: f64
+    alpha_e: f64
+    gamma_tm: f64
+    pick_age: u64
+    pick_len: u64
+    pick_amp: f64
+    quiet: u64
+    quiet_len: u64
+    active: bool
+}
+
+/// Build a silent voice. The only place the voice allocates.
+pub fn live_guitar_new(sr: f32, seed: u32) -> LiveGuitar {
+    let sr64 = if sr.is_finite() { sr.to_f64().clamp(8000.0, 192000.0) } else { 44100.0 }
+    let st = LiveGuitar {
+        sr: sr64,
+        fs2: sr64 * 2.0,
+        wave_h: Vec.filled(DELAY_LEN, 0.0),
+        wave_v: Vec.filled(DELAY_LEN, 0.0),
+        shape: Vec.filled(DELAY_LEN, 0.0),
+        w_idx: 0,
+        lph: 0.0,
+        lpv: 0.0,
+        disp_h: allpass1_new(-0.045),
+        disp_v: allpass1_new(-0.045),
+        body: guitar_body_new(sr64, 1.0),
+        env_e: 0.0,
+        aa_prev: 0.0,
+        dc_x: 0.0,
+        dc_y: 0.0,
+        rng: if seed == 0 { 0x1337_cafeu32 } else { seed },
+        freq_t: 146.83,
+        damp_t: 0.0,
+        touch_t: 0.0,
+        pos_t: 0.5,
+        bright_t: 1.0,
+        freq: 146.83,
+        damp: 0.0,
+        touch: 0.0,
+        pos: 0.5,
+        bright: 1.0,
+        smooth_a: 1.0 - (-1.0 / (sr64 * 0.004)).exp(),
+        loss_f: 0.0,
+        loss_br: 0.0,
+        g_v: 0.0,
+        g_h: 0.0,
+        b_loss: 0.0,
+        disp_c: -0.045,
+        alpha_e: 0.0,
+        gamma_tm: 0.0,
+        pick_age: 1_000_000_000,
+        pick_len: (sr64 * 0.008).to_u64(),
+        pick_amp: 0.0,
+        quiet: 0,
+        quiet_len: (sr64 * 0.1).to_u64(),
+        active: false,
+    }
+    live_guitar_loss(mut st)
+    st
+}
+
+/// Loss, stiffness and tension-modulation coefficients for the current pitch and brightness:
+/// the same formulas `render_guitar_into` evaluates once per note.
+priv fn live_guitar_loss(mut st: LiveGuitar) {
+    let f = st.freq
+    let br = st.bright
+    let ring_tau = (3.4 * (146.83 / f).pow(0.54)).clamp(0.55, 5.2)
+    let t60_hi = (ring_tau * 0.16 * br.pow(0.45)).clamp(0.10, 0.95)
+    let (g_v, b_loss) = solve_iir_loss(st.fs2, f, 1600.0, ring_tau * 0.68, t60_hi, 0.88)
+    let (g_h, _b_h) = solve_iir_loss(st.fs2, f, 1600.0, ring_tau * 1.18, t60_hi * 1.15, 0.88)
+    st.g_v = g_v
+    st.g_h = g_h
+    st.b_loss = b_loss
+    st.disp_c = (-0.045 - 0.09 * ((f - 82.41) / 500.0).clamp(0.0, 1.0)).clamp(-0.20, -0.03)
+    st.disp_h.c = st.disp_c
+    st.disp_v.c = st.disp_c
+    st.alpha_e = 1.0 - (-1.0 / (st.fs2 * (0.012 + 0.5 / f))).exp()
+    st.gamma_tm = 0.14 * (110.0 / f).pow(0.65).clamp(0.25, 2.0)
+    st.loss_f = f
+    st.loss_br = br
+}
+
+priv fn live_biquad_clear(mut f: Biquad) {
+    f.z1 = 0.0
+    f.z2 = 0.0
+}
+
+priv fn live_sym_clear(mut s: SympatheticString) {
+    live_biquad_clear(mut s.h1)
+    live_biquad_clear(mut s.h2)
+}
+
+priv fn live_allpass_clear(mut ap: ShortAllpass) {
+    for i in 0..ap.len { ap.buf[i] = 0.0 }
+}
+
+/// Silence the string and the body at once. Controls keep their values.
+pub fn live_guitar_reset(mut st: LiveGuitar) {
+    for i in 0..DELAY_LEN {
+        st.wave_h[i] = 0.0
+        st.wave_v[i] = 0.0
+    }
+    st.lph = 0.0
+    st.lpv = 0.0
+    st.disp_h.x1 = 0.0
+    st.disp_h.y1 = 0.0
+    st.disp_v.x1 = 0.0
+    st.disp_v.y1 = 0.0
+    st.env_e = 0.0
+    st.aa_prev = 0.0
+    st.dc_x = 0.0
+    st.dc_y = 0.0
+    live_biquad_clear(mut st.body.m0)
+    live_biquad_clear(mut st.body.m1)
+    live_biquad_clear(mut st.body.m2)
+    live_biquad_clear(mut st.body.m3)
+    live_biquad_clear(mut st.body.m4)
+    live_biquad_clear(mut st.body.m5)
+    live_biquad_clear(mut st.body.m6)
+    live_biquad_clear(mut st.body.m7)
+    live_sym_clear(mut st.body.sym_e2)
+    live_sym_clear(mut st.body.sym_a2)
+    live_sym_clear(mut st.body.sym_d3)
+    live_sym_clear(mut st.body.sym_g3)
+    live_sym_clear(mut st.body.sym_b3)
+    live_sym_clear(mut st.body.sym_e4)
+    live_allpass_clear(mut st.body.wood.a0)
+    live_allpass_clear(mut st.body.wood.a1)
+    live_allpass_clear(mut st.body.wood.a2)
+    st.body.wood.lp_prev = 0.0
+    live_biquad_clear(mut st.body.pick_hp)
+    live_biquad_clear(mut st.body.hp)
+    live_biquad_clear(mut st.body.lp)
+    st.pick_age = 1_000_000_000
+    st.quiet = 0
+    st.active = false
+    live_guitar_snap(mut st)
+}
+
+/// Jump the smoothed controls to their targets: only while the string is silent.
+priv fn live_guitar_snap(mut st: LiveGuitar) {
+    st.freq = st.freq_t
+    st.damp = st.damp_t
+    st.touch = st.touch_t
+    st.pos = st.pos_t
+    st.bright = st.bright_t
+    live_guitar_loss(mut st)
+}
+
+/// Set one continuous control. Values are physical, clamped here and smoothed per sample.
+pub fn live_guitar_set(mut st: LiveGuitar, id: u32, value: f32) {
+    if !value.is_finite() { return }
+    let v = value.to_f64()
+    if id == LIVE_FREQ { st.freq_t = v.clamp(65.0, 1800.0) }
+    if id == LIVE_DAMP { st.damp_t = v.clamp(0.0, 1.0) }
+    if id == LIVE_TOUCH { st.touch_t = v.clamp(0.0, 1.0) }
+    if id == LIVE_TOUCH_POS { st.pos_t = v.clamp(0.01, 0.99) }
+    if id == LIVE_BRIGHT { st.bright_t = v.clamp(0.25, 3.0) }
+}
+
+/// Pluck the string as it is: the pluck shape of `render_guitar_into` is added to both moving
+/// polarizations. `pos` is the pluck point as a fraction of the string from the bridge.
+pub fn live_guitar_pluck(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32) {
+    if !vel.is_finite() || !pos.is_finite() || !hard.is_finite() { return }
+    if !st.active { live_guitar_snap(mut st) }
+    let v_in = vel.to_f64().clamp(0.05, 1.5)
+    let beta = pos.to_f64().clamp(0.03, 0.5)
+    let br = hard.to_f64().clamp(0.25, 3.0)
+
+    let w0 = std.f64.TAU * st.freq / st.fs2
+    let filter_delay = 1.0 + iir1_phase_delay(st.b_loss, w0) + allpass1_phase_delay(st.disp_c, w0)
+    let top = (DELAY_LEN - 16).to_f64()
+    let n = ((st.fs2 / st.freq) - filter_delay).round().clamp(12.0, top).to_u64()
+    let split = (n.to_f64() * beta).round().clamp(2.0, (n - 2).to_f64()).to_u64()
+
+    // Pluck angle: finger (~50 deg) has strong V+H; a hard pick (~28 deg) leans H.
+    let alpha_p = (0.88 - 0.36 * (br - 0.8).clamp(0.0, 1.0) + 0.05 * next_noise(mut st.rng)).clamp(0.38, 1.05)
+    let amp = 0.82 * v_in * (0.78 + 0.32 * v_in)
+    let pos_val = amp * (1.0 - beta)
+    let neg_val = -amp * beta
+    for k in 0..n {
+        let jit = 1.0 + 0.04 * next_noise(mut st.rng)
+        st.shape[k] = (if k < split { pos_val } else { neg_val }) * jit
+    }
+    // Flesh against plectrum: a soft finger rounds the corner, a hard pick keeps it.
+    let smooth_a = (0.72 - 0.28 * v_in.clamp(0.2, 1.3) - 0.14 * (br - 1.0)).clamp(0.18, 0.80)
+    let lp_s = st.shape[n - 1]
+    for _pass in 0..2u64 {
+        for k in 0..n {
+            lp_s = (1.0 - smooth_a) * st.shape[k] + smooth_a * lp_s
+            st.shape[k] = lp_s
+        }
+    }
+    let mean = 0.0
+    for k in 0..n { mean += st.shape[k] }
+    mean /= n.to_f64()
+    let vh_gain = alpha_p.cos()
+    let vv_gain = alpha_p.sin()
+    for k in 0..n {
+        let v0 = st.shape[k] - mean
+        let idx = (st.w_idx + 1 + DELAY_LEN - n + k) & DELAY_MASK
+        st.wave_h[idx] = (st.wave_h[idx] + v0 * vh_gain).clamp(-5.0, 5.0)
+        st.wave_v[idx] = (st.wave_v[idx] + v0 * vv_gain).clamp(-5.0, 5.0)
+    }
+    st.pick_age = 0
+    st.pick_amp = 0.065 * v_in * br.sqrt()
+    st.quiet = 0
+    st.active = true
+}
+
+/// A finger resting on the string at delay `a` from the bridge (and its mirror `d - a`):
+/// a passive dashpot junction between the outgoing and the returning wave.
+@inline
+priv fn live_finger(mut wave: Vec<f64>, w_idx: u64, d: f64, pos: f64, k: f64) {
+    let a = (pos * d * 0.5).max(1.0)
+    let b = d - a
+    let a_int = a.floor().to_u64()
+    let b_int = b.floor().to_u64()
+    let fa = a - a_int.to_f64()
+    let fb = b - b_int.to_f64()
+    let ia0 = (w_idx + DELAY_LEN - a_int) & DELAY_MASK
+    let ia1 = (w_idx + DELAY_LEN - a_int - 1) & DELAY_MASK
+    let ib0 = (w_idx + DELAY_LEN - b_int) & DELAY_MASK
+    let ib1 = (w_idx + DELAY_LEN - b_int - 1) & DELAY_MASK
+    let va = wave[ia0] + fa * (wave[ia1] - wave[ia0])
+    let vb = wave[ib0] + fb * (wave[ib1] - wave[ib0])
+    let delta = k * (va - vb)
+    wave[ia0] = wave[ia0] - delta * (1.0 - fa)
+    wave[ia1] = wave[ia1] - delta * fa
+    wave[ib0] = wave[ib0] + delta * (1.0 - fb)
+    wave[ib1] = wave[ib1] + delta * fb
+}
+
+/// One output sample. All state the next sample needs is in `st`, so block size cannot matter.
+@inline
+priv fn live_guitar_tick(mut st: LiveGuitar) -> f64 {
+    let sa = st.smooth_a
+    st.freq += sa * (st.freq_t - st.freq)
+    st.damp += sa * (st.damp_t - st.damp)
+    st.touch += sa * (st.touch_t - st.touch)
+    st.pos += sa * (st.pos_t - st.pos)
+    st.bright += sa * (st.bright_t - st.bright)
+    if (st.freq - st.loss_f).abs() > st.loss_f * 0.0002 || (st.bright - st.loss_br).abs() > 0.002 {
+        live_guitar_loss(mut st)
+    }
+
+    let f_now = st.freq
+    let w0 = std.f64.TAU * f_now / st.fs2
+    let filter_delay = 1.0 + iir1_phase_delay(st.b_loss, w0) + allpass1_phase_delay(st.disp_c, w0)
+    let damp_mul = if st.damp > 0.00001 {
+        (-83.0 * st.damp * st.damp / f_now).exp().clamp(0.2, 1.0)
+    } else {
+        1.0
+    }
+    let g_v = st.g_v * damp_mul
+    let g_h = st.g_h * damp_mul
+    // Woodhouse (2004) passive symmetric 2x2 bridge admittance matrix tilted 0.40 rad.
+    let c_p = 0.9210609940028851
+    let s_p = 0.3894183423086505
+    let s_vv = g_v * c_p * c_p + g_h * s_p * s_p
+    let s_hh = g_v * s_p * s_p + g_h * c_p * c_p
+    let s_vh = (g_v - g_h) * c_p * s_p
+    let om_b = 1.0 - st.b_loss
+    let k = st.touch * st.touch
+    let top = (DELAY_LEN - 16).to_f64()
+
+    let bridge_aa = 0.0
+    for _sub in 0..2 {
+        let pitch_mul = (1.0 + (st.gamma_tm * st.env_e).min(0.032)).sqrt()
+        let f_eff = f_now * pitch_mul
+        let d_h = ((st.fs2 / f_eff) - filter_delay).clamp(8.0, top)
+        let d_v = ((st.fs2 / (f_eff * 1.00055)) - filter_delay).clamp(8.0, top)
+
+        if k > 0.0000001 {
+            live_finger(mut st.wave_h, st.w_idx, d_h, st.pos, k)
+            live_finger(mut st.wave_v, st.w_idx, d_v, st.pos, k)
+        }
+
+        let yh_del = read_cubic(st.wave_h, st.w_idx, d_h)
+        let yv_del = read_cubic(st.wave_v, st.w_idx, d_v)
+
+        let e_inst = yh_del * yh_del + yv_del * yv_del
+        st.env_e += st.alpha_e * (e_inst - st.env_e)
+
+        st.lph = om_b * yh_del + st.b_loss * st.lph
+        st.lpv = om_b * yv_del + st.b_loss * st.lpv
+
+        let yh_ref = s_hh * st.lph + s_vh * st.lpv
+        let yv_ref = s_vh * st.lph + s_vv * st.lpv
+
+        let yh_out = allpass1_tick(mut st.disp_h, yh_ref)
+        let yv_out = allpass1_tick(mut st.disp_v, yv_ref)
+
+        let next_w = (st.w_idx + 1) & DELAY_MASK
+        st.wave_h[next_w] = yh_out.clamp(-5.0, 5.0)
+        st.wave_v[next_w] = yv_out.clamp(-5.0, 5.0)
+        st.w_idx = next_w
+
+        let sig = 0.78 * yv_ref + 0.24 * yh_ref
+        bridge_aa = 0.5 * (sig + st.aa_prev)
+        st.aa_prev = sig
+    }
+
+    let pick = 0.0
+    if st.pick_age < st.pick_len {
+        let t = st.pick_age.to_f64() / st.sr
+        pick = next_noise(mut st.rng) * (-t / 0.0018).exp() * st.pick_amp
+        st.pick_age += 1
+    }
+
+    let dc_out = bridge_aa - st.dc_x + 0.996 * st.dc_y
+    st.dc_x = bridge_aa
+    st.dc_y = dc_out
+
+    let y = guitar_body_tick(mut st.body, dc_out, pick)
+    (y * 0.92).tanh()
+}
+
+/// Fill `out` with the next samples. Returns 1 while the voice sounds and 0 once it is idle.
+/// No allocation: every buffer was made in `live_guitar_new`.
+pub fn live_guitar_process(mut st: LiveGuitar, mut out: [f32]) -> u32 {
+    let n = out.len()
+    for i in 0..n {
+        if !st.active {
+            out[i] = 0.0f32
+            continue
+        }
+        let y = live_guitar_tick(mut st)
+        out[i] = y.to_f32()
+        if y.abs() < 0.00001 && st.env_e < 0.000000000001 {
+            st.quiet += 1
+            if st.quiet > st.quiet_len { live_guitar_reset(mut st) }
+        } else {
+            st.quiet = 0
+        }
+    }
+    if st.active { 1u32 } else { 0u32 }
+}
+
+// ── Live Guitar Tests ─────────────────────────────────────────────────────────
+
+/// Render `total` samples in blocks of `chunk`: pluck at 0, damp halfway at 0.30 s, free again at
+/// 0.45 s, a second pluck at 0.60 s, a finger on the middle at 0.90 s, a bend at 1.10 s.
+priv fn live_script(chunk: u64, total: u64) -> Vec<f32> {
+    let buf: Vec<f32> = Vec.filled(total, 0.0f32)
+    let st = live_guitar_new(44100.0f32, 7u32)
+    live_guitar_set(mut st, LIVE_FREQ, 146.83f32)
+    let marks: [u64; 6] = [0, 13230, 19845, 26460, 39690, 48510]
+    let at: u64 = 0
+    while at < total {
+        for m in 0..6u64 {
+            if marks[m] == at {
+                if m == 0 { live_guitar_pluck(mut st, 0.85f32, 0.175f32, 1.0f32) }
+                if m == 1 { live_guitar_set(mut st, LIVE_DAMP, 0.5f32) }
+                if m == 2 { live_guitar_set(mut st, LIVE_DAMP, 0.0f32) }
+                if m == 3 { live_guitar_pluck(mut st, 0.7f32, 0.12f32, 1.6f32) }
+                if m == 4 {
+                    live_guitar_set(mut st, LIVE_TOUCH_POS, 0.5f32)
+                    live_guitar_set(mut st, LIVE_TOUCH, 0.3f32)
+                }
+                if m == 5 { live_guitar_set(mut st, LIVE_FREQ, 164.81f32) }
+            }
+        }
+        let stop = total
+        for m in 0..6u64 {
+            if marks[m] > at && marks[m] < stop { stop = marks[m] }
+        }
+        let end = if at + chunk < stop { at + chunk } else { stop }
+        let _ = live_guitar_process(mut st, mut buf.slice_mut(at, end))
+        at = end
+    }
+    buf
+}
+
+/// Amplitude of the component at `f` over `[from, from + len)` (Goertzel-style projection).
+priv fn live_tone(xs: Vec<f32>, sr: f64, f: f64, from: u64, len: u64) -> f64 {
+    let re = 0.0
+    let im = 0.0
+    let w = std.f64.TAU * f / sr
+    for i in 0..len {
+        let x = xs[from + i].to_f64()
+        let ph = w * i.to_f64()
+        re += x * ph.cos()
+        im += x * ph.sin()
+    }
+    2.0 * (re * re + im * im).sqrt() / len.to_f64()
+}
+
+priv fn live_run(mut st: LiveGuitar, mut buf: Vec<f32>, from: u64, to: u64) -> u32 {
+    let at = from
+    let live = 1u32
+    while at < to {
+        let end = if at + 128 < to { at + 128 } else { to }
+        live = live_guitar_process(mut st, mut buf.slice_mut(at, end))
+        at = end
+    }
+    live
+}
+
+@budget(max_heap_allocs: 0)
+priv fn live_no_alloc(mut st: LiveGuitar, mut out: [f32]) -> u32 {
+    live_guitar_set(mut st, LIVE_DAMP, 0.3f32)
+    live_guitar_set(mut st, LIVE_FREQ, 196.0f32)
+    live_guitar_pluck(mut st, 0.8f32, 0.2f32, 1.0f32)
+    let live = live_guitar_process(mut st, mut out)
+    live_guitar_reset(mut st)
+    live
+}
+
+test "live guitar output is bit-identical for every block size" {
+    let total: u64 = 61740
+    let whole = live_script(total, total)
+    let sizes: [u64; 5] = [1, 37, 128, 480, 1024]
+    for s in 0..5u64 {
+        let part = live_script(sizes[s], total)
+        for i in 0..total {
+            assert part[i] == whole[i]
+        }
+    }
+    for i in 0..total {
+        assert whole[i].is_finite()
+    }
+}
+
+test "live guitar rings at pitch across blocks and matches the one-shot guitar's level" {
+    let st = live_guitar_new(44100.0f32, 9u32)
+    live_guitar_set(mut st, LIVE_FREQ, 146.83f32)
+    live_guitar_pluck(mut st, 0.85f32, 0.175f32, 1.0f32)
+    let buf: Vec<f32> = Vec.filled(28000, 0.0f32)
+    assert live_run(mut st, mut buf, 0, 28000) == 1u32
+    let est = estimate_freq(buf, 44100.0, 8000, 2200, 240, 360)
+    assert (est - 146.83).abs() / 146.83 < 0.006
+
+    let shot: Vec<f32> = Vec.filled(28000, 0.0f32)
+    let _ = render_guitar_into(mut shot.slice_mut(0, 28000), 44100.0f32, 146.83f32, 0.0f32, 0.07f32, 2.0f32, 0.85f32, 1.0f32, 0.2f32, 9u32)
+    let ratio = rms_slice(buf, 600, 20000) / rms_slice(shot, 600, 20000)
+    assert ratio > 0.7 && ratio < 1.4
+}
+
+test "live guitar damping reaches a ringing string, and lifting the hand leaves it ringing" {
+    let free = live_guitar_new(44100.0f32, 3u32)
+    let held = live_guitar_new(44100.0f32, 3u32)
+    live_guitar_pluck(mut free, 0.85f32, 0.175f32, 1.0f32)
+    live_guitar_pluck(mut held, 0.85f32, 0.175f32, 1.0f32)
+    let a: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let b: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let _ = live_run(mut free, mut a, 0, 44100)
+    let _ = live_run(mut held, mut b, 0, 13230)
+    // Same string until the hand lands at 0.30 s.
+    for i in 0..13230u64 { assert a[i] == b[i] }
+    live_guitar_set(mut held, LIVE_DAMP, 0.3f32)
+    let _ = live_run(mut held, mut b, 13230, 22050)
+    live_guitar_set(mut held, LIVE_DAMP, 0.0f32)
+    let _ = live_run(mut held, mut b, 22050, 44100)
+    let damped = rms_slice(b, 19000, 22050) / rms_slice(a, 19000, 22050)
+    assert damped < 0.5 && damped > 0.02
+    // Hand lifted: what is left keeps ringing at the free string's own slow rate.
+    let free_fall = rms_slice(a, 39000, 44100) / rms_slice(a, 24000, 29100)
+    let held_fall = rms_slice(b, 39000, 44100) / rms_slice(b, 24000, 29100)
+    assert held_fall > free_fall * 0.6
+    assert rms_slice(b, 39000, 44100) > 0.0005
+
+    // The hand landing is no click: the output never steps harder than the pluck itself did.
+    let before = 0.0
+    for i in 1..13230u64 {
+        let d = (b[i].to_f64() - b[i - 1].to_f64()).abs()
+        if d > before { before = d }
+    }
+    let after = 0.0
+    for i in 13230..14000u64 {
+        let d = (b[i].to_f64() - b[i - 1].to_f64()).abs()
+        if d > after { after = d }
+    }
+    assert after < before
+}
+
+test "live guitar finger at the middle of the string leaves the octave harmonic" {
+    let st = live_guitar_new(44100.0f32, 5u32)
+    live_guitar_set(mut st, LIVE_FREQ, 110.0f32)
+    live_guitar_pluck(mut st, 0.85f32, 0.175f32, 1.0f32)
+    let buf: Vec<f32> = Vec.filled(52920, 0.0f32)
+    let _ = live_run(mut st, mut buf, 0, 13230)
+    live_guitar_set(mut st, LIVE_TOUCH_POS, 0.5f32)
+    live_guitar_set(mut st, LIVE_TOUCH, 0.3f32)
+    let _ = live_run(mut st, mut buf, 13230, 52920)
+    let f1_before = live_tone(buf, 44100.0, 110.0, 4410, 8820)
+    let f2_before = live_tone(buf, 44100.0, 220.0, 4410, 8820)
+    let f1_after = live_tone(buf, 44100.0, 110.0, 35280, 8820)
+    let f2_after = live_tone(buf, 44100.0, 220.0, 35280, 8820)
+    assert f1_after < f1_before * 0.02
+    assert f2_after > f2_before * 0.1
+    assert f2_after > f1_after * 10.0
+}
+
+test "live guitar second pluck adds to the moving string instead of restarting it" {
+    let n: u64 = 30870
+    let cut: u64 = 17640
+    let both = live_guitar_new(44100.0f32, 11u32)
+    let first = live_guitar_new(44100.0f32, 11u32)
+    let second = live_guitar_new(44100.0f32, 11u32)
+    let x: Vec<f32> = Vec.filled(n, 0.0f32)
+    let z: Vec<f32> = Vec.filled(n, 0.0f32)
+    let y: Vec<f32> = Vec.filled(n, 0.0f32)
+    live_guitar_pluck(mut both, 0.6f32, 0.175f32, 1.0f32)
+    live_guitar_pluck(mut first, 0.6f32, 0.175f32, 1.0f32)
+    let _ = live_run(mut both, mut x, 0, cut)
+    let _ = live_run(mut first, mut z, 0, n)
+    let _ = live_run(mut second, mut y, 0, cut)
+    live_guitar_pluck(mut both, 0.6f32, 0.3f32, 1.0f32)
+    live_guitar_pluck(mut second, 0.6f32, 0.3f32, 1.0f32)
+    let _ = live_run(mut both, mut x, cut, n)
+    let _ = live_run(mut second, mut y, cut, n)
+    // What the second pluck alone cannot explain is the first note, still ringing underneath.
+    let rest: Vec<f32> = Vec.filled(n, 0.0f32)
+    let miss: Vec<f32> = Vec.filled(n, 0.0f32)
+    for i in cut..n {
+        rest[i] = x[i] - y[i]
+        miss[i] = x[i] - y[i] - z[i]
+    }
+    let carried = rms_slice(rest, cut + 2000, n)
+    let old = rms_slice(z, cut + 2000, n)
+    assert carried > old * 0.6 && carried < old * 1.6
+    assert rms_slice(miss, cut + 2000, n) < old * 0.6
+}
+
+test "live guitar bends the ringing string to a new pitch" {
+    let st = live_guitar_new(48000.0f32, 2u32)
+    live_guitar_set(mut st, LIVE_FREQ, 196.0f32)
+    live_guitar_pluck(mut st, 0.85f32, 0.175f32, 1.0f32)
+    let buf: Vec<f32> = Vec.filled(40000, 0.0f32)
+    let _ = live_run(mut st, mut buf, 0, 12000)
+    live_guitar_set(mut st, LIVE_FREQ, 220.0f32)
+    let _ = live_run(mut st, mut buf, 12000, 40000)
+    let early = estimate_freq(buf, 48000.0, 6000, 2400, 200, 290)
+    let late = estimate_freq(buf, 48000.0, 30000, 2400, 180, 260)
+    assert (early - 196.0).abs() / 196.0 < 0.008
+    assert (late - 220.0).abs() / 220.0 < 0.008
+}
+
+test "live guitar goes quiet on release, idles at exact zero, resets and plays again" {
+    let st = live_guitar_new(44100.0f32, 4u32)
+    let buf: Vec<f32> = Vec.filled(308700, 0.0f32)
+    // Idle before the first pluck.
+    assert live_run(mut st, mut buf, 0, 1280) == 0u32
+    for i in 0..1280u64 { assert buf[i] == 0.0f32 }
+
+    live_guitar_pluck(mut st, 1.0f32, 0.175f32, 1.0f32)
+    assert live_run(mut st, mut buf, 0, 8820) == 1u32
+    live_guitar_set(mut st, LIVE_DAMP, 1.0f32)
+    let live = live_run(mut st, mut buf, 8820, 308700)
+    assert rms_slice(buf, 8820 + 6615, 8820 + 8820) < rms_slice(buf, 4410, 8820) * 0.03
+    assert live == 0u32
+    for i in 300000..308700u64 { assert buf[i] == 0.0f32 }
+
+    // Reset in the middle of a loud note: the next block is silence.
+    live_guitar_set(mut st, LIVE_DAMP, 0.0f32)
+    live_guitar_pluck(mut st, 1.0f32, 0.175f32, 1.0f32)
+    assert live_run(mut st, mut buf, 0, 4410) == 1u32
+    live_guitar_reset(mut st)
+    assert live_run(mut st, mut buf, 0, 1280) == 0u32
+    for i in 0..1280u64 { assert buf[i] == 0.0f32 }
+
+    // And it is the same instrument afterwards as a new one.
+    let fresh = live_guitar_new(44100.0f32, 4u32)
+    let other: Vec<f32> = Vec.filled(4410, 0.0f32)
+    st.rng = 4u32
+    live_guitar_pluck(mut st, 0.8f32, 0.175f32, 1.0f32)
+    live_guitar_pluck(mut fresh, 0.8f32, 0.175f32, 1.0f32)
+    let _ = live_run(mut st, mut buf, 0, 4410)
+    let _ = live_run(mut fresh, mut other, 0, 4410)
+    for i in 0..4410u64 { assert buf[i] == other[i] }
+}
+
+test "live guitar controls, pluck, process and reset allocate nothing" {
+    let st = live_guitar_new(44100.0f32, 1u32)
+    let buf: Vec<f32> = Vec.filled(4096, 0.0f32)
+    assert live_no_alloc(mut st, mut buf.slice_mut(0, 4096)) == 1u32
+}
