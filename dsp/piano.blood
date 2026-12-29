@@ -4,7 +4,7 @@
 /// - Stulov (1995) hereditary hysteretic wool-felt hammer collision (`F0 * (u^p - eps0 * q)`)
 ///   producing authentic velocity-dependent contact duration and spectral brightness with zero
 ///   velocity-hacked stiffness, plus characteristic string admittance `adm = 1/(2*Z0)`
-/// - Exact Weinreich (1977) / Bank (2000) resistive bridge coupling across unison courses
+/// - Resistive bridge coupling after Weinreich (1977) / Bank (2000) across unison courses
 ///   (bichord/trichord + horizontal bass polarization) yielding realistic two-stage decay
 ///   (focused prompt sound -> long singing aftersound) across the full 88-key compass
 /// - Adaptive cascaded 1st-order allpass dispersion (`M = 1..8`, Rauhala & Valimaki 2006)
@@ -177,9 +177,22 @@ pub fn render_piano_into(
     // Two-stage grand piano decay targets (prompt via bridge coupling; aftersound via string loss).
     let tau_prompt = (2.1 * (130.81 / f0).pow(0.56)).clamp(0.32, 4.5)
     let tau_after = (5.6 * (130.81 / f0).pow(0.54)).clamp(0.75, 10.5)
-    let f_ref_hi = (f0 * 8.0).min(8000.0).max(f0 * 2.0)
+    // Trichords only. In the previous model at D4, 2–6 kHz relative to total falls ~27 dB
+    // from 40–100 to 300–400 ms, against ~4–5 dB on the CC0 VCSL
+    // Steinway, and no fall on the Kawai. The original loop loss is
+    // tuned at just 8*f0 and over-damps the top of a low note as well.
+    // The coefficients below are fitted values, not measured string constants.
+    let three = f0 >= 125.0
+    // Ease back to the treble scaling over the next few keys above Eb5:
+    // otherwise G#7 fades under the octave around 250 ms.
+    let t = ((f0 - 623.0) / 137.0).clamp(0.0, 1.0)
+    let middle = if three { 1.0 - t * t * (3.0 - 2.0 * t) } else { 0.0 }
+    let ref = (f0 * 8.0).min(8000.0).max(f0 * 2.0)
+    let f_ref_hi = if three { ref.max(2800.0) } else { ref }
     let tau_hi = (0.34 * (261.63 / f0).pow(0.24) * br.pow(0.45)).clamp(0.14, 0.65)
-    let (g_after, b_loss_base) = solve_iir_loss(fs2, f0, f_ref_hi, tau_after * 3.0, tau_hi * 3.0, 0.85)
+    let loss_mix = if three { ((659.0 - f0) / 36.0).clamp(0.0, 1.0) } else { 0.0 }
+    let top_loss = loss_mix * (tau_hi * 17.0).max(3.0) + (1.0 - loss_mix) * (tau_hi * 3.0)
+    let (g_after, b_loss_base) = solve_iir_loss(fs2, f0, f_ref_hi, tau_after * 3.0, top_loss, 0.85)
 
     let tail_t = (if undamped { tau_after * 0.9 } else { rel_t * 2.8 }).clamp(0.24, 3.2)
     let want_frames = ((dur_t + tail_t) * sr64).ceil().to_u64()
@@ -211,12 +224,17 @@ pub fn render_piano_into(
     let d_loss = iir1_phase_delay(b_loss_base, w0)
 
     // Unison course count: N=1 (+ H-polarization partner in bass), N=2 bichord, N=3 trichord.
-    let n_strings: u64 = if f0 < 125.0 { 2 } else { 3 }
+    let n_strings: u64 = if three { 3 } else { 2 }
     let j_det = 1.0 + 0.16 * (((seed & 255u32).to_f64() / 255.0) - 0.5)
     let det = (0.00034 + 0.00022 * reg) * j_det
-    let f_a = if n_strings == 2 { f0 * (1.0 - 0.55 * det) } else { f0 * (1.0 - det) }
-    let f_b = if n_strings == 2 { f0 * (1.0 + 0.55 * det) } else { f0 }
-    let f_c = f0 * (1.0 + det * 1.15)
+    // Two closer strings and one outlier keep the upper partials from
+    // cancelling together. Approx. 0.66 cents total at D4 (assumption;
+    // Zelmar & Causse, 2007, Table 1, units of offsets not printed).
+    let span = det * 0.41 * middle
+    let outer = det * (1.0 - middle)
+    let f_a = if n_strings == 2 { f0 * (1.0 - 0.55 * det) } else { f0 * (1.0 - (span * 0.81 + outer)) }
+    let f_b = if n_strings == 2 { f0 * (1.0 + 0.55 * det) } else { f0 * (1.0 - span * 0.48) }
+    let f_c = f0 * (1.0 + (span * 1.29 + outer * 1.15))
 
     let l_a = fs2 / f_a
     let l_b = fs2 / f_b
@@ -228,9 +246,12 @@ pub fn render_piano_into(
     let db_c = (beta * l_c - (1.0 + d_loss)).clamp(2.0, l_c - 4.5)
     let dn_c = (l_c - db_c - (2.0 + d_loss + d_ap)).clamp(2.0, (DELAY_LEN - 16).to_f64())
 
-    // Exact Weinreich (1977) / Bank (2000) resistive bridge coupling gamma(f0) — zero double-counting!
+    // Resistive bridge coupling after Weinreich (1977) and Bank (2000).
     let inv_tau_c = ((1.0 / tau_prompt) - (1.0 / tau_after)).max(0.0)
-    let gamma_bridge = ((1.0 - (-inv_tau_c / f0).exp()) / n_strings.to_f64()).clamp(0.00020, 0.022)
+    // Let common motion leave through the bridge faster, without forcing a
+    // faster loss in the string itself. D4 0.35 s H1 loss, two grands 6.7–8.4 dB.
+    let mobility = 1.0 + 2.2 * middle
+    let gamma_bridge = mobility * ((1.0 - (-inv_tau_c / f0).exp()) / n_strings.to_f64()).clamp(0.00020, 0.022)
 
     // Stulov (1995) hereditary hysteretic wool-felt hammer (NO velocity-hacked F0!).
     //
@@ -568,4 +589,32 @@ test "piano neighbours C#5, D5 and Eb5 sound at one level" {
         if body > hi { hi = body }
     }
     assert hi < lo * 1.26
+}
+
+test "held D4 gives up body without losing all its upper partials" {
+    let buf: Vec<f32> = Vec.filled(22050, 0.0f32)
+    let n = render_piano_into(mut buf.slice_mut(0, 22050), 44100.0f32, 293.665f32, 0.45f32, 0.6f32, 0.95f32, 0.8f32, 7u32)
+    assert n > 17640
+    let hp_a = biquad_highpass(44100.0, 2000.0, 0.707)
+    let hp_b = biquad_highpass(44100.0, 2000.0, 0.707)
+    let high: Vec<f32> = Vec.filled(22050, 0.0f32)
+    for i in 0..n.to_u64() {
+        high[i] = biquad_tick(mut hp_b, biquad_tick(mut hp_a, buf[i].to_f64())).to_f32()
+    }
+    let body = rms_slice(buf, 13230, 17640) / rms_slice(buf, 1764, 4410)
+    let partials = rms_slice(high, 13230, 17640) / rms_slice(high, 1764, 4410)
+    assert body > 0.4 && body < 0.65
+    assert partials > body * 0.25
+}
+
+test "G#7 keeps its fundamental through the first unison dip" {
+    let buf: Vec<f32> = Vec.filled(18000, 0.0f32)
+    let n = render_piano_into(mut buf.slice_mut(0, 18000), 44100.0f32, 3322.44f32, 0.4f32, 0.8f32, 0.95f32, 0.45f32, 128u32)
+    assert n > 13230
+    let lp = biquad_lowpass(44100.0, 4400.0, 0.707)
+    let low: Vec<f32> = Vec.filled(18000, 0.0f32)
+    for i in 0..n.to_u64() {
+        low[i] = biquad_tick(mut lp, buf[i].to_f64()).to_f32()
+    }
+    assert rms_slice(low, 11025, 13230) > 0.75 * rms_slice(buf, 11025, 13230)
 }
