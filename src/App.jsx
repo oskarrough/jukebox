@@ -45,7 +45,7 @@ function Machine() {
 	const asked = useAsked()
 	const faceplate = createMemo(() => asked().faceplate)
 	return (
-		<Show when={!faceplate()} fallback={<Faceplate />}>
+		<Show when={!faceplate()} fallback={<Faceplate tracks={asked().tracks} />}>
 			<TopBar />
 			<SongList />
 			<Roll />

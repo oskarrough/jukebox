@@ -44,3 +44,10 @@ test('the plain address is the faceplate alone on the dev server only', () => {
 test('a room stays in the address', () => {
 	expect(canon('/song/konvoi', '?room=den')).toBe('/song/konvoi?room=den')
 })
+
+test('/?tracks is the faceplate with two tracks, on the dev server only', () => {
+	expect(read('/', '?tracks', true)).toMatchObject({ faceplate: true, tracks: true })
+	expect(read('/', '', true)).toMatchObject({ faceplate: true, tracks: false })
+	expect(read('/', '?tracks&view=score', true)).toMatchObject({ faceplate: false, tracks: false })
+	expect(read('/', '?tracks')).toMatchObject({ faceplate: false, tracks: false })
+})

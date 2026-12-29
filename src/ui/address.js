@@ -17,8 +17,11 @@ export function read(pathname, search, dev = false) {
 			named = path
 		}
 	}
+	// A try-out on the dev server: /?tracks is the faceplate with two tracks.
+	const tracks = dev && pathname === '/' && q.size === 1 && q.has('tracks')
 	return {
-		faceplate: dev && pathname === '/' && !q.size,
+		faceplate: tracks || (dev && pathname === '/' && !q.size),
+		tracks,
 		song: named ?? FIRST,
 		// Without a song the address isn't a link to one, so nothing starts playing by itself.
 		linked: named !== null,
