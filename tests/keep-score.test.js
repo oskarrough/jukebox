@@ -1,0 +1,162 @@
+// A kept loop written as a score, silently: what the score plays back against what was really heard.
+import { expect, test } from 'bun:test'
+import { OfflineAudioContext } from 'node-web-audio-api'
+import { compile } from '../src/score.js'
+import { createPart, sounds } from '../tools/instrument.js'
+import { keep } from '../tools/keep.js'
+import { toScore } from '../tools/keep-score.js'
+import { createTake, yours } from '../tools/take.js'
+
+const song = compile(`key Am
+tempo 97
+reverb 0.45
+voice kick kick
+pattern bed
+kick | x... .... .... .... | % | % | % |
+loop bed`)
+const { loop } = song
+const stepDur = loop.dur / 64
+const sound = (inst) => sounds.find((v) => v.inst === inst)
+
+// One turn of a drawing over the loop, struck and kept as the page does it.
+function kept(surface, draw) {
+	const audio = new OfflineAudioContext(1, 1, 44100)
+	const clock = { steps: 64, bpm: 97, stepDur, startTime: 2, playing: true, now: () => 0, pos: () => 0 }
+	const pending = []
+	const strings = () => ({ chord: 'Am', midi: [45, 52, 57, 60, 64, 69], left: 16 })
+	const part = createPart('Tune', surface, { audio, clock, strings, playNote: (n) => pending.push(n) })
+	draw(part, part.active.surface, part.active.params)
+	const take = createTake()
+	for (let i = 0; i < 64; i++) part.active.surface.step(i, 2 + i * stepDur, stepDur)
+	for (const n of pending.sort((a, b) => a.time - b.time)) take.add(Object.assign(n, part.note(n, song.key, 2)), n.voice)
+	take.show(1, true)
+	return keep(yours.take, part, song)
+}
+const steps =
+	(notes, swing = 0) =>
+	(part, surface, params) => {
+		surface.setState({ v: 2, len: 64, s: Array.from({ length: 64 }, (_, k) => notes[k] ?? 0) })
+		params.swing = swing
+	}
+const music = (text) => text.split('\n').filter((l) => l.includes('|'))
+
+// Each kept note against the one the score plays there: same sound, place and pitch, and a report for the rest.
+function check(take, { text, why, changes }) {
+	expect(why).toBeNull()
+	const back = compile(text)
+	expect(back.errors).toEqual([])
+	expect(back.loop.dur).toBeCloseTo(take.loop.dur, 9)
+	expect(back.reverb).toBe(take.reverb)
+	const left = [...back.loop.events]
+	expect(left).toHaveLength(take.loop.events.length)
+	for (const event of take.loop.events) {
+		const { inst, vol, bright } = take.voices[event.v]
+		const i = left.findIndex((e) => Math.abs(e.t - event.t) < 1e-5 && back.voices[e.v].inst === inst && String(e.m) === String(event.m))
+		expect(i).toBeGreaterThan(-1)
+		const [e] = left.splice(i, 1)
+		expect(back.voices[e.v]).toMatchObject({ vol, bright })
+		const told = (what) => changes.find((c) => c.event === event && c.what === what)
+		if (told('loudness')) expect(told('loudness')).toMatchObject({ heard: event.vel, written: e.vel })
+		else expect(e.vel).toBeCloseTo(event.vel, 4)
+		if (inst === 'kick' || inst === 'snare' || inst === 'hat') continue
+		if (told('length')) expect(told('length')).toMatchObject({ heard: event.d, written: e.d })
+		else expect(e.d).toBeCloseTo(event.d, 4)
+	}
+}
+
+test('a swung line keeps its swing, silences and pitches, and owns up to what it can’t write', () => {
+	const take = kept('steps', steps({ 0: [5, 1, 7, 9], 1: [6, 1, 3, 9], 3: [7, 1, 9, 9], 6: [2, 1, 5, 9], 35: [9, 1, 7, 9] }, 0.31))
+	const before = structuredClone(take)
+	const out = toScore(take)
+	check(take, out)
+	expect(out.text).toContain('swing=0.31')
+	// Bars 2 and 4 are silent.
+	const bars = music(out.text)[0].split('|').slice(1, 5)
+	expect([bars[1], bars[3]]).toEqual([' _ ', ' _ '])
+	// In a score a swung step takes its time from the one before, so some notes ring longer or shorter than heard.
+	expect(new Set(out.changes.map((c) => c.what))).toEqual(new Set(['loudness', 'length']))
+	expect(take).toEqual(before)
+})
+
+test('a straight line of short notes keeps their length: only loudness changes', () => {
+	const take = kept('steps', steps({ 0: [5, 1, 7, 9], 1: [6, 1, 3, 9], 6: [2, 1, 9, 9] }))
+	const out = toScore(take)
+	check(take, out)
+	expect(compile(out.text).voices[0].gate).toBeCloseTo(0.55, 9)
+	expect(out.changes.map((c) => c.what)).toEqual(['loudness', 'loudness', 'loudness'])
+})
+
+test('long and short notes in one line: every length the score changes is listed', () => {
+	const take = kept('steps', steps({ 0: [5, 1, 7, 9], 4: [7, 4, 7, 9], 13: [9, 7, 7, 9], 60: [3, 4, 7, 9] }, 0.2))
+	const out = toScore(take)
+	check(take, out)
+	expect(out.changes.some((c) => c.what === 'length')).toBe(true)
+})
+
+test('a plain kit pattern comes back exactly', () => {
+	const take = kept('drums', (part, surface) => {
+		const hits = Array.from({ length: 64 }, (_, k) => (k % 8 ? 0 : 1) | (k % 16 === 4 ? 2 : 0) | (k % 2 ? 0 : 4))
+		surface.setState({ hits, vel: hits.map(() => [6, 6, 6]) })
+	})
+	const out = toScore(take)
+	check(take, out)
+	expect(out.changes).toEqual([])
+	expect(music(out.text)).toHaveLength(3)
+	expect(music(out.text)[0]).toContain('| x... .... x... .... |')
+})
+
+test('a kit with a cello in it: notes that overlap get a part each', () => {
+	const take = kept('drums', (part, surface) => {
+		// The cello rings for two steps, and is struck again on the next.
+		const hits = Array.from({ length: 64 }, (_, k) => (k % 8 ? 0 : 1) | (k < 6 ? 4 : 0))
+		surface.setState({ hits, vel: hits.map((_, k) => [9, 6, 1 + (k % 9)]) })
+		part.instrument = part.instrument.change({ row: 2, sound: sound('cello') })
+		part.level = 0.37
+	})
+	const out = toScore(take)
+	check(take, out)
+	expect(compile(out.text).voices.filter((v) => v.inst === 'cello').length).toBeGreaterThan(1)
+	expect(out.changes.filter((c) => c.what === 'length')).toEqual([])
+	expect(out.changes.some((c) => c.what === 'loudness')).toBe(true)
+})
+
+test('a flute’s breath is written, and reported where its length differs', () => {
+	const take = kept('steps', (part, surface, params) => {
+		steps({ 0: [5, 4, 7, 9], 8: [7, 4, 7, 9] })(part, surface, params)
+		part.instrument = part.instrument.change({ sound: sound('flute') })
+		part.setControl('flute.breath', 'swell')
+	})
+	const out = toScore(take)
+	check(take, out)
+	expect(compile(out.text).loop.events.every((e) => e.breath[0].shape === '<>')).toBe(true)
+	// The score's breath lasts the written steps, a little longer than the note.
+	expect(out.changes.filter((c) => c.what === 'breath')).toHaveLength(2)
+})
+
+test('what the score can’t place or sound is refused, never moved', () => {
+	const refused = (take, why) => {
+		const before = structuredClone(take)
+		expect(toScore(take)).toEqual({ text: null, why, changes: [] })
+		expect(take).toEqual(before)
+	}
+	const line = () => kept('steps', steps({ 0: [5, 1, 7, 9], 1: [6, 1, 7, 9], 2: [7, 1, 7, 9], 3: [8, 1, 7, 9] }, 0.3))
+	const swung = line()
+	swung.loop.events[3].t += 0.1 * stepDur
+	refused(swung, 'the swing changes')
+	const late = line()
+	late.loop.events[2].t += 0.004
+	refused(late, 'a note is off the grid')
+	const high = line()
+	high.loop.events[0].m = [140]
+	refused(high, 'a pitch has no name in the score')
+	const quiet = line()
+	quiet.voices[0].vol = 3
+	refused(quiet, 'vibes can’t have vol=3')
+	refused(
+		kept('strum', (part) => part.active.example()),
+		'a note is off the grid',
+	)
+	const one = kept('strum', (part, surface) => surface.setState({ hits: [[0, 0, 0.8]] }))
+	one.loop.events[0].t = 0
+	refused(one, 'Strum’s guitar strings aren’t a sound in the score')
+})
