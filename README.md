@@ -4,6 +4,8 @@ Oskar's jukebox: the place to compose music for his games. Songs are plain-text 
 
 It started as the jukebox in [NK GTA](https://github.com/oskarrough/nkgta), with its history carried over.
 
+Where it is heading, alongside [Jam](jam/README.md): [the shared music model](docs/music.md).
+
 ## Run it
 
 ```sh
