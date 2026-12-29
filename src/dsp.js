@@ -6,6 +6,9 @@ import { RingingDrum, bufferedHat } from './hat.js'
 import { DSP_WASM_B64 } from './dsp-wasm.js'
 
 const MAX_CACHE = 240
+// Single strikes use take zero. The other six share its wire collisions and both heads.
+const SNARE_TAKES = 7
+const ROLL_GAP = 0.225
 const MAX_NOTE_SEC = 18
 const MOTOR_STEPS = 12
 
@@ -541,7 +544,8 @@ export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
 	const e = getWasm()
 	const seconds = drum ? drum.dur + (drum.render ? Math.min(d, MAX_NOTE_SEC) : 0) : d + spec.tail(f, p)
 	const maxFrames = Math.ceil((seconds + 0.02) * sr)
-	const byteLen = maxFrames * 4
+	const takes = name === 'asnare' && p.roll ? SNARE_TAKES : 1
+	const byteLen = maxFrames * 4 * takes
 	const ptr = e.blood_alloc(byteLen, 16) >>> 0
 	if (!ptr) throw new Error(`${name} wasm allocation failed`)
 	try {
@@ -549,9 +553,12 @@ export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
 		let written
 		if (!drum) written = spec.render(e, ptr, maxFrames, sr, f, d, v, p, seed)
 		else if (drum.render) written = drum.render(e, ptr, maxFrames, sr, d, v, seed)
+		else if (takes > 1) written = e.dsp_snare_repeats(ptr, maxFrames * takes, sr, v, seed, spotOf(name, p.spot), takes) >>> 0
 		else written = e.dsp_drum_hit(ptr, maxFrames, sr, v, drum.kind, seed, spotOf(name, p.spot)) >>> 0
 		const len = Math.max(1, Math.min(written, maxFrames))
-		return new Float32Array(e.memory.buffer, ptr, len).slice()
+		const samples = new Float32Array(e.memory.buffer, ptr, len * takes).slice()
+		// The opening worker transfers one buffer per note, even for the whole roll.
+		return takes === 1 ? samples : { roll: samples, buffer: samples.buffer, seed }
 	} finally {
 		e.blood_free(ptr, byteLen)
 	}
@@ -564,6 +571,7 @@ const duration = (d) => Math.max(0.02, Math.min(MAX_NOTE_SEC - 3.2, d))
 // A note may have been played by hand while the worker was rendering it. Keep the one we heard.
 export function storePhysical(S, key, samples) {
 	let buf = S.dsp?.get(key)
+	if (!buf && samples?.roll) buf = { roll: samples.roll, seed: samples.seed, cuts: [] }
 	if (!buf) {
 		buf = S.ctx.createBuffer(1, samples.length, S.ctx.sampleRate)
 		buf.getChannelData(0).set(samples)
@@ -597,6 +605,45 @@ const drumKey = (name, sr, v, spot, sweep) =>
 	name === 'brush'
 		? `brush:${sr}:${v}:${Math.round(sweep * sr)}`
 		: `drum:${name}:${Math.round(sr)}:${quant(v, 0.05)}${spot < 0 ? '' : `:${spot}`}`
+
+// Do not rotate on an isolated hit. A hand turns only during a run of notes
+// close enough that the last hit is still rattling. Keep records the actual
+// landing and take, so joining midway or with a different neighbour is exact.
+function rollKey(S, sr, v, at, event) {
+	const spot = spotOf('asnare', at)
+	if (event?.snareSlot === undefined) return drumKey('asnare', sr, v, spot, 0)
+	// Keep uses exact velocity, even if a neighbour falls in the same score bucket.
+	const key = `snare:${sr}:${spot}:${v}`
+	return event.snareSeed && S.dsp?.get(key)?.seed !== event.snareSeed ? `${key}:${event.snareSeed}` : key
+}
+
+function snareBuffer(S, hand, t, v, at, event) {
+	const sr = S.ctx.sampleRate
+	const key = rollKey(S, sr, v, at, event)
+	const bank = storePhysical(
+		S,
+		key,
+		S.dsp?.has(key) ? null : renderPhysical('asnare', sr, 0, 0, v, { spot: at, roll: true }, event?.snareSeed),
+	)
+	S.snareHands ??= new WeakMap()
+	const prev = hand && S.snareHands.get(hand)
+	const rolling = prev && t > prev.t && t - prev.t <= ROLL_GAP
+	const saved = event?.snareSlot
+	const slot = Number.isInteger(saved) && saved >= 0 && saved < SNARE_TAKES ? saved : rolling ? (prev.slot + 1) % SNARE_TAKES : 0
+	if (hand) S.snareHands.set(hand, { t, slot })
+	if (saved === null) {
+		event.snareSlot = slot
+		event.snareSeed = bank.seed
+	}
+	// Build an AudioBuffer only for a landing the hand actually reaches.
+	if (!bank.cuts[slot]) {
+		const n = bank.roll.length / SNARE_TAKES
+		const b = S.ctx.createBuffer(1, n, sr)
+		b.getChannelData(0).set(bank.roll.subarray(n * slot, n * (slot + 1)))
+		bank.cuts[slot] = b
+	}
+	return bank.cuts[slot]
+}
 
 function synthesizeDrum(S, name, v, at, event, hand) {
 	const sweep = sweepOf(name, event)
@@ -633,7 +680,7 @@ export function physicalVoice(name) {
 
 export function physicalDrum(name) {
 	return (S, out, t, v, p, event) => {
-		const buf = synthesizeDrum(S, name, v, p?.spot, event, out)
+		const buf = name === 'asnare' ? snareBuffer(S, out, t, v, p?.spot, event) : synthesizeDrum(S, name, v, p?.spot, event, out)
 		const src = S.ctx.createBufferSource()
 		src.buffer = buf
 		src.connect(out)
@@ -648,6 +695,11 @@ function warmList(S, song, events, mtof) {
 	const sr = S.ctx.sampleRate
 	for (const ev of events) {
 		const voice = song.voices[ev.v]
+		if (voice.inst === 'asnare') {
+			const key = rollKey(S, sr, ev.vel, voice.spot, ev)
+			if (!todo.has(key)) todo.set(key, ['asnare', sr, 0, 0, ev.vel, { spot: voice.spot, roll: true }, ev.snareSeed])
+			continue
+		}
 		if (PHYSICAL_DRUMS[voice.inst]) {
 			const sweep = sweepOf(voice.inst, ev)
 			const base = drumKey(voice.inst, sr, ev.vel, spotOf(voice.inst, voice.spot), sweep)

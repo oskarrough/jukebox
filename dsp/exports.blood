@@ -162,6 +162,13 @@ pub fn dsp_drum_hit(mut out: [f32], sr: f32, vel: f32, kind: u32, seed: u32, spo
     render_membrane_into(mut out, sr, vel, kind, seed, spot)
 }
 
+/// Consecutive snare takes, with a shared stroke. Returns frames per take.
+@export("dsp_snare_repeats")
+pub fn dsp_snare_repeats(mut out: [f32], sr: f32, vel: f32, seed: u32, spot: f32, count: u32) -> u32 {
+    if count < 1u32 || count > 8u32 { return 0u32 }
+    membrane(mut out, sr, vel, 1u32, seed, spot, count.to_u64())
+}
+
 @export("dsp_brush")
 pub fn dsp_brush(mut out: [f32], sr: f32, vel: f32, sweep: f32, seed: u32) -> u32 {
     render_brush_into(mut out, sr, vel, sweep, seed, false)
@@ -326,6 +333,7 @@ pub fn root(flag: u32) -> u32 {
         let _ = dsp_sax_note(mut mut_one, 44100.0f32, 220.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.03f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
         let _ = dsp_bassclarinet_note(mut mut_one, 44100.0f32, 220.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.03f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
         let _ = dsp_drum_hit(mut mut_one, 44100.0f32, 0.8f32, 0u32, 1u32, -1.0f32)
+        let _ = dsp_snare_repeats(mut mut_one, 44100.0f32, 0.8f32, 1u32, -1.0f32, 2u32)
         let _ = dsp_brush(mut mut_one, 44100.0f32, 0.8f32, 0.0f32, 1u32)
         let _ = dsp_vibes_note(mut mut_one, 44100.0f32, 440.0f32, 0.05f32, 0.8f32, 1.0f32, 0.2f32, 1u32, -1.0f32, 0.0f32)
         let hat = dsp_hat_new(44100.0f32, 1u32)

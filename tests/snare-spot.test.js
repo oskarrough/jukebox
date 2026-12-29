@@ -103,3 +103,28 @@ test('the snare fixture keeps a halfway hit within 2.5 dB of an unplaced one', a
 	expect(dB(line(left, 7.5, 7.9, 285) / line(left, 7.5, 7.9, 205))).toBeGreaterThan(-3)
 	expect(dB(line(left, 2.5, 2.9, 285) / line(left, 2.5, 2.9, 205))).toBeLessThan(-30)
 })
+
+test('a snare roll only turns the wires on close strokes of the same hand', () => {
+	const audio = new OfflineAudioContext(1, 1, SR)
+	const S = { ctx: audio }
+	const make = audio.createBufferSource.bind(audio)
+	let source
+	audio.createBufferSource = () => {
+		source = make()
+		return source
+	}
+	const hit = physicalDrum('asnare')
+	const hand = audio.createGain()
+	const stroke = (t, out = hand) => {
+		hit(S, out, t, 0.8)
+		return source.buffer
+	}
+	const one = stroke(0)
+	expect(stroke(0.05, audio.destination)).toBe(one)
+	const two = stroke(0.1)
+	expect(two).not.toBe(one)
+	expect(stroke(0.2)).not.toBe(two)
+	expect(stroke(0.5)).toBe(one)
+	expect(stroke(0.6)).toBe(two)
+	expect(S.dsp.size).toBe(1)
+})

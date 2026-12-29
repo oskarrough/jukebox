@@ -49,15 +49,25 @@ const HEARD_GAIN: f64 = 1.60
 
 /// Core coupled two-head 2D FDTD drum solver in SI units.
 /// `kind`: 0 = akick, 1 = asnare, 2 = atom.
-pub fn render_membrane_into(
+pub fn render_membrane_into(mut out: [f32], sr: f32, vel: f32, kind: u32, seed: u32, spot: f32) -> u32 {
+    membrane(mut out, sr, vel, kind, seed, spot, 1u64)
+}
+
+/// One collision history. Only the unresolved scattering at the coils varies.
+/// VCSL Modern 1–3 snare, 12 HitSN rr1/rr2 pairs, mono mid, 45–120 ms,
+/// best lag within 2 ms: median correlation 0.96 at 100–500 Hz, but 0.11
+/// at 2–10 kHz. Keep both heads, wire tuning and strike fixed; replay the
+/// same forces with different draws of the existing radiation scatter.
+priv fn membrane(
     mut out: [f32],
     sr: f32,
     vel: f32,
     kind: u32,
     seed: u32,
     spot: f32,
+    takes: u64,
 ) -> u32 {
-    let max_frames = out.len()
+    let max_frames = out.len() / takes
     if max_frames == 0 { return 0 }
 
     let sr64 = sr.to_f64().clamp(8000.0, 192000.0)
@@ -290,12 +300,14 @@ pub fn render_membrane_into(
     let v2_prev = 0.0
 
     // Metallic snare-coil radiation resonators + beater transient filter + DC HPF.
-    let mut_wire_m1 = biquad_bandpass(sr64, 2150.0, 1.4, 1.0)
-    let mut_wire_m2 = biquad_bandpass(sr64, 4650.0, 1.6, 0.85)
-    let mut_wire_m3 = biquad_bandpass(sr64, 7800.0, 1.8, 0.52)
-    let mut_wire_hp = biquad_highpass(sr64, 980.0, 0.707)
+    let m1 = Vec.filled(takes, biquad_bandpass(sr64, 2150.0, 1.4, 1.0))
+    let m2 = Vec.filled(takes, biquad_bandpass(sr64, 4650.0, 1.6, 0.85))
+    let m3 = Vec.filled(takes, biquad_bandpass(sr64, 7800.0, 1.8, 0.52))
+    let hp = Vec.filled(takes, biquad_highpass(sr64, 980.0, 0.707))
+    let dc = Vec.filled(takes, biquad_highpass(sr64, 28.0, 0.707))
+    let scatter = Vec.filled(takes, 0u32)
+    for j in 1..takes { scatter[j] = 93337u32 + 28282727u32.wrapping_mul(j.to_u32()) }
     let mut_click_bp = biquad_bandpass(sr64, if kind == 0u32 { 1650.0 } else { 3600.0 }, 0.9, 1.0)
-    let mut_hp = biquad_highpass(sr64, 28.0, 0.707)
 
     // Pickup tap indices (center + off-center nodes to capture (0,1), (1,1), (2,1) modes).
     let tap_c = 7 * GRID_N + 7
@@ -501,30 +513,6 @@ pub fn render_membrane_into(
         // Velocity-correlated beater/stick contact transient directly from Hunt-Crossley dF_b/dt!
         let y_click = biquad_tick(mut mut_click_bp, df_b * 1.4e-6)
 
-        // Snare metallic coil radiation (100% triggered by bottom-head contact, zero fake noise gates).
-        let mut_wires = 0.0
-        if kind == 1u32 {
-            let w_exc = wire_sig_raw * (1.0 + 0.55 * next_noise(mut mut_rng))
-            let w_modes =
-                biquad_tick(mut mut_wire_m1, w_exc)
-                + biquad_tick(mut mut_wire_m2, w_exc)
-                + biquad_tick(mut mut_wire_m3, w_exc)
-            mut_wires = biquad_tick(mut mut_wire_hp, w_modes)
-        }
-
-        let raw = if kind == 0u32 {
-            // Kick: strong Helmholtz port/cavity monopole + deep batter thump + felt beater click.
-            14.5 * y_mono + 2.4 * y_dip + 0.32 * y_head + 0.85 * y_click
-        } else if kind == 1u32 {
-            // Snare: crisp batter/reso head crack + physically rattling coiled snare wires + stick transient.
-            8.0 * y_mono + 3.2 * y_dip + 0.24 * y_head + 0.92 * mut_wires + 0.42 * y_click
-        } else {
-            // Tom: let the stick contact through. The real low tom has about -24 to -17 dB
-            // above 2 kHz in its first 12 ms, relative to the whole band (same overheads).
-            // Tuned, not an absolute mic calibration: about -23 to -13 here.
-            12.0 * y_mono + 4.2 * y_dip + 0.34 * y_head + 5.3 * y_click
-        }
-
         // 7. Rotate state buffers.
         for idx in 0..GRID_CELLS {
             u1_prev[idx] = u1_curr[idx]
@@ -541,10 +529,37 @@ pub fn render_membrane_into(
         q_p_curr = q_p_next
         u_s_prev = u_s_curr
 
-        let y = biquad_tick(mut mut_hp, if placed_snare { raw * HEARD_GAIN } else { raw })
         let rem = (frames - 1 - i).to_f64() * k
         let end_fade = (rem / 0.018).clamp(0.0, 1.0)
-        out[i] = ((y * trim).tanh() * end_fade).to_f32()
+        for j in 0..takes {
+            // Snare metallic coil radiation (100% triggered by bottom-head contact, zero fake noise gates).
+            let mut_wires = 0.0
+            if kind == 1u32 {
+                let draw = if j == 0 { next_noise(mut mut_rng) } else { next_noise(mut scatter[j]) }
+                let w_exc = wire_sig_raw * (1.0 + 0.55 * draw)
+                let w_modes =
+                    biquad_tick(mut m1[j], w_exc)
+                    + biquad_tick(mut m2[j], w_exc)
+                    + biquad_tick(mut m3[j], w_exc)
+                mut_wires = biquad_tick(mut hp[j], w_modes)
+            }
+
+            let raw = if kind == 0u32 {
+                // Kick: strong Helmholtz port/cavity monopole + deep batter thump + felt beater click.
+                14.5 * y_mono + 2.4 * y_dip + 0.32 * y_head + 0.85 * y_click
+            } else if kind == 1u32 {
+                // Snare: crisp batter/reso head crack + physically rattling coiled snare wires + stick transient.
+                8.0 * y_mono + 3.2 * y_dip + 0.24 * y_head + 0.92 * mut_wires + 0.42 * y_click
+            } else {
+                // Tom: let the stick contact through. The real low tom has about -24 to -17 dB
+                // above 2 kHz in its first 12 ms, relative to the whole band (same overheads).
+                // Tuned, not an absolute mic calibration: about -23 to -13 here.
+                12.0 * y_mono + 4.2 * y_dip + 0.34 * y_head + 5.3 * y_click
+            }
+
+            let y = biquad_tick(mut dc[j], if placed_snare { raw * HEARD_GAIN } else { raw })
+            out[j * frames + i] = ((y * trim).tanh() * end_fade).to_f32()
+        }
     }
 
     frames.to_u32()
@@ -665,4 +680,21 @@ test "the quiet pickup gives the accent room on each drum" {
         assert beat > 1.7 * tap
         assert accent > 1.3 * beat
     }
+}
+
+
+test "a snare roll keeps its first stroke and changes the wire rattle on repeats" {
+    let x: Vec<f32> = Vec.filled(8000, 0.0f32)
+    let y: Vec<f32> = Vec.filled(16000, 0.0f32)
+    let n = render_membrane_into(mut x.slice_mut(0, 8000), 44100.0f32, 0.8f32, 1u32, 17u32, -1.0f32)
+    let m = membrane(mut y.slice_mut(0, 16000), 44100.0f32, 0.8f32, 1u32, 17u32, -1.0f32, 2u64)
+    assert n == m && m == 8000u32
+    let difference = 0.0
+    for i in 0..8000u64 {
+        assert x[i] == y[i]
+        if i >= 2000 && i < 5300 {
+            difference += (x[i] - y[i + 8000]).abs().to_f64()
+        }
+    }
+    assert difference > 0.1
 }
