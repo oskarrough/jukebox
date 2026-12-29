@@ -1,4 +1,5 @@
 // node scripts/screenshot.js /play/steps/piano --click 'text=+1' --tap .3 .6
+// Add --console after the path for warning/error counts at startup and during actions.
 // Or import { screenshot } and pass an async Playwright callback for drags, keys, assertions, etc.
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -63,7 +64,7 @@ async function navigationAtFailure(page) {
 	console.error(`Navigation: route ${route}, selected ${selected.map(safe).join(', ') || '[none]'}`)
 }
 
-export async function screenshot(address = '/', act) {
+export async function screenshot(address = '/', act, { diagnostics = false } = {}) {
 	const start = performance.now()
 	let cacheDir, server, browser, page
 	try {
@@ -93,10 +94,22 @@ export async function screenshot(address = '/', act) {
 		})
 		const errors = []
 		page.on('pageerror', (error) => errors.push(error))
+		// Count only: messages and source URLs may contain private drafts.
+		let warnings = 0
+		let consoleErrors = 0
+		if (diagnostics)
+			page.on('console', (message) => {
+				if (message.type() === 'warning') warnings++
+				if (message.type() === 'error') consoleErrors++
+			})
 		await open(page, url)
+		if (diagnostics) console.error(`Startup: ${warnings} warnings, ${consoleErrors} errors`)
+		warnings = consoleErrors = 0
 		const opened = performance.now()
 		if (act) {
 			await act(page)
+			// The second pixel read in painted() itself triggers a Chromium warning.
+			if (diagnostics) console.error(`Actions: ${warnings} warnings, ${consoleErrors} errors`)
 			await painted(page)
 		}
 		if (errors.length) throw errors[0]
@@ -119,20 +132,26 @@ export async function screenshot(address = '/', act) {
 
 if (import.meta.main) {
 	const [address, ...actions] = process.argv.slice(2)
+	const diagnostics = actions[0] === '--console'
+	if (diagnostics) actions.shift()
 	console.log(
-		await screenshot(address, async (page) => {
-			while (actions.length) {
-				const action = actions.shift()
-				if (action === '--click') await page.locator(actions.shift()).click()
-				else if (action === '--select') await page.locator(actions.shift()).selectOption(actions.shift())
-				else if (action === '--wait') await page.locator(actions.shift()).waitFor()
-				else if (action === '--tap') {
-					const surface = page.locator('#surface')
-					const { width, height } = await surface.boundingBox()
-					await surface.click({ position: { x: width * Number(actions.shift()), y: height * Number(actions.shift()) } })
-				} else
-					throw new Error(`Unknown action ${action}. Use --click selector, --select selector value, --wait selector or --tap x y (0–1)`)
-			}
-		}),
+		await screenshot(
+			address,
+			async (page) => {
+				while (actions.length) {
+					const action = actions.shift()
+					if (action === '--click') await page.locator(actions.shift()).click()
+					else if (action === '--select') await page.locator(actions.shift()).selectOption(actions.shift())
+					else if (action === '--wait') await page.locator(actions.shift()).waitFor()
+					else if (action === '--tap') {
+						const surface = page.locator('#surface')
+						const { width, height } = await surface.boundingBox()
+						await surface.click({ position: { x: width * Number(actions.shift()), y: height * Number(actions.shift()) } })
+					} else
+						throw new Error(`Unknown action ${action}. Use --click selector, --select selector value, --wait selector or --tap x y (0–1)`)
+				}
+			},
+			{ diagnostics },
+		),
 	)
 }
