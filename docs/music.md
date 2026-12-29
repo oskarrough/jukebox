@@ -78,6 +78,8 @@ Reload the same song in the same tab and your drawings reopen, even from Score. 
 
 This is one temporary setup per tab. It follows you when you change songs in the jukebox. A fresh link starts without it. It depends on browser session storage, so don’t count on it after closing the tab.
 
+The faceplate at `/` keeps one setup of its own in this browser, even after you close it: the surface, the sounds, every drawing and every control. It opens as you left it, silent until Play. With two tabs open, the last edit wins.
+
 ### Jam
 
 [Jam](../jam/README.md) and the jukebox share playing surfaces and sounds, including Blood’s physical ones. A sound changed in `src/synth.js` changes in both. Jam also has sounds of its own. The sites have separate clocks, saved formats and deployments.

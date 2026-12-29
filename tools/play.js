@@ -8,7 +8,7 @@ import { end } from '../src/player.js'
 import { backings, drawingTime, loadBacking, placeAt, playDry, WHOLE, whyNotLoaded } from './backings.js'
 import { cutContour, playContour } from './contour.js'
 import { createPart, rowPitch, sounds } from './instrument.js'
-import { recover, remember } from './recovery.js'
+import { recover, recoverBare, remember } from './recovery.js'
 import { strumStrings } from './strum.js'
 import { createStrumSound } from './strum-sound.js'
 import { drumLevels, drumRows, madeBy, rowLayout, stepsGesture, strumsOf } from './surfaces.js'
@@ -111,10 +111,12 @@ export function mountSurface(root, jb, onReady) {
 		part.strings = createStrumSound(audio)
 		return part
 	}
+	// The bare instrument keeps a setup of its own, and leaves the drawing kept from the whole page alone.
+	const bare = jb.faceplate() ? recoverBare(newPart) : null
 	const draft = jb.recovery()
-	const setup = recover(draft?.song === on.name ? draft : null, newPart)
-	const mine = jb.faceplate() ? [newPart('Your part', 'strum')] : setup.mine
-	let editing = jb.faceplate() ? mine[0] : setup.editing
+	const setup = bare ?? recover(draft?.song === on.name ? draft : null, newPart)
+	const { mine } = setup
+	let { editing } = setup
 	// Key these snapshots by id. Reads follow the current part immediately; a selection, a
 	// control edit or a drag on the sheet tells Solid to read again. Audition is opt-in.
 	const [revision, revise] = createSignal(0)
@@ -126,13 +128,30 @@ export function mountSurface(root, jb, onReady) {
 	function setControl(id, value) {
 		if (!editing.setControl(id, value)) return false
 		if (id === 'guitar.pick') warm(editing)
-		rememberHere()
+		// A sliding key changes this many times a second. Keep where it comes to rest.
+		clearTimeout(resting)
+		resting = setTimeout(rememberHere, 200)
 		controlsChanged()
 		return true
 	}
-	// The bare instrument leaves the drawing kept from the whole page alone.
-	const rememberHere = () => jb.faceplate() || remember(jb.name(), mine, editing)
-	window.addEventListener('pagehide', rememberHere)
+	let resting = null
+	function rememberHere() {
+		clearTimeout(resting)
+		resting = null
+		if (bare) bare.remember(true)
+		else remember(on.name, mine, editing)
+	}
+	// Not your doing: a spark died, or the page is closing.
+	function keepUp() {
+		if (bare) bare.remember(false)
+		else rememberHere()
+	}
+	function leave() {
+		if (bare) letGo()
+		if (resting) rememberHere()
+		else keepUp()
+	}
+	window.addEventListener('pagehide', leave)
 	function addPart() {
 		if (mine.length === 2) return
 		mine[0].name = 'Part 1'
@@ -182,7 +201,7 @@ export function mountSurface(root, jb, onReady) {
 		}
 		if (was.name !== on.name) {
 			inspector.songs(backings(jb.texts()))
-			rememberHere()
+			keepUp()
 		}
 		show()
 		inspector.backing(on)
@@ -383,7 +402,7 @@ export function mountSurface(root, jb, onReady) {
 				active.surface.step(next % clock.steps, clock.startTime + next * clock.stepDur, clock.stepDur)
 				// Embers is the only drawing that erases itself. Keep recovery and the readout in step.
 				if (sparks && (next % clock.steps === 0 || sparks !== active.count())) {
-					rememberHere()
+					keepUp()
 					if (editing === part && sparks !== active.count()) {
 						guide()
 						inspector.drawing()
@@ -766,7 +785,8 @@ export function mountSurface(root, jb, onReady) {
 
 	paint()
 	return () => {
-		window.removeEventListener('pagehide', rememberHere)
+		leave()
+		window.removeEventListener('pagehide', leave)
 		clearInterval(timer)
 		cancelAnimationFrame(frame)
 		for (const part of mine) {

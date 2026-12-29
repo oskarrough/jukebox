@@ -2,16 +2,24 @@
 // a link (even in a tab opened with a copy of sessionStorage) isn't a request to recover it.
 const KEY = 'jukebox:surface'
 
+function valid(raw, song) {
+	if (!raw || raw.length > 32768) return null
+	try {
+		const d = JSON.parse(raw)
+		// The bare instrument's setup says tracks.
+		if (d?.tracks) d.parts = d.tracks
+		if (d?.v === 1 && d.song === song && Array.isArray(d.parts) && d.parts.length >= 1 && d.parts.length <= 2) return d
+	} catch {}
+	return null
+}
+
 export function surfaceDraft(song, tab = globalThis) {
 	try {
-		const raw = tab.sessionStorage.getItem(KEY)
-		if (!raw || raw.length > 32768) return null
-		const d = JSON.parse(raw)
-		if (d?.v === 1 && d.song === song && Array.isArray(d.parts) && d.parts.length >= 1 && d.parts.length <= 2) return d
+		return valid(tab.sessionStorage.getItem(KEY), song)
 	} catch {
 		// Storage can be disabled or unreadable. The player still works.
+		return null
 	}
-	return null
 }
 
 export function rememberSurface(song, parts, editing, tab = globalThis) {
@@ -23,5 +31,45 @@ export function rememberSurface(song, parts, editing, tab = globalThis) {
 		try {
 			tab.sessionStorage.removeItem(KEY)
 		} catch {}
+	}
+}
+
+// The bare instrument has no song behind it, and one setup in this browser that every tab opens with.
+// Null in place of the song keeps it apart from the drafts above.
+const BARE = 'jukebox:bare-surface'
+
+export function bareDraft(tab = globalThis) {
+	const read = () => {
+		try {
+			return tab.localStorage.getItem(BARE)
+		} catch {
+			return null
+		}
+	}
+	// What the browser held when this tab last looked, and what this tab has on screen.
+	let kept = read()
+	let mine = null
+	const written = (tracks, editing) => JSON.stringify({ v: 1, song: null, tracks, editing })
+	return {
+		draft: valid(kept, null),
+		// Opening the page isn't an edit: remember how it opened, to tell what has changed since.
+		opened(tracks, editing) {
+			mine = written(tracks, editing)
+		},
+		// The last edit wins. What changes by itself (a spark dying) never replaces another tab's newer edit.
+		save(tracks, editing, edited) {
+			const next = written(tracks, editing)
+			if (next === mine || (!edited && read() !== kept)) return
+			mine = kept = next
+			try {
+				tab.localStorage.setItem(BARE, next)
+			} catch {
+				// As above: better nothing than a drawing you erased.
+				kept = null
+				try {
+					tab.localStorage.removeItem(BARE)
+				} catch {}
+			}
+		},
 	}
 }

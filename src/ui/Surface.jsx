@@ -1,20 +1,29 @@
 // Jam's playing surfaces under the roll. Load on recovery or when a surface first shows,
 // so a link to a score never waits for it.
-import { createEffect } from 'solid-js'
+import { createEffect, onSettled } from 'solid-js'
 import { jb } from './state.js'
 import './surface.css'
 
 export function Surface(props) {
 	let root
 	let asked = false
+	let gone = false
+	let unmount
 	createEffect(
 		() => jb.view() === 'surface' || !!jb.recovery(),
 		(needed) => {
 			if (!needed || asked) return
 			asked = true
-			import('../../tools/play.js').then(({ mountSurface }) => mountSurface(root, jb, props.onReady))
+			import('../../tools/play.js').then(({ mountSurface }) => {
+				if (!gone) unmount = mountSurface(root, jb, props.onReady)
+			})
 		},
 	)
+	// One left running would go on playing, and save over the one that took its place.
+	onSettled(() => () => {
+		gone = true
+		unmount?.()
+	})
 	return (
 		<section class="surface" hidden={jb.view() !== 'surface'} ref={root}>
 			<div class="deck">

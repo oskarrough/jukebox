@@ -1,5 +1,5 @@
 import { W } from '../jam/src/instruments/tide.js'
-import { rememberSurface } from '../src/ui/surfaceDraft.js'
+import { bareDraft, rememberSurface } from '../src/ui/surfaceDraft.js'
 import { createInstrument, sounds } from './instrument.js'
 import { validSetting } from './surfaces.js'
 
@@ -9,7 +9,7 @@ function drawn({ surfaces }) {
 	return surfaces.swarm.surface.state.flies != null || Object.values(surfaces).some((sheet) => sheet.count())
 }
 
-function snapshot({ instrument, surfaces, level, muted }) {
+function snapshot({ instrument, surfaces, level, muted, tones }) {
 	const { surface, chosen, row, rows } = instrument
 	return {
 		surface,
@@ -18,6 +18,7 @@ function snapshot({ instrument, surfaces, level, muted }) {
 		rows: rows.map((v) => v.inst),
 		level,
 		muted,
+		tones,
 		drawings: Object.fromEntries(
 			Object.values(surfaces).map(({ id, surface, params }) => [id, { state: surface.snapshot?.() ?? surface.state, params }]),
 		),
@@ -126,23 +127,34 @@ function restore(part, data) {
 	part.instrument = createInstrument(surface, row, rows.map(sound), chosen)
 	part.level = level
 	part.muted = muted
-	return drawn(part)
+	// Drafts from before these were kept have none.
+	part.restoreTones(data.tones)
+	return true
 }
 
-export function recover(draft, newPart) {
+// `blank` is the surface to start on where a setup is kept even with nothing drawn: the bare instrument.
+export function recover(draft, newPart, blank) {
 	const mine = []
 	let editing
 	for (const [i, data] of draft?.parts.entries() ?? []) {
 		if (!data) continue
 		const part = newPart('Your part', 'swarm')
-		if (!restore(part, data)) continue
+		if (!restore(part, data) || !(blank || drawn(part))) continue
 		mine.push(part)
 		if (i === draft.editing) editing = part
 	}
-	if (!mine.length) mine.push(newPart('Your part', 'swarm'))
+	if (!mine.length) mine.push(newPart('Your part', blank ?? 'swarm'))
 	if (mine.length === 2) {
 		mine[0].name = 'Part 1'
 		mine[1].name = 'Part 2'
 	}
 	return { mine, editing: editing ?? mine[0] }
+}
+
+// The bare instrument's setup: the surface, the sound and its settings count, drawn on or not.
+export function recoverBare(newPart, tab) {
+	const store = bareDraft(tab)
+	const { mine, editing } = recover(store.draft, newPart, 'strum')
+	store.opened(mine.map(snapshot), 0)
+	return { mine, editing, remember: (edited) => store.save(mine.map(snapshot), 0, edited) }
 }

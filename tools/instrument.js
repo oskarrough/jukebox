@@ -63,6 +63,7 @@ export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map
 }
 
 const breath = { normal: '', rise: '<', fall: '>', swell: '<>' }
+const toneOptions = (name) => Object.keys(name === 'breath' ? breath : INK)
 
 // A part keeps its own drawings. Tag each gesture at the source: the player can be editing
 // a different part by the time the note sounds.
@@ -125,8 +126,7 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 				.filter((name) => controlFits(name, sound))
 				.map((name) => ({ ...specs[name], id: `${id}.${name}`, owner: 'surface', target: 'next-note', name, value: params[name] }))
 			for (const [name, value] of Object.entries(tone[inst] ?? {})) {
-				const options = Object.keys(name === 'breath' ? breath : INK)
-				list.push({ id: `${inst}.${name}`, owner: 'sound', target: 'next-note', name, options, value })
+				list.push({ id: `${inst}.${name}`, owner: 'sound', target: 'next-note', name, options: toneOptions(name), value })
 			}
 			return list
 		},
@@ -137,6 +137,15 @@ export function createPart(name, surface, { playNote, ...ctx }) {
 			params[c.name] = value
 			if (id === 'embers.crackle' && !value) part.cutFire()
 			return true
+		},
+		// The settings of every sound that has some, in use or not, for a reload to put back.
+		tones: tone,
+		restoreTones(saved) {
+			for (const [inst, settings] of Object.entries(tone))
+				for (const name of Object.keys(settings)) {
+					const value = saved?.[inst]?.[name]
+					if (toneOptions(name).includes(value)) settings[name] = value
+				}
 		},
 		get steel() {
 			return tone.guitar.pick === 'steel'
