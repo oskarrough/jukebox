@@ -99,7 +99,10 @@ export const jb = createRoot(() => {
 
 	// Where the caret is in the score (from caretAt), and the pattern the song
 	// loops, if it loops one: the one the caret was in when you asked.
-	const [caret, setCaret] = createSignal(null)
+	// CodeMirror reports the caret again after a score edit. Don’t redraw the strip and roll twice if it hasn’t moved.
+	const [caret, setCaret] = createSignal(null, {
+		equals: (a, b) => a?.ln === b?.ln && a?.k === b?.k && a?.voice === b?.voice && a?.pattern === b?.pattern,
+	})
 	const [only, setOnly] = createSignal(null)
 	const looping = () => !!only()
 
@@ -454,9 +457,9 @@ export const jb = createRoot(() => {
 		room.offer(untrack(only) ? untrack(song) : null)
 	}
 
-	// The caret moved to `at`. Playing stays where it is: only Play, a
-	// section or the tape moves it.
-	const follow = (at) => setCaret(at)
+	// Outside the music (e.g. on the title) there’s no bar or pattern to highlight.
+	// Playing stays where it is: only Play, a section or the tape moves it.
+	const follow = (at) => setCaret(at.pattern || at.voice ? at : null)
 	// Where the score's caret should go next: { ln, col }.
 	const [wanted, setWanted] = createSignal(null)
 	const reveal = (ln, col = 0) => setWanted({ ln, col })
