@@ -1,11 +1,10 @@
 // Hearing a kept loop (tools/keep.js). While the song plays it stands in for its track's drawing, on the same
 // clock; stopped, it plays alone from the top of the loop. The backing is never in it, so it's never doubled.
-import { AHEAD, end, feed } from '../src/player.js'
-import { playDry } from './backings.js'
+import { AHEAD, feed } from '../src/player.js'
 import { createStrumSound } from './strum-sound.js'
 
 // `changed` is called whenever what's heard starts or stops.
-export function createKeptPlayer({ audio, synth, changed, strumSound = createStrumSound }) {
+export function createKeptPlayer({ audio, playAlong, changed, strumSound = createStrumSound }) {
 	let on = null
 	// Counts the starts and stops, so a start that waited for its strings knows it's been overtaken.
 	let turn = 0
@@ -13,7 +12,7 @@ export function createKeptPlayer({ audio, synth, changed, strumSound = createStr
 		turn++
 		if (!on) return
 		clearInterval(on.timer)
-		if (on.p) end(on.p, audio, 0.005)
+		on.p?.stop(0.005)
 		on.strings?.dispose()
 		on = null
 		changed()
@@ -33,7 +32,7 @@ export function createKeptPlayer({ audio, synth, changed, strumSound = createStr
 			if (mine !== turn) return
 		}
 		// Alone, a hair before the loop, so rounding can't lose the downbeat.
-		const p = playDry(synth, audio, take, start ?? audio.currentTime + 0.06 - take.intro.dur)
+		const p = playAlong(take, start ?? audio.currentTime + 0.06 - take.intro.dur)
 		if (strings) {
 			// Strum's guitar has one way out, and all its strings are as loud as each other.
 			const { input } = p.session.ch[plucked[0].v]

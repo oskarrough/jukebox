@@ -3,6 +3,7 @@ import { afterEach, expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
+import { createListening } from '../src/ui/listening.js'
 import { createKeptPlayer } from '../tools/keep-play.js'
 
 const song = compile('key Am\nvoice lead glock\npattern a\nlead | A4 ... C5 ... E5 ... .... |\nplay a\nloop a')
@@ -20,7 +21,8 @@ function rig(extra) {
 	const struck = []
 	synth.session = (...args) => ({ ...session(...args), play: (e, at) => struck.push({ e, at }) })
 	const seen = []
-	player = createKeptPlayer({ audio, synth, changed: () => seen.push(player.take), ...extra })
+	const { playAlong } = createListening(synth, audio)
+	player = createKeptPlayer({ audio, playAlong, changed: () => seen.push(player.take), ...extra })
 	return { struck, seen }
 }
 

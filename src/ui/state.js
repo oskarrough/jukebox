@@ -9,6 +9,7 @@ import { inferKey, newTitle, setSongKey, starter } from '../key.js'
 import { chordToMidis, compile, excerpt, noteToMidi, parse, parseKey } from '../score.js'
 import { addSection as addPattern, moveSection, removeSection, repeatSection, sectionsOf } from './arrange.js'
 import { fate, neighbour, reinsert } from './discard.js'
+import { createListening } from './listening.js'
 import { columnOf, marksFor } from './link.js'
 import { addPad, barsIn, followers, harmonyVoice, writeChord } from './pad.js'
 import { roll } from './dice.js'
@@ -188,7 +189,7 @@ export const jb = createRoot(() => {
 	const [inGame, setInGame] = createSignal(false)
 	const [fx, setFx] = createStore(effectState())
 	const own = () => fx.source.kind === 'own'
-	const srcKind = () => (!inGame() ? 'radio' : own() ? 'car' : fx.source.kind)
+	const sound = createMemo(() => runChain(inGame() ? fx : DRY))
 	function pickSource(id) {
 		const lit = inGame() && fx.source.kind === id
 		setInGame(!lit)
@@ -212,6 +213,7 @@ export const jb = createRoot(() => {
 	// Playing. The audio runs on its own clock; `pos` follows it for the page.
 	let context = null
 	let synth = null
+	let listening = null
 	let meter = null
 	// Your own listening volume, after the meter: turning it down doesn't dim the level display.
 	let speaker = null
@@ -231,8 +233,9 @@ export const jb = createRoot(() => {
 			speaker = new GainNode(context, { gain: volume })
 			meter.connect(speaker).connect(context.destination)
 			synth = synthFor(context, meter)
+			listening = createListening(synth, context, untrack(sound))
 		}
-		return { context, synth, meter }
+		return { context, synth, meter, playAlong: listening.playAlong }
 	}
 	// What's playing, for anything that plays along: { song, start, session,
 	// level, wet }, with `start` on the audio clock; null when stopped. A seek
@@ -288,20 +291,12 @@ export const jb = createRoot(() => {
 		const at = room?.anchor(context)
 		const off = adrift()
 		if (at != null && !(off !== null && Math.abs(off) < 0.005)) since = -at
-		// An edit, on the same clock and the same source: the new score takes over without a seam.
-		// Anything else (Play, a seek, another song, another source) starts afresh.
-		const kind = untrack(srcKind)
-		if (playing && playing.src.kind === kind && Math.abs(-since - playing.start) < 1e-4)
-			playing = handoff(
-				playing,
-				synth,
-				context,
-				s,
-				untrack(() => runChain(inGame() ? fx : DRY)),
-			)
+		// An edit on the same clock takes over without a seam. A seek starts afresh.
+		const chain = untrack(sound)
+		if (playing && Math.abs(-since - playing.start) < 1e-4) playing = handoff(playing, synth, context, s, chain)
 		else {
 			if (playing) end(playing, context)
-			playing = begin(synth, context, { kind, since }, s)
+			playing = begin(synth, context, { kind: chain.kind, since }, s)
 		}
 		hush()
 	}
@@ -346,7 +341,7 @@ export const jb = createRoot(() => {
 				if (opening !== request) return
 				opening = null
 			}
-			playing = begin(synth, context, { kind: srcKind() }, s)
+			playing = begin(synth, context, { kind: sound().kind }, s)
 			since = -playing.start
 			hush()
 		} else {
@@ -357,7 +352,7 @@ export const jb = createRoot(() => {
 		const now = context.currentTime
 		firstTick?.()
 		if (beginning && ready) {
-			tune(playing, runChain(inGame() ? fx : DRY), 0, now)
+			tune(playing, sound(), 0, now)
 			feed(playing, playing.start, now)
 		}
 		setLive(true)
@@ -410,12 +405,22 @@ export const jb = createRoot(() => {
 		held = false
 	}
 
+	// Move the listener, not the playhead. Held notes keep ringing through the change.
+	createEffect(sound, (chain) => {
+		if (!listening) return
+		const now = context.currentTime
+		listening.listen(chain, now)
+		if (playing) {
+			playing.src.kind = chain.kind
+			tune(playing, chain, 0, now)
+		}
+	})
+
 	function tick() {
 		if (!playing) return
 		const now = context.currentTime
-		if (playing.src.kind !== srcKind()) start(playing.song)
 		keepTime()
-		tune(playing, runChain(inGame() ? fx : DRY), 0, now)
+		tune(playing, sound(), 0, now)
 		feed(playing, now + AHEAD, now)
 		setClock(folded(playing.song, Math.max(0, now - playing.start)))
 	}
@@ -507,14 +512,10 @@ export const jb = createRoot(() => {
 		if (live?.name === name && live.inst === v.inst) return playing.session.play(ev, at)
 		const id = JSON.stringify(voices)
 		if (preview?.id !== id) {
-			if (preview) end(preview, context)
+			preview?.stop()
 			const quiet = { events: [], sections: [], dur: 0 }
-			preview = begin(synth, context, { kind: 'radio', since: 0 }, { voices, intro: quiet, loop: quiet })
+			preview = listening.playAlong({ voices, intro: quiet, loop: quiet })
 			preview.id = id
-			const { level, wet, cutoff } = runChain(DRY)
-			preview.level.gain.value = level
-			preview.wet.gain.value = wet
-			preview.tone.frequency.value = cutoff
 		}
 		preview.session.play(ev, at)
 	}
@@ -529,17 +530,12 @@ export const jb = createRoot(() => {
 		stopSample()
 		const notes = { events, sections: [], dur: 0 }
 		const quiet = { events: [], sections: [], dur: 0 }
-		sampling = begin(synth, context, { kind: 'radio', since: 0 }, { voices, intro: notes, loop: quiet, reverb })
-		const { level, wet, cutoff } = runChain(DRY)
-		const down = playing ? 0.4 : 0.6
-		sampling.level.gain.value = level * down
-		sampling.wet.gain.value = wet * down
-		sampling.tone.frequency.value = cutoff
+		sampling = listening.playAlong({ voices, intro: notes, loop: quiet, reverb }, 0, playing ? 0.4 : 0.6)
 		const at = context.currentTime + 0.02
 		for (const e of events) sampling.session.play({ ...e, v: e.v ?? 0 }, at + e.t)
 	}
 	function stopSample() {
-		if (sampling) end(sampling, context, 0.02)
+		sampling?.stop(0.02)
 		sampling = null
 	}
 

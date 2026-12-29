@@ -1,5 +1,3 @@
-import { DRY } from '../src/effects.js'
-import { begin } from '../src/player.js'
 import { compile, parse } from '../src/score.js'
 import { onGrid } from './steps.js'
 
@@ -122,16 +120,6 @@ export function placeAt({ song, sections, loopAt }, t) {
 	const once = t - turn * loop.dur
 	const i = sections.findLastIndex((s) => s.start <= once)
 	return { section: sections[i], n: i + turn * (sections.length - loopAt), at: once - sections[i].start, turn }
-}
-
-// Plays `song` from `start` on the audio clock the way Jukebox does outside a game: the same level,
-// tone and reverb. Jukebox fades in; here it's at full level at once, so your first note isn't lost.
-export function playDry(synth, audio, song, start) {
-	const playing = begin(synth, audio, { kind: 'radio', since: -start }, song)
-	playing.level.gain.value = DRY.level
-	playing.wet.gain.value = DRY.wet
-	playing.tone.frequency.value = DRY.cutoff
-	return playing
 }
 
 // The chord sounding at a step of the passage; undefined where none is written.

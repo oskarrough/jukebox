@@ -3,9 +3,10 @@ import { expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { DRY } from '../src/effects.js'
-import { AHEAD, cueAt, feed, synthFor } from '../src/player.js'
+import { AHEAD, begin, cueAt, feed, shape, synthFor, tune } from '../src/player.js'
+import { createListening } from '../src/ui/listening.js'
 import { compile } from '../src/score.js'
-import { backings, chordAtStep, drawingTime, loadBacking, nthSection, placeAt, playDry, stepDrawing, WHOLE } from '../tools/backings.js'
+import { backings, chordAtStep, drawingTime, loadBacking, nthSection, placeAt, stepDrawing, WHOLE } from '../tools/backings.js'
 import { createTrack } from '../tools/instrument.js'
 import { stringsFor, strumStrings } from '../tools/strum.js'
 
@@ -202,11 +203,53 @@ test('Strum follows the chords from section to section and back to the loop', ()
 test('Flip goes through the level, tone and reverb Jukebox plays a song through', () => {
 	const audio = new OfflineAudioContext(1, 1, 22050)
 	const { song } = loadBacking(texts['schiller-amapiano'], 'street')
-	const { level, wet, tone, start } = playDry(synthFor(audio, audio.destination), audio, song, 0.1)
+	const { playAlong } = createListening(synthFor(audio, audio.destination), audio)
+	const { level, wet, tone, start } = playAlong(song, 0.1)
 	expect(level.gain.value).toBeCloseTo(DRY.level)
 	expect(wet.gain.value).toBeCloseTo(DRY.wet)
 	expect(tone.frequency.value).toBeCloseTo(Math.min(DRY.cutoff, 11025))
 	expect(start).toBe(0.1)
+})
+
+// A sustained high tone exposes a dry part hiding behind the backing. Compare
+// their own filters before the shared room and compressor, not two random tails.
+test('Listen moves a ringing drawing and a quieter preview with the backing, but leaves stopped parts silent', async () => {
+	const rate = 48000
+	const audio = new OfflineAudioContext(4, rate * 2, rate)
+	const synth = synthFor(audio, audio.createGain())
+	const { song } = loadBacking(texts['schiller-amapiano'], 'street')
+	const { playAlong, listen } = createListening(synth, audio)
+	const backing = begin(synth, audio, { kind: 'radio' }, song)
+	const drawing = playAlong(song)
+	const preview = playAlong(song, 0, 0.4)
+	const stopped = playAlong(song)
+	const tone = audio.createOscillator()
+	tone.frequency.value = 9000
+	const taps = audio.createChannelMerger(4)
+	for (const [i, part] of [backing, drawing, preview, stopped].entries()) {
+		tone.connect(part.level)
+		part.tone.connect(taps, 0, i)
+	}
+	taps.connect(audio.destination)
+	tone.start()
+	tune(backing, DRY, 0, 0)
+	const car = shape('car', 0, true)
+	stopped.stop(0.005, 1)
+	tune(backing, car, 0, 1)
+	listen(car, 1)
+	const result = await audio.startRendering()
+	const rms = (channel, until) => {
+		const end = until * rate
+		const data = result.getChannelData(channel).slice(end - 4800, end)
+		return Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length)
+	}
+	for (const time of [1, 2]) {
+		expect(rms(1, time) / rms(0, time)).toBeCloseTo(1, 2)
+		expect(rms(2, time) / rms(1, time)).toBeCloseTo(0.4, 3)
+	}
+	expect(rms(1, 2)).toBeLessThan(0.45 * rms(1, 1))
+	expect(rms(3, 2)).toBe(0)
+	expect(preview.wet.gain.value).toBeCloseTo(car.wet * 0.4, 3)
 })
 
 test('a passage swings as its pattern says, or the one it builds on, or the song', () => {

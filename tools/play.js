@@ -5,8 +5,7 @@ import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { prepareDrumTap, usesTapClock } from '../src/dsp.js'
-import { end } from '../src/player.js'
-import { backings, drawingTime, loadBacking, placeAt, playDry, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
+import { backings, drawingTime, loadBacking, placeAt, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
 import { cutContour, playContour } from './contour.js'
 import { bloomChord, channelOf, createTrack, rowPitch, sounds } from './instrument.js'
 import { createScribbleSound } from './scribble-sound.js'
@@ -34,7 +33,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	const $ = (id) => root.querySelector(`#${id}`)
 	const canvas = $('surface')
 	const g = canvas.getContext('2d')
-	const { context: audio, synth, meter } = jb.audio()
+	const { context: audio, playAlong, meter } = jb.audio()
 	// The full player and browsers without worklets keep the rendered guitar.
 	const liveStrings = jb.faceplate() && !!audio.audioWorklet && !!Uint8Array.fromBase64
 	const samples = new Float32Array(meter.fftSize)
@@ -353,7 +352,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	}
 
 	// A kept loop, heard from the inspector: while the song plays it takes the place of its track's drawing.
-	const keptPlayer = createKeptPlayer({ audio, synth, changed: () => mix() })
+	const keptPlayer = createKeptPlayer({ audio, playAlong, changed: () => mix() })
 	const silent = (track) => track.muted || !track.level || keptPlayer.holds(track)
 
 	for (const track of mine) track.quiet = silent(track)
@@ -364,7 +363,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		const { reverb } = on.song
 		if (!track.hand || track.hand.reverb !== reverb) {
 			if (track.hand) stopHand(track)
-			track.hand = playDry(synth, audio, { voices: track.voices, reverb, intro: QUIET, loop: QUIET }, audio.currentTime)
+			track.hand = playAlong({ voices: track.voices, reverb, intro: QUIET, loop: QUIET }, audio.currentTime)
 			track.hand.reverb = reverb
 			level(track, true)
 		}
@@ -388,7 +387,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		track.grains.stop()
 		track.instrument.sample?.stop()
 		track.cutFire()
-		if (track.hand) end(track.hand, audio, 0.005, at)
+		track.hand?.stop(0.005, at)
 		track.hand = null
 	}
 	// Runs `change` where Contour's next breath or note begins, so what's sounding is heard to its end; at once if
