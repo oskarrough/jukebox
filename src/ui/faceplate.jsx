@@ -11,9 +11,9 @@ import { Glyph, SurfacePicker } from './surface-picker.jsx'
 import { Transport } from './transport.jsx'
 import './faceplate.css'
 
-// Two tracks play together, and the keys work on the one you hold. `tracks`: the preview at /?tracks, a
-// setup of its own. `pair`: the surface and sound a link asks for, at /play/contour/flute. `onPick` hears what you chose by hand: the surface and its one sound, or null on
-// a surface with a sound for each row.
+// The keys work on the track you hold. `tracks` is the size of a preview, false at home.
+// `pair` is the surface and sound a link asks for, at /play/contour/flute. `onPick` hears what
+// you chose by hand: the surface and its one sound, or null on a surface with a sound for each row.
 export function Faceplate(props) {
 	// The surface's own controls, once it has loaded, and the instrument they last left it with.
 	let hands
@@ -99,7 +99,7 @@ export function Faceplate(props) {
 									data-track={i}
 									aria-label={`Track ${i + 1}: ${registry.get(track().surface).name}`}
 									aria-pressed={String(track().focused)}
-									aria-description="Play and change this track. The other one keeps going."
+									aria-description="Play and change this track. Other tracks keep going."
 									onClick={() => focus(i)}
 								>
 									<Glyph of={registry.get(track().surface)} />

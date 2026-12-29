@@ -46,10 +46,18 @@ test('a room stays in the address', () => {
 })
 
 test('/?tracks is the faceplate with two tracks, on the dev server only', () => {
-	expect(read('/', '?tracks', true)).toMatchObject({ faceplate: true, tracks: true })
+	expect(read('/', '?tracks', true)).toMatchObject({ faceplate: true, tracks: 2 })
 	expect(read('/', '', true)).toMatchObject({ faceplate: true, tracks: false })
 	expect(read('/', '?tracks&view=score', true)).toMatchObject({ faceplate: false, tracks: false })
 	expect(read('/', '?tracks')).toMatchObject({ faceplate: false, tracks: false })
+})
+
+test('only the four-key dev preview asks for four tracks', () => {
+	expect(read('/', '?tracks=4', true)).toMatchObject({ faceplate: true, tracks: 4 })
+	expect(read('/', '?tracks=40', true).tracks).toBe(2)
+	expect(read('/', '?tracks=4&view=score', true).tracks).toBe(false)
+	expect(read('/song/konvoi', '?tracks=4', true).tracks).toBe(false)
+	expect(read('/', '?tracks=4')).toMatchObject({ faceplate: false, tracks: false })
 })
 
 test('/play/contour/flute is the faceplate with that pairing, on the dev server only', () => {

@@ -204,19 +204,16 @@ export function recover(draft, newTrack, blank) {
 		if (i === draft.editing) editing = track
 	}
 	for (const surface of (blank ?? ['swarm']).slice(mine.length)) mine.push(newTrack('Your track', surface))
-	if (mine.length === 2) {
-		mine[0].name = 'Track 1'
-		mine[1].name = 'Track 2'
-	}
+	if (mine.length > 1) for (const [i, track] of mine.entries()) track.name = `Track ${i + 1}`
 	return { mine, editing: editing ?? mine[0] }
 }
 
-// The bare instrument's setup: the surface, the sound and its settings count, drawn on or not. There are
-// always two tracks. A setup saved when there was one is Track 1 as it was, beside a blank Steps.
-// `preview` is the setup of its own at /?tracks, which starts with a beat.
+// The bare instrument keeps blank tracks too. The previews start with a beat; the extra keys
+// on /?tracks=4 are a bass line and strings to strum. Each has its own drawing of every surface.
 export function recoverBare(newTrack, tab, preview = false) {
 	const store = bareDraft(tab, preview)
-	const { mine, editing } = recover(store.draft, newTrack, [preview ? 'drums' : 'strum', 'steps'])
+	const blank = [preview ? 'drums' : 'strum', 'steps', 'bass', 'strum'].slice(0, store.slots)
+	const { mine, editing } = recover(store.draft, newTrack, blank)
 	const first = mine.map((track) => track.instrument)
 	const at = (track) => Math.max(0, mine.indexOf(track))
 	// The track a link's surface and sound are showing on, until you change something there yourself.
@@ -232,7 +229,7 @@ export function recoverBare(newTrack, tab, preview = false) {
 		const fits = Object.hasOwn(track.surfaces, surface) && int(row, 0, 2) && tuple(rows, 3) && rows.every(sound) && chosen !== undefined
 		return fits ? createInstrument(surface, row, rows.map(sound), chosen) : first[at(track)]
 	}
-	// Whatever you do on the other track, a link's choice isn't kept in place of yours.
+	// Whatever you do on another track, a link's choice isn't kept in place of yours.
 	const setup = () => mine.map((track) => snapshot(track === link?.track ? { ...track, instrument: home(track) } : track))
 	store.opened(setup(), at(editing))
 	return {

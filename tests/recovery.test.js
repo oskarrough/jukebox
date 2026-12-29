@@ -291,7 +291,7 @@ test('stale or blocked storage starts the bare instrument afresh, and only an ed
 
 test('the preview opens as you left it, on the track you were playing, and leaves the setup at / alone', () => {
 	const here = browser()
-	const first = recoverBare(newTrack, here, true)
+	const first = recoverBare(newTrack, here, 2)
 	const [beat, tune] = first.mine
 	expect(first.editing).toBe(beat)
 	expect(first.mine.map((t) => t.active.id)).toEqual(['drums', 'steps'])
@@ -300,7 +300,7 @@ test('the preview opens as you left it, on the track you were playing, and leave
 	tune.active.example()
 	first.remember(true, tune)
 	expect([...here.data.keys()]).toEqual(['jukebox:bare-tracks'])
-	const again = recoverBare(newTrack, here, true)
+	const again = recoverBare(newTrack, here, 2)
 	expect(again.editing).toBe(again.mine[1])
 	expect(again.mine.map((t) => t.active.count())).toEqual([beat.active.count(), tune.active.count()])
 	expect(again.mine.map((t) => t.instrument.sound().inst)).toEqual(['kick', 'cello'])
@@ -309,12 +309,54 @@ test('the preview opens as you left it, on the track you were playing, and leave
 	const saved = JSON.parse(here.data.get('jukebox:bare-tracks'))
 	saved.tracks[0].level = 3
 	here.data.set('jukebox:bare-tracks', JSON.stringify(saved))
-	const mended = recoverBare(newTrack, here, true)
+	const mended = recoverBare(newTrack, here, 2)
 	expect(mended.mine.map((t) => [t.name, t.active.id, t.active.count()])).toEqual([
 		['Track 1', 'drums', 0],
 		['Track 2', 'steps', tune.active.count()],
 	])
 	expect(mended.editing).toBe(mended.mine[1])
+})
+
+test('the four-key preview keeps four full drawings in their own slots, apart from home, the beat preview and songs', () => {
+	const here = browser()
+	for (const preview of [false, 2]) {
+		const pair = recoverBare(newTrack, here, preview)
+		pair.editing.active.example()
+		pair.remember(true, pair.editing)
+	}
+	const before = [...here.data]
+	const open = () => recoverBare(newTrack, here, 4)
+	const { mine, remember } = open()
+	expect(mine.map((t) => t.active.id)).toEqual(['drums', 'steps', 'bass', 'strum'])
+	const names = ['piano', 'sine', 'hat', 'strings']
+	for (const [i, t] of mine.entries()) {
+		for (const sheet of Object.values(t.surfaces)) sheet.example()
+		t.instrument = t.instrument.change({ surface: 'scribble', sound: sound(names[i]) })
+		t.active.surface.setState({ pts: Array.from({ length: 400 }, (_, k) => [k / 400, (i + (k % 4)) / 8, ...(k % 100 ? [0] : [1, 0.12])]) })
+		t.muted = i === 1
+		t.level = 0.4 + i / 10
+	}
+	remember(true, mine[3])
+	const key = 'jukebox:bare-tracks:4'
+	const raw = here.data.get(key)
+	expect(raw.length).toBeGreaterThan(32768)
+	expect(raw.length).toBeLessThan(65536)
+	const again = open()
+	expect(again.editing).toBe(again.mine[3])
+	for (const [i, t] of again.mine.entries()) {
+		expect([t.name, t.instrument.sound().inst, t.level, t.muted]).toEqual([`Track ${i + 1}`, names[i], mine[i].level, mine[i].muted])
+		expect(t.active.surface.state).toEqual(mine[i].active.surface.state)
+	}
+	const draft = JSON.parse(raw)
+	draft.tracks[1].level = 3
+	here.data.set(key, JSON.stringify(draft))
+	expect(open().mine.map((t) => t.active.id)).toEqual(['scribble', 'steps', 'scribble', 'scribble'])
+	here.data.set(key, raw.padEnd(65537))
+	expect(open().mine.every((t) => !t.active.count())).toBe(true)
+	for (const [k, v] of before) expect(here.data.get(k)).toBe(v)
+	const song = tab()
+	song.sessionStorage.setItem('jukebox:surface', JSON.stringify({ ...draft, song: 'a' }))
+	expect(surfaceDraft('a', song)).toBeNull()
 })
 
 test("a link's surface and sound show without replacing what the faceplate was left with, until you change something", () => {
