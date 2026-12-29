@@ -4,7 +4,7 @@ import { clamp, playhead } from '../jam/src/instruments/lib/util.js'
 import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
-import { prepareConga } from '../src/dsp.js'
+import { prepareDrumTap, usesTapClock } from '../src/dsp.js'
 import { end } from '../src/player.js'
 import { backings, drawingTime, loadBacking, placeAt, playDry, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
 import { cutContour, playContour } from './contour.js'
@@ -451,8 +451,8 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 	}
 	function warm(track, listen = false) {
 		const { instrument } = track
-		if (rowLayout(track.active.id) ? instrument.rows.some((v) => v.inst === 'conga') : instrument.sound().inst === 'conga')
-			prepareConga(audio)
+		if (rowLayout(track.active.id)) for (const voice of instrument.rows) prepareDrumTap(audio, voice.inst)
+		else prepareDrumTap(audio, instrument.sound().inst)
 		const source = track.active.id === 'scribble' && !track.instrument.sample ? track.voices[channelOf(track.instrument.sound())] : null
 		const ready = track.grains.prepare(source)
 		// A picker audition waits for the selected source. Never replay a cold pointer event, or a pick since superseded.
@@ -475,7 +475,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		if (track.active.cutOnChange && (on.why || silent(track))) return
 		if (track.muted || !track.level || !clock.fits(gesture.surface) || (on.why && gesture.surface === 'embers')) return
 		const note = track.note(gesture, on.song.key)
-		if (note.inst === 'conga' && !audio.audioWorklet) note.event.tapMs = performance.now()
+		if (usesTapClock(note.inst) && !audio.audioWorklet) note.event.tapMs = performance.now()
 		play(track, note, clock.now() + 0.005)
 	}
 	function audition(sound) {

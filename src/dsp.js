@@ -443,21 +443,25 @@ function offlineRingingDrum(ctx, out, kind, event) {
 	tracks[kind].get(out).push(event)
 }
 
-const readyCongas = new WeakMap()
-// Plain HTTP builds the head on the main thread. Do it when the player chooses
-// conga, not inside the five milliseconds between touching it and hearing it.
-export function prepareConga(ctx) {
-	if (ctx.startRendering || ctx.audioWorklet || readyCongas.has(ctx)) return
+const preparedTaps = { conga: new WeakMap(), crash: new WeakMap() }
+export const usesTapClock = (name) => Object.hasOwn(preparedTaps, name)
+// Plain HTTP builds each instrument on the main thread. Do it when the player
+// chooses the sound, not in the five milliseconds before a tap is due.
+export function prepareDrumTap(ctx, kind) {
+	if (!usesTapClock(kind) || ctx.startRendering || ctx.audioWorklet) return
+	const ready = preparedTaps[kind]
+	if (ready.has(ctx)) return
 	drumModule ??= new WebAssembly.Module(getBytes())
-	const drum = new RingingDrum(drumModule, ctx.sampleRate, seeds.conga, 'conga')
-	readyCongas.set(ctx, { drum, snapshot: drum.prime() })
+	const drum = new RingingDrum(drumModule, ctx.sampleRate, seeds[kind], kind)
+	ready.set(ctx, { drum, snapshot: drum.prime() })
 }
 
 function liveRingingDrum(ctx, out, kind) {
 	if (!ctx.audioWorklet) {
-		if (kind === 'conga' && readyCongas.has(ctx)) {
-			const { drum, snapshot } = readyCongas.get(ctx)
-			readyCongas.delete(ctx)
+		const ready = preparedTaps[kind]
+		if (ready?.has(ctx)) {
+			const { drum, snapshot } = ready.get(ctx)
+			ready.delete(ctx)
 			return bufferedHat(ctx, out, drum, snapshot)
 		}
 		return bufferedHat(ctx, out, new RingingDrum(drumModule, ctx.sampleRate, seeds[kind], kind))
@@ -495,8 +499,9 @@ export function strikeRide(ctx, out, time, vel, zone) {
 	})
 }
 
-export function strikeCrash(ctx, out, time, vel) {
+export function strikeCrash(ctx, out, time, vel, tapMs) {
 	sendRingingDrum(ctx, out, time, 'crash', {
+		tapMs,
 		frame: Math.max(0, Math.round(time * ctx.sampleRate)),
 		vel,
 		spot: 0.9,

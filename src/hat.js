@@ -6,6 +6,7 @@ export class RingingDrum {
 		const e = new WebAssembly.Instance(module).exports
 		e.__wasm_call_ctors?.()
 		this.e = e
+		this.kind = kind
 		this.last = null
 		this.ptr = e.blood_alloc(CAPACITY * 4, 16) >>> 0
 		this.handle = e[`dsp_${kind}_new`](rate, seed)
@@ -20,6 +21,8 @@ export class RingingDrum {
 	// including its random state, and keep this snapshot for the first block.
 	prime() {
 		const snapshot = new Uint8Array(this.e.memory.buffer).slice()
+		// A resting crash skips the entire processing loop until the first strike.
+		if (this.kind === 'crash') this.hit(this.handle, 0.8, 0.9)
 		this.process(this.handle, this.ptr, CAPACITY)
 		new Uint8Array(this.e.memory.buffer).set(snapshot)
 		return snapshot
@@ -204,6 +207,12 @@ export function bufferedHat(ctx, out, hat, snapshot) {
 		cursor = Math.min(cursor, at)
 		events.push(event)
 		events.sort((a, b) => a.frame - b.frame)
+		// With a block of lead time, take the scheduled crash accents together.
+		// Rendering and immediately rewinding the first wash can miss the second hit.
+		if (hat.kind === 'crash' && cursor === 0 && at >= now() + size) {
+			if (events.length === 1) queueMicrotask(pump)
+			return
+		}
 		pump(event)
 		for (const b of replace) b.source.stop(event.frame / rate)
 	}

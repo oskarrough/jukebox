@@ -5,7 +5,7 @@ import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { isPhysical } from '../src/dsp.js'
 import { DSP_WASM_B64 } from '../src/dsp-wasm.js'
-import { RingingDrum } from '../src/hat.js'
+import { RingingDrum, bufferedHat } from '../src/hat.js'
 import { ready, sound } from '../jam/src/instruments/lib/sounds.js'
 
 const rate = 44100
@@ -40,6 +40,33 @@ test('one crash carries a quiet stroke into an accent, in live blocks, the score
 	plate.free()
 	expect(score.some((x) => Math.abs(x) > 0.1)).toBe(true)
 	expect(score.every((v, i) => v === jam[i] && Math.abs(v - blocks[i] * 0.61) < 1e-6)).toBe(true)
+})
+
+test.each(['hand', 'score'])('plain HTTP: close %s strokes strike one moving crash 16 ms apart', async (source) => {
+	const hand = source === 'hand'
+	const first = Math.round(rate * (hand ? 0.005 : 0.05))
+	const audio = new OfflineAudioContext(1, first + Math.round(rate * 0.03), rate)
+	const plate = crash()
+	const send = bufferedHat(audio, audio.destination, plate, hand ? plate.prime() : null)
+	const reference = crash()
+	for (const [tapMs, vel] of [
+		[0, 0.42],
+		[16, 1.05],
+	]) {
+		const hit = { frame: first + Math.round((tapMs * rate) / 1000), vel, spot: 0.9, tail: 9 * rate }
+		// A coarse device clock can give the same frame to two distinct taps.
+		send(hand ? { ...hit, frame: first, tapMs } : { ...hit })
+		reference.queue(hit)
+		if (hand) await Promise.resolve()
+	}
+	await Promise.resolve()
+	send(null)
+	const expected = new Float32Array(audio.length)
+	reference.read(expected, 0)
+	reference.free()
+	const actual = (await audio.startRendering()).getChannelData(0).slice()
+	expect(actual.findIndex((x) => Math.abs(x) > 1e-6)).toBe(first)
+	expect(actual.every((x, i) => Math.abs(x - expected[i]) < 1e-6)).toBe(true)
 })
 
 test('a crash after the full decay starts as it would on a fresh track', () => {

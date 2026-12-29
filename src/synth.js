@@ -1401,8 +1401,8 @@ const DRUM = {
 	crash: {
 		rev: 0.3,
 		level: 0.61,
-		hit(S, out, t, v) {
-			strikeCrash(S.ctx, out, t, v)
+		hit(S, out, t, v, _p, event) {
+			strikeCrash(S.ctx, out, t, v, event?.tapMs)
 		},
 	},
 	shaker: {
