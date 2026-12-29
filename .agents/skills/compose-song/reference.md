@@ -1,6 +1,6 @@
 # The song format
 
-Everything a `.song` file can say. The page's Guide says the same for people; change both together. Sounds (instruments), with a line on each, are in `src/instruments.js`.
+Everything a `.song` file can say. The page's Guide says the same for people; change both together. Sounds, with a line on each, are in `src/instruments.js`. For physical sounds only, run `bun scripts/physical-sounds.js`.
 
 A song is a head, some tracks, some patterns and a `loop` line. Anything after `#` is a comment.
 

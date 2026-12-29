@@ -5,9 +5,11 @@ description: Write or compose a song for the jukebox, NK GTA (nkgta) or Dodgethi
 
 # Compose a song
 
-Songs live in `music/<name>.song`, one per file; the page and `bun test` find new ones on their own. Everything the format can say is in [reference.md](reference.md); every sound (instrument), with a line on it, is in `src/instruments.js`. Then read one or two of the examples below, nearest your style first: they show how much goes in a bar.
+Songs live in `music/<name>.song`, one per file; the page and `bun test` find new ones on their own. Everything the format can say is in [reference.md](reference.md); every sound, with a line on it, is in `src/instruments.js`. Then read one or two of the examples below, nearest your style first: they show how much goes in a bar.
 
-In the file, `voice bass upright part=root` is the track `bass`, its sound `upright` and its chord role `root`. Say track, sound and chord role; write `voice` and `part=`.
+A Sound is what you hear. An Instrument is a playing surface plus a sound. A score names only the sound: `voice bass upright part=root` is the track `bass`, its sound `upright` and its chord role `root`. Say track, sound and chord role; write `voice` and `part=`.
+
+For the physical palette, run `bun scripts/physical-sounds.js` from the repo root. It lists the exact `.song` names for notes and drums. Count the playable instruments in the ensemble, not the code behind them: kick, snare and tom share a drumhead solver but are three drums. `hat` and `ohat` are one pair with different default strikes (closed or open). Each track gets its own pair, so keep open strikes and foot closes on the same track.
 
 ```
 title    Weserstraße bei Nacht
