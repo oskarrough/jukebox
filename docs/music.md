@@ -2,6 +2,8 @@
 
 The jukebox lets you play over a song on Surface and write it on Score. The longer aim is to share a song with [Jam](https://jam.0sk.ar), where people play together.
 
+The program explains itself, after Emacs and Bret Victor: ask any part of the running program what it is, change it from inside, and hear and see at once what that does. No separate manual.
+
 ## Working words
 
 - **Player**: a human or robot who makes gestures.
@@ -58,7 +60,7 @@ Each Play starts a new take. Loop notes stay until the music comes round again; 
 
 ## Unfinished
 
-Musical moments a player can't have yet, most wanted first. These are placeholders so nothing is forgotten: none is designed, promised or scheduled, and none should appear as a control before it works.
+Musical moments a player can't have yet, most wanted first. Placeholders so nothing is forgotten; none appears as a control before it works.
 
 - [ ] Play two parts at once, each on its own surface and sound, instead of only the selected surface. In progress.
 - [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today only the drawing plays and nothing is saved.
@@ -68,6 +70,5 @@ Musical moments a player can't have yet, most wanted first. These are placeholde
 - [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.
 - [ ] Share one song and one dial with other players, humans and robots, by sending gestures rather than sound. Today the sites keep separate clocks. The one exception is an experiment on the dev server: a score in a `test-…` Jam room follows that room's bar lines and sets its chords, between tabs of one browser, and nothing else travels.
 - [ ] Record everyday sounds and play them as a sound. An idea only.
-- [ ] More of the working words open the real thing they name, to play, look inside and change, as Swarm, Steps, Drums and Strum do. No separate manual.
 
 Ekko Sound stays as it is.
