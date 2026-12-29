@@ -443,7 +443,7 @@ export function mountInspector(root, model) {
 		return (
 			<>
 				<p>
-					Sixteen steps, left to right, repeat every bar.{' '}
+					{cells().length} steps, left to right, repeat every bar.{' '}
 					{sound('steps').drum ? 'Each step triggers a hit, regardless of height or length.' : 'Higher is higher in pitch.'} To look at one
 					without changing it, press Inspect, then tap it.
 				</p>
