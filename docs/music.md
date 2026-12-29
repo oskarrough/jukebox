@@ -78,13 +78,13 @@ The roll shows your take in both views. Pitched notes sit at their pitches, even
 
 Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be shared by link.
 
-To hold on to what you heard, open Notes in the full page’s inspector and press Keep last loop. It keeps one loop per track for each song or pattern, whatever you draw next, until you discard it or reload.
+To hold on to what you heard, open Notes in the full page’s inspector and press Keep last loop. It keeps one loop per track for each song or pattern, whatever you draw next, until you discard it or close the tab.
 
 - It holds only what you heard from that track in the loop: no intro, no muted notes, and gaps if you press before the loop has come round. Embers’ crackle isn’t in it, and Contour on flute can’t be kept yet.
 - Hear kept loop plays it in place of that track’s drawing while the song plays, or alone when it’s stopped.
-- Download editable copy saves it as a `.song` of its own, without the backing; the song you’re in doesn’t change. A score rounds lengths and loudness, so the inspector lists what differs. When a score can’t hold the loop, as with Strum’s guitar or notes off the grid, it says why instead.
+- Edit as new song opens it in Score as a song of its own, without the backing; the song you’re in doesn’t change, unsaved edits included. Your drawings are muted while the copy is open, so they don’t double it. Back to, in Notes, returns you to the song with your drawings and Backing as they were. A score rounds lengths and loudness, so the inspector lists what differs. When a score can’t hold the loop, as with Strum’s guitar or notes off the grid, it says why instead.
 
-Reload the same song in the same tab and your drawings reopen, even from Score. Each track you drew on keeps its surfaces, sounds, settings, mute and level. Playback waits for Play. Empty tracks, the take and kept loops don’t come back.
+Reload the same song in the same tab and your drawings reopen, even from Score. Each track you drew on keeps its surfaces, sounds, settings, mute and level. Playback waits for Play. Kept loops come back too, even if you cleared the drawing, and so does the way back from an editable copy. A loop kept over one pattern is linked in Notes, since a reload opens the whole song. Empty tracks and the take don’t come back, nor do Backing’s switch and the mutes and levels of the song’s own tracks. If the browser won’t hold a kept loop, Notes says so when you keep it.
 
 This is one temporary setup per tab. It follows you when you change songs in the jukebox. A fresh link starts without it. It depends on browser session storage, so don’t count on it after closing the tab.
 
@@ -98,7 +98,7 @@ The faceplate keeps one setup of its own in this browser, even after you close i
 
 Musical moments a player can't have yet, most wanted first. Placeholders so nothing is forgotten; none appears as a control before it works.
 
-- [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today a kept loop is gone when you reload, and its copy is a separate song.
+- [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today a kept loop lasts as long as the tab, and its copy is a separate song.
 - [ ] Play the four surfaces that still only open in Jam.
 - [ ] Give the other rhythm drawings the song’s meter. Drums still needs a 48-step page in 3/4.
 - [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.

@@ -9,7 +9,10 @@ function drawn({ surfaces }) {
 	return surfaces.swarm.surface.state.flies != null || Object.values(surfaces).some((sheet) => sheet.surface.drawn?.() ?? sheet.count())
 }
 
-function snapshot({ instrument, surfaces, level, muted, tones }) {
+// Loops kept from a track are worth as much as its drawings, which you may have cleared since.
+const worthKeeping = (track) => drawn(track) || !!track.kept?.length
+
+function snapshot({ instrument, surfaces, level, muted, tones, resting, kept }) {
 	const { surface, chosen, row, rows } = instrument
 	return {
 		surface,
@@ -17,7 +20,10 @@ function snapshot({ instrument, surfaces, level, muted, tones }) {
 		row,
 		rows: rows.map((v) => v.inst),
 		level,
-		muted,
+		// Muted only while a copy is open (keep-aside.js) isn't muted by you.
+		muted: muted && !resting,
+		...(resting && { resting }),
+		...(kept?.length && { kept }),
 		tones,
 		drawings: Object.fromEntries(
 			Object.values(surfaces).map(({ id, surface, params }) => [id, { state: surface.snapshot?.() ?? surface.state, params }]),
@@ -27,7 +33,7 @@ function snapshot({ instrument, surfaces, level, muted, tones }) {
 
 export function remember(song, mine, editing, tab) {
 	// Browsing sounds and adding a blank track aren't drawings. Clearing the last one forgets the setup.
-	const tracks = mine.filter(drawn)
+	const tracks = mine.filter(worthKeeping)
 	rememberSurface(song, tracks.map(snapshot), Math.max(0, tracks.indexOf(editing)), tab)
 }
 
@@ -128,7 +134,9 @@ function restore(track, data) {
 	}
 	track.instrument = createInstrument(surface, row, rows.map(sound), chosen)
 	track.level = level
-	track.muted = muted
+	track.resting = data.resting === true
+	track.muted = muted || track.resting
+	track.kept = Array.isArray(data.kept) ? data.kept.filter(Number.isInteger) : []
 	// Drafts from before these were kept have none.
 	track.restoreTones(data.tones)
 	return true
@@ -141,7 +149,7 @@ export function recover(draft, newTrack, blank) {
 	for (const [i, data] of draft?.tracks.entries() ?? []) {
 		if (!data) continue
 		const track = newTrack('Your track', 'swarm')
-		if (!restore(track, data) || !(blank || drawn(track))) continue
+		if (!restore(track, data) || !(blank || worthKeeping(track))) continue
 		mine.push(track)
 		if (i === draft.editing) editing = track
 	}

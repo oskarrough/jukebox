@@ -15,6 +15,7 @@ import { chordAtStep, placeAt, WHOLE } from './backings.js'
 import { rowPitch } from './instrument.js'
 import { keep, whyNotKeep } from './keep.js'
 import { createAside } from './keep-aside.js'
+import { readKept, writeKept } from './keep-store.js'
 import { differences, toScore } from './keep-score.js'
 import { controlFits, drumLevels, drumRows, madeBy, playable, rowLayout, rowLabel, strumsOf } from './surfaces.js'
 import { yours } from './take.js'
@@ -117,8 +118,23 @@ export function mountInspector(root, model) {
 		setSettings(settingsOf(sheets))
 	}
 	const [mix, setMix] = createSignal(model.mixState())
-	// One loop per track and backing, for as long as the page is open: { track, name, passage, take, score, crackle }.
-	const [kept, setKept] = createSignal([])
+	// One loop per track and backing, for as long as the tab is open: { id, track, name, passage, take, score, crackle }.
+	// After a reload each track still knows its own by id. A track that starts afresh has none.
+	const before = model.mine.some((track) => track.kept?.length || track.resting) ? readKept() : { loops: [], copy: null }
+	let held = before.loops.flatMap((k) => {
+		const track = model.mine.find((track) => track.kept?.includes(k.id))
+		return track ? [{ ...k, track }] : []
+	})
+	for (const track of model.mine) track.kept = held.filter((k) => k.track === track).map((k) => k.id)
+	const [kept, setKept] = createSignal(held)
+	// True if a reload will bring them back.
+	function holdOn(loops = held) {
+		setKept((held = loops))
+		for (const track of model.mine) track.kept = loops.filter((k) => k.track === track).map((k) => k.id)
+		const safe = writeKept({ loops, copy: aside.record })
+		model.rememberHere()
+		return safe
+	}
 	const [said, say] = createSignal(null)
 	const keptHere = createMemo(() => kept().find((k) => k.track === yourTrack() && k.name === tune().name && k.passage === tune().passage))
 	function keepLoop() {
@@ -131,7 +147,8 @@ export function mountInspector(root, model) {
 		const sparks = yours.take.events.some(({ source: n }) => n.track === track && n.surface === 'embers')
 		const crackle = sparks && track.surfaces.embers.params.crackle > 0
 		const score = toScore(take)
-		setKept((all) => [...all, { track, name, passage, take, score, crackle }])
+		const id = 1 + Math.max(0, ...held.map((k) => k.id))
+		if (!holdOn([...held, { id, track, name, passage, take, score, crackle }])) say('This browser won’t hold it through a reload.')
 	}
 	function hear({ track, take }) {
 		say(null)
@@ -144,31 +161,40 @@ export function mountInspector(root, model) {
 	function discard(k) {
 		say(null)
 		if (mix().hearing === k.take) model.hear(null)
-		setKept((all) => all.filter((other) => other !== k))
+		holdOn(held.filter((other) => other !== k))
 	}
-	const aside = createAside()
 	// The song the copy that's open was kept over.
 	const [origin, setOrigin] = createSignal(null)
-	// A new song beside this one, never over it. Nothing plays until you press Play, and then only the copy:
-	// your drawings and Backing's switch, which would double it or silence it, wait until you leave it.
+	// Your drawings and Backing's switch, which would double the copy or silence it, wait until you leave it.
+	const aside = createAside(
+		{
+			tracks: model.mine,
+			adjust: model.adjust,
+			backing: () => model.mixState().backing,
+			setBacking: jb.setBacking,
+			changed() {
+				setOrigin(aside.record?.from ?? null)
+				holdOn()
+			},
+		},
+		before.copy,
+	)
+	if (before.copy?.name === model.on.name) setOrigin(before.copy.from)
+	// Once the surface is up: a reload anywhere but in the copy puts back what was set aside for it.
+	if (!jb.faceplate()) queueMicrotask(() => aside.at(model.on))
+	// A new song beside this one, never over it. Nothing plays until you press Play, and then only the copy.
 	function openCopy({ take }) {
 		model.hear(null)
 		const { name: from, passage, song } = tune()
-		const base = `${song.title} take`
 		let text
-		const name = jb.create({ base, written: (title) => (text = toScore(take, { title }).text) })
-		const playing = model.mine.filter((track) => !track.muted)
-		const quiet = !model.mixState().backing
-		for (const track of playing) model.adjust(track, { muted: true })
-		if (quiet) jb.setBacking(true)
-		aside.open({ name, text }, () => {
-			for (const track of playing) model.adjust(track, { muted: false })
-			if (quiet) jb.setBacking(false)
-			setOrigin(null)
-		})
-		setOrigin({ name: from, passage, title: song.title })
+		const name = jb.create({ base: `${song.title} take`, written: (title) => (text = toScore(take, { title }).text) })
+		aside.open({ name, text, from: { name: from, passage, title: song.title } })
 		model.score()
 	}
+	// This track's other loops, over songs that are still here.
+	const keptElsewhere = () =>
+		kept().filter((k) => k.track === yourTrack() && k !== keptHere() && k.name !== origin()?.name && songs().some((s) => s.name === k.name))
+	const placeOf = ({ name, passage }) => [songs().find((s) => s.name === name)?.title, passage].filter(Boolean).join(' · ')
 
 	const [picking, setPicking] = createSignal(false)
 	const [trail, setTrail] = createSignal([{ page: 'Playing surface' }])
@@ -293,7 +319,7 @@ export function mountInspector(root, model) {
 						aria-pressed={String(channel().muted)}
 						data-inspect="Mix"
 						aria-description="Mute just this track without changing its level."
-						onClick={() => model.adjust(props.track, { muted: !channel().muted })}
+						onClick={() => model.adjust(props.track, { muted: !channel().muted, resting: false })}
 					>
 						Mute
 					</button>
@@ -339,7 +365,7 @@ export function mountInspector(root, model) {
 	function Keep() {
 		return (
 			<div class="keep">
-				<Show when={origin()}>
+				<Show when={songs().some((s) => s.name === origin()?.name) && origin()}>
 					{(from) => (
 						<>
 							<p>You’re in an editable copy. Your drawings are muted here, so you hear only the score.</p>
@@ -374,7 +400,7 @@ export function mountInspector(root, model) {
 					{(k) => (
 						<>
 							<h3>Kept loop · {count(k().take.loop.events.length)}</h3>
-							<p>As you heard it, until you discard it or reload.{k().crackle ? ' Embers’ crackle isn’t in it.' : ''}</p>
+							<p>As you heard it, until you discard it or close this tab.{k().crackle ? ' Embers’ crackle isn’t in it.' : ''}</p>
 							<div class="keep-actions">
 								<span class="k">
 									<button
@@ -412,6 +438,14 @@ export function mountInspector(root, model) {
 						</>
 					)}
 				</Show>
+				<For each={keptElsewhere()}>
+					{(k) => (
+						<button class="follow" data-inspect="Notes" onClick={() => model.choose(k.name, k.passage)}>
+							<span>Kept loop</span>
+							<span>{placeOf(k)}</span>
+						</button>
+					)}
+				</For>
 				<p role="status">{said()}</p>
 			</div>
 		)
