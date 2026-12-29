@@ -18,8 +18,8 @@ import { createTake, yours as roll } from './take.js'
 const QUIET = { events: [], sections: [], dur: 0 }
 
 // `root` is the pane's markup (src/ui/Surface.jsx); `jb` is the page's state. `onReady` gets what
-// the bare instrument's own selectors need.
-export function mountSurface(root, jb, onReady) {
+// the bare instrument's own selectors need; `two` gives it a second track.
+export function mountSurface(root, jb, onReady, two = false) {
 	const $ = (id) => root.querySelector(`#${id}`)
 	const canvas = $('surface')
 	const g = canvas.getContext('2d')
@@ -112,7 +112,7 @@ export function mountSurface(root, jb, onReady) {
 		return track
 	}
 	// The bare instrument keeps a setup of its own, and leaves the drawing kept from the whole page alone.
-	const bare = jb.faceplate() ? recoverBare(newTrack) : null
+	const bare = jb.faceplate() ? recoverBare(newTrack, globalThis, two) : null
 	const draft = jb.recovery()
 	const setup = bare ?? recover(draft?.song === on.name ? draft : null, newTrack)
 	const { mine } = setup
@@ -138,12 +138,12 @@ export function mountSurface(root, jb, onReady) {
 	function rememberHere() {
 		clearTimeout(resting)
 		resting = null
-		if (bare) bare.remember(true)
+		if (bare) bare.remember(true, editing)
 		else remember(on.name, mine, editing)
 	}
 	// Not your doing: a spark died, or the page is closing.
 	function keepUp() {
-		if (bare) bare.remember(false)
+		if (bare) bare.remember(false, editing)
 		else rememberHere()
 	}
 	function leave() {
@@ -781,7 +781,15 @@ export function mountSurface(root, jb, onReady) {
 	}
 	guide()
 	for (const track of mine) warm(track)
-	onReady?.({ select, audition, controls, setControl, instrument: () => editing.instrument })
+	onReady?.({
+		select,
+		audition,
+		controls,
+		setControl,
+		instrument: () => editing.instrument,
+		tracks: () => mine.map((track) => ({ surface: track.active.id, focused: track === editing })),
+		focus: (i) => focus(mine[i]),
+	})
 
 	paint()
 	return () => {
