@@ -53,6 +53,7 @@ export default function App() {
 				app: true,
 				'songs-open': jb.songsOpen(),
 				live: jb.live(),
+				'view-surface': jb.view() === 'surface',
 				dragging: jb.dragging(),
 			}}
 		>

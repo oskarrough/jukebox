@@ -165,6 +165,8 @@ export const jb = createRoot(() => {
 	}
 
 	const [songsOpen, setSongsOpen] = createSignal(true)
+	// What's under the roll: the surface you play on, or the score you write.
+	const [view, setView] = createSignal('score')
 	// The one way in that's open beside the score, OP-1 style: the piano,
 	// the chord pad or the loop bricks; or none.
 	const [tool, setTool] = createSignal(null)
@@ -178,7 +180,25 @@ export const jb = createRoot(() => {
 	// Playing. The audio runs on its own clock; `pos` follows it for the page.
 	let context = null
 	let synth = null
+	let meter = null
 	let playing = null
+	// The one audio clock and synth everything on the page plays through, made
+	// when first asked for; `meter` hears all of it, for a level display.
+	function audio() {
+		context ??= new AudioContext()
+		if (!synth) {
+			meter = context.createAnalyser()
+			meter.connect(context.destination)
+			synth = synthFor(context, meter)
+		}
+		return { context, synth, meter }
+	}
+	// What's playing, for anything that plays along: { song, start, session,
+	// level, wet }, with `start` on the audio clock; null when stopped. A seek
+	// or an edit makes a new one, so compare it to notice.
+	const transport = () => playing
+	// The song's own voices, heard or held back while you play over them.
+	const [backing, setBacking] = createSignal(true)
 	// When the song started on the audio clock, kept across edits so a change
 	// replays from where you are.
 	let since = 0
@@ -202,8 +222,9 @@ export const jb = createRoot(() => {
 
 	function hush() {
 		const off = untrack(mutedSet)
+		const all = !untrack(backing)
 		for (const c of playing.session.ch)
-			c.input.gain.setTargetAtTime(off.has(c.v.name) ? 0 : c.v.vol * c.def.level, context.currentTime, 0.02)
+			c.input.gain.setTargetAtTime(all || off.has(c.v.name) ? 0 : c.v.vol * c.def.level, context.currentTime, 0.02)
 	}
 
 	function start(s) {
@@ -215,8 +236,7 @@ export const jb = createRoot(() => {
 	function play() {
 		const s = song()
 		if (!s || parsed().errors.length) return
-		context ??= new AudioContext()
-		synth ??= synthFor(context, context.destination)
+		audio()
 		context.resume()
 		since = from - (context.currentTime + 0.05)
 		start(s)
@@ -295,7 +315,7 @@ export const jb = createRoot(() => {
 		},
 	)
 	createEffect(
-		() => mutedSet().size + name(),
+		() => mutedSet().size + name() + backing(),
 		() => {
 			if (playing) hush()
 		},
@@ -331,8 +351,7 @@ export const jb = createRoot(() => {
 			if (!m?.length || m.some((n) => n == null)) return
 			ev.m = m.map((n) => n + v.trans)
 		}
-		context ??= new AudioContext()
-		synth ??= synthFor(context, context.destination)
+		audio()
 		context.resume()
 		const at = context.currentTime + 0.01
 		const live = playing?.song.voices[i]
@@ -356,8 +375,7 @@ export const jb = createRoot(() => {
 	// the last.
 	let sampling = null
 	function sample(voices, events, reverb = nowPlaying()?.reverb) {
-		context ??= new AudioContext()
-		synth ??= synthFor(context, context.destination)
+		audio()
 		context.resume()
 		stopSample()
 		const notes = { events, sections: [], dur: 0 }
@@ -600,6 +618,13 @@ export const jb = createRoot(() => {
 		seek(first ?? 0)
 	}
 
+	// Loops pattern `pattern` from its top, or plays the whole song again.
+	function loop(pattern) {
+		if ((pattern ?? null) === untrack(only)) return
+		if (pattern) return setOnly(pattern)
+		toggleLoop()
+	}
+
 	function pick(n) {
 		setName(n)
 		chooseVoice(null)
@@ -762,10 +787,11 @@ export const jb = createRoot(() => {
 
 	// The address bar links to what's playing: ?song=konvoi&kind=convoy&d=20&car=1.
 	createEffect(
-		() => [booted(), name(), inGame(), fx.source.kind, fx.distance.d, fx.inferno.inCar],
-		([ready, n, game, kind, d, car]) => {
+		() => [booted(), name(), inGame(), fx.source.kind, fx.distance.d, fx.inferno.inCar, view()],
+		([ready, n, game, kind, d, car, v]) => {
 			if (!ready) return
 			const q = new URLSearchParams({ song: n })
+			if (v === 'surface') q.set('view', v)
 			if (game) {
 				q.set('kind', kind)
 				if (String(d) !== '4') q.set('d', String(d))
@@ -785,6 +811,8 @@ export const jb = createRoot(() => {
 			s.inferno.inCar = asked.get('car') === '1'
 		})
 		setInGame(asked.has('kind') || asked.has('d') || asked.has('car'))
+		// A link to a song opens its score, as it always has.
+		if (asked.get('view') === 'surface') setView('surface')
 		const narrow = window.matchMedia('(max-width: 720px)')
 		const fit = () => setSongsOpen(!narrow.matches)
 		fit()
@@ -871,6 +899,13 @@ export const jb = createRoot(() => {
 		pickSource,
 		songsOpen,
 		setSongsOpen,
+		view,
+		setView,
+		audio,
+		transport,
+		backing,
+		setBacking,
+		loop,
 		bricksOpen,
 		toggleBricks,
 		fresh,
