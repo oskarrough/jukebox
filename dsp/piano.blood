@@ -1,16 +1,20 @@
-/// First-principles physical concert grand piano synthesizer (Chopin's Pleyel / concert grand).
+/// First-principles physical concert grand piano synthesizer.
 ///
 /// Models:
-/// - Nonlinear wool-felt hammer collision (`F = K * d^2.5`) with velocity-dependent
-///   contact time, timbre brightening on forte strikes, and natural rebound off the strings.
-/// - Three bridge-coupled, slightly detuned steel unison strings per key (true trichord!)
-///   using 4-point cubic Lagrange fractional delay for sparkling treble clarity and lush
-///   two-stage decay (focused prompt sound -> singing, gently beating aftersound).
-/// - Stiff-string inharmonic dispersion via 1st-order allpass filters (c < 0) with exact
-///   DC phase-delay compensation across the full 88-key range.
-/// - Sympathetic octave/duplex shimmer + spruce soundboard modal resonator bank + procedural
-///   wooden early-reflection diffuser + keybed thump + felt damper release.
+/// - Stulov (1995) hereditary hysteretic wool-felt hammer collision (`F0 * (u^p - eps0 * q)`)
+///   producing authentic velocity-dependent contact duration and spectral brightness with zero
+///   velocity-hacked stiffness, plus characteristic string admittance `adm = 1/(2*Z0)`
+/// - Exact Weinreich (1977) / Bank (2000) resistive bridge coupling across unison courses
+///   (bichord/trichord + horizontal bass polarization) yielding realistic two-stage decay
+///   (focused prompt sound -> long singing aftersound) across the full 88-key compass
+/// - Adaptive cascaded 1st-order allpass dispersion (`M = 1..8`, Rauhala & Valimaki 2006)
+///   matched to Steinway D inharmonicity `B(f0)` via bisection, placed on the nut side so
+///   the strike-point comb filter `beta` (1/7..1/9.5) stays exact, with exact phase-delay tuning
+/// - Closed-form 1-pole IIR physical string loss (`b1 + b3*f^2`) + progressive felt damper drop
+/// - Spruce soundboard modal resonator bank + sympathetic duplex halo + wood reflection diffuser
 namespace jukebox.dsp
+
+const MAX_DISP: u64 = 8
 
 /// Spruce concert grand soundboard: 6 parallel wooden modes, sympathetic duplex/octave shimmer,
 /// procedural spruce early-reflection diffuser, keybed thump, and warm shelving.
@@ -31,30 +35,27 @@ pub struct Soundboard {
 
 priv fn soundboard_new(sr: f64, f0: f64, bright: f64, vel: f64) -> Soundboard {
     let b = bright.clamp(0.25, 3.0)
-    // Velocity opens the spruce/felt top end smoothly (velvety pp -> sparkling ff).
-    let v_open = (0.62 + 0.52 * vel.clamp(0.15, 1.4)).clamp(0.55, 1.35)
+    let v_open = (0.64 + 0.48 * vel.clamp(0.15, 1.4)).clamp(0.58, 1.35)
     let f_oct = (f0 * 2.0).clamp(80.0, sr * 0.22)
     let f_5th = (f0 * 3.0).clamp(120.0, sr * 0.22)
     Soundboard {
-        m0: biquad_bandpass(sr, 108.0, 3.4, 0.96),
-        m1: biquad_bandpass(sr, 232.0, 4.0, 0.90),
-        m2: biquad_bandpass(sr, 425.0, 3.6, 0.78),
-        m3: biquad_bandpass(sr, 810.0, 3.4, 0.65),
+        m0: biquad_bandpass(sr, 108.0, 3.6, 0.96),
+        m1: biquad_bandpass(sr, 232.0, 4.2, 0.90),
+        m2: biquad_bandpass(sr, 425.0, 3.8, 0.78),
+        m3: biquad_bandpass(sr, 810.0, 3.5, 0.65),
         m4: biquad_bandpass(sr, 1520.0, 3.0, 0.50 * b.sqrt() * v_open),
         m5: biquad_bandpass(sr, 2850.0, 3.2, 0.34 * b * v_open),
-        // Sympathetic octave & twelfth/duplex open-string halo excited through the bridge.
-        sym_oct: sympathetic_new(sr, f_oct, 52.0),
-        sym_5th: sympathetic_new(sr, f_5th, 58.0),
-        // Procedural grand-piano spruce soundboard reflections (~2.2, 3.9, 6.1 ms).
+        sym_oct: sympathetic_new(sr, f_oct, 56.0),
+        sym_5th: sympathetic_new(sr, f_5th, 62.0),
         wood: wood_diffuser_new(sr, 2.23, 3.89, 6.13, 0.38, 0.22),
         hp: biquad_highpass(sr, 26.0, 0.707),
-        lp: biquad_lowpass(sr, (7400.0 * b * v_open).clamp(1400.0, 16500.0), 0.68),
-        thump: biquad_lowpass(sr, 200.0, 1.1),
+        lp: biquad_lowpass(sr, (7800.0 * b * v_open).clamp(1500.0, 17000.0), 0.68),
+        thump: biquad_lowpass(sr, 190.0, 1.0),
     }
 }
 
 @inline
-priv fn soundboard_tick(mut sb: Soundboard, bridge_sig: f64, hammer_thump: f64) -> f64 {
+priv fn soundboard_tick(mut sb: Soundboard, bridge_sig: f64, hammer_thump: f64, sym_scale: f64) -> f64 {
     let modes =
         biquad_tick(mut sb.m0, bridge_sig)
         + biquad_tick(mut sb.m1, bridge_sig)
@@ -62,37 +63,59 @@ priv fn soundboard_tick(mut sb: Soundboard, bridge_sig: f64, hammer_thump: f64) 
         + biquad_tick(mut sb.m3, bridge_sig)
         + biquad_tick(mut sb.m4, bridge_sig)
         + biquad_tick(mut sb.m5, bridge_sig)
-    let sym =
-        0.045 * sympathetic_tick(mut sb.sym_oct, bridge_sig)
-        + 0.025 * sympathetic_tick(mut sb.sym_5th, bridge_sig)
+    let sym = sym_scale * (
+        0.042 * sympathetic_tick(mut sb.sym_oct, bridge_sig)
+        + 0.022 * sympathetic_tick(mut sb.sym_5th, bridge_sig)
+    )
     let th = biquad_tick(mut sb.thump, hammer_thump)
-    let box_in = 0.38 * bridge_sig + 0.56 * modes + sym + th
+    let box_in = 0.40 * bridge_sig + 0.56 * modes + sym + th
     let diff = wood_diffuser_tick(mut sb.wood, box_in)
     let raw = 0.72 * box_in + 0.28 * diff
     biquad_tick(mut sb.lp, biquad_tick(mut sb.hp, raw))
 }
 
-/// One stiff steel piano string waveguide (bridge side + agraffe/nut side at 2x sample rate).
+/// One stiff steel piano string waveguide with 1-pole IIR loss and cascaded nut-side dispersion.
 pub struct PianoString {
     bridge_buf: Vec<f64>
     nut_buf: Vec<f64>
     w_idx: u64
-    bridge_lp_prev: f64
-    nut_lp_prev: f64
-    disp: Allpass1
+    bridge_lp_state: f64
+    disp: Vec<Allpass1>
     y_strike: f64
+    q_hyst: f64
 }
 
-priv fn piano_string_new(disp_c: f64) -> PianoString {
+priv fn piano_string_new(disp_c: f64, m_disp: u64) -> PianoString {
     PianoString {
         bridge_buf: Vec.filled(DELAY_LEN, 0.0),
         nut_buf: Vec.filled(DELAY_LEN, 0.0),
         w_idx: 0,
-        bridge_lp_prev: 0.0,
-        nut_lp_prev: 0.0,
-        disp: allpass1_new(disp_c),
+        bridge_lp_state: 0.0,
+        disp: Vec.filled(m_disp, allpass1_new(disp_c)),
         y_strike: 0.0,
+        q_hyst: 0.0,
     }
+}
+
+/// Solve allpass coefficient `c` in [-0.96, -0.001] for `m` cascaded 1st-order allpasses
+/// to match target Steinway D inharmonicity coefficient `b_target` at `f0` and `fs2`.
+priv fn solve_dispersion_c(b_target: f64, m: u64, f0: f64, fs2: f64) -> f64 {
+    let ratio = f0 / fs2
+    let pref = (8.0 * std.f64.PI * std.f64.PI * m.to_f64() / 3.0) * ratio * ratio * ratio
+    let lo = -0.958
+    let hi = -0.001
+    // B_eff(c) decreases monotonically as c moves from -0.958 toward -0.001.
+    for _it in 0..24u64 {
+        let mid = 0.5 * (lo + hi)
+        let op = 1.0 + mid
+        let b_eff = pref * (-mid) * (1.0 - mid) / (op * op * op)
+        if b_eff > b_target {
+            lo = mid
+        } else {
+            hi = mid
+        }
+    }
+    0.5 * (lo + hi)
 }
 
 /// Render a physical concert grand piano note into `out`, returning the number of frames written.
@@ -119,66 +142,89 @@ pub fn render_piano_into(
     let v_in = vel.to_f64().clamp(0.05, 1.5)
     let br = bright.to_f64().clamp(0.25, 3.0)
 
-    let reg = ((f0.ln() - 4.1807) / 2.7726).clamp(0.0, 1.25)
+    let reg = ((f0.ln() - 3.314) / 5.025).clamp(0.0, 1.0) // 0 at A0 (27.5 Hz) -> 1 at C8 (4186 Hz)
 
-    // Real pianos have no dampers above ~E6 (1318 Hz); below that, felt dampers stop the string.
+    // Real pianos have no dampers above ~E6 (1320 Hz); below that, felt dampers stop the string.
     let undamped = f0 > 1320.0
     let rel_t = if rel > 0.0 {
         rel.to_f64().clamp(0.03, 3.0)
     } else if undamped {
         0.95
     } else {
-        0.20 + 0.14 * (1.0 - reg.clamp(0.0, 1.0))
+        0.20 + 0.14 * (1.0 - reg)
     }
 
-    // Natural free-ring decay time constant (longer in bass, shorter in high treble).
-    let ring_tau = (4.6 * (130.81 / f0).pow(0.55)).clamp(0.48, 8.0)
-    let tail_t = (if undamped { ring_tau * 1.4 } else { rel_t * 2.8 }).clamp(0.24, 3.2)
+    // Two-stage grand piano decay targets (prompt via bridge coupling; aftersound via string loss).
+    let tau_prompt = (2.1 * (130.81 / f0).pow(0.56)).clamp(0.32, 4.5)
+    let tau_after = (5.6 * (130.81 / f0).pow(0.54)).clamp(0.75, 10.5)
+    let f_ref_hi = (f0 * 8.0).min(8000.0).max(f0 * 2.0)
+    let tau_hi = (0.34 * (261.63 / f0).pow(0.24) * br.pow(0.45)).clamp(0.14, 0.65)
+    let (g_after, b_loss_base) = solve_iir_loss(fs2, f0, f_ref_hi, tau_after * 3.0, tau_hi * 3.0, 0.85)
+
+    let tail_t = (if undamped { tau_after * 0.9 } else { rel_t * 2.8 }).clamp(0.24, 3.2)
     let want_frames = ((dur_t + tail_t) * sr64).ceil().to_u64()
     let frames = if want_frames < max_frames { want_frames } else { max_frames }
 
-    // Hammer strike position beta (~1/7.6 of string length, slightly closer to bridge in treble).
-    let beta = (0.132 - 0.022 * reg.clamp(0.0, 1.0)).clamp(0.095, 0.145)
+    // Realistic Steinway D inharmonicity B(f0) & adaptive allpass cascade M(f0).
+    let b_target = if f0 < 110.0 {
+        (0.00014 + 0.00014 * ((110.0 - f0) / 82.5).clamp(0.0, 1.0)).clamp(0.00012, 0.00030)
+    } else {
+        (0.00027 * (f0 / 261.63).pow(1.55)).clamp(0.00014, 0.025)
+    }
+    let m_disp: u64 = if f0 < 100.0 {
+        MAX_DISP
+    } else if f0 < 650.0 {
+        4
+    } else if f0 < 2500.0 {
+        2
+    } else {
+        1
+    }
+    let disp_c = solve_dispersion_c(b_target, m_disp, f0, fs2)
 
-    // Stiff-string dispersion allpass coefficient (c < 0 makes upper partials sharp).
-    let disp_c = (-0.28 + 0.14 * reg.clamp(0.0, 1.0)).clamp(-0.32, -0.08)
-    let disp_delay = allpass1_dc_delay(disp_c)
+    // Strike position beta (~1/7 in bass -> ~1/9.5 in treble); nut-side dispersion keeps beta exact!
+    let beta = (0.143 - 0.032 * reg).clamp(0.105, 0.148)
 
-    // Reflection lowpass filters (cubic Lagrange preserves highs cleanly, so we tune loss purely physically).
-    let a_bridge = (0.17 - 0.06 * reg.clamp(0.0, 1.0) / br.sqrt()).clamp(0.05, 0.27)
-    let a_nut = 0.06
-    let filter_delay = 2.0 + a_bridge + a_nut + disp_delay
+    // Exact phase delays at w0 for pitch accuracy within ~0.5 cents even at C8.
+    let w0 = std.f64.TAU * f0 / fs2
+    let d_ap = m_disp.to_f64() * allpass1_phase_delay(disp_c, w0)
+    let d_loss = iir1_phase_delay(b_loss_base, w0)
 
-    // Three coupled unison strings (concert-grand trichord): slightly flat, center, slightly sharp.
-    // Small per-key seeded spread (~0.8–1.0 cents) gives warm, natural piano choir shimmer.
-    let j_det = 1.0 + 0.14 * (((seed & 255u32).to_f64() / 255.0) - 0.5)
-    let det = 0.00050 * (1.0 + 0.28 * reg.clamp(0.0, 1.0)) * j_det
-    let f_a = f0 * (1.0 - det)
-    let f_b = f0
-    let f_c = f0 * (1.0 + det * 1.12)
+    // Unison course count: N=1 (+ H-polarization partner in bass), N=2 bichord, N=3 trichord.
+    let n_strings: u64 = if f0 < 125.0 { 2 } else { 3 }
+    let j_det = 1.0 + 0.16 * (((seed & 255u32).to_f64() / 255.0) - 0.5)
+    let det = (0.00034 + 0.00022 * reg) * j_det
+    let f_a = if n_strings == 2 { f0 * (1.0 - 0.55 * det) } else { f0 * (1.0 - det) }
+    let f_b = if n_strings == 2 { f0 * (1.0 + 0.55 * det) } else { f0 }
+    let f_c = f0 * (1.0 + det * 1.15)
 
-    let tot_a = ((fs2 / f_a) - filter_delay).clamp(8.0, (DELAY_LEN - 16).to_f64())
-    let tot_b = ((fs2 / f_b) - filter_delay).clamp(8.0, (DELAY_LEN - 16).to_f64())
-    let tot_c = ((fs2 / f_c) - filter_delay).clamp(8.0, (DELAY_LEN - 16).to_f64())
-    let db_a = (tot_a * beta).clamp(2.5, tot_a - 3.0)
-    let dn_a = (tot_a - db_a).clamp(2.5, tot_a - 2.5)
-    let db_b = (tot_b * beta).clamp(2.5, tot_b - 3.0)
-    let dn_b = (tot_b - db_b).clamp(2.5, tot_b - 2.5)
-    let db_c = (tot_c * beta).clamp(2.5, tot_c - 3.0)
-    let dn_c = (tot_c - db_c).clamp(2.5, tot_c - 2.5)
+    let l_a = fs2 / f_a
+    let l_b = fs2 / f_b
+    let l_c = fs2 / f_c
+    let db_a = (beta * l_a - (1.0 + d_loss)).clamp(2.0, l_a - 4.5)
+    let dn_a = (l_a - db_a - (2.0 + d_loss + d_ap)).clamp(2.0, (DELAY_LEN - 16).to_f64())
+    let db_b = (beta * l_b - (1.0 + d_loss)).clamp(2.0, l_b - 4.5)
+    let dn_b = (l_b - db_b - (2.0 + d_loss + d_ap)).clamp(2.0, (DELAY_LEN - 16).to_f64())
+    let db_c = (beta * l_c - (1.0 + d_loss)).clamp(2.0, l_c - 4.5)
+    let dn_c = (l_c - db_c - (2.0 + d_loss + d_ap)).clamp(2.0, (DELAY_LEN - 16).to_f64())
 
-    // Per-reflection natural decay matching `ring_tau` (2 reflections per period).
-    let g_nat_bridge = (-0.65 / (f0 * ring_tau)).exp().clamp(0.95, 0.9996)
-    let g_nat_nut = (-0.35 / (f0 * ring_tau)).exp().clamp(0.97, 0.9998)
+    // Exact Weinreich (1977) / Bank (2000) resistive bridge coupling gamma(f0) — zero double-counting!
+    let inv_tau_c = ((1.0 / tau_prompt) - (1.0 / tau_after)).max(0.0)
+    let gamma_bridge = ((1.0 - (-inv_tau_c / f0).exp()) / n_strings.to_f64()).clamp(0.00020, 0.022)
 
-    // Felt hammer physics parameters (normalized mm / ms units).
-    let m_h_ms = (1.18 - 0.74 * reg.clamp(0.0, 1.0)).clamp(0.28, 1.38)
-    let k_felt = (3.4 + 14.5 * reg.clamp(0.0, 1.0)) * br.pow(1.35) * (0.72 + 0.45 * v_in)
-    let v_impact = (0.26 + 1.42 * v_in * v_in.sqrt()) * (0.92 + 0.16 * reg.clamp(0.0, 1.0))
+    // Stulov (1995) hereditary hysteretic wool-felt hammer parameters (NO velocity-hacked F0!).
+    let p_felt = 2.35 + 0.40 * reg
+    let eps0 = (0.60 - 0.12 * reg).clamp(0.46, 0.62)
+    let tau0_ms = (0.35 - 0.16 * reg).clamp(0.15, 0.40)
+    let a_rel = (-dt_ms / tau0_ms).exp()
+    let m_h_ms = (1.55 - 1.10 * reg).clamp(0.30, 1.75)
+    let f0_hammer = (4.8 + 16.5 * reg.pow(1.6)) * br.pow(1.35)
+    let adm = (0.28 + 0.24 * reg).clamp(0.24, 0.56)
+    let v_impact = (0.28 + 1.55 * v_in * v_in.sqrt()) * (0.94 + 0.14 * reg)
 
-    let mut_sa = piano_string_new(disp_c)
-    let mut_sb = piano_string_new(disp_c)
-    let mut_sc = piano_string_new(disp_c)
+    let mut_sa = piano_string_new(disp_c, m_disp)
+    let mut_sb = piano_string_new(disp_c, m_disp)
+    let mut_sc = piano_string_new(disp_c, m_disp)
     let mut_sb_body = soundboard_new(sr64, f0, br, v_in)
     let mut_rng = if seed == 0 { 0x517c_c1b7u32 } else { seed }
 
@@ -191,25 +237,34 @@ pub fn render_piano_into(
     let dc_x = 0.0
     let dc_y = 0.0
 
-    let reg_gain = 1.18 / (1.0 + 0.34 * reg.clamp(0.0, 1.2))
-    let out_scale = 0.72 * reg_gain
+    let sym_scale = if f0 > 1050.0 { 0.55 } else { 1.0 }
+    let n_norm = 1.0 / n_strings.to_f64()
+    let reg_gain = 1.25 / (1.0 + 0.30 * reg)
+    let out_scale = 0.88 * reg_gain
 
     for i in 0..frames {
         let t = i.to_f64() * dt
 
-        let (g_b, g_n): (f64, f64) = if t < dur_t || undamped {
-            (g_nat_bridge, g_nat_nut)
+        // Progressive 20 ms felt-damper engagement with frequency-dependent treble absorption.
+        let damp_blend = if t < dur_t || undamped {
+            0.0
         } else {
-            let damp_tau = (rel_t * 0.38).max(0.022)
-            let gd = (-0.5 / (f0 * damp_tau)).exp().clamp(0.76, 0.999)
-            (g_nat_bridge * gd, g_nat_nut * gd)
+            ((t - dur_t) / 0.020).clamp(0.0, 1.0)
         }
+        let g_b = if damp_blend <= 0.0 {
+            g_after
+        } else {
+            let damp_tau = ((0.09 + 0.16 * (1.0 - reg)) * (rel_t / 0.24)).max(0.024)
+            let gd = (-1.0 / (f0 * damp_tau)).exp().clamp(0.68, 0.998)
+            g_after * (1.0 + damp_blend * (gd - 1.0))
+        }
+        let b_loss = (b_loss_base + 0.18 * damp_blend).min(0.88)
+        let om_b_loss = 1.0 - b_loss
 
         let mut_bridge_aa = 0.0
         let mut_thump = 0.0
 
         for _sub in 0..2 {
-            // 1. Read incoming waves for all 3 unison trichord strings via cubic Lagrange interpolation.
             let wa = mut_sa.w_idx
             let wb = mut_sb.w_idx
             let wc = mut_sc.w_idx
@@ -217,102 +272,127 @@ pub fn render_piano_into(
             let vn_a = read_cubic(mut_sa.nut_buf, wa, dn_a)
             let vb_b = read_cubic(mut_sb.bridge_buf, wb, db_b)
             let vn_b = read_cubic(mut_sb.nut_buf, wb, dn_b)
-            let vb_c = read_cubic(mut_sc.bridge_buf, wc, db_c)
-            let vn_c = read_cubic(mut_sc.nut_buf, wc, dn_c)
+            let vb_c = if n_strings == 3 { read_cubic(mut_sc.bridge_buf, wc, db_c) } else { 0.0 }
+            let vn_c = if n_strings == 3 { read_cubic(mut_sc.nut_buf, wc, dn_c) } else { 0.0 }
 
-            // 2. Reflections, dispersion allpass, and weak bridge coupling across the trichord.
-            let ba_lp = g_b * ((1.0 - a_bridge) * vb_a + a_bridge * mut_sa.bridge_lp_prev)
-            mut_sa.bridge_lp_prev = vb_a
-            let bb_lp = g_b * ((1.0 - a_bridge) * vb_b + a_bridge * mut_sb.bridge_lp_prev)
-            mut_sb.bridge_lp_prev = vb_b
-            let bc_lp = g_b * ((1.0 - a_bridge) * vb_c + a_bridge * mut_sc.bridge_lp_prev)
-            mut_sc.bridge_lp_prev = vb_c
+            // 1. 1-pole IIR physical string loss on bridge side.
+            mut_sa.bridge_lp_state = om_b_loss * vb_a + b_loss * mut_sa.bridge_lp_state
+            let ba_lp = g_b * mut_sa.bridge_lp_state
+            mut_sb.bridge_lp_state = om_b_loss * vb_b + b_loss * mut_sb.bridge_lp_state
+            let bb_lp = g_b * mut_sb.bridge_lp_state
+            let mut_bc_lp = 0.0
+            if n_strings == 3 {
+                mut_sc.bridge_lp_state = om_b_loss * vb_c + b_loss * mut_sc.bridge_lp_state
+                mut_bc_lp = g_b * mut_sc.bridge_lp_state
+            }
 
-            let bridge_sum = ba_lp + bb_lp + bc_lp
-            // Bidirectional bridge admittance couples in-phase prompt decay to singing aftersound.
-            let cpl = 0.0065 * bridge_sum
-            let ba_disp = allpass1_tick(mut mut_sa.disp, ba_lp - cpl)
-            let bb_disp = allpass1_tick(mut mut_sb.disp, bb_lp - cpl)
-            let bc_disp = allpass1_tick(mut mut_sc.disp, bc_lp - cpl)
+            // 2. Resistive bridge scattering across unison strings (Weinreich two-stage decay!).
+            let bridge_sum = ba_lp + bb_lp + mut_bc_lp
+            let v_bridge = gamma_bridge * bridge_sum
+            let in_left_a = -(ba_lp - v_bridge)
+            let in_left_b = -(bb_lp - v_bridge)
+            let in_left_c = if n_strings == 3 { -(mut_bc_lp - v_bridge) } else { 0.0 }
 
-            let na_lp = g_n * ((1.0 - a_nut) * vn_a + a_nut * mut_sa.nut_lp_prev)
-            mut_sa.nut_lp_prev = vn_a
-            let nb_lp = g_n * ((1.0 - a_nut) * vn_b + a_nut * mut_sb.nut_lp_prev)
-            mut_sb.nut_lp_prev = vn_b
-            let nc_lp = g_n * ((1.0 - a_nut) * vn_c + a_nut * mut_sc.nut_lp_prev)
-            mut_sc.nut_lp_prev = vn_c
-
-            let in_left_a = -ba_disp
-            let in_right_a = -na_lp
-            let in_left_b = -bb_disp
-            let in_right_b = -nb_lp
-            let in_left_c = -bc_disp
-            let in_right_c = -nc_lp
-
-            // 3. Nonlinear wool-felt hammer collision shared across the 3 unison strings.
-            let mut_f_a = 0.0
-            let mut_f_b = 0.0
-            let mut_f_c = 0.0
-            if hammer_active {
-                let vs_a = in_left_a + in_right_a
-                let vs_b = in_left_b + in_right_b
-                let vs_c = in_left_c + in_right_c
-                let vs_avg = (vs_a + vs_b + vs_c) * (1.0 / 3.0)
-                let ys_avg = (mut_sa.y_strike + mut_sb.y_strike + mut_sc.y_strike) * (1.0 / 3.0)
-
-                let comp = y_h - ys_avg
-                if comp > 0.0 {
-                    let rel_v = v_h - vs_avg
-                    let hyst = (1.0 + 0.18 * rel_v).clamp(0.15, 2.5)
-                    let f_tot = (k_felt * comp * comp * comp.sqrt() * hyst).min(7.5)
-                    // Subtle felt-crown asymmetry across the 3 strings enriches the aftersound.
-                    mut_f_a = 0.34 * f_tot
-                    mut_f_b = 0.36 * f_tot
-                    mut_f_c = 0.30 * f_tot
-                    v_h -= (f_tot / m_h_ms) * dt_ms
+            // 3. Cascaded stiff-string dispersion on NUT side (preserves exact strike-point comb beta!).
+            let na_disp = vn_a
+            let nb_disp = vn_b
+            let nc_disp = vn_c
+            for m in 0..m_disp {
+                na_disp = allpass1_tick(mut mut_sa.disp[m], na_disp)
+                nb_disp = allpass1_tick(mut mut_sb.disp[m], nb_disp)
+                if n_strings == 3 {
+                    nc_disp = allpass1_tick(mut mut_sc.disp[m], nc_disp)
                 }
+            }
+            let in_right_a = -na_disp
+            let in_right_b = -nb_disp
+            let in_right_c = -nc_disp
+
+            // 4. Stulov (1995) hereditary hysteretic felt hammer collision per string.
+            let mut_fa = 0.0
+            let mut_fb = 0.0
+            let mut_fc = 0.0
+            if hammer_active {
+                let comp_a = y_h - mut_sa.y_strike
+                if comp_a > 0.0 {
+                    let up = comp_a.pow(p_felt)
+                    mut_sa.q_hyst = a_rel * mut_sa.q_hyst + (1.0 - a_rel) * up
+                    mut_fa = ((f0_hammer * n_norm * 1.02) * (up - eps0 * mut_sa.q_hyst)).clamp(0.0, 12.0)
+                } else {
+                    mut_sa.q_hyst *= a_rel
+                }
+
+                // Tiny 0.012 mm crown asymmetry between unison strings enriches beating & aftersound.
+                let comp_b = (y_h - 0.008) - mut_sb.y_strike
+                if comp_b > 0.0 {
+                    let up = comp_b.pow(p_felt)
+                    mut_sb.q_hyst = a_rel * mut_sb.q_hyst + (1.0 - a_rel) * up
+                    mut_fb = ((f0_hammer * n_norm * 0.99) * (up - eps0 * mut_sb.q_hyst)).clamp(0.0, 12.0)
+                } else {
+                    mut_sb.q_hyst *= a_rel
+                }
+
+                if n_strings == 3 {
+                    let comp_c = (y_h + 0.006) - mut_sc.y_strike
+                    if comp_c > 0.0 {
+                        let up = comp_c.pow(p_felt)
+                        mut_sc.q_hyst = a_rel * mut_sc.q_hyst + (1.0 - a_rel) * up
+                        mut_fc = ((f0_hammer * n_norm * 0.96) * (up - eps0 * mut_sc.q_hyst)).clamp(0.0, 12.0)
+                    } else {
+                        mut_sc.q_hyst *= a_rel
+                    }
+                }
+
+                let f_tot = mut_fa + mut_fb + mut_fc
+                v_h -= (f_tot / m_h_ms) * dt_ms
                 y_h += v_h * dt_ms
-                mut_sa.y_strike += (vs_a + mut_f_a) * dt_ms
-                mut_sb.y_strike += (vs_b + mut_f_b) * dt_ms
-                mut_sc.y_strike += (vs_c + mut_f_c) * dt_ms
+
+                mut_sa.y_strike += (in_left_a + in_right_a + adm * mut_fa) * dt_ms
+                mut_sb.y_strike += (in_left_b + in_right_b + adm * mut_fb) * dt_ms
+                if n_strings == 3 {
+                    mut_sc.y_strike += (in_left_c + in_right_c + adm * mut_fc) * dt_ms
+                }
                 hammer_ticks += 1
 
-                if (y_h < ys_avg - 0.002 && v_h < 0.0) || hammer_ticks > 1200 {
+                let ys_min = mut_sa.y_strike.min(mut_sb.y_strike)
+                if (y_h < ys_min - 0.015 && v_h < 0.0) || hammer_ticks > 2200 {
                     hammer_active = false
                 }
             }
 
-            // 4. Write scattered velocity waves back into all 3 string waveguides.
+            // 5. Write scattered velocity waves back into string waveguides.
             let next_wa = (wa + 1) & DELAY_MASK
-            mut_sa.bridge_buf[next_wa] = (in_right_a + mut_f_a).clamp(-8.0, 8.0)
-            mut_sa.nut_buf[next_wa] = (in_left_a + mut_f_a).clamp(-8.0, 8.0)
+            mut_sa.bridge_buf[next_wa] = (in_right_a + adm * mut_fa).clamp(-8.0, 8.0)
+            mut_sa.nut_buf[next_wa] = (in_left_a + adm * mut_fa).clamp(-8.0, 8.0)
             mut_sa.w_idx = next_wa
 
             let next_wb = (wb + 1) & DELAY_MASK
-            mut_sb.bridge_buf[next_wb] = (in_right_b + mut_f_b).clamp(-8.0, 8.0)
-            mut_sb.nut_buf[next_wb] = (in_left_b + mut_f_b).clamp(-8.0, 8.0)
+            mut_sb.bridge_buf[next_wb] = (in_right_b + adm * mut_fb).clamp(-8.0, 8.0)
+            mut_sb.nut_buf[next_wb] = (in_left_b + adm * mut_fb).clamp(-8.0, 8.0)
             mut_sb.w_idx = next_wb
 
-            let next_wc = (wc + 1) & DELAY_MASK
-            mut_sc.bridge_buf[next_wc] = (in_right_c + mut_f_c).clamp(-8.0, 8.0)
-            mut_sc.nut_buf[next_wc] = (in_left_c + mut_f_c).clamp(-8.0, 8.0)
-            mut_sc.w_idx = next_wc
+            if n_strings == 3 {
+                let next_wc = (wc + 1) & DELAY_MASK
+                mut_sc.bridge_buf[next_wc] = (in_right_c + adm * mut_fc).clamp(-8.0, 8.0)
+                mut_sc.nut_buf[next_wc] = (in_left_c + adm * mut_fc).clamp(-8.0, 8.0)
+                mut_sc.w_idx = next_wc
+            }
 
-            let sig = 0.56 * bridge_sum
+            let sig = 1.45 * n_norm * bridge_sum
             mut_bridge_aa = 0.5 * (sig + aa_prev)
             aa_prev = sig
         }
 
         if t < 0.015 {
             let th_env = (-t / 0.0035).exp()
-            mut_thump = next_noise(mut mut_rng) * th_env * 0.08 * v_in
+            mut_thump = next_noise(mut mut_rng) * th_env * 0.075 * v_in
         }
 
         let dc_out = mut_bridge_aa - dc_x + 0.997 * dc_y
         dc_x = mut_bridge_aa
         dc_y = dc_out
 
-        let y = soundboard_tick(mut mut_sb_body, dc_out, mut_thump)
+        let y = soundboard_tick(mut mut_sb_body, dc_out, mut_thump, sym_scale)
         let rem = (frames - 1 - i).to_f64() * dt
         let end_fade = (rem / 0.015).clamp(0.0, 1.0)
 
@@ -364,9 +444,9 @@ test "piano C4 strikes cleanly with accurate pitch, decay, and velocity brightne
     assert soft_rms > 0.012
     assert loud_rms > soft_rms * 1.8
     let end_rms = rms_slice(loud, n_loud.to_u64() - 1000, n_loud.to_u64())
-    assert end_rms < loud_rms * 0.15
+    assert end_rms < loud_rms * 0.18
     let est = estimate_freq(loud, sr, 2000, 2200, 140, 200)
-    assert (est - target).abs() / target < 0.006
+    assert (est - target).abs() / target < 0.005
 }
 
 test "piano intonation stays in tune across C2, C3, A4, and C6" {
@@ -395,6 +475,6 @@ test "piano intonation stays in tune across C2, C3, A4, and C6" {
         let min_lag = (expected_lag * 8) / 10
         let max_lag = (expected_lag * 12) / 10
         let est = estimate_freq(buf, sr, 2500, 2400, min_lag, max_lag)
-        assert (est - target).abs() / target < 0.012
+        assert (est - target).abs() / target < 0.006
     }
 }

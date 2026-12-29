@@ -1,7 +1,8 @@
 /// Shared DSP primitives for Blood physical-modeling instruments:
-/// biquad resonators, 1st-order dispersion allpass, cubic Lagrange fractional delay,
+/// biquad resonators, Cytomic/TPT state-variable filter, 1st-order dispersion allpass,
+/// exact phase-delay and two-frequency T60 IIR loss solvers, cubic Lagrange fractional delay,
 /// procedural wooden-body early-reflection diffuser, sympathetic resonant strings,
-/// xorshift noise, and physics test helpers.
+/// xorshift noise, and sub-cent physics test helpers.
 namespace jukebox.dsp
 
 pub const DELAY_LEN: u64 = 4096
@@ -83,6 +84,35 @@ pub fn biquad_tick(mut f: Biquad, x: f64) -> f64 {
     y
 }
 
+/// Cytomic / TPT trapezoidal state-variable filter (unconditionally stable under rapid
+/// per-sample frequency and Q modulation — used for lip reeds, cane reeds, and vibes tubes).
+@derive(Copy)
+pub struct Svf {
+    ic1: f64
+    ic2: f64
+}
+
+pub fn svf_new() -> Svf {
+    Svf { ic1: 0.0, ic2: 0.0 }
+}
+
+/// Advance SVF one tick, returning `(v1_bp_raw, v2_lp)`.
+/// Note: `v2_lp` has DC gain 1.0 and resonant peak `Q`; `v1_bp_raw / q` has 0 dB resonant peak.
+@inline
+pub fn svf_tick(mut s: Svf, x: f64, freq: f64, q: f64, sr: f64) -> (f64, f64) {
+    let g = (std.f64.PI * freq.clamp(15.0, sr * 0.44) / sr).tan()
+    let k = 1.0 / q.max(0.2)
+    let a1 = 1.0 / (1.0 + g * (g + k))
+    let a2 = g * a1
+    let a3 = g * a2
+    let v3 = x - s.ic2
+    let v1 = a1 * s.ic1 + a2 * v3
+    let v2 = s.ic2 + a2 * s.ic1 + a3 * v3
+    s.ic1 = 2.0 * v1 - s.ic1
+    s.ic2 = 2.0 * v2 - s.ic2
+    (v1, v2)
+}
+
 /// 1st-order allpass filter H(z) = (c + z^-1) / (1 + c*z^-1).
 /// With c < 0, high frequencies have shorter group delay than DC, modeling stiff-string dispersion.
 @derive(Copy)
@@ -93,7 +123,7 @@ pub struct Allpass1 {
 }
 
 pub fn allpass1_new(c: f64) -> Allpass1 {
-    Allpass1 { c: c.clamp(-0.85, 0.85), x1: 0.0, y1: 0.0 }
+    Allpass1 { c: c.clamp(-0.96, 0.96), x1: 0.0, y1: 0.0 }
 }
 
 @inline
@@ -108,6 +138,60 @@ pub fn allpass1_tick(mut a: Allpass1, x: f64) -> f64 {
 @inline
 pub fn allpass1_dc_delay(c: f64) -> f64 {
     (1.0 - c) / (1.0 + c)
+}
+
+/// Exact phase delay (in samples) of `Allpass1(c)` at digital angular frequency `w0 = 2*pi*f0/fs`.
+@inline
+pub fn allpass1_phase_delay(c: f64, w0: f64) -> f64 {
+    if w0 < 1.0e-6 { return (1.0 - c) / (1.0 + c) }
+    let c2 = c * c
+    let y = (1.0 - c2) * w0.sin()
+    let x = 2.0 * c + (1.0 + c2) * w0.cos()
+    y.atan2(x) / w0
+}
+
+/// Exact phase delay (in samples) of 1-pole IIR `H(z) = (1 - b) / (1 - b*z^-1)` at `w0`.
+@inline
+pub fn iir1_phase_delay(b: f64, w0: f64) -> f64 {
+    if w0 < 1.0e-6 { return b / (1.0 - b).max(1.0e-6) }
+    (b * w0.sin()).atan2(1.0 - b * w0.cos()) / w0
+}
+
+/// Exact phase delay (in samples) of 1-tap FIR `H(z) = (1 - a) + a*z^-1` at `w0`.
+@inline
+pub fn fir1_phase_delay(a: f64, w0: f64) -> f64 {
+    if w0 < 1.0e-6 { return a }
+    (a * w0.sin()).atan2((1.0 - a) + a * w0.cos()) / w0
+}
+
+/// Closed-form two-frequency T60 calibration (Valimaki et al. 1996) for a 1-pole IIR loop
+/// loss filter `y = g * ((1 - b) * x + b * state)` matching `t60_lo` at `f0` and `t60_hi` at `f_hi`.
+/// Returns `(g, b)`.
+pub fn solve_iir_loss(
+    fs: f64,
+    f0: f64,
+    f_hi: f64,
+    t60_lo: f64,
+    t60_hi: f64,
+    b_max: f64,
+) -> (f64, f64) {
+    let tl = t60_lo.max(0.05)
+    let th = t60_hi.clamp(0.02, tl * 0.98)
+    let fh = f_hi.clamp(f0 * 1.4, fs * 0.42)
+    let g0 = (-6.907755278982137 / (f0 * tl)).exp()
+    let ghi = (-6.907755278982137 / (f0 * th)).exp()
+    let rho = (ghi / g0).clamp(0.12, 0.999)
+    let s_hi_h = (std.f64.PI * fh / fs).sin()
+    let s_hi = 4.0 * s_hi_h * s_hi_h
+    let r2 = rho * rho
+    let kappa = (r2 / (1.0 - r2).max(1.0e-9)) * s_hi
+    let b = (1.0 + 0.5 * kappa - (kappa + 0.25 * kappa * kappa).sqrt()).clamp(0.0, b_max)
+    let s_0_h = (std.f64.PI * f0 / fs).sin()
+    let s_0 = 4.0 * s_0_h * s_0_h
+    let om_b = (1.0 - b).max(1.0e-4)
+    let g_comp = (1.0 + (b * s_0) / (om_b * om_b)).sqrt()
+    let g = (g0 * g_comp).clamp(0.5, 0.99985)
+    (g, b)
 }
 
 @overflow(wrap)
@@ -134,9 +218,8 @@ pub fn read_frac(buf: Vec<f64>, w_idx: u64, delay: f64) -> f64 {
     y0 + frac * (y1 - y0)
 }
 
-/// 4-point cubic Lagrange fractional delay read.
-/// Preserves high harmonics cleanly across all pitches (cello treble, piano wire, future reeds/brass)
-/// with exact unity gain at DC and minimal phase distortion.
+/// 4-point cubic Lagrange fractional delay read from a `DELAY_LEN` ring buffer.
+/// Preserves high harmonics cleanly across all pitches with unity gain at DC and minimal phase error.
 @inline
 pub fn read_cubic(buf: Vec<f64>, w_idx: u64, delay: f64) -> f64 {
     let d = delay.clamp(2.0, (DELAY_LEN - 4).to_f64())
@@ -150,7 +233,30 @@ pub fn read_cubic(buf: Vec<f64>, w_idx: u64, delay: f64) -> f64 {
     let y0 = buf[i0]
     let y1 = buf[i1]
     let y2 = buf[i2]
-    // Lagrange basis over nodes {-1, 0, 1, 2} evaluated at `mu` in [0, 1).
+    let m1 = mu - 1.0
+    let m2 = mu - 2.0
+    let p1 = mu + 1.0
+    let c_m1 = -mu * m1 * m2 * (1.0 / 6.0)
+    let c_0 = p1 * m1 * m2 * 0.5
+    let c_1 = -p1 * mu * m2 * 0.5
+    let c_2 = p1 * mu * m1 * (1.0 / 6.0)
+    c_m1 * ym1 + c_0 * y0 + c_1 * y1 + c_2 * y2
+}
+
+/// 4-point cubic Lagrange fractional delay read from an arbitrary power-of-2 ring buffer.
+@inline
+pub fn read_cubic_pow2(buf: Vec<f64>, len: u64, mask: u64, w_idx: u64, delay: f64) -> f64 {
+    let d = delay.clamp(2.0, (len - 4).to_f64())
+    let d_int = d.floor().to_u64()
+    let mu = d - d_int.to_f64()
+    let im1 = (w_idx + len - d_int + 1) & mask
+    let i0 = (w_idx + len - d_int) & mask
+    let i1 = (w_idx + len - d_int - 1) & mask
+    let i2 = (w_idx + len - d_int - 2) & mask
+    let ym1 = buf[im1]
+    let y0 = buf[i0]
+    let y1 = buf[i1]
+    let y2 = buf[i2]
     let m1 = mu - 1.0
     let m2 = mu - 2.0
     let p1 = mu + 1.0
@@ -259,7 +365,7 @@ priv fn rms_slice(xs: Vec<f32>, from: u64, to: u64) -> f64 {
     (sum / n.to_f64()).sqrt()
 }
 
-/// Estimate fundamental pitch via autocorrelation peak around the expected period.
+/// Sub-cent fundamental pitch estimator via autocorrelation with 3-point parabolic interpolation.
 priv fn estimate_freq(xs: Vec<f32>, sr: f64, from: u64, len: u64, min_lag: u64, max_lag: u64) -> f64 {
     let best_lag = min_lag
     let best_corr = -1.0e30
@@ -271,6 +377,20 @@ priv fn estimate_freq(xs: Vec<f32>, sr: f64, from: u64, len: u64, min_lag: u64, 
         if corr > best_corr {
             best_corr = corr
             best_lag = lag
+        }
+    }
+    if best_lag > min_lag && best_lag < max_lag {
+        let cm = 0.0
+        let cp = 0.0
+        for i in 0..len {
+            let x0 = xs[from + i].to_f64()
+            cm += x0 * xs[from + i + best_lag - 1].to_f64()
+            cp += x0 * xs[from + i + best_lag + 1].to_f64()
+        }
+        let denom = cm - 2.0 * best_corr + cp
+        if denom.abs() > 1.0e-12 {
+            let delta = (0.5 * (cm - cp) / denom).clamp(-0.5, 0.5)
+            return sr / (best_lag.to_f64() + delta)
         }
     }
     sr / best_lag.to_f64()

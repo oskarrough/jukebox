@@ -1,17 +1,22 @@
 /// First-principles physical plucked strings:
-/// - `upright`: acoustic double bass (thick wound string, flesh pluck, nonlinear fingerboard
-///   buzz/slap on forte strikes, 4 open-string sympathetic resonators, deep spruce/maple body)
-/// - `guitar`: acoustic guitar (finger/plectrum pluck, 6 open-string sympathetic resonators,
-///   Helmholtz soundhole + spruce top plate modes + wooden cavity diffuser)
+/// - `upright`: acoustic double bass with exact zero-mean flesh-smoothed triangular pluck,
+///   Valimaki (1996) 2-frequency T60 IIR upper-partial damping, Tolonen et al. (2000)
+///   Kirchhoff-Carrier tension-modulation pitch drop, unilateral fingerboard grazing ("mwah")
+///   on forte pizzicato, and measured double-bass body modes (A0=61 Hz, T1=116 Hz; no drones)
+/// - `guitar`: acoustic guitar with zero-mean flesh/pick-angle triangular pluck, Woodhouse (2004)
+///   passive symmetric 2x2 bridge admittance matrix coupling horizontal & vertical polarizations
+///   for two-stage decay, Tolonen tension-modulation pitch glide, pitch-scaled stiffness,
+///   and measured guitar body modes (A0=99 Hz, T1=196 Hz, back plate=238 Hz)
 namespace jukebox.dsp
 
-/// Acoustic double bass body: broad, warm A0 air cavity + spruce/maple plate modes
-/// (broad Q so every walking-bass note speaks evenly and in tune without muddy drones).
+/// Measured acoustic double-bass body (Askenfelt / Fletcher & Rossing; NO sympathetic drones
+/// so walking bass lines stay crisp, woody, and dead in tune).
 pub struct UprightBody {
     m0: Biquad
     m1: Biquad
     m2: Biquad
     m3: Biquad
+    m4: Biquad
     thump: Biquad
     hp: Biquad
     lp: Biquad
@@ -20,27 +25,28 @@ pub struct UprightBody {
 priv fn upright_body_new(sr: f64, bright: f64) -> UprightBody {
     let b = bright.clamp(0.25, 3.0)
     UprightBody {
-        // Broad double-bass body warmth (~68 Hz A0 air, ~145 Hz lower wood, ~290 Hz chest, ~620 Hz fingerboard wood).
-        m0: biquad_bandpass(sr, 68.0, 1.3, 0.95),
-        m1: biquad_bandpass(sr, 145.0, 1.6, 0.72),
-        m2: biquad_bandpass(sr, 290.0, 1.8, 0.48),
-        m3: biquad_bandpass(sr, 620.0, 2.0, 0.30 * b),
-        thump: biquad_lowpass(sr, 260.0, 0.8),
-        hp: biquad_highpass(sr, 34.0, 0.707),
-        lp: biquad_lowpass(sr, (1250.0 * b).clamp(420.0, 4800.0), 0.70),
+        // Measured orchestral double-bass modes: A0 ~61 Hz, T1 ~116 Hz, corpus ~205/295/540 Hz.
+        m0: biquad_bandpass(sr, 61.0, 5.2, 1.05),
+        m1: biquad_bandpass(sr, 116.0, 4.8, 0.88),
+        m2: biquad_bandpass(sr, 205.0, 4.0, 0.58),
+        m3: biquad_bandpass(sr, 295.0, 3.6, 0.50),
+        m4: biquad_bandpass(sr, 540.0, 3.2, 0.34 * b),
+        thump: biquad_lowpass(sr, 380.0, 0.85),
+        hp: biquad_highpass(sr, 32.0, 0.707),
+        lp: biquad_lowpass(sr, (1450.0 * b).clamp(480.0, 4800.0), 0.70),
     }
 }
 
 @inline
-priv fn upright_body_tick(mut body: UprightBody, x: f64, slap: f64) -> f64 {
+priv fn upright_body_tick(mut body: UprightBody, x: f64, graze_thump: f64) -> f64 {
     let modes =
         biquad_tick(mut body.m0, x)
         + biquad_tick(mut body.m1, x)
         + biquad_tick(mut body.m2, x)
         + biquad_tick(mut body.m3, x)
-    let th = biquad_tick(mut body.thump, slap)
-    // Strong direct fundamental + warm broad wood body + finger-tap attack.
-    let raw = 0.62 * x + 0.44 * modes + th
+        + biquad_tick(mut body.m4, x)
+    let th = biquad_tick(mut body.thump, graze_thump)
+    let raw = 0.54 * x + 0.46 * modes + th
     biquad_tick(mut body.lp, biquad_tick(mut body.hp, raw))
 }
 
@@ -72,43 +78,42 @@ pub fn render_upright_into(
     let br = bright.to_f64().clamp(0.25, 3.0)
     let rel_t = if rel > 0.0 { rel.to_f64().clamp(0.03, 1.8) } else { 0.14 }
 
-    // Warm natural double-bass decay (thick gut/steel strings decay faster than piano/cello).
-    let ring_tau = (0.95 * (65.41 / f_target).pow(0.42)).clamp(0.32, 1.6)
+    // 2-frequency T60 IIR upper-partial damping (thick wound/gut bass strings kill highs 8-10x faster!).
+    let t60_lo = (2.1 * (65.41 / f_target).pow(0.45)).clamp(0.75, 3.2)
+    let t60_hi = (t60_lo * 0.11 * br.pow(0.45)).clamp(0.08, 0.55)
+    let (g_nat, b_loss) = solve_iir_loss(fs2, f_target, 650.0, t60_lo, t60_hi, 0.94)
+    let om_b = 1.0 - b_loss
+
     let tail_t = (rel_t * 2.4).clamp(0.18, 1.8)
     let want_frames = ((dur_t + tail_t) * sr64).ceil().to_u64()
     let frames = if want_frames < max_frames { want_frames } else { max_frames }
 
-    // Pluck over the fingerboard (~28% from bridge for round, deep fundamental).
+    // Pluck over the fingerboard (~28% from bridge) + pitch-scaled string stiffness.
     let beta = (0.28 / br.sqrt()).clamp(0.14, 0.36)
-    let disp_c = -0.10
-    let disp_delay = allpass1_dc_delay(disp_c)
-    let a_loss = (0.42 / br.sqrt()).clamp(0.18, 0.56)
-    let filter_delay = 1.0 + a_loss + disp_delay
+    let disp_c = (-0.06 - 0.08 * ((f_target - 41.2) / 200.0).clamp(0.0, 1.0)).clamp(-0.18, -0.05)
 
-    let g_nat = (-1.0 / (f_target * ring_tau)).exp().clamp(0.90, 0.9965)
+    let w0_init = std.f64.TAU * f_start / fs2
+    let init_filter_delay = 1.0 + iir1_phase_delay(b_loss, w0_init) + allpass1_phase_delay(disp_c, w0_init)
 
-    // Single closed-loop traveling-wave string buffer initialized with the exact zero-mean
-    // triangular pluck release (smoothed by finger-flesh width for a warm, woody attack).
+    // Single closed-loop spatial-slope waveguide initialized with exact zero-mean triangular pluck.
     let wave: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
-    let init_d = ((fs2 / f_start) - filter_delay).clamp(16.0, (DELAY_LEN - 16).to_f64())
+    let init_d = ((fs2 / f_start) - init_filter_delay).clamp(16.0, (DELAY_LEN - 16).to_f64())
     let init_n = init_d.round().clamp(16.0, (DELAY_LEN - 16).to_f64()).to_u64()
     let split = (init_n.to_f64() * beta).round().clamp(3.0, (init_n - 3).to_f64()).to_u64()
-    let amp = 0.85 * v_in * (0.80 + 0.28 * v_in)
+    let amp = 0.86 * v_in * (0.80 + 0.28 * v_in)
 
     let mut_rng = if seed == 0 { 0x243f_6a88u32 } else { seed }
 
-    // Exact zero-mean asymmetric pulse (= spatial slope of a triangular plucked string).
     let pos_val = amp * (1.0 - beta)
     let neg_val = -amp * beta
     let raw_init: Vec<f64> = Vec.filled(init_n, 0.0)
     for k in 0..init_n {
-        let jitter = 1.0 + 0.04 * next_noise(mut mut_rng)
+        let jitter = 1.0 + 0.035 * next_noise(mut mut_rng)
         raw_init[k] = (if k < split { pos_val } else { neg_val }) * jitter
     }
 
-    // Two-pass circular finger-flesh smoothing rounds off the sharp pluck corner authentically
-    // (wider flesh smoothing on soft plucks, crisper edge on hard `!` plucks).
-    let smooth_a = (0.86 - 0.14 * v_in.clamp(0.2, 1.3) * br.sqrt()).clamp(0.55, 0.92)
+    // Circular finger-flesh smoothing rounds off the sharp pluck corner authentically.
+    let smooth_a = (0.84 - 0.14 * v_in.clamp(0.2, 1.3) * br.sqrt()).clamp(0.52, 0.90)
     let lp_s = raw_init[init_n - 1]
     for _pass in 0..3u64 {
         for k in 0..init_n {
@@ -116,7 +121,6 @@ pub fn render_upright_into(
             raw_init[k] = lp_s
         }
     }
-    // Remove any tiny residual mean after circular smoothing so DC is strictly zero.
     let mean = 0.0
     for k in 0..init_n { mean += raw_init[k] }
     mean /= init_n.to_f64()
@@ -126,9 +130,17 @@ pub fn render_upright_into(
     }
 
     let w_idx: u64 = DELAY_LEN - 1
-    let lp_prev = 0.0
+    let lp_state = 0.0
     let mut_disp = allpass1_new(disp_c)
     let mut_body = upright_body_new(sr64, br)
+
+    // Tolonen et al. (2000) Kirchhoff-Carrier tension-modulation state (exact on spatial-slope wave!).
+    let alpha_e = 1.0 - (-1.0 / (fs2 * (0.018 + 0.65 / f_target))).exp()
+    let gamma_tm = 0.18 * (65.41 / f_target).pow(0.60).clamp(0.35, 2.2)
+    let env_e = 0.0
+    // Leaky displacement estimator for unilateral ebony fingerboard grazing ("mwah").
+    let y_disp_est: f64 = 0.0
+    let y_fb_clear: f64 = 0.36
 
     let aa_prev = 0.0
     let dc_x = 0.0
@@ -143,9 +155,9 @@ pub fn render_upright_into(
             f_target
         }
 
-        let delay = ((fs2 / f_now) - filter_delay).clamp(12.0, (DELAY_LEN - 16).to_f64())
+        let w0 = std.f64.TAU * f_now / fs2
+        let filter_delay = 1.0 + iir1_phase_delay(b_loss, w0) + allpass1_phase_delay(disp_c, w0)
 
-        // Smooth finger damping once the note duration ends.
         let g = if t < dur_t {
             g_nat
         } else {
@@ -155,42 +167,59 @@ pub fn render_upright_into(
         }
 
         let mut_sig_aa = 0.0
+        let mut_graze = 0.0
         for _sub in 0..2 {
+            // Tension-modulation pitch boost settles naturally as string energy decays.
+            let pitch_mul = (1.0 + (gamma_tm * env_e).min(0.042)).sqrt()
+            let delay = ((fs2 / (f_now * pitch_mul)) - filter_delay).clamp(12.0, (DELAY_LEN - 16).to_f64())
+
             let y_del = read_cubic(wave, w_idx, delay)
-            let y_lp = g * ((1.0 - a_loss) * y_del + a_loss * lp_prev)
-            lp_prev = y_del
-            let y_disp = allpass1_tick(mut mut_disp, y_lp)
+            env_e += alpha_e * (y_del * y_del - env_e)
+
+            lp_state = om_b * y_del + b_loss * lp_state
+            let y_lp = g * lp_state
+            let y_loop = allpass1_tick(mut mut_disp, y_lp)
+
+            // Unilateral ebony fingerboard grazing on strong plucks (organic "mwah" + body knock).
+            y_disp_est = 0.9988 * y_disp_est + y_lp * (f_now * 0.0022)
+            let pen = (-y_disp_est - y_fb_clear).max(0.0)
+            if pen > 0.0 && t < 0.085 {
+                let fb_f = (0.30 * pen * (1.0 + 0.14 * next_noise(mut mut_rng))).min(0.45)
+                y_loop += fb_f
+                y_loop *= 1.0 - 0.15 * pen.min(1.0)
+                mut_graze += fb_f * 0.35
+            }
 
             let next_w = (w_idx + 1) & DELAY_MASK
-            wave[next_w] = y_disp.clamp(-4.0, 4.0)
+            wave[next_w] = y_loop.clamp(-4.0, 4.0)
             w_idx = next_w
 
             mut_sig_aa = 0.5 * (y_lp + aa_prev)
             aa_prev = y_lp
         }
 
-        // Subtle warm finger-on-fingerboard wood knock during the first 14 ms.
-        let mut_slap = 0.0
-        if t < 0.018 {
-            mut_slap = next_noise(mut mut_rng) * (-t / 0.0045).exp() * 0.08 * v_in
+        // Subtle finger-pad release tick during first 8 ms.
+        let mut_pad = 0.0
+        if t < 0.010 {
+            mut_pad = next_noise(mut mut_rng) * (-t / 0.0024).exp() * 0.032 * v_in
         }
 
         let dc_out = mut_sig_aa - dc_x + 0.996 * dc_y
         dc_x = mut_sig_aa
         dc_y = dc_out
 
-        let y = upright_body_tick(mut mut_body, dc_out, mut_slap)
+        let y = upright_body_tick(mut mut_body, dc_out, mut_graze + mut_pad)
         let rem = (frames - 1 - i).to_f64() * dt
         let end_fade = (rem / 0.012).clamp(0.0, 1.0)
-        // Tiny 2 ms smooth finger-release ramp eliminates any click at sample 0.
         let start_fade = (t / 0.002).clamp(0.0, 1.0)
-        out[i] = ((y * 1.15).tanh() * start_fade * end_fade).to_f32()
+        out[i] = ((y * 1.12).tanh() * start_fade * end_fade).to_f32()
     }
 
     frames.to_u32()
 }
 
-/// Acoustic guitar body: soundhole A0 + spruce top plate modes + 6 sympathetic open strings.
+/// Measured acoustic guitar body: Helmholtz soundhole A0 (99 Hz) + top plate T1 (196 Hz) +
+/// back plate fundamental (238 Hz) + upper spruce modes + subtle 6 open sympathetic strings.
 pub struct GuitarBody {
     m0: Biquad
     m1: Biquad
@@ -198,6 +227,8 @@ pub struct GuitarBody {
     m3: Biquad
     m4: Biquad
     m5: Biquad
+    m6: Biquad
+    m7: Biquad
     sym_e2: SympatheticString
     sym_a2: SympatheticString
     sym_d3: SympatheticString
@@ -213,23 +244,25 @@ pub struct GuitarBody {
 priv fn guitar_body_new(sr: f64, bright: f64) -> GuitarBody {
     let b = bright.clamp(0.25, 3.0)
     GuitarBody {
-        // Soundhole Helmholtz A0 (~98 Hz), main top plate T(1,1) (~196 Hz), upper wood modes.
-        m0: biquad_bandpass(sr, 98.0, 4.8, 1.25),
-        m1: biquad_bandpass(sr, 198.0, 5.2, 1.20),
-        m2: biquad_bandpass(sr, 415.0, 4.0, 0.88),
-        m3: biquad_bandpass(sr, 790.0, 3.6, 0.72),
-        m4: biquad_bandpass(sr, 1480.0, 3.2, 0.56 * b.sqrt()),
-        m5: biquad_bandpass(sr, 2750.0, 3.0, 0.36 * b),
-        sym_e2: sympathetic_new(sr, 82.41, 56.0),
-        sym_a2: sympathetic_new(sr, 110.00, 60.0),
-        sym_d3: sympathetic_new(sr, 146.83, 64.0),
-        sym_g3: sympathetic_new(sr, 196.00, 66.0),
-        sym_b3: sympathetic_new(sr, 246.94, 70.0),
-        sym_e4: sympathetic_new(sr, 329.63, 72.0),
-        wood: wood_diffuser_new(sr, 1.61, 2.83, 4.57, 0.38, 0.24),
-        pick_hp: biquad_bandpass(sr, (2900.0 * b.sqrt()).clamp(1500.0, 6000.0), 1.3, 1.0),
+        // Christensen & Vistisen (1980) / Woodhouse (2004) A0-T1-back triplet + upper modes.
+        m0: biquad_bandpass(sr, 99.0, 11.5, 1.25),
+        m1: biquad_bandpass(sr, 196.0, 12.5, 1.20),
+        m2: biquad_bandpass(sr, 238.0, 10.5, 0.85),
+        m3: biquad_bandpass(sr, 405.0, 7.8, 0.80),
+        m4: biquad_bandpass(sr, 525.0, 6.2, 0.58),
+        m5: biquad_bandpass(sr, 795.0, 5.0, 0.62),
+        m6: biquad_bandpass(sr, 1480.0, 3.8, 0.52 * b.sqrt()),
+        m7: biquad_bandpass(sr, 2720.0, 3.4, 0.36 * b),
+        sym_e2: sympathetic_new(sr, 82.41, 88.0),
+        sym_a2: sympathetic_new(sr, 110.00, 94.0),
+        sym_d3: sympathetic_new(sr, 146.83, 100.0),
+        sym_g3: sympathetic_new(sr, 196.00, 104.0),
+        sym_b3: sympathetic_new(sr, 246.94, 110.0),
+        sym_e4: sympathetic_new(sr, 329.63, 115.0),
+        wood: wood_diffuser_new(sr, 1.61, 2.83, 4.57, 0.36, 0.24),
+        pick_hp: biquad_bandpass(sr, (2950.0 * b.sqrt()).clamp(1600.0, 5800.0), 1.3, 1.0),
         hp: biquad_highpass(sr, 65.0, 0.707),
-        lp: biquad_lowpass(sr, (5600.0 * b).clamp(1400.0, 14000.0), 0.70),
+        lp: biquad_lowpass(sr, (5800.0 * b).clamp(1500.0, 14500.0), 0.70),
     }
 }
 
@@ -242,6 +275,8 @@ priv fn guitar_body_tick(mut body: GuitarBody, x: f64, pick_sig: f64) -> f64 {
         + biquad_tick(mut body.m3, x)
         + biquad_tick(mut body.m4, x)
         + biquad_tick(mut body.m5, x)
+        + biquad_tick(mut body.m6, x)
+        + biquad_tick(mut body.m7, x)
     let sym =
         sympathetic_tick(mut body.sym_e2, x)
         + sympathetic_tick(mut body.sym_a2, x)
@@ -250,9 +285,9 @@ priv fn guitar_body_tick(mut body: GuitarBody, x: f64, pick_sig: f64) -> f64 {
         + sympathetic_tick(mut body.sym_b3, x)
         + sympathetic_tick(mut body.sym_e4, x)
     let pk = biquad_tick(mut body.pick_hp, pick_sig)
-    let box_in = 0.34 * x + 0.62 * modes + 0.032 * sym + pk
+    let box_in = 0.34 * x + 0.62 * modes + 0.022 * sym + pk
     let diff = wood_diffuser_tick(mut body.wood, box_in)
-    let raw = 0.72 * box_in + 0.28 * diff
+    let raw = 0.74 * box_in + 0.26 * diff
     biquad_tick(mut body.lp, biquad_tick(mut body.hp, raw))
 }
 
@@ -284,42 +319,87 @@ pub fn render_guitar_into(
     let br = bright.to_f64().clamp(0.25, 3.0)
     let rel_t = if rel > 0.0 { rel.to_f64().clamp(0.04, 2.5) } else { 0.24 }
 
-    let ring_tau = (2.8 * (146.83 / f_target).pow(0.55)).clamp(0.45, 4.2)
+    // 2-frequency T60 IIR loss for vertical (prompt sound) & horizontal (singing aftersound).
+    let ring_tau = (3.4 * (146.83 / f_target).pow(0.54)).clamp(0.55, 5.2)
+    let t60_lo_v = ring_tau * 0.68
+    let t60_lo_h = ring_tau * 1.18
+    let t60_hi = (ring_tau * 0.16 * br.pow(0.45)).clamp(0.10, 0.95)
+    let (g_v_base, b_loss) = solve_iir_loss(fs2, f_target, 1600.0, t60_lo_v, t60_hi, 0.88)
+    let (g_h_base, _b_h) = solve_iir_loss(fs2, f_target, 1600.0, t60_lo_h, t60_hi * 1.15, 0.88)
+    let om_b = 1.0 - b_loss
+
     let tail_t = (rel_t * 2.5).clamp(0.24, 2.4)
     let want_frames = ((dur_t + tail_t) * sr64).ceil().to_u64()
     let frames = if want_frames < max_frames { want_frames } else { max_frames }
 
-    // Pluck near soundhole (~17% from bridge, brighter closer to bridge).
-    let j = (((seed & 255u32).to_f64() / 255.0) - 0.5) * 0.015
-    let beta = (0.175 / br.sqrt() + j).clamp(0.09, 0.28)
+    // Pluck near soundhole (~17.5% from bridge, brighter closer to bridge) + pitch-scaled stiffness.
+    let j1 = (((seed & 255u32).to_f64() / 255.0) - 0.5)
+    let j2 = ((((seed >> 8u32) & 255u32).to_f64() / 255.0) - 0.5)
+    let beta = (0.175 / br.sqrt() + 0.015 * j1).clamp(0.085, 0.28)
+    let disp_c = (-0.045 - 0.09 * ((f_target - 82.41) / 500.0).clamp(0.0, 1.0)).clamp(-0.20, -0.03)
 
-    let disp_c = -0.10
-    let disp_delay = allpass1_dc_delay(disp_c)
-    let a_bridge = (0.20 / br.sqrt()).clamp(0.06, 0.34)
-    let a_nut = 0.08
-    let filter_delay = 2.0 + a_bridge + a_nut + disp_delay
+    // Woodhouse (2004) passive symmetric 2x2 bridge admittance matrix tilted theta_p = 0.40 rad.
+    let theta_p: f64 = 0.40
+    let c_p = theta_p.cos()
+    let s_p = theta_p.sin()
+    let c2 = c_p * c_p
+    let s2 = s_p * s_p
+    let cs = c_p * s_p
 
-    let g_nat_b = (-0.60 / (f_target * ring_tau)).exp().clamp(0.94, 0.9992)
-    let g_nat_n = (-0.40 / (f_target * ring_tau)).exp().clamp(0.96, 0.9995)
+    // Dual-polarization single-loop spatial-slope waveguides initialized with exact zero-mean pluck!
+    let wave_h: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let wave_v: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let w0_init = std.f64.TAU * f_start / fs2
+    let init_fd = 1.0 + iir1_phase_delay(b_loss, w0_init) + allpass1_phase_delay(disp_c, w0_init)
+    let init_d = ((fs2 / f_start) - init_fd).clamp(12.0, (DELAY_LEN - 16).to_f64())
+    let init_n = init_d.round().clamp(12.0, (DELAY_LEN - 16).to_f64()).to_u64()
+    let split = (init_n.to_f64() * beta).round().clamp(2.0, (init_n - 2).to_f64()).to_u64()
 
-    // Dual-polarization (horizontal + vertical string vibration) gives natural acoustic guitar beat & sustain.
-    let bridge_h: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
-    let nut_h: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
-    let bridge_v: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
-    let nut_v: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
-    let w_idx: u64 = 0
-    let bh_prev = 0.0
-    let nh_prev = 0.0
-    let bv_prev = 0.0
-    let nv_prev = 0.0
+    // Pluck angle alpha_p: finger (~50 deg) has strong V+H; bright hard pick (~28 deg) leans H.
+    let alpha_p = (0.88 - 0.36 * (br - 0.8).clamp(0.0, 1.0) + 0.10 * j2).clamp(0.38, 1.05)
+    let amp = 0.82 * v_in * (0.78 + 0.32 * v_in)
+    let mut_rng = if seed == 0 { 0x1337_cafeu32 } else { seed }
+
+    let pos_val = amp * (1.0 - beta)
+    let neg_val = -amp * beta
+    let raw_init: Vec<f64> = Vec.filled(init_n, 0.0)
+    for k in 0..init_n {
+        let jit = 1.0 + 0.04 * next_noise(mut mut_rng)
+        raw_init[k] = (if k < split { pos_val } else { neg_val }) * jit
+    }
+
+    // Finger-flesh vs plectrum corner rounding (soft finger rounds warmly, bright pick stays crisp).
+    let smooth_a = (0.72 - 0.28 * v_in.clamp(0.2, 1.3) - 0.14 * (br - 1.0)).clamp(0.18, 0.80)
+    let lp_s = raw_init[init_n - 1]
+    for _pass in 0..2u64 {
+        for k in 0..init_n {
+            lp_s = (1.0 - smooth_a) * raw_init[k] + smooth_a * lp_s
+            raw_init[k] = lp_s
+        }
+    }
+    let mean = 0.0
+    for k in 0..init_n { mean += raw_init[k] }
+    mean /= init_n.to_f64()
+    let vh_gain = alpha_p.cos()
+    let vv_gain = alpha_p.sin()
+    for k in 0..init_n {
+        let v0 = raw_init[k] - mean
+        let idx = (DELAY_LEN - init_n + k) & DELAY_MASK
+        wave_h[idx] = v0 * vh_gain
+        wave_v[idx] = v0 * vv_gain
+    }
+
+    let w_idx: u64 = DELAY_LEN - 1
+    let lph_state = 0.0
+    let lpv_state = 0.0
     let mut_disp_h = allpass1_new(disp_c)
     let mut_disp_v = allpass1_new(disp_c)
     let mut_body = guitar_body_new(sr64, br)
-    let mut_rng = if seed == 0 { 0x1337_cafeu32 } else { seed }
 
-    // Finger/plectrum contact pulse (~1.8 ms soft, ~0.8 ms bright/hard).
-    let pluck_dur = ((0.0020 - 0.0008 * v_in.clamp(0.2, 1.3)) / br.sqrt()).clamp(0.0006, 0.0032)
-    let pluck_amp = 0.44 * v_in * (0.75 + 0.45 * v_in)
+    // Tolonen et al. (2000) tension-modulation pitch glide (+10..20c on forte E2/A2).
+    let alpha_e = 1.0 - (-1.0 / (fs2 * (0.012 + 0.5 / f_target))).exp()
+    let gamma_tm = 0.14 * (110.0 / f_target).pow(0.65).clamp(0.25, 2.0)
+    let env_e = 0.0
 
     let aa_prev = 0.0
     let dc_x = 0.0
@@ -334,68 +414,60 @@ pub fn render_guitar_into(
             f_target
         }
 
-        let tot_h = ((fs2 / f_now) - filter_delay).clamp(8.0, (DELAY_LEN - 16).to_f64())
-        // Vertical polarization is ~0.07% stiffer/faster against the top plate.
-        let tot_v = ((fs2 / (f_now * 1.0007)) - filter_delay).clamp(8.0, (DELAY_LEN - 16).to_f64())
-        let db_h = (tot_h * beta).clamp(2.5, tot_h - 3.0)
-        let dn_h = (tot_h - db_h).clamp(2.5, tot_h - 2.5)
-        let db_v = (tot_v * beta).clamp(2.5, tot_v - 3.0)
-        let dn_v = (tot_v - db_v).clamp(2.5, tot_v - 2.5)
+        let w0 = std.f64.TAU * f_now / fs2
+        let filter_delay = 1.0 + iir1_phase_delay(b_loss, w0) + allpass1_phase_delay(disp_c, w0)
 
-        let (g_b, g_n): (f64, f64) = if t < dur_t + 0.14 {
-            (g_nat_b, g_nat_n)
+        let damp_mul = if t < dur_t + 0.14 {
+            1.0
         } else {
             let tau_d = (rel_t * 0.42).max(0.025)
-            let gd = (-0.5 / (f_now * tau_d)).exp().clamp(0.76, 0.998)
-            (g_nat_b * gd, g_nat_n * gd)
+            (-1.0 / (f_now * tau_d)).exp().clamp(0.68, 0.996)
         }
+        let g_v = g_v_base * damp_mul
+        let g_h = g_h_base * damp_mul
+        // Passive symmetric 2x2 bridge reflection coefficients (eigenvalues strictly in [0, 1)).
+        let s_vv = g_v * c2 + g_h * s2
+        let s_hh = g_v * s2 + g_h * c2
+        let s_vh = (g_v - g_h) * cs
 
         let mut_bridge_aa = 0.0
-        for sub in 0..2u64 {
-            let ts = t + (sub.to_f64() * 0.5) * dt
-            let vbh = read_cubic(bridge_h, w_idx, db_h)
-            let vnh = read_cubic(nut_h, w_idx, dn_h)
-            let vbv = read_cubic(bridge_v, w_idx, db_v)
-            let vnv = read_cubic(nut_v, w_idx, dn_v)
+        for _sub in 0..2 {
+            let pitch_mul = (1.0 + (gamma_tm * env_e).min(0.032)).sqrt()
+            let f_eff = f_now * pitch_mul
+            let d_h = ((fs2 / f_eff) - filter_delay).clamp(8.0, (DELAY_LEN - 16).to_f64())
+            // Tiny 0.95-cent saddle-rolling split between V and H polarizations for organic shimmer.
+            let d_v = ((fs2 / (f_eff * 1.00055)) - filter_delay).clamp(8.0, (DELAY_LEN - 16).to_f64())
 
-            // Vertical polarization radiates faster into spruce top plate (prompt sound);
-            // horizontal polarization rings longer (aftersound).
-            let bh_lp = g_b * ((1.0 - a_bridge) * vbh + a_bridge * bh_prev)
-            bh_prev = vbh
-            let bv_lp = (g_b * 0.9982) * ((1.0 - a_bridge) * vbv + a_bridge * bv_prev)
-            bv_prev = vbv
+            let yh_del = read_cubic(wave_h, w_idx, d_h)
+            let yv_del = read_cubic(wave_v, w_idx, d_v)
 
-            let bh_disp = allpass1_tick(mut mut_disp_h, bh_lp)
-            let bv_disp = allpass1_tick(mut mut_disp_v, bv_lp)
+            let e_inst = yh_del * yh_del + yv_del * yv_del
+            env_e += alpha_e * (e_inst - env_e)
 
-            let nh_lp = g_n * ((1.0 - a_nut) * vnh + a_nut * nh_prev)
-            nh_prev = vnh
-            let nv_lp = g_n * ((1.0 - a_nut) * vnv + a_nut * nv_prev)
-            nv_prev = vnv
+            lph_state = om_b * yh_del + b_loss * lph_state
+            lpv_state = om_b * yv_del + b_loss * lpv_state
 
-            let mut_exc = 0.0
-            if ts < pluck_dur {
-                let u = ts / pluck_dur
-                let env = 0.5 * (1.0 - (std.f64.TAU * u).cos())
-                let grit = 1.0 + 0.12 * next_noise(mut mut_rng)
-                mut_exc = pluck_amp * env * grit
-            }
+            // Passive 2x2 bridge admittance coupling between H and V polarizations!
+            let yh_ref = s_hh * lph_state + s_vh * lpv_state
+            let yv_ref = s_vh * lph_state + s_vv * lpv_state
+
+            let yh_out = allpass1_tick(mut mut_disp_h, yh_ref)
+            let yv_out = allpass1_tick(mut mut_disp_v, yv_ref)
 
             let next_w = (w_idx + 1) & DELAY_MASK
-            bridge_h[next_w] = (-nh_lp + 0.62 * mut_exc).clamp(-6.0, 6.0)
-            nut_h[next_w] = (-bh_disp + 0.62 * mut_exc).clamp(-6.0, 6.0)
-            bridge_v[next_w] = (-nv_lp + 0.78 * mut_exc).clamp(-6.0, 6.0)
-            nut_v[next_w] = (-bv_disp + 0.78 * mut_exc).clamp(-6.0, 6.0)
+            wave_h[next_w] = yh_out.clamp(-5.0, 5.0)
+            wave_v[next_w] = yv_out.clamp(-5.0, 5.0)
             w_idx = next_w
 
-            let sig = 0.45 * bh_lp + 0.65 * bv_lp
+            // Vertical motion drives spruce top-plate radiation predominantly (prompt -> aftersound).
+            let sig = 0.78 * yv_ref + 0.24 * yh_ref
             mut_bridge_aa = 0.5 * (sig + aa_prev)
             aa_prev = sig
         }
 
         let mut_pick = 0.0
         if t < 0.008 {
-            mut_pick = next_noise(mut mut_rng) * (-t / 0.0022).exp() * 0.08 * v_in * br.sqrt()
+            mut_pick = next_noise(mut mut_rng) * (-t / 0.0018).exp() * 0.065 * v_in * br.sqrt()
         }
 
         let dc_out = mut_bridge_aa - dc_x + 0.996 * dc_y
@@ -405,7 +477,8 @@ pub fn render_guitar_into(
         let y = guitar_body_tick(mut mut_body, dc_out, mut_pick)
         let rem = (frames - 1 - i).to_f64() * dt
         let end_fade = (rem / 0.012).clamp(0.0, 1.0)
-        out[i] = ((y * 0.85).tanh() * end_fade).to_f32()
+        let start_fade = (t / 0.0015).clamp(0.0, 1.0)
+        out[i] = ((y * 0.92).tanh() * start_fade * end_fade).to_f32()
     }
 
     frames.to_u32()
@@ -438,8 +511,8 @@ test "upright E1 and A2 pluck cleanly with accurate pitch and finite samples" {
         let sustain = rms_slice(buf, 800, 12000)
         assert sustain > 0.02
         let expected_lag = (sr / target).round().to_u64()
-        let est = estimate_freq(buf, sr, 2000, 2400, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
-        assert (est - target).abs() / target < 0.01
+        let est = estimate_freq(buf, sr, 9000, 2400, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
+        assert (est - target).abs() / target < 0.008
     }
 }
 
@@ -468,7 +541,7 @@ test "guitar E2, D3, and E4 pluck cleanly with accurate pitch and decay" {
         let sustain = rms_slice(buf, 600, 10000)
         assert sustain > 0.02
         let expected_lag = (sr / target).round().to_u64()
-        let est = estimate_freq(buf, sr, 2000, 2200, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
-        assert (est - target).abs() / target < 0.01
+        let est = estimate_freq(buf, sr, 8000, 2200, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
+        assert (est - target).abs() / target < 0.006
     }
 }

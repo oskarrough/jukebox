@@ -1,45 +1,79 @@
 /// First-principles physical vibraphone synthesizer.
 ///
 /// Models:
-/// - Nonlinear yarn-wound mallet collision (`F = K * d^2.5`) with velocity-dependent contact
-///   time (soft velvety wool strike on `?` -> bright metallic chime on `!`)
-/// - Free-free undercut aluminum Euler-Bernoulli bar modeled as 5 exact physical modal
-///   oscillators (ratios 1.00, 3.98, 9.95, 17.8, 28.0) coupled to the mallet impact
-/// - Motor-driven rotating butterfly fan inside the tuned resonator tube (modulating the
-///   fundamental resonator amplitude at ~5.1 Hz, just like a real acoustic vibraphone)
-/// - Felt pedal damper release when the note ends
+/// - Hunt-Crossley (1975) viscoelastic yarn-wound mallet collision (`F = K * d^2.2 * (1 + alpha*d_dot)`)
+///   producing authentic velocity-dependent contact duration and brightness with zero velocity-hacked K
+/// - Free-free undercut 6061-T6 aluminum Euler-Bernoulli bar modeled as 5 sign-accurate modal
+///   oscillators (Rossing 2000 / Bork 1995) with off-center strike mode shapes `phi_n(x_s)`
+///   and thermoelastic/radiation frequency-dependent decay rates
+/// - Time-varying quarter-wave resonator tube (TPT SVF) + rotating butterfly vane (~5.0 Hz):
+///   modulates tube tuning (-10 cents closed), Q (6..22), radiation aperture (~7.2 dB AM),
+///   and subtle fundamental radiation damping while leaving upper modes unmodulated
+/// - Progressive 20 ms felt pedal damper engagement starting at note-off
 namespace jukebox.dsp
 
-/// Single damped 2nd-order modal oscillator (exact rotation / state-space form).
-@derive(Copy)
+/// Single damped 2nd-order modal oscillator with exact positive-impulse sign (`du/dt = +w*v`).
 pub struct BarMode {
     u: f64
     v: f64
     c: f64
     s: f64
+    w_ms: f64
     r_free: f64
     r_damp: f64
-    gain: f64
+    phi: f64
+    rad: f64
 }
 
-priv fn bar_mode_new(sr: f64, freq: f64, tau_free: f64, tau_damp: f64, gain: f64) -> BarMode {
+priv fn bar_mode_new(
+    sr: f64,
+    freq: f64,
+    tau_free: f64,
+    tau_damp: f64,
+    phi: f64,
+    rad: f64,
+) -> BarMode {
     if freq >= sr * 0.45 {
-        return BarMode { u: 0.0, v: 0.0, c: 1.0, s: 0.0, r_free: 0.0, r_damp: 0.0, gain: 0.0 }
+        return BarMode {
+            u: 0.0,
+            v: 0.0,
+            c: 1.0,
+            s: 0.0,
+            w_ms: 0.0,
+            r_free: 0.0,
+            r_damp: 0.0,
+            phi: 0.0,
+            rad: 0.0,
+        }
     }
     let w = std.f64.TAU * freq / sr
     let rf = (-1.0 / (tau_free.max(0.005) * sr)).exp()
     let rd = (-1.0 / (tau_damp.max(0.005) * sr)).exp()
-    BarMode { u: 0.0, v: 0.0, c: w.cos(), s: w.sin(), r_free: rf, r_damp: rd, gain }
+    BarMode {
+        u: 0.0,
+        v: 0.0,
+        c: w.cos(),
+        s: w.sin(),
+        w_ms: std.f64.TAU * freq * 0.001,
+        r_free: rf,
+        r_damp: rd,
+        phi,
+        rad,
+    }
 }
 
+/// Advance modal oscillator with smooth damper blend `damp_blend` in [0, 1] and optional
+/// tube-radiation decay factor `r_mod` (~1.0). Returns `(displacement_u, velocity_v)`.
 @inline
-priv fn bar_mode_tick(mut m: BarMode, force: f64, damped: bool) -> f64 {
-    let r = if damped { m.r_damp } else { m.r_free }
-    let nu = r * (m.c * m.u - m.s * m.v)
-    let nv = r * (m.s * m.u + m.c * m.v) + force * m.gain
+priv fn bar_mode_tick(mut m: BarMode, force: f64, damp_blend: f64, r_mod: f64) -> (f64, f64) {
+    let r_base = m.r_free + damp_blend * (m.r_damp - m.r_free)
+    let r = (r_base * r_mod).clamp(0.0, 0.99999)
+    // Sign-correct rotation: positive velocity impulse drives positive displacement away from mallet!
+    let nu = r * (m.c * m.u + m.s * m.v)
+    let nv = r * (-m.s * m.u + m.c * m.v) + force * m.phi
     m.u = nu
     m.v = nv
-    nu
+    (nu, nv)
 }
 
 /// Render a physical vibraphone note into `out`, returning frames written.
@@ -66,77 +100,108 @@ pub fn render_vibes_into(
     let br = bright.to_f64().clamp(0.25, 3.0)
     let rel_t = if rel > 0.0 { rel.to_f64().clamp(0.04, 3.0) } else { 0.45 }
 
-    // Aluminum bar decay scales gently with frequency; vibraphone bars ring long and warm.
-    let tau0 = (1.65 * (440.0 / f0).pow(0.32)).clamp(0.55, 2.8)
+    let reg = ((f0.ln() - 5.16) / 2.08).clamp(0.0, 1.0) // F3 (175 Hz) -> F6 (1397 Hz)
+    let tau0 = (1.85 * (440.0 / f0).pow(0.35)).clamp(0.65, 3.2)
     let tail_t = (rel_t * 2.8).clamp(0.40, 3.0)
     let want_frames = ((dur_t + tail_t) * sr64).ceil().to_u64()
     let frames = if want_frames < max_frames { want_frames } else { max_frames }
 
-    // Exact undercut aluminum vibraphone bar modal ratios (1, 3.98, 9.95, 17.8, 28.0).
-    let damp_tau = (rel_t * 0.32).max(0.04)
-    let mut_m0 = bar_mode_new(sr64, f0, tau0, damp_tau, 1.00)
-    let mut_m1 = bar_mode_new(sr64, f0 * 3.98, tau0 * 0.24, damp_tau * 0.45, 0.34 * br.sqrt())
-    let mut_m2 = bar_mode_new(sr64, f0 * 9.95, tau0 * 0.08, damp_tau * 0.25, 0.14 * br)
-    let mut_m3 = bar_mode_new(sr64, f0 * 17.8, tau0 * 0.03, damp_tau * 0.15, 0.07 * br)
-    let mut_m4 = bar_mode_new(sr64, f0 * 28.0, tau0 * 0.015, damp_tau * 0.10, 0.04 * br)
+    // Undercut aluminum bar modal ratios (Rossing 2000 / Bork 1995), off-center strike mode shapes
+    // at x_s ~ 0.44 L, and thermoelastic/radiation decay multipliers.
+    let damp_tau = (rel_t * 0.30).max(0.035)
+    let mut_m0 = bar_mode_new(sr64, f0, tau0, damp_tau, 1.00, 1.00)
+    let mut_m1 = bar_mode_new(sr64, f0 * (3.985 + 0.015 * reg), tau0 * 0.34, damp_tau * 0.45, 0.48, 0.56 * br.pow(0.35))
+    let mut_m2 = bar_mode_new(sr64, f0 * (9.95 + 0.35 * reg), tau0 * 0.11, damp_tau * 0.25, 0.65, 0.30 * br.pow(0.65))
+    let mut_m3 = bar_mode_new(sr64, f0 * 17.85, tau0 * 0.04, damp_tau * 0.15, 0.30, 0.16 * br.pow(0.80))
+    let mut_m4 = bar_mode_new(sr64, f0 * 28.0, tau0 * 0.018, damp_tau * 0.10, 0.38, 0.09 * br.pow(0.90))
 
-    // Nonlinear yarn-wrapped mallet physics (softer yarn = longer contact = warmer tone).
+    // Hunt-Crossley (1975) yarn-wound mallet physics (NO velocity-hacked K!).
     let m_mallet_ms: f64 = 0.85
-    let k_yarn = (5.5 + 9.0 * v_in) * br.pow(1.4)
-    let v_mallet = 0.35 + 1.35 * v_in
+    let p_yarn: f64 = 2.2
+    let k_yarn = (8.5 * br.pow(2.0)).clamp(1.5, 42.0)
+    let alpha_yarn = (0.52 - 0.16 * (br - 0.5).clamp(0.0, 1.5)).clamp(0.24, 0.58)
+    let v_mallet: f64 = 0.28 + 1.58 * v_in
     let y_m: f64 = 0.0
     let y_bar: f64 = 0.0
+    let v_bar: f64 = 0.0
+    let adm_bar = 0.10 / (1.0 + 0.35 * reg)
     let mallet_active = true
     let mallet_ticks: u64 = 0
 
-    // Rotating butterfly fan inside resonator tube (~5.1 Hz, subtle random phase per note).
+    // Time-varying quarter-wave resonator tube (Cytomic SVF) + rotating butterfly fan (~5.0 Hz).
+    let mut_tube = svf_new()
     let j_phase = ((seed & 255u32).to_f64() / 255.0) * std.f64.TAU
-    let motor_rate = 5.15
+    let motor_rate = 5.05
     let mut_rng = if seed == 0 { 0x0bad_f00du32 } else { seed }
-    let mut_knock_bp = biquad_bandpass(sr64, (f0 * 2.8).clamp(400.0, 5000.0), 1.3, 1.0)
+    let mut_knock_bp = biquad_bandpass(sr64, (f0 * 2.8).clamp(420.0, 5200.0), 1.3, 1.0)
 
     for i in 0..frames {
         let t = i.to_f64() * dt
-        let damped = t >= dur_t + 0.18
+        // Smooth 20 ms progressive felt pedal damper contact right at note-off (no artificial delay!).
+        let damp_blend = if t >= dur_t { ((t - dur_t) / 0.020).clamp(0.0, 1.0) } else { 0.0 }
 
-        // Nonlinear yarn mallet collision against the vibrating aluminum bar.
+        // Hunt-Crossley nonlinear viscoelastic yarn mallet collision.
         let mut_force = 0.0
         if mallet_active {
             let comp = y_m - y_bar
             if comp > 0.0 {
-                let f = (k_yarn * comp * comp * comp.sqrt()).min(5.0)
+                let d_dot = v_mallet - v_bar
+                let damp_h = (1.0 + alpha_yarn * d_dot).clamp(0.0, 3.0)
+                let f = (k_yarn * comp.pow(p_yarn) * damp_h).min(10.0)
                 mut_force = f
                 v_mallet -= (f / m_mallet_ms) * dt_ms
             }
             y_m += v_mallet * dt_ms
             mallet_ticks += 1
-            if (y_m < y_bar - 0.002 && v_mallet < 0.0) || mallet_ticks > 600 {
+            if (y_m < y_bar - 0.004 && v_mallet < 0.0) || mallet_ticks > 1200 {
                 mallet_active = false
             }
         }
 
-        // Advance the 5 bar modes (normalizing impulse force to output amplitude).
-        let imp = mut_force * 0.022
-        let y0 = bar_mode_tick(mut mut_m0, imp, damped)
-        let y1 = bar_mode_tick(mut mut_m1, imp, damped)
-        let y2 = bar_mode_tick(mut mut_m2, imp, damped)
-        let y3 = bar_mode_tick(mut mut_m3, imp, damped)
-        let y4 = bar_mode_tick(mut mut_m4, imp, damped)
-        y_bar = (y0 + 0.35 * y1) * 0.15
+        // Smoothed butterfly vane aperture curve (flatter open, sharper closed).
+        let raw_open = (std.f64.PI * motor_rate * t + j_phase).cos().abs()
+        let open = 0.75 * raw_open * raw_open + 0.25 * raw_open
 
-        // Rotating butterfly resonator tube modulates ONLY the fundamental mode (true vibes acoustics!).
-        let fan = 0.78 + 0.22 * (std.f64.TAU * motor_rate * t + j_phase).sin()
+        // Open resonator tube drains fundamental slightly faster via radiation damping (~±14% tau).
+        let r_tube_mod = 1.0 + 0.000018 * (0.5 - open)
 
-        // Delicate yarn-on-aluminum contact tick during the first 6 ms.
+        // Advance all 5 undercut aluminum bar modes.
+        let imp = mut_force * 0.018
+        let (u0, v0) = bar_mode_tick(mut mut_m0, imp, damp_blend, r_tube_mod)
+        let (u1, v1) = bar_mode_tick(mut mut_m1, imp, damp_blend, 1.0)
+        let (u2, v2) = bar_mode_tick(mut mut_m2, imp, damp_blend, 1.0)
+        let (u3, _v3) = bar_mode_tick(mut mut_m3, imp, damp_blend, 1.0)
+        let (u4, _v4) = bar_mode_tick(mut mut_m4, imp, damp_blend, 1.0)
+
+        // Physical bar displacement & velocity feedback at the strike point.
+        y_bar = adm_bar * (mut_m0.phi * u0 + mut_m1.phi * u1 + mut_m2.phi * u2)
+        v_bar = adm_bar * (mut_m0.phi * mut_m0.w_ms * v0 + mut_m1.phi * mut_m1.w_ms * v1 + mut_m2.phi * mut_m2.w_ms * v2)
+
+        // Quarter-wave resonator tube driven by fundamental velocity (vane dips pitch -10c & drops Q when closed).
+        let f_tube = f0 * (1.0 - 0.0058 * (1.0 - open))
+        let q_tube = 6.0 + 16.0 * open
+        let (v1_tube, _v2_tube) = svf_tick(mut mut_tube, v0, f_tube, q_tube, sr64)
+        let y_tube = (v1_tube / q_tube) * (0.20 + 0.80 * open)
+
+        // Fundamental combines direct bar radiation + vane-modulated quarter-wave tube (~7.2 dB AM + shimmer).
+        let fund_out = 0.36 * u0 + 0.78 * y_tube
+
+        // Delicate yarn-on-aluminum contact tick during first 7 ms.
         let mut_knock = 0.0
         if t < 0.008 {
-            mut_knock = biquad_tick(mut mut_knock_bp, next_noise(mut mut_rng) * (-t / 0.0022).exp() * 0.045 * v_in)
+            mut_knock = biquad_tick(mut mut_knock_bp, next_noise(mut mut_rng) * (-t / 0.0020).exp() * 0.040 * v_in)
         }
 
-        let raw = y0 * fan + y1 + y2 + y3 + y4 + mut_knock
+        let raw =
+            fund_out
+            + mut_m1.rad * u1
+            + mut_m2.rad * u2
+            + mut_m3.rad * u3
+            + mut_m4.rad * u4
+            + mut_knock
         let rem = (frames - 1 - i).to_f64() * dt
         let end_fade = (rem / 0.015).clamp(0.0, 1.0)
-        out[i] = ((raw * 0.92).tanh() * end_fade).to_f32()
+        out[i] = ((raw * 0.96).tanh() * end_fade).to_f32()
     }
 
     frames.to_u32()
@@ -170,6 +235,6 @@ test "vibes A4 and C5 ring cleanly with accurate pitch, tremolo, and damper deca
         assert end_rms < sustain * 0.18
         let expected_lag = (sr / target).round().to_u64()
         let est = estimate_freq(buf, sr, 2000, 2000, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
-        assert (est - target).abs() / target < 0.01
+        assert (est - target).abs() / target < 0.008
     }
 }

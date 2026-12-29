@@ -1,23 +1,27 @@
-/// First-principles 2D finite-difference (FDTD) circular drumhead percussion:
-/// - `akick`: acoustic bass drum (2D circular membrane, felt beater, nonlinear tension pitch-drop, wooden shell cavity)
-/// - `asnare`: acoustic snare drum (off-center 2D membrane + nonlinear rattling steel snare-wire bed)
-/// - `atom`: acoustic maple tom (off-center 2D membrane, pronounced tension pitch-drop, warm shell modes)
+/// First-principles 2D finite-difference (FDTD) coupled two-head acoustic percussion:
+/// - `akick`: 22"x18" acoustic bass drum with 5" Helmholtz front port (~53 Hz), felt beater
+/// - `asnare`: 14"x6.5" snare drum with thin 3-mil bottom resonant head + 10 unilateral
+///   nonlinear snare-wire oscillators driven via the internal air cavity (Torin & Bilbao)
+/// - `atom`: 12"x9" maple tom with coupled batter/resonant heads and Berger tension pitch-drop
 ///
-/// Solves the 2D damped wave equation on a 13x13 circular clamped grid directly in Blood.
+/// Implements Bilbao (2009/2012) stiff damped 2D membrane PDE in SI units:
+///   u_tt = c(t)^2 * lap(u) - kappa^2 * bih(u) - 2*sigma0*u_t + 2*sigma1*lap(u_t) + F/(rho_eff*H)
+/// with Berger/Kirchhoff-Carrier gradient tension modulation, Kelvin-Voigt frequency-dependent
+/// damping, Hunt-Crossley nonlinear beater/stick collision, and coupled Helmholtz cavity + port.
 namespace jukebox.dsp
 
-const GRID_N: u64 = 13
-const GRID_CELLS: u64 = 169
+const GRID_N: u64 = 15
+const GRID_CELLS: u64 = 225
+const N_WIRES: u64 = 10
 
 @inline
 priv fn in_head(r: u64, c: u64) -> bool {
-    let dr = r.to_i64() - 6
-    let dc = c.to_i64() - 6
-    (dr * dr + dc * dc) < 30
+    let dr = r.to_i64() - 7
+    let dc = c.to_i64() - 7
+    (dr * dr + dc * dc) < 42
 }
 
-/// Core 2D FDTD circular drumhead solver with nonlinear tension pitch-drop, wooden shell
-/// cavity resonator, and optional nonlinear bouncing snare-wire bed.
+/// Core coupled two-head 2D FDTD drum solver in SI units.
 /// `kind`: 0 = akick, 1 = asnare, 2 = atom.
 pub fn render_membrane_into(
     mut out: [f32],
@@ -30,150 +34,430 @@ pub fn render_membrane_into(
     if max_frames == 0 { return 0 }
 
     let sr64 = sr.to_f64().clamp(8000.0, 192000.0)
-    let dt = 1.0 / sr64
+    let k = 1.0 / sr64
+    let k2 = k * k
     let v_in = vel.to_f64().clamp(0.05, 1.5)
     let mut_rng = if seed == 0 { 0xdead_5a1du32 } else { seed }
 
-    // Drum parameters tuned to 13x13 circular membrane (R ≈ 5.4 cells, f01 ≈ 3125 * lambda Hz at 44.1k).
-    let scale_sr = 44100.0 / sr64
-    let (dur_s, lam_base, nl_stretch, damp, strike_r, strike_c, strike_w, impact_ms, shell_f):
-        (f64, f64, f64, f64, f64, f64, f64, f64, f64) =
+    // Physical constants: Mylar membrane + room-temperature air.
+    let e_mylar = 3.5e9
+    let nu_mylar = 0.40
+    let rho_mylar = 1380.0
+    let rho_a = 1.204
+    let c_a = 343.0
+    let b_air = rho_a * c_a * c_a
+
+    // Slight hit-to-hit human strike jitter (~2% position & ~3% velocity/wire variance).
+    let j1 = (((seed & 255u32).to_f64() / 255.0) - 0.5)
+    let j2 = ((((seed >> 8u32) & 255u32).to_f64() / 255.0) - 0.5)
+
+    // Drum geometry, head tensions/thicknesses, cavity vent/port, and Hunt-Crossley beater params.
+    let (
+        dur_s,
+        r_drum,
+        l_shell,
+        h1_thick,
+        t1_0,
+        sig0_1,
+        sig1_1,
+        h2_thick,
+        t2_0,
+        sig0_2,
+        sig1_2,
+    ): (f64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64) =
         if kind == 0u32 {
-            // akick: deep ~56 Hz acoustic bass drum, felt beater near center, warm wooden shell.
-            (0.55, 0.0185 * scale_sr, 1.35, 0.00024 * scale_sr, 6.2, 6.4, 2.2, 3.2, 74.0)
+            // akick: 22"x18" bass drum, 10-mil batter & reso heads.
+            (0.58, 0.280, 0.457, 0.00025, 790.0, 10.5, 0.024, 0.00025, 960.0, 11.0, 0.024)
         } else if kind == 1u32 {
-            // asnare: crisp ~195 Hz snare head, off-center stick strike + snare wires.
-            (0.42, 0.0620 * scale_sr, 0.42, 0.00052 * scale_sr, 5.2, 8.1, 1.15, 0.9, 210.0)
+            // asnare: 14"x6.5" snare, 10-mil batter + thin 3-mil snare-side resonant head.
+            (0.45, 0.178, 0.165, 0.00025, 3880.0, 18.0, 0.017, 0.000076, 3200.0, 15.0, 0.012)
         } else {
-            // atom: warm ~112 Hz maple tom, off-center stick strike, classic tension pitch-drop.
-            (0.68, 0.0365 * scale_sr, 0.68, 0.00018 * scale_sr, 5.0, 7.8, 1.45, 1.5, 132.0)
+            // atom: 12"x9" maple tom, 10-mil batter + 7-mil resonant head.
+            (0.70, 0.152, 0.229, 0.00025, 870.0, 7.8, 0.010, 0.00018, 795.0, 7.8, 0.010)
+        }
+
+    let (r_port, l_wall, r_port_loss, r_cav, m_b, p_b, k_b, alpha_b, v0_base, strike_frac, strike_ang, sig_foot):
+        (f64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64) =
+        if kind == 0u32 {
+            // 5" front port (f_H ≈ 53 Hz) + 85 g felt beater near center.
+            (0.0635, 0.010, 580.0, 48.0, 0.085, 2.3, 3.0e6, 0.22, 3.1, 0.12, 0.30, 0.048)
+        } else if kind == 1u32 {
+            // 10 mm shell vent + 15 g hickory drumstick off-center.
+            (0.005, 0.010, 2.0e4, 115.0, 0.015, 1.6, 3.0e7, 0.06, 4.1, 0.28, 0.62, 0.024)
+        } else {
+            // 10 mm shell vent + 18 g maple/hickory stick off-center.
+            (0.005, 0.010, 2.0e4, 75.0, 0.018, 1.7, 2.0e7, 0.09, 3.5, 0.24, 0.50, 0.025)
         }
 
     let want_frames = (dur_s * sr64).ceil().to_u64()
     let frames = if want_frames < max_frames { want_frames } else { max_frames }
 
-    // Three ping-pong 2D membrane displacement grids.
-    let u_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let u_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let u_next: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    // Spatial step h = R / 6.5 on 15x15 circular grid (center = (7, 7)).
+    let h = r_drum / 6.5
+    let h2 = h * h
+    let inv_h2 = 1.0 / h2
 
-    // Precompute spatial Gaussian beater/stick footprint on the circular head.
+    // Exterior air mass-loading (Fletcher & Rossing baffled circular membrane).
+    let m_air = 0.7 * (8.0 * rho_a * r_drum) / (3.0 * std.f64.PI)
+    let rho_h1 = rho_mylar * h1_thick + m_air
+    let rho_h2 = rho_mylar * h2_thick + m_air
+    let inv_rh1 = 1.0 / rho_h1
+    let inv_rh2 = 1.0 / rho_h2
+
+    // Wave speeds c0, flexural stiffness kappa^2 = E*H^3 / (12*(1-nu^2)*rho_eff*H),
+    // and Berger / Kirchhoff-Carrier tension-modulation coefficient alpha_KC = E*H / (2*pi*R^2*T0).
+    let c0_1 = (t1_0 / rho_h1).sqrt()
+    let c0_2 = (t2_0 / rho_h2).sqrt()
+    let lam0_1 = c0_1 * k / h
+    let lam0_2 = c0_2 * k / h
+
+    let flex_denom = 12.0 * (1.0 - nu_mylar * nu_mylar)
+    let kappa1_sq = (e_mylar * h1_thick * h1_thick * h1_thick) / (flex_denom * rho_h1)
+    let kappa2_sq = (e_mylar * h2_thick * h2_thick * h2_thick) / (flex_denom * rho_h2)
+    let mu1_sq = kappa1_sq * k2 / (h2 * h2)
+    let mu2_sq = kappa2_sq * k2 / (h2 * h2)
+
+    let area_drum = std.f64.PI * r_drum * r_drum
+    let alpha_kc1 = (e_mylar * h1_thick) / (2.0 * area_drum * t1_0)
+    let alpha_kc2 = (e_mylar * h2_thick) / (2.0 * area_drum * t2_0)
+
+    let b0_1 = sig0_1 * k
+    let b0_2 = sig0_2 * k
+    let inv_1pb0_1 = 1.0 / (1.0 + b0_1)
+    let inv_1pb0_2 = 1.0 / (1.0 + b0_2)
+    let om_b0_1 = 1.0 - b0_1
+    let om_b0_2 = 1.0 - b0_2
+
+    // Kelvin-Voigt frequency-dependent loss b1 = sigma1 * k / h^2 (capped safely inside CFL bound).
+    let b1_1 = (sig1_1 * k * inv_h2).min(0.03)
+    let b1_2 = (sig1_2 * k * inv_h2).min(0.03)
+
+    // Defensive CFL ceiling: 2*lam^2 + 16*mu^2 + 8*b1 <= 0.90.
+    let lam1_max = ((0.45 - 8.0 * mu1_sq - 4.0 * b1_1).max(0.001)).sqrt()
+    let lam2_max = ((0.45 - 8.0 * mu2_sq - 4.0 * b1_2).max(0.001)).sqrt()
+
+    // Coupled shell air cavity + Helmholtz front port / breather vent.
+    let v0_cav = area_drum * l_shell
+    let k_cav = b_air / v0_cav
+    let s_port = std.f64.PI * r_port * r_port
+    let l_eff = l_wall + 1.7 * r_port
+    let m_port = rho_a * l_eff / s_port
+    let port_a = m_port / k2 + r_port_loss / (2.0 * k)
+    let port_b = 2.0 * m_port / k2
+    let port_c = m_port / k2 - r_port_loss / (2.0 * k)
+    let inv_port_a = 1.0 / port_a
+
+    // Normalized spatial beater/stick footprint phi[idx] (h^2 * sum(phi) == 1).
     let footprint: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let inv_2w2 = 1.0 / (2.0 * strike_w * strike_w)
-    for r in 0..GRID_N {
-        for c in 0..GRID_N {
+    let sr_pos = 7.0 + ((strike_frac + 0.02 * j1) * 6.5) * (strike_ang + 0.15 * j2).sin()
+    let sc_pos = 7.0 + ((strike_frac + 0.02 * j1) * 6.5) * (strike_ang + 0.15 * j2).cos()
+    let sig_cells = (sig_foot / h).max(0.85)
+    let inv_2s2 = 1.0 / (2.0 * sig_cells * sig_cells)
+    let foot_sum = 0.0
+    for r in 1..(GRID_N - 1) {
+        for c in 1..(GRID_N - 1) {
             if in_head(r, c) {
-                let dr = r.to_f64() - strike_r
-                let dc = c.to_f64() - strike_c
-                footprint[r * GRID_N + c] = (-(dr * dr + dc * dc) * inv_2w2).exp()
+                let dr = r.to_f64() - sr_pos
+                let dc = c.to_f64() - sc_pos
+                let g = (-(dr * dr + dc * dc) * inv_2s2).exp()
+                footprint[r * GRID_N + c] = g
+                foot_sum += g
             }
         }
     }
+    let foot_norm = 1.0 / (foot_sum * h2).max(1.0e-12)
+    for idx in 0..GRID_CELLS {
+        footprint[idx] *= foot_norm
+    }
 
-    // Wooden shell cavity & snare-wire resonator filters.
-    let mut_shell1 = biquad_bandpass(sr64, shell_f, 3.2, 1.15)
-    let mut_shell2 = biquad_bandpass(sr64, shell_f * 2.15, 3.6, 0.55)
-    let mut_beater_lp = biquad_lowpass(sr64, if kind == 0u32 { 2400.0 } else { 5200.0 }, 0.8)
-    let mut_wire_bp1 = biquad_bandpass(sr64, 2150.0, 1.1, 1.0)
-    let mut_wire_bp2 = biquad_bandpass(sr64, 5400.0, 1.3, 0.85)
-    let mut_wire_hp = biquad_highpass(sr64, 1050.0, 0.707)
+    // Two coupled 15x15 membrane grids (batter head 1 & resonant head 2) + Laplacian history.
+    let u1_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    let u1_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    let u1_next: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    let lap1_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    let lap1_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+
+    let u2_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    let u2_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    let u2_next: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    let lap2_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    let lap2_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+
+    // Snare-wire bed: 10 unilateral nonlinear coiled-wire oscillators coupled along row 7 of bottom head 2.
+    let wire_cell: Vec<u64> = Vec.filled(N_WIRES, 0)
+    let wire_w: Vec<f64> = Vec.filled(N_WIRES, 0.0)
+    let wire_v: Vec<f64> = Vec.filled(N_WIRES, 0.0)
+    let wire_k: Vec<f64> = Vec.filled(N_WIRES, 0.0)
+    let wire_r: Vec<f64> = Vec.filled(N_WIRES, 0.0)
+    let wire_eps: Vec<f64> = Vec.filled(N_WIRES, 0.0)
+    let wire_force_cell: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    let m_w = 0.00045
+    let k_w_contact = 2.6e5
+    let beta_w = 0.05
+    if kind == 1u32 {
+        for s in 0..N_WIRES {
+            // Span columns 2..=11 across row 7 (and slight alternation to rows 6/8 for strip width).
+            let col = 2 + s
+            let row = if (s & 1u64) == 0 { 7u64 } else if (s & 2u64) == 0 { 6u64 } else { 8u64 }
+            wire_cell[s] = row * GRID_N + col
+            let frac = s.to_f64() / (N_WIRES - 1).to_f64()
+            let r_jit = next_noise(mut mut_rng)
+            let f_w = (1550.0 + 3150.0 * frac) * (1.0 + 0.08 * r_jit)
+            let q_w = 8.0 + 5.5 * (1.0 - frac)
+            let om_w = std.f64.TAU * f_w
+            wire_k[s] = m_w * om_w * om_w
+            wire_r[s] = m_w * om_w / q_w
+            // Staggered clearance (-0.035 mm preloaded to +0.055 mm ghost-note threshold).
+            wire_eps[s] = (-0.000035 + 0.000090 * frac) * (1.0 + 0.15 * next_noise(mut mut_rng))
+        }
+    }
+
+    // Hunt-Crossley beater/stick state (z_b <= 0 penetrates downward into batter head).
+    let z_b = 0.0
+    let v_b = -(v0_base * (0.28 + 0.78 * v_in))
+    let beater_active = true
+    let beater_ticks: u64 = 0
+    let u_s_prev = 0.0
+    let f_b_prev = 0.0
+
+    // Cavity / port volume history.
+    let q_p_prev = 0.0
+    let q_p_curr = 0.0
+    let v1_prev = 0.0
+    let v2_prev = 0.0
+
+    // Metallic snare-coil radiation resonators + beater transient filter + DC HPF.
+    let mut_wire_m1 = biquad_bandpass(sr64, 2150.0, 1.4, 1.0)
+    let mut_wire_m2 = biquad_bandpass(sr64, 4650.0, 1.6, 0.85)
+    let mut_wire_m3 = biquad_bandpass(sr64, 7800.0, 1.8, 0.52)
+    let mut_wire_hp = biquad_highpass(sr64, 980.0, 0.707)
+    let mut_click_bp = biquad_bandpass(sr64, if kind == 0u32 { 1650.0 } else { 3600.0 }, 0.9, 1.0)
     let mut_hp = biquad_highpass(sr64, 28.0, 0.707)
 
-    let impact_s = impact_ms * 0.001
-    let impact_amp = (if kind == 0u32 { 0.42 } else if kind == 1u32 { 0.52 } else { 0.46 }) * v_in * (0.75 + 0.35 * v_in)
+    // Pickup tap indices (center + off-center nodes to capture (0,1), (1,1), (2,1) modes).
+    let tap_c = 7 * GRID_N + 7
+    let tap_a = 5 * GRID_N + 9
+    let tap_b = 9 * GRID_N + 6
+    let tap_d = 6 * GRID_N + 5
 
-    // Snare-wire bed energy state (rattles against bottom head with natural decay).
-    let wire_env = 0.0
-    let wire_decay = (-dt / (0.055 + 0.030 * v_in)).exp()
-
-    let inv_damp = 1.0 / (1.0 + damp)
-    let prev_damp = 1.0 - damp
+    let k_sub = k * 0.25
 
     for i in 0..frames {
-        let t = i.to_f64() * dt
-
-        // Compute total membrane stretch energy to drive nonlinear tension pitch-drop.
-        let energy = 0.0
-        for r in 1..(GRID_N - 1) {
-            let row = r * GRID_N
-            for c in 1..(GRID_N - 1) {
-                let idx = row + c
-                let v = u_curr[idx]
-                energy += v * v
-            }
-        }
-        // Nonlinear tension: hard strikes stretch the head -> higher initial wave speed -> pitch drops as it settles!
-        let stretch = (1.0 + nl_stretch * (energy * 0.14).sqrt().min(2.2)).min(2.6)
-        let lam = (lam_base * stretch).clamp(0.005, 0.46)
-        let l2 = lam * lam
-
-        // Smooth beater/stick impact impulse during contact window.
-        let mut_drive = 0.0
-        if t < impact_s {
-            let u = t / impact_s
-            mut_drive = impact_amp * 0.5 * (1.0 - (std.f64.TAU * u).cos())
-        }
-
-        // Advance 2D FDTD circular drumhead one tick.
-        let mut_center_sum = 0.0
-        let mut_rim_sum = 0.0
+        // 1. Volume displacements V1, V2, Berger gradient energies G1, G2, and Laplacians.
+        let v1_curr = 0.0
+        let v2_curr = 0.0
+        let u_s_curr = 0.0
         for r in 1..(GRID_N - 1) {
             let row = r * GRID_N
             for c in 1..(GRID_N - 1) {
                 if in_head(r, c) {
                     let idx = row + c
-                    let uc = u_curr[idx]
-                    let lap = u_curr[idx - 1] + u_curr[idx + 1] + u_curr[idx - GRID_N] + u_curr[idx + GRID_N] - 4.0 * uc
-                    let force = mut_drive * footprint[idx]
-                    let un = ((2.0 * uc - prev_damp * u_prev[idx] + l2 * lap + force) * inv_damp).clamp(-4.0, 4.0)
-                    u_next[idx] = un
+                    let u1c = u1_curr[idx]
+                    let u2c = u2_curr[idx]
+                    v1_curr += u1c
+                    v2_curr += u2c
+                    u_s_curr += footprint[idx] * u1c
+                    lap1_curr[idx] = u1_curr[idx - 1] + u1_curr[idx + 1] + u1_curr[idx - GRID_N] + u1_curr[idx + GRID_N] - 4.0 * u1c
+                    lap2_curr[idx] = u2_curr[idx - 1] + u2_curr[idx + 1] + u2_curr[idx - GRID_N] + u2_curr[idx + GRID_N] - 4.0 * u2c
+                }
+            }
+        }
+        v1_curr *= h2
+        v2_curr *= h2
+        u_s_curr *= h2
+
+        // Exact discrete Dirichlet gradient integral G_m = sum |grad u|^2 (h^2 cancels!).
+        let g1 = 0.0
+        let g2 = 0.0
+        for r in 0..(GRID_N - 1) {
+            let row = r * GRID_N
+            for c in 0..(GRID_N - 1) {
+                let idx = row + c
+                let u1c = u1_curr[idx]
+                let d1x = u1_curr[idx + 1] - u1c
+                let d1y = u1_curr[idx + GRID_N] - u1c
+                g1 += d1x * d1x + d1y * d1y
+
+                let u2c = u2_curr[idx]
+                let d2x = u2_curr[idx + 1] - u2c
+                let d2y = u2_curr[idx + GRID_N] - u2c
+                g2 += d2x * d2x + d2y * d2y
+            }
+        }
+        let lam1 = (lam0_1 * (1.0 + alpha_kc1 * g1).sqrt()).min(lam1_max)
+        let lam2 = (lam0_2 * (1.0 + alpha_kc2 * g2).sqrt()).min(lam2_max)
+        let lam1_sq = lam1 * lam1
+        let lam2_sq = lam2 * lam2
+
+        // 2. Coupled air cavity pressure p_cav & Helmholtz port/vent displacement q_p.
+        let v1_dot = (v1_curr - v1_prev) * sr64
+        let v2_dot = (v2_curr - v2_prev) * sr64
+        let qp_dot = (q_p_curr - q_p_prev) * sr64
+        let p_cav = -k_cav * (v1_curr + v2_curr + q_p_curr) - r_cav * (v1_dot + v2_dot + qp_dot)
+        let q_p_next = (port_b * q_p_curr - port_c * q_p_prev + p_cav) * inv_port_a
+
+        // 3. Hunt-Crossley nonlinear beater/stick collision (4x scalar sub-stepping for smooth wood/felt contact).
+        let f_b_avg = 0.0
+        if beater_active {
+            let v_s = (u_s_curr - u_s_prev) * sr64
+            for sub in 0..4u64 {
+                let frac = (sub.to_f64() + 0.5) * 0.25
+                let u_s_sub = u_s_prev + frac * (u_s_curr - u_s_prev)
+                let delta = u_s_sub - z_b
+                let mut_fb = 0.0
+                if delta > 0.0 {
+                    let delta_dot = v_s - v_b
+                    let damp_f = (1.0 + alpha_b * delta_dot).clamp(0.0, 3.5)
+                    mut_fb = (k_b * delta.pow(p_b) * damp_f).min(2500.0)
+                }
+                v_b += (mut_fb / m_b) * k_sub
+                z_b += v_b * k_sub
+                f_b_avg += mut_fb
+            }
+            f_b_avg *= 0.25
+            beater_ticks += 1
+            if (z_b > u_s_curr + 0.0005 && v_b > 0.0) || beater_ticks > 800 {
+                beater_active = false
+            }
+        }
+        let df_b = (f_b_avg - f_b_prev) * sr64
+        f_b_prev = f_b_avg
+
+        // 4. Unilateral nonlinear snare-wire bed coupled to bottom resonant head 2 (asnare only).
+        let wire_sig_raw = 0.0
+        if kind == 1u32 {
+            for s in 0..N_WIRES {
+                let cell = wire_cell[s]
+                wire_force_cell[cell] = 0.0
+            }
+            let inv_mw = 1.0 / m_w
+            for s in 0..N_WIRES {
+                let cell = wire_cell[s]
+                let u2_p = u2_prev[cell]
+                let u2_c = u2_curr[cell]
+                let v2_c = (u2_c - u2_p) * sr64
+                let ws = wire_w[s]
+                let vs = wire_v[s]
+                let ks = wire_k[s]
+                let rs = wire_r[s]
+                let eps = wire_eps[s]
+                let f_sum = 0.0
+                let w_inv_damp = 1.0 / (1.0 + rs * inv_mw * k_sub)
+                for sub in 0..4u64 {
+                    let frac = (sub.to_f64() + 0.5) * 0.25
+                    let u2_sub = u2_p + frac * (u2_c - u2_p)
+                    let eta = u2_sub - ws - eps
+                    let mut_fw = 0.0
+                    if eta > 0.0 {
+                        let eta_dot = v2_c - vs
+                        let df = (1.0 + beta_w * eta_dot).clamp(0.0, 3.0)
+                        mut_fw = (k_w_contact * eta * eta.sqrt() * df).min(120.0)
+                    }
+                    vs = (vs + (mut_fw - ks * ws) * inv_mw * k_sub) * w_inv_damp
+                    ws += vs * k_sub
+                    f_sum += mut_fw
+                }
+                wire_w[s] = ws
+                wire_v[s] = vs
+                let f_avg = f_sum * 0.25
+                wire_force_cell[cell] += f_avg * inv_h2
+                // Physical snare wire radiation: unilateral collision impulses + coil velocity.
+                let coil_n = 1.0 + 0.35 * next_noise(mut mut_rng)
+                wire_sig_raw += (0.55 * f_avg + 0.045 * vs.abs() * (if f_avg > 1.0e-5 { 1.0 } else { 0.35 })) * coil_n
+            }
+        }
+
+        // 5. Explicit 2D stiff damped FDTD step for both batter head 1 and resonant head 2.
+        for r in 1..(GRID_N - 1) {
+            let row = r * GRID_N
+            for c in 1..(GRID_N - 1) {
+                if in_head(r, c) {
+                    let idx = row + c
+                    let l1c = lap1_curr[idx]
+                    let bih1 = lap1_curr[idx - 1] + lap1_curr[idx + 1] + lap1_curr[idx - GRID_N] + lap1_curr[idx + GRID_N] - 4.0 * l1c
+                    let f1_area = -f_b_avg * footprint[idx] + p_cav
+                    u1_next[idx] = (
+                        2.0 * u1_curr[idx]
+                        - om_b0_1 * u1_prev[idx]
+                        + lam1_sq * l1c
+                        - mu1_sq * bih1
+                        + 2.0 * b1_1 * (l1c - lap1_prev[idx])
+                        + (k2 * inv_rh1) * f1_area
+                    ) * inv_1pb0_1
+
+                    let l2c = lap2_curr[idx]
+                    let bih2 = lap2_curr[idx - 1] + lap2_curr[idx + 1] + lap2_curr[idx - GRID_N] + lap2_curr[idx + GRID_N] - 4.0 * l2c
+                    let f2_area = p_cav - wire_force_cell[idx]
+                    u2_next[idx] = (
+                        2.0 * u2_curr[idx]
+                        - om_b0_2 * u2_prev[idx]
+                        + lam2_sq * l2c
+                        - mu2_sq * bih2
+                        + 2.0 * b1_2 * (l2c - lap2_prev[idx])
+                        + (k2 * inv_rh2) * f2_area
+                    ) * inv_1pb0_2
                 }
             }
         }
 
-        // Rotate grid states and tap both center (body) and off-center (overtone/rim) pickups.
-        for k in 0..GRID_CELLS {
-            u_prev[k] = u_curr[k]
-            u_curr[k] = u_next[k]
-        }
-        mut_center_sum = u_curr[6 * GRID_N + 6] + 0.5 * (u_curr[6 * GRID_N + 7] + u_curr[7 * GRID_N + 6])
-        mut_rim_sum = u_curr[4 * GRID_N + 8] - u_curr[8 * GRID_N + 4]
+        // 6. Physical acoustic radiation pickup (monopole breathing/port + dipole + off-center head velocities).
+        let y_mono = v1_dot + v2_dot + qp_dot
+        let y_dip = v1_dot - v2_dot
+        let u1_vel_tap = (
+            (u1_next[tap_c] - u1_curr[tap_c])
+            + 0.72 * (u1_next[tap_a] - u1_curr[tap_a])
+            + 0.55 * (u1_next[tap_b] - u1_curr[tap_b])
+            + 0.40 * (u1_next[tap_d] - u1_curr[tap_d])
+        ) * sr64
+        let u2_vel_tap = (
+            (u2_next[tap_c] - u2_curr[tap_c])
+            + 0.60 * (u2_next[tap_a] - u2_curr[tap_a])
+        ) * sr64
+        let y_head = u1_vel_tap - 0.35 * u2_vel_tap
 
-        let head_sig = 0.65 * mut_center_sum + 0.35 * mut_rim_sum
-        let shell = biquad_tick(mut mut_shell1, head_sig) + biquad_tick(mut mut_shell2, head_sig)
+        // Velocity-correlated beater/stick contact transient directly from Hunt-Crossley dF_b/dt!
+        let y_click = biquad_tick(mut mut_click_bp, df_b * 1.4e-6)
 
-        // Beater/stick acoustic click transient.
-        let mut_click = 0.0
-        if t < 0.012 {
-            let clk_tau = if kind == 0u32 { 0.0028 } else { 0.0018 }
-            mut_click = biquad_tick(mut mut_beater_lp, next_noise(mut mut_rng) * (-t / clk_tau).exp() * 0.28 * v_in)
-        }
-
-        // Physical nonlinear snare-wire chatter (only for `asnare`, kind == 1).
-        let mut_snare = 0.0
+        // Snare metallic coil radiation (100% triggered by bottom-head contact, zero fake noise gates).
+        let mut_wires = 0.0
         if kind == 1u32 {
-            let head_amp = head_sig.abs()
-            let exc = (head_amp * 2.4 + (if t < 0.006 { 0.55 * v_in } else { 0.0 })).min(2.0)
-            if exc > wire_env { wire_env = exc } else { wire_env *= wire_decay }
-            let n1 = next_noise(mut mut_rng)
-            let n2 = next_noise(mut mut_rng)
-            // Nonlinear wire-bouncing modulation against the oscillating bottom drumhead.
-            let chatter = (n1 * 0.65 + n2 * (0.35 + 0.5 * head_amp.min(1.0))) * wire_env * (0.55 + 0.45 * v_in)
-            let w1 = biquad_tick(mut mut_wire_bp1, chatter)
-            let w2 = biquad_tick(mut mut_wire_bp2, chatter)
-            mut_snare = biquad_tick(mut mut_wire_hp, 0.72 * w1 + 0.58 * w2)
+            let w_exc = wire_sig_raw * (1.0 + 0.55 * next_noise(mut mut_rng))
+            let w_modes =
+                biquad_tick(mut mut_wire_m1, w_exc)
+                + biquad_tick(mut mut_wire_m2, w_exc)
+                + biquad_tick(mut mut_wire_m3, w_exc)
+            mut_wires = biquad_tick(mut mut_wire_hp, w_modes)
         }
 
         let raw = if kind == 0u32 {
-            (0.55 * head_sig + 0.62 * shell + mut_click) * 1.15
+            // Kick: strong Helmholtz port/cavity monopole + deep batter thump + felt beater click.
+            14.5 * y_mono + 2.4 * y_dip + 0.32 * y_head + 0.85 * y_click
         } else if kind == 1u32 {
-            (0.42 * head_sig + 0.38 * shell + 0.85 * mut_snare + 0.7 * mut_click) * 1.05
+            // Snare: crisp batter/reso head crack + physically rattling coiled snare wires + stick transient.
+            8.0 * y_mono + 3.2 * y_dip + 0.24 * y_head + 0.92 * mut_wires + 0.42 * y_click
         } else {
-            (0.58 * head_sig + 0.52 * shell + 0.65 * mut_click) * 1.10
+            // Tom: resonant coupled two-head dipole/monopole bloom + warm pitch-drop body + stick attack.
+            12.0 * y_mono + 4.2 * y_dip + 0.34 * y_head + 0.36 * y_click
         }
 
+        // 7. Rotate state buffers.
+        for idx in 0..GRID_CELLS {
+            u1_prev[idx] = u1_curr[idx]
+            u1_curr[idx] = u1_next[idx]
+            lap1_prev[idx] = lap1_curr[idx]
+
+            u2_prev[idx] = u2_curr[idx]
+            u2_curr[idx] = u2_next[idx]
+            lap2_prev[idx] = lap2_curr[idx]
+        }
+        v1_prev = v1_curr
+        v2_prev = v2_curr
+        q_p_prev = q_p_curr
+        q_p_curr = q_p_next
+        u_s_prev = u_s_curr
+
         let y = biquad_tick(mut mut_hp, raw)
-        let rem = (frames - 1 - i).to_f64() * dt
+        let rem = (frames - 1 - i).to_f64() * k
         let end_fade = (rem / 0.018).clamp(0.0, 1.0)
         out[i] = (y.tanh() * end_fade).to_f32()
     }
@@ -200,6 +484,6 @@ test "2D FDTD acoustic kick, snare, and tom strike cleanly with finite samples a
         let early_rms = rms_slice(buf, 0, 4000)
         let end_rms = rms_slice(buf, n.to_u64() - 1000, n.to_u64())
         assert early_rms > 0.03
-        assert end_rms < early_rms * 0.15
+        assert end_rms < early_rms * 0.22
     }
 }

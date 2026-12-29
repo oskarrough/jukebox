@@ -1,53 +1,53 @@
 /// First-principles physical wind and brass instruments:
-/// - `trumpet`: nonlinear vibrating lip-reed (2nd-order lip resonator) + flared brass bore
-///   waveguide + brassy wave-steepening bloom on forte + highpass bell radiation
-/// - `sax`: nonlinear single cane reed (Backus-Benade-Woodhouse reed valve) + conical bore
-///   waveguide (even & odd harmonics) + breathy embouchure subtone + bell formants
+/// - `trumpet`: Adachi & Sato (1996) / Vergez & Rodet (2000) outward-striking 1-DOF lip reed
+///   (TPT SVF) + exact passive quadratic Bernoulli mouthpiece scattering + 1-pole IIR flared-bell
+///   complementary reflection/radiation (Causse et al. 1984) + Hirschberg et al. (1996) Burgers
+///   pressure-modulated nonlinear wave steepening (real cuivre brassiness with zero loop detuning)
+/// - `sax`: Agullo et al. (1988) / Scavone (1997) / Smith (2010) truncated conical-bore spherical
+///   wave TPT highpass junction + Dalmont-Gilbert-Ollivier (2003) smooth beating single cane reed
+///   solved implicitly via safeguarded Newton iterations + Benade tonehole lattice IIR cutoff
+///   and complementary radiation
 namespace jukebox.dsp
 
-/// Trumpet bell radiation, warm cup/brass formants, breath chiff, and dynamic brilliance.
+const NL_LEN: u64 = 256
+const NL_MASK: u64 = 255
+
+/// Trumpet subtle mouthpiece-cup/bell warmth, tongued chiff, and dynamic brilliance filter.
 pub struct TrumpetBell {
-    f1: Biquad
-    f2: Biquad
-    f3: Biquad
+    cup_warm: Biquad
+    presence: Biquad
     chiff_bp: Biquad
-    room: WoodDiffuser
     hp: Biquad
     dyn_lp: f64
 }
 
 priv fn trumpet_bell_new(sr: f64, bright: f64, vel: f64) -> TrumpetBell {
     let b = bright.clamp(0.25, 3.0)
-    let brass_open = (0.55 + 0.65 * vel.clamp(0.2, 1.4)).clamp(0.5, 1.45)
+    let open = (0.60 + 0.55 * vel.clamp(0.2, 1.4)).clamp(0.55, 1.40)
     TrumpetBell {
-        // Warm trumpet bell & cup formants (~680 Hz warmth, ~1280 Hz golden core, ~2450 Hz brilliance).
-        f1: biquad_bandpass(sr, 680.0, 2.2, 1.05),
-        f2: biquad_bandpass(sr, 1280.0, 2.6, 0.88 * brass_open.sqrt()),
-        f3: biquad_bandpass(sr, 2450.0, 3.0, 0.44 * b * brass_open),
-        chiff_bp: biquad_bandpass(sr, 2600.0, 1.2, 1.0),
-        room: wood_diffuser_new(sr, 0.91, 1.67, 2.83, 0.28, 0.30),
-        hp: biquad_highpass(sr, 125.0, 0.707),
+        // Subtle brass cup/bell spectral shaping (complementary bell HP does the heavy lifting).
+        cup_warm: biquad_bandpass(sr, 1080.0, 1.4, 0.42),
+        presence: biquad_bandpass(sr, 2350.0, 1.8, 0.28 * b * open),
+        chiff_bp: biquad_bandpass(sr, 2650.0, 1.2, 1.0),
+        hp: biquad_highpass(sr, 110.0, 0.707),
         dyn_lp: 0.0,
     }
 }
 
 @inline
 priv fn trumpet_bell_tick(mut bell: TrumpetBell, x: f64, chiff: f64, sr: f64, cutoff: f64) -> f64 {
-    let formants =
-        biquad_tick(mut bell.f1, x)
-        + biquad_tick(mut bell.f2, x)
-        + biquad_tick(mut bell.f3, x)
-    let air = biquad_tick(mut bell.chiff_bp, chiff)
-    let bell_in = 0.42 * x + 0.58 * formants + air
-    let diff = wood_diffuser_tick(mut bell.room, bell_in)
-    let raw = biquad_tick(mut bell.hp, 0.78 * bell_in + 0.22 * diff)
-    // Dynamic 1-pole brass brilliance filter: dark on soft attack, blooms open as breath swells!
-    let a = (1.0 - (-std.f64.TAU * cutoff.clamp(450.0, sr * 0.42) / sr).exp()).clamp(0.02, 0.95)
+    let shaped =
+        0.74 * x
+        + biquad_tick(mut bell.cup_warm, x)
+        + biquad_tick(mut bell.presence, x)
+        + biquad_tick(mut bell.chiff_bp, chiff)
+    let raw = biquad_tick(mut bell.hp, shaped)
+    let a = (1.0 - (-std.f64.TAU * cutoff.clamp(550.0, sr * 0.44) / sr).exp()).clamp(0.02, 0.96)
     bell.dyn_lp += a * (raw - bell.dyn_lp)
     bell.dyn_lp
 }
 
-/// Render a physical lip-reed trumpet note into `out`, returning frames written.
+/// Render a physical outward-striking lip-reed trumpet note into `out`, returning frames written.
 pub fn render_trumpet_into(
     mut out: [f32],
     sr: f32,
@@ -83,34 +83,47 @@ pub fn render_trumpet_into(
 
     let bore: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
     let w_idx: u64 = 0
-    let bell_lp_prev = 0.0
+
+    // Nonlinear Burgers wave-steepening delay line (post-waveguide forward-wave path: zero detuning!).
+    let nl_buf: Vec<f64> = Vec.filled(NL_LEN, 0.0)
+    let nl_w: u64 = 0
+    let d_nl_prev = 32.0
+
+    // True 1-pole IIR flared-bell reflection & complementary radiation states (Causse et al. 1984).
+    let f_bell = (1380.0 * br.pow(0.35)).clamp(950.0, 2300.0)
+    let a_bell = (-std.f64.TAU * f_bell / fs2).exp().clamp(0.70, 0.96)
+    let om_a_bell = 1.0 - a_bell
+    let g_bore = (0.915 + 0.025 * (f_target / 800.0).clamp(0.0, 1.0)).clamp(0.89, 0.945)
+    let bell_lp_state = 0.0
+    let rad_lp_state = 0.0
+    let steep_lp = 0.0
+    let a_steep_aa = (-std.f64.TAU * 11500.0 / fs2).exp()
+
+    let mut_lip = svf_new()
     let mut_bell = trumpet_bell_new(sr64, br, v_in)
     let mut_rng = if seed == 0 { 0xbeef_1234u32 } else { seed }
 
-    // 2nd-order zero-phase bandpass mechanical lip resonator (0 deg phase shift right at f_now,
-    // locking the lip-bore feedback loop dead-in-tune across all pitches, velocities, and brightness).
-    let lip_q = 4.2
-    let mut_lip = biquad_bandpass(fs2, f_start, lip_q, 1.65)
-
-    // Bore reflection lowpass (low frequencies reflect back into tube; highs radiate from bell).
-    let a_bell = (0.34 / br.sqrt()).clamp(0.14, 0.48)
-    let bore_gain = 0.91
+    // Outward-striking lip parameters: lip resonance sits slightly below bore pitch (f_l ~ 0.90 * f_now)
+    // so Re(-H_lip) > 0 drives genuine brass self-oscillation right at f_now!
+    let lip_ratio = 0.90
+    let lip_q = (4.2 + 1.4 * (f_target / 900.0).clamp(0.0, 1.0)).clamp(3.8, 5.8)
+    let y0 = 0.045
+    let k_inv = 0.78
+    let g_lip = (1.15 + 0.48 * v_in).clamp(0.95, 1.80)
+    let p_bore_dc: f64 = 0.0
 
     let j1 = (((seed & 255u32).to_f64() / 255.0) - 0.5)
     let j2 = ((((seed >> 8u32) & 255u32).to_f64() / 255.0) - 0.5)
     let vib_rate = 5.1 + 0.55 * j1
     let vib_delay = (att_t + 0.16).min(0.28)
-    let vib_depth = 0.0042 + 0.0034 * v_in.clamp(0.2, 1.3)
+    let vib_depth = 0.0042 + 0.0032 * v_in.clamp(0.2, 1.3)
 
-    let p_peak = 0.48 + 0.56 * v_in
-    let brass_nl_base = (0.18 + 0.48 * v_in * br.sqrt()).clamp(0.12, 0.88)
+    let p_peak = (0.44 + 0.78 * v_in).clamp(0.36, 1.55)
+    let u_flow_prev = 0.0
 
     let aa_prev = 0.0
     let dc_x = 0.0
     let dc_y = 0.0
-    let bore_dc_x = 0.0
-    let bore_dc_y = 0.0
-    let rad_prev = 0.0
     let log_ratio = (f_target / f_start).ln()
 
     for i in 0..frames {
@@ -121,105 +134,124 @@ pub fn render_trumpet_into(
             f_target
         }
 
-        // Subtle lip-lock pitch settle (~12 cents scoop over ~16 ms) + slow human breath micro-drift.
-        let scoop = if from_freq <= 20.0 { 1.0 - (0.007 + 0.002 * j2) * (-t / 0.016).exp() } else { 1.0 }
-        let drift = 1.0 + 0.0014 * (std.f64.TAU * (1.2 + 0.35 * j2) * t).sin()
+        // Subtle lip-lock attack settle (~10 cents over 15 ms) + breath micro-drift + vibrato.
+        let scoop = if from_freq <= 20.0 { 1.0 - (0.006 + 0.0018 * j2) * (-t / 0.015).exp() } else { 1.0 }
+        let drift = 1.0 + 0.0012 * (std.f64.TAU * (1.2 + 0.35 * j2) * t).sin()
         let vib_env = if t > vib_delay && t < dur_t + 0.05 {
             ((t - vib_delay) / 0.28).clamp(0.0, 1.0)
         } else {
             0.0
         }
         let f_now = f_base * scoop * drift * (1.0 + vib_env * vib_depth * (std.f64.TAU * vib_rate * (t - vib_delay)).sin())
+        let f_lip = f_now * lip_ratio
 
-        // Retune zero-phase bandpass lip resonator smoothly during glides & vibrato.
-        let w0 = std.f64.TAU * f_now.clamp(40.0, fs2 * 0.42) / fs2
-        let cw = w0.cos()
-        let sw = w0.sin()
-        let alpha = sw / (2.0 * lip_q)
-        let inv = 1.0 / (1.0 + alpha)
-        mut_lip.b0 = (alpha * 1.65) * inv
-        mut_lip.b1 = 0.0
-        mut_lip.b2 = (-alpha * 1.65) * inv
-        mut_lip.a1 = (-2.0 * cw) * inv
-        mut_lip.a2 = (1.0 - alpha) * inv
+        // Exact phase-delay compensation for 1-pole IIR bell reflection + outward lip phase lead.
+        let w0 = std.f64.TAU * f_now / fs2
+        let d_lp = iir1_phase_delay(a_bell, w0)
+        let r_lip = 1.0 / lip_ratio
+        let phi_lip = (r_lip / lip_q).atan2(r_lip * r_lip - 1.0)
+        let d_lip = (0.64 * phi_lip / std.f64.TAU) * (fs2 / f_now)
+        let delay = ((fs2 / f_now) - 1.0 - d_lp + d_lip).clamp(6.0, (DELAY_LEN - 16).to_f64())
 
-        // Exact bore round-trip delay: zero-phase lip bandpass means NO frequency-dependent phase pull!
-        let delay = ((fs2 / f_now) - (1.0 + a_bell)).clamp(6.0, (DELAY_LEN - 16).to_f64())
-
-        // Expressive jazz horn breath contour: warm onset -> blooms into held notes -> natural taper.
+        // Expressive brass breath contour: warm onset -> swells into held tone -> crisp taper.
         let (breath, bloom): (f64, f64) = if t < dur_t {
             let u = (t / att_t).clamp(0.0, 1.0)
             let attack = u * u * (3.0 - 2.0 * u)
             let pos = (t / dur_t).clamp(0.0, 1.0)
-            let swell = 0.88 + 0.18 * (std.f64.PI * pos.pow(0.75)).sin()
-            let br_env = p_peak * (0.14 + 0.86 * attack) * swell
-            let bl = ((t / (att_t * 2.2).max(0.045)).clamp(0.0, 1.0) * swell).clamp(0.0, 1.25)
+            let swell = 0.88 + 0.16 * (std.f64.PI * pos.pow(0.75)).sin()
+            let br_env = p_peak * (0.16 + 0.84 * attack) * swell
+            let bl = ((t / (att_t * 2.0).max(0.040)).clamp(0.0, 1.0) * swell).clamp(0.0, 1.25)
             (br_env, bl)
         } else {
             let tr = t - dur_t
-            let dec = (-tr / (rel_t * 0.36).max(0.015)).exp()
-            (p_peak * dec, dec * 0.7)
+            let dec = (-tr / (rel_t * 0.34).max(0.015)).exp()
+            (p_peak * dec, dec * 0.65)
         }
 
-        let brass_nl = brass_nl_base * bloom
+        // Burgers steepening gain scales with f_now * vel * bloom (matching L / x_s ~ f0 * p_hat).
+        let alpha_nl = (10.5 * (f_now / 440.0).clamp(0.45, 2.2) * v_in * bloom * br.sqrt()).clamp(0.0, 22.0)
+
         let mut_rad_aa = 0.0
         let mut_chiff = 0.0
         for _sub in 0..2 {
+            // 1. Read returning wave through true 1-pole IIR bell reflection filter.
+            // Open bell vents DC pressure (`p_bore_dc`), keeping full blowing pressure across lips!
             let p_delayed = read_cubic(bore, w_idx, delay)
-            let p_lp = bore_gain * ((1.0 - a_bell) * p_delayed + a_bell * bell_lp_prev)
-            bell_lp_prev = p_delayed
-
-            let p_refl = p_lp - bore_dc_x + 0.9985 * bore_dc_y
-            bore_dc_x = p_lp
-            bore_dc_y = p_refl
+            bell_lp_state = om_a_bell * p_delayed + a_bell * bell_lp_state
+            let p_minus_raw = g_bore * bell_lp_state
+            p_bore_dc += 0.0012 * (p_minus_raw - p_bore_dc)
+            let p_minus = p_minus_raw - p_bore_dc
 
             let n = next_noise(mut mut_rng)
-            let p_mouth = breath * (1.0 + 0.025 * n)
+            let p_mouth = breath * (1.0 + 0.022 * n)
 
-            // Zero-phase lip oscillation driven by returning bore wave + embouchure noise seed:
-            // Lips snap shut on negative half-cycle and burst open on positive half-cycle,
-            // injecting sharp, harmonically rich brass pulses strictly locked to bore pitch f_now!
-            let lip_x = biquad_tick(mut mut_lip, p_refl + 0.035 * p_mouth * n)
-            let aperture = (lip_x + 0.08 * p_mouth).max(0.0)
-            let drive_p = (p_mouth - 0.25 * p_refl).max(0.0)
-            let lip_pulse = aperture * drive_p.sqrt() * 0.82
-            let p_bore_out = (p_refl + lip_pulse).tanh() * 1.45
+            // 2. Outward-striking 1-DOF lip reed (TPT SVF) with mild Bernoulli channel suction.
+            // Driven by returning bore pressure (-p_minus) so instantaneous outgoing u_flow
+            // doesn't artificially stiffen the lip spring above f_now.
+            let drive = y0 + k_inv * (0.22 * p_mouth - 1.45 * p_minus) - 0.022 * u_flow_prev * u_flow_prev + 0.03 * p_mouth * n
+            let (v1_lip, y_lip) = svf_tick(mut mut_lip, drive, f_lip, lip_q, fs2)
+            // Soft lip-on-lip collision damping when lips close below 0.
+            if y_lip < -0.015 {
+                mut_lip.ic1 *= 0.86
+            }
+
+            // 3. Exact closed-form passive quadratic Bernoulli mouthpiece scattering (zero lag!).
+            let c_ap = g_lip * y_lip.max(0.0)
+            let d0 = p_mouth - 2.0 * p_minus
+            let u_flow = if d0 >= 0.0 {
+                let s = 0.5 * (-c_ap + (c_ap * c_ap + 4.0 * d0).sqrt())
+                c_ap * s
+            } else {
+                let s = 0.5 * (-c_ap + (c_ap * c_ap - 4.0 * d0).sqrt())
+                -c_ap * s
+            }
+            // Tiny lip-pumping volume velocity adds crisp attack edge.
+            let p_plus = (p_minus + u_flow + 0.025 * v1_lip).clamp(-3.2, 3.2)
+            u_flow_prev = u_flow
 
             let next_w = (w_idx + 1) & DELAY_MASK
-            bore[next_w] = p_bore_out
+            bore[next_w] = p_plus
             w_idx = next_w
 
-            // Bell highpass radiation + actual smooth half-wave lip puff (`lip_x.max(0)^2`):
-            // lips open only on the positive pressure swing, producing true even + odd golden brass harmonics!
-            let bell_rad = p_refl - 0.55 * rad_prev
-            rad_prev = p_refl
-            let lp_open = (lip_x * 0.75).max(0.0)
-            let brass_puff = bell_rad + (0.95 * brass_nl) * lp_open * lp_open
-            let steeped = (brass_puff * 1.10).tanh()
-            mut_rad_aa = 0.5 * (steeped + aa_prev)
-            aa_prev = steeped
+            // 4. Hirschberg/Vergez Burgers nonlinear wave steepening on radiated forward wave.
+            let next_nl = (nl_w + 1) & NL_MASK
+            nl_buf[next_nl] = p_plus
+            nl_w = next_nl
+            let d_raw = 32.0 - alpha_nl * p_plus.clamp(-2.5, 2.5)
+            // Monotonicity guard prevents multi-valued wave fold-over (alias-free weak shock!).
+            let d_nl = d_raw.max(d_nl_prev - 0.82).clamp(4.0, 236.0)
+            d_nl_prev = d_nl
+            let p_steep_raw = read_cubic_pow2(nl_buf, NL_LEN, NL_MASK, nl_w, d_nl)
+            steep_lp = (1.0 - a_steep_aa) * p_steep_raw + a_steep_aa * steep_lp
 
-            let chiff_env = (-t / 0.020).exp() * 0.14 + 0.014
+            // 5. Complementary high-pass bell radiation: T(z) = 1 - g_bore * H_lp(z).
+            rad_lp_state = om_a_bell * steep_lp + a_bell * rad_lp_state
+            let p_rad = steep_lp - g_bore * rad_lp_state
+
+            mut_rad_aa = 0.5 * (p_rad + aa_prev)
+            aa_prev = p_rad
+
+            let chiff_env = (-t / 0.018).exp() * 0.12 + 0.012
             mut_chiff = n * breath * chiff_env
         }
 
-        let dc_out = mut_rad_aa - dc_x + 0.996 * dc_y
+        let dc_out = mut_rad_aa - dc_x + 0.997 * dc_y
         dc_x = mut_rad_aa
         dc_y = dc_out
 
-        // Dynamic bell brilliance cutoff blooms smoothly from warm flugel/jazz horn up to golden trumpet.
-        let dyn_cutoff = (1150.0 + (3400.0 * v_in * br) * bloom).clamp(750.0, 10500.0)
+        // Dynamic brass brilliance opens smoothly as breath swells.
+        let dyn_cutoff = (1450.0 + (4800.0 * v_in * br) * bloom).clamp(850.0, 12500.0)
         let y = trumpet_bell_tick(mut mut_bell, dc_out, mut_chiff, sr64, dyn_cutoff)
         let rem = (frames - 1 - i).to_f64() * dt
         let end_fade = (rem / 0.014).clamp(0.0, 1.0)
         let start_fade = (t / 0.004).clamp(0.0, 1.0)
-        out[i] = ((y * 0.95).tanh() * start_fade * end_fade).to_f32()
+        out[i] = ((y * 2.85).tanh() * start_fade * end_fade).to_f32()
     }
 
     frames.to_u32()
 }
 
-/// Saxophone conical bell & body formants.
+/// Saxophone light vocal-tract & bell formant shaping (75% direct complementary radiation).
 pub struct SaxBody {
     f1: Biquad
     f2: Biquad
@@ -231,15 +263,15 @@ pub struct SaxBody {
 
 priv fn sax_body_new(sr: f64, bright: f64, vel: f64) -> SaxBody {
     let b = bright.clamp(0.25, 3.0)
-    let bite = (0.58 + 0.58 * vel.clamp(0.2, 1.4)).clamp(0.50, 1.40)
+    let bite = (0.60 + 0.52 * vel.clamp(0.2, 1.4)).clamp(0.55, 1.38)
     SaxBody {
-        // Warm tenor/alto saxophone vocal formants (~460 Hz, 1180 Hz, 2450 Hz).
-        f1: biquad_bandpass(sr, 460.0, 2.8, 1.15),
-        f2: biquad_bandpass(sr, 1180.0, 3.0, 0.82 * bite),
-        f3: biquad_bandpass(sr, 2450.0, 3.2, 0.45 * b * bite),
+        // Subtle tenor/alto vocal-tract & bell warmth (~460 Hz, 1220 Hz, 2450 Hz).
+        f1: biquad_bandpass(sr, 460.0, 2.2, 0.42),
+        f2: biquad_bandpass(sr, 1220.0, 2.4, 0.34 * bite),
+        f3: biquad_bandpass(sr, 2450.0, 2.6, 0.22 * b * bite),
         breath_bp: biquad_bandpass(sr, 2200.0, 1.2, 1.0),
-        hp: biquad_highpass(sr, 85.0, 0.707),
-        lp: biquad_lowpass(sr, (5200.0 * b * bite).clamp(1200.0, 12000.0), 0.72),
+        hp: biquad_highpass(sr, 80.0, 0.707),
+        lp: biquad_lowpass(sr, (5600.0 * b * bite).clamp(1400.0, 13000.0), 0.70),
     }
 }
 
@@ -250,11 +282,31 @@ priv fn sax_body_tick(mut body: SaxBody, x: f64, breath_noise: f64) -> f64 {
         + biquad_tick(mut body.f2, x)
         + biquad_tick(mut body.f3, x)
     let air = biquad_tick(mut body.breath_bp, breath_noise)
-    let raw = 0.44 * x + 0.56 * formants + air
+    let raw = 0.76 * x + formants + air
     biquad_tick(mut body.lp, biquad_tick(mut body.hp, raw))
 }
 
-/// Render a physical single-reed conical-bore saxophone note into `out`, returning frames written.
+/// Smooth Dalmont-Gilbert-Ollivier (2003) beating single-reed flow & derivative wrt dp.
+@inline
+priv fn reed_flow_and_deriv(dp: f64, zeta: f64) -> (f64, f64) {
+    let op_raw = 1.0 - dp
+    let op_rad = (op_raw * op_raw + 0.0004).sqrt()
+    let op = 0.5 * (op_raw + op_rad)
+    let d_op = -0.5 * (1.0 + op_raw / op_rad)
+
+    let dp2 = dp * dp
+    let eps2 = 0.000016
+    let r = dp2 + eps2
+    let r_q = r.sqrt().sqrt()
+    let sq = dp / r_q
+    let d_sq = (0.5 * dp2 + eps2) / (r * r_q)
+
+    let u = zeta * op * sq
+    let du = zeta * (d_op * sq + op * d_sq)
+    (u, du)
+}
+
+/// Render a physical single-reed truncated-conical-bore saxophone note into `out`.
 pub fn render_sax_into(
     mut out: [f32],
     sr: f32,
@@ -290,30 +342,35 @@ pub fn render_sax_into(
 
     let bore: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
     let w_idx: u64 = 0
-    let bell_lp_prev = 0.0
+
+    // Benade tonehole lattice IIR reflection cutoff (~1.2 kHz low sax -> scales smoothly with open toneholes).
+    let f_lat = (f_target * 9.5 * br.pow(0.35)).clamp(1150.0, 4200.0)
+    let a_lat = (-std.f64.TAU * f_lat / fs2).exp().clamp(0.68, 0.96)
+    let om_a_lat = 1.0 - a_lat
+    let g_bore = (0.935 + 0.020 * (f_target / 800.0).clamp(0.0, 1.0)).clamp(0.92, 0.96)
+    let lp_state = 0.0
+
+    // Truncated conical-bore spherical-wave TPT highpass junction state (Agullo/Scavone/Smith).
+    let s_hp = 0.0
+
+    // Optional cane-reed 2.2 kHz resonance mode for realistic attack chirp/edge.
+    let mut_reed_svf = svf_new()
     let mut_body = sax_body_new(sr64, br, v_in)
     let mut_rng = if seed == 0 { 0xcafe_babeu32 } else { seed }
 
-    // Conical bore reflection lowpass (all harmonics, net +1 round-trip via cone apex + bell).
-    let a_bell = (0.30 / br.sqrt()).clamp(0.10, 0.46)
-    let bore_gain = 0.945
-
-    // Backus-Benade-Woodhouse cane reed parameters:
-    // Operating mouth pressure sits right in the negative-resistance self-oscillation band (p_close/3 .. p_close).
-    let p_close = 1.35
-    let p_peak = (0.58 + 0.36 * v_in).clamp(0.52, 1.08)
-    let reed_gain = (0.68 + 0.24 * v_in * br.sqrt()).clamp(0.58, 1.15)
+    // Dalmont-Gilbert-Ollivier dimensionless parameters:
+    // gamma (p_m / p_M) in oscillation/beating band [0.42, 0.92]; zeta in [0.62, 1.02].
+    let gamma_peak = (0.46 + 0.40 * v_in.clamp(0.1, 1.2)).clamp(0.44, 0.92)
+    let zeta = (0.64 + 0.30 * v_in * br.sqrt()).clamp(0.58, 1.04)
 
     let j1 = (((seed & 255u32).to_f64() / 255.0) - 0.5) * 0.45
     let vib_rate = 5.1 + j1
     let vib_delay = (att_t + 0.16).min(0.28)
-    let vib_depth = 0.0072 * v_in.clamp(0.3, 1.2)
+    let vib_depth = 0.0068 * v_in.clamp(0.3, 1.2)
 
     let aa_prev = 0.0
     let dc_x = 0.0
     let dc_y = 0.0
-    let bore_dc_x = 0.0
-    let bore_dc_y = 0.0
     let log_ratio = (f_target / f_start).ln()
 
     for i in 0..frames {
@@ -328,61 +385,87 @@ pub fn render_sax_into(
         } else {
             0.0
         }
-        // Subtle jazzy pitch scoop on unglided attacks (~18 cents up into pitch over 35 ms).
-        let scoop = if from_freq <= 20.0 { 1.0 - 0.010 * (-t / 0.032).exp() } else { 1.0 }
+        // Subtle jazzy pitch scoop on unglided attacks (~16 cents up over 30 ms).
+        let scoop = if from_freq <= 20.0 { 1.0 - 0.009 * (-t / 0.030).exp() } else { 1.0 }
         let f_now = f_base * scoop * (1.0 + vib_env * vib_depth * (std.f64.TAU * vib_rate * (t - vib_delay)).sin())
 
-        let delay = ((fs2 / f_now) - (1.0 + a_bell)).clamp(6.0, (DELAY_LEN - 16).to_f64())
+        // Conical apex truncation omega_c = c / x0 scales smoothly with register (k*x0 ~ 0.45),
+        // matching real saxophone tonehole + octave-register geometry across Bb2..A4+!
+        let omega_c: f64 = std.f64.TAU * f_now * 2.2
+        let p_hp = (2.0 * fs2 - omega_c) / (2.0 * fs2 + omega_c)
+        let g_hp = 0.5 * (1.0 + p_hp)
 
-        let breath = if t < dur_t {
+        // Conical-bore round-trip delay accounting for active beating-reed cycle average.
+        let w0 = std.f64.TAU * f_now / fs2
+        let d_lp = iir1_phase_delay(a_lat, w0)
+        let cone_frac = (std.f64.TAU * f_now / omega_c).atan() / std.f64.PI
+        let cone_k: f64 = 0.525
+        let delay = ((fs2 / f_now) * (1.0 - cone_k * cone_frac) - d_lp - 1.0).clamp(6.0, (DELAY_LEN - 16).to_f64())
+
+        let gamma = if t < dur_t {
             let u = (t / att_t).clamp(0.0, 1.0)
             let attack = u * u * (3.0 - 2.0 * u)
-            let phrase = 0.96 + 0.06 * (std.f64.PI * (t / dur_t).clamp(0.0, 1.0)).sin()
-            p_peak * (0.15 + 0.85 * attack) * phrase
+            let phrase = 0.96 + 0.05 * (std.f64.PI * (t / dur_t).clamp(0.0, 1.0)).sin()
+            (gamma_peak * (0.20 + 0.80 * attack) * phrase).clamp(0.0, 0.94)
         } else {
             let tr = t - dur_t
-            p_peak * (-tr / (rel_t * 0.36).max(0.015)).exp()
+            gamma_peak * (-tr / (rel_t * 0.36).max(0.015)).exp()
         }
 
         let mut_sig_aa = 0.0
         let mut_air = 0.0
         for _sub in 0..2 {
-            // Conical bore returns pressure wave in phase (+1 net round-trip -> even & odd harmonics).
+            // 1. Negative open-end reflection through 1-pole IIR tonehole lattice cutoff.
             let p_delayed = read_cubic(bore, w_idx, delay)
-            let p_lp = bore_gain * ((1.0 - a_bell) * p_delayed + a_bell * bell_lp_prev)
-            bell_lp_prev = p_delayed
-
-            // Gentle bore DC leak prevents static pressure runaway.
-            let p_in = p_lp - bore_dc_x + 0.9985 * bore_dc_y
-            bore_dc_x = p_lp
-            bore_dc_y = p_in
+            lp_state = om_a_lat * p_delayed + a_lat * lp_state
+            let p_minus = -g_bore * lp_state
 
             let n = next_noise(mut mut_rng)
-            let p_mouth = breath * (1.0 + 0.032 * n)
+            let g_m = (gamma * (1.0 + 0.025 * n)).clamp(0.0, 0.96)
 
-            // Backus-Benade nonlinear single cane reed:
-            // dp = p_mouth - p_in; reed beats shut at dp >= p_close, creating asymmetric sax harmonics.
-            let dp = p_mouth - p_in
-            let opening = (1.0 - dp / p_close).clamp(0.0, 1.35)
-            let flow = if dp >= 0.0 {
-                reed_gain * opening * dp.sqrt()
-            } else {
-                -0.45 * reed_gain * opening * (-dp).sqrt()
+            // 2. TPT conical highpass mouthpiece junction: p_in = p_eq + r_eq * u_reed.
+            let p_eq = 2.0 * g_hp * p_minus + s_hp
+            let r_eq = g_hp
+
+            // 3. Implicit beating-reed junction solve via 4 safeguarded Newton steps.
+            let rhs = g_m - p_eq
+            let dp = rhs.clamp(-1.4, 1.4)
+            for _it in 0..4u64 {
+                let (u_val, du_val) = reed_flow_and_deriv(dp, zeta)
+                let g_val = dp + r_eq * u_val - rhs
+                let dg_raw = 1.0 + r_eq * du_val
+                let dg = if dg_raw.abs() < 0.08 {
+                    if dg_raw >= 0.0 { 0.08 } else { -0.08 }
+                } else {
+                    dg_raw
+                }
+                let step = (g_val / dg).clamp(-0.35, 0.35)
+                dp = (dp - step).clamp(-1.6, 1.6)
             }
 
-            let p_out = (p_in + flow + 0.002 * n * breath).clamp(-2.8, 2.8)
+            // Lip-damped cane-reed dynamic resonance (scales smoothly with pitch to avoid multiphonic squeak).
+            let f_reed = (f_now * 8.0).clamp(1600.0, 7500.0)
+            let (_v1_r, dp_dyn) = svf_tick(mut mut_reed_svf, dp, f_reed, 1.6, fs2)
+            let dp_eff = 0.85 * dp + 0.15 * dp_dyn
+            let (u_reed, _du) = reed_flow_and_deriv(dp_eff, zeta)
+            let p_in = p_eq + r_eq * u_reed
+            s_hp = p_hp * p_in - g_hp * (2.0 * p_minus + u_reed)
+            let p_plus = (p_in - p_minus + 0.002 * n * g_m).clamp(-3.0, 3.0)
 
             let next_w = (w_idx + 1) & DELAY_MASK
-            bore[next_w] = p_out
+            bore[next_w] = p_plus
             w_idx = next_w
 
-            mut_sig_aa = 0.5 * (p_in + aa_prev)
-            aa_prev = p_in
-            // Smoky embouchure subtone air (stronger on soft `?` notes!).
-            mut_air = n * breath * (0.045 + 0.040 * (1.2 - v_in).clamp(0.0, 1.0))
+            // 4. Complementary tonehole/bell radiation: T(z) = 1 - g_bore * H_lp(z).
+            let p_rad = p_delayed - g_bore * lp_state
+            mut_sig_aa = 0.5 * (p_rad + aa_prev)
+            aa_prev = p_rad
+
+            // Smoky embouchure subtone air (richer on soft `?` notes).
+            mut_air = n * gamma * (0.040 + 0.036 * (1.2 - v_in).clamp(0.0, 1.0))
         }
 
-        let dc_out = mut_sig_aa - dc_x + 0.996 * dc_y
+        let dc_out = mut_sig_aa - dc_x + 0.997 * dc_y
         dc_x = mut_sig_aa
         dc_y = dc_out
 
@@ -390,7 +473,7 @@ pub fn render_sax_into(
         let rem = (frames - 1 - i).to_f64() * dt
         let end_fade = (rem / 0.012).clamp(0.0, 1.0)
         let start_fade = (t / 0.003).clamp(0.0, 1.0)
-        out[i] = ((y * 0.92).tanh() * start_fade * end_fade).to_f32()
+        out[i] = ((y * 1.45).tanh() * start_fade * end_fade).to_f32()
     }
 
     frames.to_u32()
@@ -421,11 +504,11 @@ test "trumpet speaks cleanly across Bb3, F4, and C5 with accurate pitch" {
         for i in 0..n.to_u64() {
             assert buf[i].is_finite()
         }
-        let sustain = rms_slice(buf, 4000, 14000)
+        let sustain = rms_slice(buf, 4500, 14500)
         assert sustain > 0.03
         let expected_lag = (sr / target).round().to_u64()
-        let est = estimate_freq(buf, sr, 5000, 2200, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
-        assert (est - target).abs() / target < 0.025
+        let est = estimate_freq(buf, sr, 6000, 2200, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
+        assert (est - target).abs() / target < 0.015
     }
 }
 
@@ -452,10 +535,10 @@ test "sax speaks cleanly across Bb2, F3, C4, and A4 with accurate pitch" {
         for i in 0..n.to_u64() {
             assert buf[i].is_finite()
         }
-        let sustain = rms_slice(buf, 5000, 14000)
+        let sustain = rms_slice(buf, 5000, 14500)
         assert sustain > 0.025
         let expected_lag = (sr / target).round().to_u64()
-        let est = estimate_freq(buf, sr, 6000, 2200, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
-        assert (est - target).abs() / target < 0.025
+        let est = estimate_freq(buf, sr, 6500, 2200, (expected_lag * 8) / 10, (expected_lag * 12) / 10)
+        assert (est - target).abs() / target < 0.012
     }
 }
