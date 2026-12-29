@@ -14,6 +14,8 @@ import { slug } from '../src/ui/slug.js'
 import { jb } from '../src/ui/state.js'
 import { chordAtStep, placeAt, WHOLE } from './backings.js'
 import { rowPitch } from './instrument.js'
+import { canTry, describe, fit, tryOn } from './named.js'
+import { createShelf } from './named-store.js'
 import { keep, underway, whyNotKeep } from './keep.js'
 import { createAside } from './keep-aside.js'
 import { readKept, writeKept } from './keep-store.js'
@@ -392,6 +394,203 @@ export function mountInspector(root, model) {
 			</For>
 		)
 	}
+	// Instruments you've named: { name, is }, `is` from describe.
+	const inWords = ({ surface, sounds: insts, params, tones }) => {
+		const sheet = surfaces()[surface]
+		const voices = insts.map((inst) => soundName({ inst }))
+		const set = Object.entries(params).map(([name, value]) =>
+			name === 'swing' || name === 'crackle' || name === 'pump'
+				? `${name} ${percent(value)}`
+				: `${labels[name] ?? name} ${value}`.toLowerCase(),
+		)
+		const tone = Object.values(tones).flatMap((t) => Object.entries(t).map(([name, value]) => `${name} ${value}`))
+		return [`${sheet.name} + ${(voices.length > 1 ? voices.toReversed() : voices).join(', ')}`, ...set, ...tone].join(' · ')
+	}
+	// The name held down, and the one the track is wearing, with the way back. They differ while a breath plays out:
+	// a hold or its release takes effect at the next onset, and one that ends before that changes nothing.
+	let want = null
+	let worn = null
+	const [trying, setTrying] = createSignal(null)
+	// Whether a note of it has reached you yet: `heardIt` looks at each as it sounds.
+	const [sounding, setSounding] = createSignal(false)
+	const heardIt = ([note]) => {
+		if (want && worn?.n === want.n && note?.preview === worn.track.preview && !note.silent) setSounding(true)
+	}
+	function wear(track, instrument, seamless) {
+		model.select({ instrument, seamless }, true, track)
+		if (track === yourTrack()) publish()
+	}
+	function turn(seamless = true) {
+		if (worn && worn.n !== want?.n) {
+			const { track, back } = worn
+			worn = null
+			track.preview = null
+			wear(track, back(), seamless)
+			// A change elsewhere may be waiting to be saved.
+			model.rememberHere()
+		}
+		if (!want || worn) return
+		const { track, n } = want
+		const { instrument, back } = tryOn(track, n.is)
+		worn = { track, n, back }
+		track.preview = Symbol()
+		wear(track, instrument, seamless)
+	}
+	function hold(n) {
+		const track = yourTrack()
+		if (worn && worn.track !== track) settle()
+		if (!canTry(track, n.is)) return
+		want = { track, n }
+		setTrying(n)
+		setSounding(!clock.playing)
+		model.atOnset(track, turn)
+		// Stopped, one note of it. Playing, the drawing's next one is on its way.
+		if (!clock.playing) model.audition()
+	}
+	function letGo() {
+		if (!want) return
+		const { track } = want
+		want = null
+		setTrying(null)
+		model.atOnset(track, worn ? turn : null)
+	}
+	// Yours again now, without waiting: something else is about to change it, or the page is going.
+	function settle() {
+		letGo()
+		if (!worn) return
+		model.atOnset(worn.track, null)
+		turn(false)
+	}
+	// Whatever else you pick starts from your own instrument, not one you're trying on.
+	function select(changes) {
+		settle()
+		model.select(changes)
+	}
+	const store = createShelf()
+	function Named() {
+		const [shelf, setShelf] = createSignal(store.read())
+		let field
+		// However the press ends, or the page under it goes.
+		onSettled(() => {
+			// Named in another tab, or since this page of the inspector was last open.
+			const refresh = (e) => {
+				if (e.key && e.key !== store.key) return
+				letGo()
+				setShelf(store.read())
+			}
+			window.addEventListener('storage', refresh)
+			window.addEventListener('blur', letGo)
+			return () => {
+				window.removeEventListener('storage', refresh)
+				window.removeEventListener('blur', letGo)
+				letGo()
+			}
+		})
+		const waitingFor = () => {
+			const { muted, level } = mix().channels[tracks().indexOf(yourTrack())]
+			return muted || !level ? `${yourTrack().name} is muted.` : 'Waiting for next note…'
+		}
+		const pressed = (e) => e.key === ' ' || e.key === 'Enter'
+		function nameIt(e) {
+			e.preventDefault()
+			settle()
+			const is = describe(yourTrack())
+			const name = field.value.trim()
+			if (!is || !name) return
+			setShelf(store.add(name, is))
+			field.value = ''
+		}
+		function forget(n) {
+			settle()
+			setShelf(store.forget(n.name))
+		}
+		function use({ is }) {
+			const track = yourTrack()
+			if (track.instrument.sample) return
+			letGo()
+			// Still wearing it, in the breath you tried it on: keep it, and the breath.
+			if (worn?.track === track && worn.n.is === is) {
+				model.atOnset(track, null)
+				track.preview = null
+				worn = null
+				return model.rememberHere()
+			}
+			settle()
+			model.select({ surface: is.surface, instrument: fit(track, is) })
+			publish()
+		}
+		return (
+			<>
+				<h3>Named instruments</h3>
+				<Show when={shelf() && !store.kept}>
+					<p>This browser won’t hold them: they last until you reload.</p>
+				</Show>
+				<Show when={!selection().sample} fallback={<p>Choose a sound instead of the dropped clip before naming or using an instrument.</p>}>
+					<form class="filters" onSubmit={nameIt}>
+						<input ref={field} aria-label="Name this instrument" type="text" placeholder="Name this one" maxLength={40} />
+						<span class="k">
+							<button aria-description="Remember this surface, sound and its settings, without the drawing.">Name</button>
+						</span>
+					</form>
+				</Show>
+				<Show when={selection() && shelf().some((n) => canTry(yourTrack(), n.is))}>
+					<p>Hold a name to hear it on your drawing.</p>
+				</Show>
+				<For each={shelf()}>
+					{(n) => (
+						<>
+							<div class="sound-title named">
+								<Show when={selection() && canTry(yourTrack(), n.is)} fallback={<strong>{n.name}</strong>}>
+									<span class="k">
+										<button
+											aria-pressed={String(trying() === n)}
+											aria-description="Hold to hear it on your drawing. Let go and yours is back."
+											onPointerDown={(e) => {
+												if (e.button !== 0) return
+												e.currentTarget.setPointerCapture(e.pointerId)
+												hold(n)
+											}}
+											onPointerUp={letGo}
+											onPointerCancel={letGo}
+											onLostPointerCapture={letGo}
+											onContextMenu={(e) => e.preventDefault()}
+											onKeyDown={(e) => {
+												if (!pressed(e)) return
+												e.preventDefault()
+												if (!e.repeat) hold(n)
+											}}
+											onKeyUp={(e) => pressed(e) && letGo()}
+											onBlur={letGo}
+										>
+											{n.name}
+										</button>
+									</span>
+								</Show>
+								<span class="filters">
+									<span class="k">
+										<button
+											aria-label={`Use ${n.name} on ${yourTrack().name}`}
+											aria-description="This track plays its own drawing with it, at its own level."
+											disabled={!!selection().sample}
+											onClick={() => use(n)}
+										>
+											Use
+										</button>
+									</span>
+									<span class="k">
+										<button aria-label={`Forget ${n.name}`} onClick={() => forget(n)}>
+											Forget
+										</button>
+									</span>
+								</span>
+							</div>
+							<p role="status">{trying() === n && !sounding() ? waitingFor() : inWords(n.is)}</p>
+						</>
+					)}
+				</For>
+			</>
+		)
+	}
 	function Keep() {
 		return (
 			<div class="keep">
@@ -495,7 +694,7 @@ export function mountInspector(root, model) {
 			<>
 				<label class="choose">
 					Play on
-					<select aria-label="Play on a surface" onChange={(e) => model.select({ surface: e.currentTarget.value, sound: props.voice })}>
+					<select aria-label="Play on a surface" onChange={(e) => select({ surface: e.currentTarget.value, sound: props.voice })}>
 						<option value="" disabled selected={layout() || sound().inst !== props.voice.inst}>
 							Choose a surface
 						</option>
@@ -526,7 +725,7 @@ export function mountInspector(root, model) {
 					{(r) => (
 						<button
 							aria-pressed={String(on() === props.surface && row() === r && (!props.voice || props.voice.inst === sound().inst))}
-							onClick={() => model.select({ surface: props.surface, row: r, sound: props.voice })}
+							onClick={() => select({ surface: props.surface, row: r, sound: props.voice })}
 						>
 							{rowLayout(props.surface)[r].mark} {rowLayout(props.surface)[r].name}
 						</button>
@@ -542,7 +741,7 @@ export function mountInspector(root, model) {
 				class="follow"
 				onClick={() => {
 					if (props.surface !== on()) return go('Sound', rows()[r()])
-					model.select({ row: r() })
+					select({ row: r() })
 					go('Sound')
 				}}
 			>
@@ -622,7 +821,7 @@ export function mountInspector(root, model) {
 									data-sound={voice.inst}
 									aria-pressed={String(voice === sound())}
 									aria-description={`${info(voice).sound}. ${layout() ? `Use on the ${rowLabel(on(), row()).toLowerCase()}.` : `Use on ${surfaceName()}.`}`}
-									onClick={() => model.select({ sound: voice })}
+									onClick={() => select({ sound: voice })}
 								>
 									<strong>
 										{soundName(voice)}
@@ -743,7 +942,7 @@ export function mountInspector(root, model) {
 							data-inspect="Playing surface"
 							data-surface={it.id}
 							aria-pressed={String(on() === it.id)}
-							onClick={() => model.select({ surface: it.id })}
+							onClick={() => select({ surface: it.id })}
 						>
 							<Glyph of={it} />
 							<strong>
@@ -1226,7 +1425,7 @@ export function mountInspector(root, model) {
 							<button
 								data-inspect="Instrument"
 								aria-description="Play this surface from the next step on."
-								onClick={() => model.select({ surface: id() })}
+								onClick={() => select({ surface: id() })}
 							>
 								Play on {surfaces()[id()].name}
 							</button>
@@ -1259,6 +1458,7 @@ export function mountInspector(root, model) {
 				<Show when={layout()} fallback={<Link to="Sound">{soundName(sound())}</Link>}>
 					<RowSounds surface={on()} />
 				</Show>
+				<Named />
 				<Link to="Instruments">
 					{instruments.length} surfaces · {sounds.length} sounds
 				</Link>
@@ -1541,7 +1741,7 @@ export function mountInspector(root, model) {
 		),
 		model.trackButtons,
 	)
-	if (model.surfaceButton) render(() => <SurfacePicker surface={on()} select={model.select} />, model.surfaceButton)
+	if (model.surfaceButton) render(() => <SurfacePicker surface={on()} select={select} />, model.surfaceButton)
 	render(
 		() => (
 			<button
@@ -1572,11 +1772,13 @@ export function mountInspector(root, model) {
 		},
 		notes(recent) {
 			setNotes((heard = recent.slice()))
+			heardIt(recent)
 			stillWaiting()
 		},
 		songs: setSongs,
 		// Pages about the old song's tracks and notes go; what you drew is still here.
 		backing(on) {
+			settle()
 			last.set(on.name, on.passage)
 			waitFor(null)
 			say(null)
@@ -1597,6 +1799,7 @@ export function mountInspector(root, model) {
 			publish()
 		},
 		focus(track) {
+			letGo()
 			waitFor(null)
 			say(null)
 			setMine(model.mine.slice())
@@ -1617,6 +1820,7 @@ export function mountInspector(root, model) {
 			stillWaiting()
 		},
 		drawing: publish,
+		settle,
 		held: setInHand,
 		instrument: setSelection,
 		picking,

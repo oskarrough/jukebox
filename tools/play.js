@@ -98,8 +98,10 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 			playNote(note) {
 				if (on.why || !clock.fits(note.surface)) return
 				// Contour's sound determines the rhythm itself. Bind it as the surface steps.
-				if (note.surface === 'contour') playContour(note, on.song.key, clock.startTime, pending, play)
-				else pending.push(note)
+				if (note.surface === 'contour') {
+					track.soundsUntil = note.time + note.duration
+					playContour(note, on.song.key, clock.startTime, pending, play)
+				} else pending.push(note)
 			},
 			holdNote(note, channel) {
 				if (on.why || !clock.fits(note.surface) || silent(track) || track.active.id !== note.surface) return null
@@ -156,7 +158,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 			bare.remember(true, editing)
 			// You changed something there yourself, so there's no going back to the clip.
 			if (aside && bare.linked !== aside.track) dropAside()
-		} else remember(on.name, mine, editing)
+		} else if (!mine.some((track) => track.preview)) remember(on.name, mine, editing)
 	}
 	// Not your doing: a spark died, or the page is closing.
 	function keepUp() {
@@ -164,6 +166,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		else rememberHere()
 	}
 	function leave() {
+		inspector.settle()
 		if (bare) letGo()
 		for (const track of mine) if (track.active.cutOnChange) pauseDrawing(track)
 		if (liveStrings) for (const track of mine) stopStrings(track)
@@ -344,7 +347,19 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		if (track.hand) end(track.hand, audio, 0.005, at)
 		track.hand = null
 	}
+	// Runs `change` where Contour's next breath or note begins, so what's sounding is heard to its end; at once if
+	// nothing is, or on a surface of separate strikes. A later call replaces one still waiting; null drops it.
+	function atOnset(track, change) {
+		track.change = change
+		if (!(clock.playing && track.active.id === 'contour' && track.soundsUntil > clock.now())) onset(track)
+	}
+	function onset(track) {
+		const { change } = track
+		track.change = null
+		change?.()
+	}
 	function stopContour(track, time) {
+		track.soundsUntil = time
 		if (cutContour(track, time, pending, on.recent)) onRoll()
 		stopHand(track, time)
 	}
@@ -368,6 +383,8 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		// What Keep needs to know later: whether you heard it, and over which timing.
 		note.silent = silent(track)
 		note.over = on.song
+		// A name held down is waiting for its own first note, not one already on its way.
+		if (track.preview) note.preview = track.preview
 		// Steps keeps a page per meter. Which one this came from.
 		note.beats = clock.beats
 		if (liveStrings && note.surface === 'strum' && note.inst === 'guitar' && (track.muted || !track.level)) return
@@ -442,6 +459,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		select,
 		degree: kit(audio).degree,
 		audition,
+		atOnset,
 		hear: (track, take) => (take ? keptPlayer.play(track, take, clock.playing ? clock.startTime : null) : keptPlayer.stop()),
 		mixState: () => ({
 			hearing: keptPlayer.take,
@@ -491,6 +509,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 				track.strings.stop()
 				if (track.active.surface.pause) pauseDrawing(track)
 				else stopHand(track)
+				onset(track)
 			}
 			pending.length = 0
 			$('level').value = 0
@@ -528,6 +547,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 				const { active } = track
 				if (!clock.fits(active.id) || (active.cutOnChange && silent(track))) continue
 				const sparks = active.id === 'embers' && active.count()
+				if (track.change && clock.startTime + next * clock.tickDur >= track.soundsUntil - 1e-6) onset(track)
 				stepDrawing(clock, next, active)
 				// Embers is the only drawing that erases itself. Keep recovery and the readout in step.
 				if (sparks && (next % clock.steps === 0 || sparks !== active.count())) {
@@ -791,7 +811,7 @@ export function mountSurface(root, jb, onReady, legacy = false) {
 		const selected = changes.instrument ?? track.instrument.change(changes)
 		const { id, cutOnChange } = track.active
 		const switched = track.instrument.sound() !== selected.sound() || track.instrument.sample !== selected.sample
-		const reinterpret = (id === 'contour' || cutOnChange) && selected.surface === id && switched
+		const reinterpret = (id === 'contour' || cutOnChange) && selected.surface === id && switched && !(changes.seamless && id === 'contour')
 		if (reinterpret && (clock.playing || id === 'scribble')) pauseDrawing(track)
 		else if (reinterpret && cutOnChange) track.active.surface.pause()
 		const leftStrings = liveStrings && track.active.id === 'strum' && selected.surface !== 'strum'

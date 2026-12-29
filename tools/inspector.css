@@ -133,6 +133,21 @@
 #inspector .filters {
 	padding-block: 0.35rem;
 }
+#inspector .named {
+	flex-wrap: wrap;
+}
+#inspector .named > :first-child,
+#inspector .named button[aria-pressed] {
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+#inspector .named button[aria-pressed] {
+	touch-action: none;
+	white-space: normal;
+	height: auto;
+	min-height: var(--face);
+}
+#inspector .filters input[type='text'],
 #inspector input[type='search'] {
 	background: var(--key);
 	border: 1px solid var(--edge);
