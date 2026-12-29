@@ -10,6 +10,7 @@ import { cutContour, playContour } from './contour.js'
 import { createTrack, rowPitch, sounds } from './instrument.js'
 import { recover, recoverBare, remember } from './recovery.js'
 import { strumStrings } from './strum.js'
+import { createLiveStrum } from './live-blood/strum.js'
 import { createStrumSound } from './strum-sound.js'
 import { drumLevels, drumRows, madeBy, rowLayout, stepsGesture, strumsOf } from './surfaces.js'
 import { mountInspector } from './inspector.jsx'
@@ -24,6 +25,8 @@ export function mountSurface(root, jb, onReady, two = false) {
 	const canvas = $('surface')
 	const g = canvas.getContext('2d')
 	const { context: audio, synth, meter } = jb.audio()
+	// The full player and browsers without worklets keep the rendered guitar.
+	const liveStrings = jb.faceplate() && !!audio.audioWorklet && !!Uint8Array.fromBase64
 	const samples = new Float32Array(meter.fftSize)
 	const key = kit(audio).key
 	// The song you play over: the whole of it, or the one pattern the page loops, as its text stands now,
@@ -108,7 +111,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 			},
 			previewNote: (note) => preview(track, note),
 		})
-		track.strings = createStrumSound(audio)
+		track.strings = createStrumSound(audio, liveStrings ? createLiveStrum : undefined)
 		return track
 	}
 	// The bare instrument keeps a setup of its own, and leaves the drawing kept from the whole page alone.
@@ -148,6 +151,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 	}
 	function leave() {
 		if (bare) letGo()
+		if (liveStrings) for (const track of mine) stopStrings(track)
 		if (resting) rememberHere()
 		else keepUp()
 	}
@@ -275,14 +279,22 @@ export function mountSurface(root, jb, onReady, two = false) {
 		// Already scheduled audio belongs to the old session, never to the next drawing.
 		stopHand(track)
 	}
-	// Previews and scheduled notes share the same channels. Only a guitar string needs the worker.
+	function stopStrings(track) {
+		track.strings.stop()
+		// A stroke can still be waiting here, not yet in the worklet's queue.
+		if (!liveStrings || track.instrument.sound('strum').inst !== 'guitar') return
+		for (let i = pending.length - 1; i >= 0; i--) if (pending[i].track === track && pending[i].surface === 'strum') pending.splice(i, 1)
+	}
+	// Previews and scheduled notes share the same channels.
 	function play(track, note, at) {
+		if (liveStrings && note.surface === 'strum' && note.inst === 'guitar' && (track.muted || !track.level)) return
 		const session = yours(track)
 		if (note.surface === 'strum' && note.inst === 'guitar') track.strings.pluck(session.ch[note.event.v].input, note, at)
 		else session.play(note.event, at)
 	}
 	function warm(track) {
 		if (track.active.id !== 'strum' || track.instrument.sound().inst !== 'guitar' || on.why || !clock.fits('strum')) return
+		if (liveStrings) return track.strings.warm()
 		const pitches = on.sections.flatMap((s) => s.chords.flatMap((c) => on.strings(s.step + c.step).midi))
 		track.strings.warm([...new Set(pitches)], track.steel)
 	}
@@ -333,6 +345,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		adjust(track, changes) {
 			if (track.instrument) {
 				Object.assign(track, changes)
+				if (liveStrings && (track.muted || !track.level)) stopStrings(track)
 				rememberHere()
 			} else {
 				if ('level' in changes) jb.setLevel(track.name, changes.level)
@@ -654,7 +667,8 @@ export function mountSurface(root, jb, onReady, two = false) {
 		const reinterpret =
 			clock.playing && editing.active.id === 'contour' && selected.surface === 'contour' && editing.instrument.sound() !== selected.sound()
 		if (reinterpret) pauseDrawing(editing)
-		if (editing.instrument.sound('strum') !== selected.sound('strum')) editing.strings.stop()
+		const leftStrings = liveStrings && editing.active.id === 'strum' && selected.surface !== 'strum'
+		if (leftStrings || editing.instrument.sound('strum') !== selected.sound('strum')) stopStrings(editing)
 		editing.instrument = selected
 		if (reinterpret && !on.why && clock.fits('contour')) {
 			// Re-read only this track's unsounded steps inside the scheduler's lookahead, not the clock.
@@ -773,7 +787,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		const { active } = editing
 		const { state } = active.surface
 		const count = active.count()
-		if (active.id === 'strum') editing.strings.stop()
+		if (active.id === 'strum') stopStrings(editing)
 		pauseDrawing(editing)
 		if (active.id === 'swarm') state.wires.length = 0
 		else active.surface.clear()

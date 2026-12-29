@@ -118,3 +118,19 @@ test('only the touched string changes; a mute removes its queued stroke and stop
 	expect(together.pluck(hit(2, 42000))).toBe(false)
 	free.dispose()
 })
+
+test('Strings changes the attack of the same chord without a jump in level', async () => {
+	const play = async (steel) => {
+		const g = await strum()
+		for (let string = 0; string < 6; string++) g.pluck({ ...hit(string, string * 528), steel })
+		const samples = g.render(18000)
+		g.dispose()
+		const level = rms(samples)
+		const edge = rms(samples.map((v, i) => (i ? v - samples[i - 1] : 0))) / level
+		return { level, edge }
+	}
+	const nylon = await play(false)
+	const steel = await play(true)
+	expect(steel.edge).toBeGreaterThan(nylon.edge * 1.1)
+	expect(Math.abs(20 * Math.log10(steel.level / nylon.level))).toBeLessThan(2)
+})

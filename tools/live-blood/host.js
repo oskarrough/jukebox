@@ -26,6 +26,7 @@ function controls(values) {
 	return pairs
 }
 
+export const MAX_VELOCITY = 1.2 // Blood velocity at a full-strength pluck
 let compiled
 
 // One context can run many independent strings. Suspending pauses them;
@@ -50,7 +51,7 @@ export async function createLiveGuitar(ctx, { seed = 1, strings = 1 } = {}) {
 			node.port.postMessage({ type: 'set', string, frame: frame(string, time), controls: controls(values) })
 		},
 		pluck(hz, strength = 0.7, { pos = 0.175, hard = 1, string = 0, time = ctx.currentTime ?? 0, duration, values } = {}) {
-			const velocity = clamp(strength, 0, 1) * 1.2
+			const velocity = clamp(strength, 0, 1) * MAX_VELOCITY
 			if (!velocity) return
 			// One message: pitch lands before the attack at the same sample.
 			node.port.postMessage({

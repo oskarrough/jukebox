@@ -27,3 +27,14 @@ test('a string still rendering is stood in for once, briefly', async () => {
 	expect(peak(0.1, 0.3)).toBeGreaterThan(0.01)
 	expect(peak(0.6, 1)).toBeLessThan(0.001)
 })
+
+test('stopping a cold first swipe cancels its stand-ins without silencing the next one', async () => {
+	const audio = new OfflineAudioContext(1, 44100, 44100)
+	const sound = createStrumSound(audio, () => ({ pluck: () => false, stop() {} }))
+	sound.pluck(audio.destination, note, 0.1)
+	sound.stop()
+	sound.pluck(audio.destination, note, 0.5)
+	const samples = (await audio.startRendering()).getChannelData(0)
+	expect(samples.slice(0, 22050).every((v) => v === 0)).toBe(true)
+	expect(samples.slice(22050).some((v) => Math.abs(v) > 0.01)).toBe(true)
+})
