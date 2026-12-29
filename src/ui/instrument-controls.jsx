@@ -27,6 +27,46 @@ const words = {
 			swell: 'Blow harder, then ease off',
 		},
 	},
+	bow: {
+		label: 'Bow',
+		does: 'How the bow moves through each stroke',
+		options: { normal: 'Steady stroke', rise: 'Start gently and build', fall: 'Start strong and ease off', swell: 'Build, then ease off' },
+	},
+	pluck: {
+		label: 'Pluck',
+		does: 'Where the finger pulls the string',
+		options: { bridge: 'Close to the bridge', normal: 'The original pluck', neck: 'Over the fingerboard' },
+	},
+	motor: {
+		label: 'Motor',
+		does: 'How fast the vibraphone shimmers',
+		options: {
+			off: 'No tremolo',
+			slow: '2 pulses a second',
+			normal: 'The original shimmer, about 5 pulses a second',
+			fast: '8 pulses a second',
+		},
+	},
+	tone: {
+		label: 'Tone',
+		does: 'How bright the piano sounds',
+		options: { mellow: 'Round and dark', normal: 'The original tone', bright: 'More treble in the strike' },
+	},
+	pickup: {
+		label: 'Pickup',
+		does: 'Where the tine rests against the magnetic field',
+		options: { warm: 'Further off the pickup axis', normal: 'The original position', bark: 'Near the axis for a sharper bite' },
+	},
+	strike: {
+		label: 'Strike',
+		does: 'Where the stick lands on the head',
+		options: { centre: 'Middle of the head', normal: 'The original strike', rim: 'By the rim, more ring' },
+	},
+	pedal: {
+		label: 'Pedal',
+		does: 'How fast the felt beater hits the head',
+		options: { light: 'Ease off each hit', normal: 'As drawn', hard: 'Drive the beater harder' },
+	},
 	pick: {
 		label: 'Strings',
 		does: 'How brightly the strings are picked',

@@ -35,6 +35,7 @@ test('Steps shares swing with the drawing, transposes previews and loops, and ke
 	expect(track.controls()).toMatchObject([
 		{ id: 'steps.swing', owner: 'surface', target: 'next-note', value: 0, min: 0, max: 0.5, step: 0.01 },
 		{ id: 'steps.octave', value: -1 },
+		{ id: 'vibes.motor', value: 'normal' },
 	])
 	const first = step(1)
 	expect(track.setControl('steps.swing', 0.35)).toBe(true)
@@ -56,7 +57,7 @@ test('Steps shares swing with the drawing, transposes previews and loops, and ke
 	expect(track.setControl('steps.octave', 1)).toBe(false)
 	expect(track.setControl('bass.octave', -1)).toBe(true)
 	select('cello', 'steps')
-	expect(track.controls().map((c) => c.value)).toEqual([0.25, 0])
+	expect(track.controls().map((c) => c.value)).toEqual([0.25, 0, 'normal'])
 })
 
 test('breaths belong to the sounding row and track, even while trying a different sound', () => {
@@ -91,7 +92,7 @@ test('a Steps trumpet swells once per note through the real synth, then returns 
 	session.play(step(0).event, 0)
 	track.setControl('trumpet.breath', 'normal')
 	session.play(step(16).event, 2)
-	const samples = (await audio.startRendering()).getChannelData(0)
+	const samples = (await audio.startRendering()).getChannelData(0).slice()
 	const power = (t) => samples.slice(t * rate, (t + 0.08) * rate).reduce((sum, v) => sum + v * v, 0)
 	expect(power(0.44)).toBeGreaterThan(4 * Math.max(power(0.08), power(0.82)))
 	expect(power(2.08)).toBeGreaterThan(4 * power(0.08))
@@ -114,7 +115,7 @@ test('steel brightens the picker audition and the real Strum worker without chan
 		}
 		expect(track.active.surface.state.hits).toEqual([[0, 0, 0.6]])
 		expect(sounds.find((v) => v.inst === 'guitar').bright).toBe(1)
-		const samples = (await audio.startRendering()).getChannelData(0)
+		const samples = (await audio.startRendering()).getChannelData(0).slice()
 		// Steepness relative to amplitude, not loudness.
 		function edge(t) {
 			const x = samples.slice(t * rate, (t + 0.3) * rate)
@@ -198,9 +199,36 @@ test('silencing fire catches queued and scheduled noise without cutting the voic
 	voice.stop(1)
 	track.setControl('embers.crackle', 0.35)
 	track.fire(input, { ...noise, time: 1.3 })
-	const samples = (await audio.startRendering()).getChannelData(0)
+	const samples = (await audio.startRendering()).getChannelData(0).slice()
 	const peak = (start, end) => samples.slice(start * rate, end * rate).reduce((max, x) => Math.max(max, Math.abs(x)), 0)
 	expect(peak(0, 0.8)).toBe(0)
 	expect(peak(0.9, 1)).toBeGreaterThan(0.5)
 	expect(peak(1.3, 1.5)).toBeGreaterThan(0.001)
+})
+
+test('changing a physical control reaches its channel but not another track or an earlier note', () => {
+	const { track, select } = setup('steps')
+	const other = setup('steps').track
+	for (const [id, value, field, expected] of [
+		['guitar.pick', 'steel', 'bright', 1.7],
+		['piano.tone', 'mellow', 'bright', 0.4],
+		['rhodes.pickup', 'bark', 'bright', 1.8],
+		['upright.pluck', 'bridge', 'spot', 0],
+		['vibes.motor', 'off', 'motor', 0],
+		['atom.strike', 'rim', 'spot', 1],
+		['asnare.strike', 'centre', 'spot', 0],
+	]) {
+		select(id.split('.')[0])
+		const before = track.audition(key)
+		const { v } = before.event
+		const original = sounds[v][field]
+		expect(track.setControl(id, value)).toBe(true)
+		const played = track.note({ surface: 'steps' }, key)
+		expect(track.voices[v][field]).toBe(expected)
+		expect(other.voices[v][field]).toBe(original)
+		expect(before.voice[field]).toBe(original)
+		track.restoreTones({})
+		expect(track.voices[v][field]).toBe(original)
+		expect(played.voice[field]).toBe(expected)
+	}
 })

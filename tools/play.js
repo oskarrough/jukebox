@@ -160,7 +160,7 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 	function setControl(id, value) {
 		inspector.settle()
 		if (!editing.setControl(id, value)) return false
-		if (id === 'guitar.pick') warm(editing)
+		if (id === 'guitar.pick' || editing.active.id === 'scribble') warm(editing)
 		// A sliding key changes this many times a second. Keep where it comes to rest.
 		clearTimeout(resting)
 		resting = setTimeout(rememberHere, 200)
@@ -667,14 +667,15 @@ export function mountSurface(root, jb, onReady, legacy = false, onInspect) {
 	}
 	function showNote(note) {
 		const { recent } = on
-		take.add(note, note.voice)
+		// A change of tone makes a new snapshot for Keep, not a new lane on the roll.
+		take.add(note, note.inst === 'sample' ? note.voice : sounds[note.event.v])
 		onRoll()
 		if (note.surface === 'strum') {
 			const same = recent.find(
 				(n) =>
 					n.track === note.track &&
 					n.surface === 'strum' &&
-					n.voice === note.voice &&
+					n.inst === note.inst &&
 					n.slot === note.slot &&
 					n.steel === note.steel &&
 					note.time - n.time < 0.1,

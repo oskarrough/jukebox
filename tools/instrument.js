@@ -89,22 +89,44 @@ export function createInstrument(surface = 'swarm', row = 0, rows = drumRows.map
 	}
 }
 
-const breath = { normal: '', rise: '<', fall: '>', swell: '<>' }
-const toneOptions = (name) => Object.keys(name === 'breath' ? breath : INK)
+// A setting either shapes the gesture itself (breath, bow or kick) or a property read by
+// the synth at each attack. Null is significant: the original strikes and motor, not zero.
+const shapes = { normal: '', rise: '<', fall: '>', swell: '<>' }
+const breath = { name: 'breath', choices: shapes }
+const strike = { name: 'strike', field: 'spot', choices: { centre: 0, normal: null, rim: 1 } }
+const tones = {
+	flute: breath,
+	trumpet: breath,
+	sax: breath,
+	cello: { name: 'bow', choices: shapes },
+	guitar: { name: 'pick', field: 'bright', initial: 'nylon', choices: { nylon: INK.nylon.bright, steel: INK.steel.bright } },
+	upright: { name: 'pluck', field: 'spot', choices: { bridge: 0, normal: null, neck: 1 } },
+	vibes: { name: 'motor', field: 'motor', choices: { off: 0, slow: 2, normal: null, fast: 8 } },
+	piano: { name: 'tone', field: 'bright', choices: { mellow: 0.4, normal: 1, bright: 2.5 } },
+	rhodes: { name: 'pickup', field: 'bright', choices: { warm: 0.6, normal: 1, bark: 1.8 } },
+	asnare: strike,
+	atom: strike,
+	akick: { name: 'pedal', choices: { light: 0.5, normal: 1, hard: 1.6 } },
+}
 
 // A track keeps its own drawings. Tag each gesture at the source: the player can be editing
 // a different track by the time the note sounds.
 export function createTrack(name, surface, { playNote, ...ctx }) {
 	const instrument = createInstrument(surface)
-	const tone = { trumpet: { breath: 'normal' }, flute: { breath: 'normal' }, guitar: { pick: 'nylon' } }
-	// The worker already has these two picks. The synth (including picker auditions) reads the
-	// same brightness at each attack from this track's own guitar, never the shared palette.
-	const guitar = named('guitar')
-	const voices = sounds.with(sounds.indexOf(guitar), {
-		...guitar,
-		get bright() {
-			return INK[tone.guitar.pick].bright
-		},
+	const tone = Object.fromEntries(Object.entries(tones).map(([inst, { name, initial = 'normal' }]) => [inst, { [name]: initial }]))
+	const setting = (inst) => tone[inst][tones[inst].name]
+	// Channels outlive changes of sound. Read this track's current value, never change the
+	// shared palette, and give Keep a plain snapshot of precisely what sounded.
+	const voices = sounds.map((voice) => {
+		const { inst } = voice
+		const spec = tones[inst]
+		if (!spec?.field) return voice
+		return {
+			...voice,
+			get [spec.field]() {
+				return spec.choices[setting(inst)]
+			},
+		}
 	})
 	const fireInputs = new Map()
 	const track = {
@@ -141,9 +163,11 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 			const list = names
 				.filter((name) => controlFits(name, sound, id))
 				.map((name) => ({ ...specs[name], id: `${id}.${name}`, owner: 'surface', target: 'next-note', name, value: params[name] }))
-			for (const [name, value] of Object.entries(tone[inst] ?? {})) {
-				if (id === 'scribble' && name === 'breath') continue
-				list.push({ id: `${inst}.${name}`, owner: 'sound', target: 'next-note', name, options: toneOptions(name), value })
+			const spec = tones[inst]
+			// Scribble scans one dry render, not a series of attacks. Only offer controls that reach it.
+			if (spec && (id !== 'scribble' || spec.field === 'bright' || spec.field === 'spot')) {
+				const { name, choices } = spec
+				list.push({ id: `${inst}.${name}`, owner: 'sound', target: 'next-note', name, options: Object.keys(choices), value: setting(inst) })
 			}
 			return list
 		},
@@ -157,12 +181,14 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 		},
 		// The settings of every sound that has some, in use or not, for a reload to put back.
 		tones: tone,
-		restoreTones(saved) {
-			for (const [inst, settings] of Object.entries(tone))
-				for (const name of Object.keys(settings)) {
-					const value = saved?.[inst]?.[name]
-					if (toneOptions(name).includes(value)) settings[name] = value
-				}
+		restoreTones(saved, insts = Object.keys(tones)) {
+			// A name saved before its sound had a control should still play the original sound.
+			for (const inst of insts) {
+				if (!tones[inst]) continue
+				const { name, initial = 'normal', choices } = tones[inst]
+				const value = saved?.[inst]?.[name]
+				tone[inst][name] = typeof value === 'string' && Object.hasOwn(choices, value) ? value : initial
+			}
 		},
 		get steel() {
 			return tone.guitar.pick === 'steel'
@@ -171,10 +197,18 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 		// shaping it. A scheduled note keeps its gesture when the next one changes.
 		note(gesture, key, startTime, source = track.instrument) {
 			const note = source.note(gesture, key, startTime)
-			const shape = breath[tone[note.inst]?.breath]
-			if (shape && gesture.surface !== 'scribble')
-				for (const event of note.event.slur?.run ?? [note.event])
-					event.breath = [{ at: 0, d: event.d, shape, vel: 1, vib: null, flutter: false }]
+			const spec = tones[note.inst]
+			if (spec?.field) {
+				const voice = voices[note.event.v]
+				if (voice[spec.field] !== note.voice[spec.field]) note.voice = { ...voice }
+			} else if (spec && gesture.surface !== 'scribble') {
+				const value = spec.choices[setting(note.inst)]
+				if (note.inst === 'akick') note.event.vel = Math.min(1.5, note.event.vel * value)
+				else if (value) {
+					for (const event of note.event.slur?.run ?? [note.event])
+						event.breath = [{ at: 0, d: event.d, shape: value, vel: 1, vib: null, flutter: false }]
+				}
+			}
 			if (note.inst === 'guitar' && track.steel) note.steel = true
 			if (gesture.surface) note.octave = track.surfaces[gesture.surface].params.octave
 			return note

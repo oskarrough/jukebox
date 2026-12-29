@@ -142,3 +142,22 @@ test('hold needs a next attack, in both directions', () => {
 		expect(canTry(t, piano)).toBe(false)
 	}
 })
+
+test('a name restores the kit’s own strike points, and older names restore the original strikes', () => {
+	const { t } = track('drums')
+	for (const [row, inst, strike] of [
+		[0, 'atom', 'rim'],
+		[1, 'asnare', 'centre'],
+	]) {
+		t.instrument = t.instrument.change({ row, sound: sound(inst) })
+		expect(t.setControl(`${inst}.strike`, strike)).toBe(true)
+	}
+	const kit = describe(t)
+	const other = track('drums').t
+	other.instrument = fit(other, kit)
+	const heard = [0, 1].map((row) => other.note({ row }, key))
+	expect(heard.map((n) => n.voice.spot)).toEqual([1, 0])
+	other.instrument = fit(other, { ...kit, tones: {} })
+	expect([0, 1].map((row) => other.note({ row }, key).voice.spot)).toEqual([null, null])
+	expect(heard.map((n) => n.voice.spot)).toEqual([1, 0])
+})

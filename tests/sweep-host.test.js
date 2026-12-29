@@ -65,7 +65,7 @@ test('Sweep: an empty loop is silent; all three held notes share one filter unti
 test('Sweep: preview, chord strikes and drum hits all carry the filter, not a graph in the event or an unfiltered Keep', () => {
 	const { track, notes, preview, holds, step, point, select } = setup()
 	select('piano')
-	expect(track.controls().map((c) => c.name)).toEqual(['octave'])
+	expect(track.controls().map((c) => c.name)).toEqual(['octave', 'tone'])
 	point('down', 0.5, 0.4)
 	point('up', 0.5, 0.4)
 	expect(preview).toHaveLength(3)

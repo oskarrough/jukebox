@@ -35,7 +35,7 @@ export function fit(track, named) {
 	const sheet = track.surfaces[surface]
 	for (const [name, value] of Object.entries(params))
 		if (settings(surface, sheet).includes(name) && validSetting(value, sheet.specs[name])) sheet.params[name] = value
-	track.restoreTones(tones)
+	track.restoreTones(tones, named.sounds)
 	const voices = named.sounds.map((inst) => sounds.find((v) => v.inst === inst))
 	if (!rowLayout(surface)) return track.instrument.change({ surface, sound: voices[0] })
 	return voices.reduce((next, sound, r) => next.change({ surface, row: r, sound }), track.instrument).change({ row })

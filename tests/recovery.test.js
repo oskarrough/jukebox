@@ -226,11 +226,18 @@ test('the bare instrument opens as you left it, controls out of use and hidden d
 	track.setControl('flute.breath', 'swell')
 	track.setControl('contour.octave', -1)
 	track.instrument = track.instrument.change({ surface: 'drums', row: 2 }).change({ sound: sound('cello') })
+	track.setControl('cello.bow', 'rise')
 	first.remember(true)
 	const blank = recoverBare(newTrack, here).editing
 	expect(blank.active.id).toBe('drums')
 	expect(blank.instrument.rows.map((v) => v.inst)).toEqual(track.instrument.rows.map((v) => v.inst))
-	expect(blank.tones).toEqual({ trumpet: { breath: 'normal' }, flute: { breath: 'swell' }, guitar: { pick: 'steel' } })
+	expect(blank.tones).toEqual(track.tones)
+	expect(blank.tones).toMatchObject({
+		cello: { bow: 'rise' },
+		trumpet: { breath: 'normal' },
+		flute: { breath: 'swell' },
+		guitar: { pick: 'steel' },
+	})
 	expect(blank.surfaces.contour.params.octave).toBe(-1)
 	for (const sheet of Object.values(track.surfaces)) sheet.example()
 	first.remember(true)
