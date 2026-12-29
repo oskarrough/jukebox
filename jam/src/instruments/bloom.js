@@ -3,6 +3,11 @@
 // With ctx.holdNote the host plays the chord, not our oscillators. Each part of the voicing is one
 // held note (lib/held.js). The host can supply chord(absStep) → { tones: [root, third, fifth, seventh,
 // ninth] } in ascending MIDI like kit.chord, or null for a rest. Without it use the room's harmony.
+// With playNote the host strikes each pitch on entry or a chord change, then only new openings.
+//   interpretation()  'held' (default with holdNote), 'struck' (default otherwise), 'hits' (one per attack)
+//   playNote(note)    { interpretation, time, duration, velocity, step, slot, y, ink, tone, oct, chord }
+//                     plus midi unless it's a hit. tone is the chord tone index below, oct its octave offset.
+//   previewNote(note) the same under your hand while stopped
 // A stopped press auditions the chord under the pen. Call pause() on Stop, seek or a sound change.
 import { heldNotes } from './lib/held.js'
 import { kit } from './lib/kit.js'
@@ -100,6 +105,7 @@ export default {
 		let ink = 'glow'
 		let live = null // the filter ink under your hand, heard at once
 
+		const hosted = !!(ctx.playNote || ctx.previewNote || ctx.holdNote)
 		const held = ctx.holdNote && heldNotes(ctx.holdNote)
 		const midiOf = (ch, tone, oct) => ch.tones[tone] + 12 * (oct + params.octave)
 		function native() {
@@ -145,7 +151,7 @@ export default {
 				}
 			return { filt, amp, voices, fFilt, fPump, fAmp, fOscs }
 		}
-		const { filt, amp, voices, fFilt, fPump, fAmp, fOscs } = held ? {} : native()
+		const { filt, amp, voices, fFilt, fPump, fAmp, fOscs } = hosted ? {} : native()
 		const fLevel = () => params.level * 1.2
 
 		let chordKey = ''
@@ -191,17 +197,59 @@ export default {
 		// The marks here are the parts of the chord, not the slots. Crossing a thread adds or
 		// sheds just that part. A chord change bends the same notes, even across a loop seam.
 		const chordAt = ctx.chord ?? engine.chord
-		function hold(abs, s, time) {
+		let struck = new Set() // pitches already struck in this chord, shared across both inks
+		let strikeKey = ''
+		function perform(abs, s, time, preview = false) {
 			const ch = chordAt(abs)
 			const y = state.ys[s],
 				f = state.fs[s]
 			const o = y == null ? 0 : 1 - y
-			// Compare on the drawn side of the threshold: 1 - 0.7 is just above 0.3.
-			const marks = ch && y != null ? VOICES.filter((v) => !v.at || y < 1 - v.at) : []
-			if (ch && f != null) marks.push(...FILTER)
+			const as = ctx.interpretation?.() ?? (held ? 'held' : 'struck')
 			const key = ch?.tones.join() ?? ''
+			const nextKey = `${as}:${preview}:${key}:${params.octave}`
+			if (nextKey !== strikeKey) struck.clear()
+			strikeKey = nextKey
+			function opened(v) {
+				// Compare on the drawn side: 1 - 0.7 is just above 0.3. After a strike, dip
+				// four pen increments below the thread to re-arm it; a waver isn't another rise.
+				if (!v.at || y < 1 - v.at) return true
+				return struck.has(midiOf(ch, v.tone, v.oct)) && y < +(1.04 - v.at).toFixed(2)
+			}
+			const marks = ch && y != null ? VOICES.filter(opened) : []
+			if (ch && f != null) marks.push(...FILTER)
 			if (chordKey && key && key !== chordKey && marks.length) changedAt = time
 			chordKey = key
+			if (as !== 'held') {
+				held?.tend([], null, time)
+				const send = preview ? ctx.previewNote : ctx.playNote
+				const next = new Set()
+				let hit = false
+				for (const v of marks) {
+					const midi = midiOf(ch, v.tone, v.oct)
+					if (next.has(midi)) continue
+					next.add(midi)
+					if (struck.has(midi) || hit) continue
+					hit = as === 'hits'
+					const height = v.filter ? f : y
+					const note = {
+						interpretation: as,
+						time,
+						duration: 4 * clock.stepDur, // one beat, then the sound's own decay
+						velocity: 0.32 + 0.22 * (1 - height),
+						step: abs % clock.steps,
+						slot: s,
+						y: height,
+						ink: v.filter ? 'filter' : 'glow',
+						tone: v.tone,
+						oct: v.oct,
+						chord: ch.chord ?? ch.name,
+					}
+					if (!hit) note.midi = midi
+					send?.(note)
+				}
+				struck = next
+				return
+			}
 			held.tend(
 				marks,
 				(v) => ({
@@ -217,10 +265,11 @@ export default {
 		}
 		function release() {
 			chordKey = ''
-			held.tend([], null, audio.currentTime)
+			struck.clear()
+			held?.tend([], null, audio.currentTime)
 		}
 		function pause() {
-			if (!held) return
+			if (!hosted) return
 			lastSlot = null
 			release()
 		}
@@ -245,10 +294,10 @@ export default {
 				else (ink === 'glow' ? state.ys : state.fs)[i] = v
 			}
 			lastSlot = s
-			if (held) {
+			if (hosted) {
 				if (erase && blank()) release()
 				else if (clock.playing === false)
-					hold(Math.floor((s * clock.steps) / SLOTS), s, audio.currentTime)
+					perform(Math.floor((s * clock.steps) / SLOTS), s, audio.currentTime, true)
 				return
 			}
 			if (ink === 'filter' && !erase) {
@@ -259,7 +308,7 @@ export default {
 			}
 		}
 
-		if (!held) {
+		if (!hosted) {
 			retune(0, audio.currentTime, false)
 			for (const v of voices) v.g.gain.value = bloomOf(params.rest, v.at) * v.trim
 		}
@@ -276,20 +325,20 @@ export default {
 				if (e.type === 'down') {
 					lastSlot = null
 					paint(e.x, e.y, e.alt)
-				} else if (e.type === 'move' && e.pressed && (!held || lastSlot != null))
+				} else if (e.type === 'move' && e.pressed && (!hosted || lastSlot != null))
 					paint(e.x, e.y, e.alt)
 				else if (e.type === 'up' || e.type === 'cancel') {
 					lastSlot = null
 					live = null
-					if (held && clock.playing === false) pause()
+					if (hosted && clock.playing === false) pause()
 				}
 			}),
 			step(i, time, dur) {
 				const abs = absOf(clock, time)
-				if (held) {
-					// A long loop may change chords halfway through a slot.
-					if (clock.steps >= SLOTS) return hold(abs, slotAt(abs), time)
-					return subSlots(i, time, dur, clock.steps, (s, t) => hold(abs, s, t))
+				if (hosted) {
+					// Even between two ink slots, the backing can change chords on the step.
+					if ((i * SLOTS) % clock.steps) perform(abs, slotAt(abs), time)
+					return subSlots(i, time, dur, clock.steps, (s, t) => perform(abs, s, t))
 				}
 				retune(abs, time, true)
 				subSlots(i, time, dur, clock.steps, (s, t) => {
@@ -376,8 +425,8 @@ export default {
 						if (y != null) g.fillRect((s + 0.5) * sw - 0.5, y * h + 3, 1, 5)
 					})
 					// the filter's cutoff where the ear is, a thin level line while it sounds
-					if (held ? t.playing && state.fs[now] != null : fAmp.gain.value > 0.002) {
-						const fy = held
+					if (hosted ? t.playing && state.fs[now] != null : fAmp.gain.value > 0.002) {
+						const fy = hosted
 							? state.fs[now] * h
 							: clamp(1 - Math.log2(fFilt.frequency.value / 60) / 7.5, 0, 1) * h
 						g.strokeStyle = rgba(th.fg, 0.35)
@@ -402,13 +451,13 @@ export default {
 				const norm = (ys) => (ys || []).map((y) => (y == null ? null : clamp(+y, 0, 1)))
 				state.ys = norm(s.ys)
 				state.fs = s.fs ? norm(s.fs) : Array(state.ys.length).fill(null)
-				if (held && blank()) pause()
+				if (hosted && blank()) pause()
 			},
 			pause,
 			clear() {
 				state.ys.fill(null)
 				state.fs.fill(null)
-				if (held) return pause()
+				if (hosted) return pause()
 				fAmp.gain.setTargetAtTime(0, audio.currentTime, 0.05)
 				amp.gain.cancelScheduledValues(audio.currentTime)
 				amp.gain.setTargetAtTime(0, audio.currentTime, 0.05)
@@ -417,7 +466,7 @@ export default {
 				this.setState(gen())
 			},
 			dispose() {
-				if (held) return pause()
+				if (hosted) return pause()
 				amp.gain.cancelScheduledValues(audio.currentTime)
 				amp.gain.setTargetAtTime(0, audio.currentTime, 0.08)
 				fAmp.gain.setTargetAtTime(0, audio.currentTime, 0.05)
