@@ -67,7 +67,7 @@ export function Volume(props) {
 				role="slider"
 				tabindex="0"
 				aria-label="Volume"
-				aria-description="Volume: drag up or down"
+				aria-description="Volume: press and drag"
 				aria-valuemin="0"
 				aria-valuemax="100"
 				ref={(el) => createVolume(el, jb.setVolume, props.saveAs ?? 'jukebox:volume')}

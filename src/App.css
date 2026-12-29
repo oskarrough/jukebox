@@ -181,7 +181,7 @@ svg {
 	gap: 0.5rem;
 	min-width: 0;
 }
-/* the volume dial: a key's face with a hand that turns under the pointer */
+/* the volume dial: a key's face with a hand that turns, black while its fader is open */
 .volume > div {
 	box-sizing: border-box;
 	display: grid;
@@ -194,8 +194,58 @@ svg {
 	box-shadow:
 		var(--hi),
 		0 1px 0 var(--edge);
-	cursor: ns-resize;
+	position: relative;
+	cursor: ew-resize;
 	touch-action: none;
+}
+.volume > .open {
+	color: var(--key);
+	background: var(--sheen), var(--ink);
+	box-shadow: inset 0 1px 2px color-mix(in lab, var(--c-black) 50%, transparent);
+}
+/* its fader, open for as long as you turn it */
+.volume .tray {
+	position: absolute;
+	z-index: 10;
+	top: calc(100% + 0.6rem);
+	left: -3px;
+	display: none;
+	align-items: center;
+	gap: 0.7rem;
+	padding: 0.35rem 0.8rem;
+	border-radius: 11px;
+	color: var(--ink);
+	background: var(--panel);
+	box-shadow:
+		var(--well),
+		0 8px 20px -6px color-mix(in lab, var(--c-black) 60%, transparent);
+}
+.volume .open .tray {
+	display: flex;
+}
+.volume .slot {
+	position: relative;
+	width: 160px;
+	height: 1.7rem;
+	background:
+		linear-gradient(var(--ink) 0 0) 0 50% / calc(var(--v, 1) * 100%) 4px no-repeat,
+		linear-gradient(var(--line) 0 0) 50% / 100% 4px no-repeat;
+}
+.volume .slot::after {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: calc(var(--v, 1) * 100%);
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: var(--ink);
+	transform: translate(-50%, -50%);
+}
+.volume b {
+	width: 3ch;
+	font: 0.8rem var(--score);
+	text-align: right;
 }
 .volume > div:focus-visible {
 	outline: 2px solid var(--ink);

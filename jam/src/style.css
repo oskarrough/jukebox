@@ -370,17 +370,66 @@ svg .fill {
 #sound[aria-pressed='true'] {
 	background: var(--ochre);
 }
-/* the volume dial turns under the finger instead of pressing in */
+/* the volume dial stays pressed in while its fader is open */
 .deck li:has(#volume) {
 	gap: inherit;
 }
 #volume {
-	cursor: ns-resize;
+	position: relative;
+	cursor: ew-resize;
 	touch-action: none;
 }
-#volume:active {
-	transform: none;
+#volume:active,
+#volume.open {
+	transform: translate(2px, 3px);
+	box-shadow: 1px 1px 0 var(--shadow);
+}
+#volume.open {
+	background: var(--ochre);
+}
+/* its fader, open for as long as you turn it */
+#volume .tray {
+	position: absolute;
+	z-index: 8;
+	bottom: calc(100% + 12px);
+	left: -4px;
+	display: none;
+	align-items: center;
+	gap: 14px;
+	height: 44px;
+	padding: 0 16px;
+	border: 1.4px solid var(--ink);
+	border-radius: 26px 22px 24px 20px;
+	background: var(--paper);
 	box-shadow: 3px 4px 0 var(--shadow);
+}
+#volume.open .tray {
+	display: flex;
+}
+#volume .slot {
+	position: relative;
+	width: 160px;
+	height: 28px;
+	background:
+		linear-gradient(var(--vermilion) 0 0) 0 50% / calc(var(--v, 1) * 100%) 3px no-repeat,
+		linear-gradient(color-mix(in srgb, var(--ink) 25%, transparent) 0 0) 50% / 100% 1.5px no-repeat;
+}
+#volume .slot::after {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: calc(var(--v, 1) * 100%);
+	width: 15px;
+	height: 15px;
+	border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%;
+	background: var(--ink);
+	transform: translate(-50%, -50%);
+}
+#volume b {
+	width: 3ch;
+	text-align: right;
+	font: italic 400 20px/1 var(--serif);
+	font-variant-numeric: tabular-nums lining-nums;
 }
 #volume .track {
 	opacity: 0.2;
