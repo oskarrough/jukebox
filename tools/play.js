@@ -23,8 +23,8 @@ import { createTake, yours as roll } from './take.js'
 const QUIET = { events: [], sections: [], dur: 0 }
 
 // `root` is the pane's markup (src/ui/Surface.jsx); `jb` is the page's state. `onReady` gets what
-// the bare instrument's own selectors need; `two` gives it a second track.
-export function mountSurface(root, jb, onReady, two = false) {
+// the bare instrument's own selectors need; `tryout` opens the setup kept for /?tracks.
+export function mountSurface(root, jb, onReady, tryout = false) {
 	const $ = (id) => root.querySelector(`#${id}`)
 	const canvas = $('surface')
 	const g = canvas.getContext('2d')
@@ -125,7 +125,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		return track
 	}
 	// The bare instrument keeps a setup of its own, and leaves the drawing kept from the whole page alone.
-	const bare = jb.faceplate() ? recoverBare(newTrack, globalThis, two) : null
+	const bare = jb.faceplate() ? recoverBare(newTrack, globalThis, tryout) : null
 	const draft = jb.recovery()
 	const setup = bare ?? recover(draft?.song === on.name ? draft : null, newTrack)
 	const { mine } = setup
@@ -178,9 +178,11 @@ export function mountSurface(root, jb, onReady, two = false) {
 	function focus(track) {
 		if (track === editing) return
 		letGo()
+		// A setting still on its way belongs to the track you're leaving.
+		if (resting) rememberHere()
 		editing = track
 		inspector.focus(track)
-		rememberHere()
+		keepUp()
 		show()
 		guide()
 	}
@@ -729,33 +731,35 @@ export function mountSurface(root, jb, onReady, two = false) {
 	}
 	// The clock and notes already on their way carry on; the new surface takes over from the next step.
 	// `asked` is a link's choice, not the player's: shown the same, but nothing to keep yet.
-	function select(changes, asked = false) {
-		if (changes.surface && changes.surface !== editing.active.id) {
-			letGo()
-			pauseDrawing(editing)
+	function select(changes, asked = false, track = editing) {
+		const held = track === editing
+		if (changes.surface && changes.surface !== track.active.id) {
+			if (held) letGo()
+			pauseDrawing(track)
 		}
-		const selected = changes.instrument ?? editing.instrument.change(changes)
-		const { id, cutOnChange } = editing.active
-		const switched = editing.instrument.sound() !== selected.sound() || editing.instrument.sample !== selected.sample
+		const selected = changes.instrument ?? track.instrument.change(changes)
+		const { id, cutOnChange } = track.active
+		const switched = track.instrument.sound() !== selected.sound() || track.instrument.sample !== selected.sample
 		const reinterpret = (id === 'contour' || cutOnChange) && selected.surface === id && switched
-		if (reinterpret && (clock.playing || id === 'scribble')) pauseDrawing(editing)
-		else if (reinterpret && cutOnChange) editing.active.surface.pause()
-		const leftStrings = liveStrings && editing.active.id === 'strum' && selected.surface !== 'strum'
-		if (leftStrings || editing.instrument.sound('strum') !== selected.sound('strum')) stopStrings(editing)
-		if (editing.instrument.sample !== selected.sample) editing.instrument.sample?.dispose()
-		editing.instrument = selected
-		if (reinterpret && clock.playing && !on.why && clock.fits(id) && !(cutOnChange && silent(editing))) {
+		if (reinterpret && (clock.playing || id === 'scribble')) pauseDrawing(track)
+		else if (reinterpret && cutOnChange) track.active.surface.pause()
+		const leftStrings = liveStrings && track.active.id === 'strum' && selected.surface !== 'strum'
+		if (leftStrings || track.instrument.sound('strum') !== selected.sound('strum')) stopStrings(track)
+		if (track.instrument.sample !== selected.sample) track.instrument.sample?.dispose()
+		track.instrument = selected
+		if (reinterpret && clock.playing && !on.why && clock.fits(id) && !(cutOnChange && silent(track))) {
 			// Re-read only this track's unsounded steps inside the scheduler's lookahead, not the clock.
 			const from = Math.max(0, Math.ceil((clock.now() - clock.startTime) / clock.tickDur))
-			for (let i = from; i < next; i++) stepDrawing(clock, i, editing.active)
+			for (let i = from; i < next; i++) stepDrawing(clock, i, track.active)
 			pending.sort((a, b) => a.time - b.time)
 		}
-		if (asked) bare?.opened(editing)
-		else rememberHere()
-		guide()
-		inspector.instrument(selected)
-		level(editing)
-		warm(editing, !asked && jb.faceplate() && !!changes.sound && !clock.playing)
+		if (!asked) rememberHere()
+		if (held) {
+			guide()
+			inspector.instrument(selected)
+		}
+		level(track)
+		warm(track, !asked && jb.faceplate() && !!changes.sound && !clock.playing)
 	}
 
 	// A drop is for the track and selection under the pointer, not whichever
@@ -763,7 +767,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 	let loading = false
 	let gone = false
 	async function drop(files) {
-		if (!two || loading) return
+		if (!bare || loading) return
 		if (files.length !== 1) throw new Error('Drop one audio clip.')
 		const before = editing.instrument
 		if (rowLayout(before.surface)) throw new Error('Drop the clip on a pitched surface like Steps.')
@@ -777,16 +781,22 @@ export function mountSurface(root, jb, onReady, two = false) {
 		}
 	}
 
+	// A link's surface and sound go to the track you hold. The other keeps its own.
+	function open(changes) {
+		if (bare.linked !== editing) home()
+		select(changes, true)
+		bare.opened(editing)
+	}
 	// A link is left with nothing changed: back to what the browser keeps, a sound never picked still unpicked.
 	function home() {
-		const kept = bare?.home(editing)
-		const now = editing.instrument
-		if (
-			!kept ||
-			(kept.surface === now.surface && kept.row === now.row && kept.chosen === now.chosen && kept.rows.every((v, i) => v === now.rows[i]))
-		)
+		const track = bare.linked
+		if (!track) return
+		const kept = bare.home(track)
+		bare.left()
+		const now = track.instrument
+		if (kept.surface === now.surface && kept.row === now.row && kept.chosen === now.chosen && kept.rows.every((v, i) => v === now.rows[i]))
 			return
-		select({ surface: kept.surface, instrument: kept }, true)
+		select({ surface: kept.surface, instrument: kept }, true, track)
 	}
 
 	// What the drawing was when the press began, to say what the gesture did.
@@ -906,7 +916,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 	onReady?.({
 		drop,
 		select: (changes) => select(changes),
-		open: (changes) => select(changes, true),
+		open,
 		home,
 		audition,
 		controls,

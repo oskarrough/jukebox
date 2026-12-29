@@ -37,11 +37,11 @@ export function rememberSurface(song, tracks, editing, tab = globalThis) {
 // The bare instrument has no song behind it, and one setup in this browser that every tab opens with.
 // Null in place of the song keeps it apart from the drafts above.
 const BARE = 'jukebox:bare-surface'
-// The two-track preview's own, so trying it never changes what / opens with.
+// The preview at /?tracks has its own, so neither ever changes what the other opens with.
 const TRACKS = 'jukebox:bare-tracks'
 
-export function bareDraft(tab = globalThis, two = false) {
-	const key = two ? TRACKS : BARE
+export function bareDraft(tab = globalThis, preview = false) {
+	const key = preview ? TRACKS : BARE
 	const read = () => {
 		try {
 			return tab.localStorage.getItem(key)

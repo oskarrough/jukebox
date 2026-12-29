@@ -11,8 +11,8 @@ import { Glyph, SurfacePicker } from './SurfacePicker.jsx'
 import { Transport } from './Transport.jsx'
 import './faceplate.css'
 
-// `tracks`: the preview with two of them, at /?tracks. `pair`: the surface and sound a link asks for, at
-// /play/contour/flute. `onPick` hears what you chose by hand: the surface and its one sound, or null on
+// Two tracks play together, and the keys work on the one you hold. `tracks`: the preview at /?tracks, a
+// setup of its own. `pair`: the surface and sound a link asks for, at /play/contour/flute. `onPick` hears what you chose by hand: the surface and its one sound, or null on
 // a surface with a sound for each row.
 export function Faceplate(props) {
 	// The surface's own controls, once it has loaded, and the instrument they last left it with.
@@ -22,7 +22,6 @@ export function Faceplate(props) {
 	const [tracks, setTracks] = createSignal([])
 	const [error, setError] = createSignal('')
 	async function drop(e) {
-		if (!props.tracks) return
 		e.preventDefault()
 		if (!hands || !e.dataTransfer.files.length) return
 		const track = e.target.closest('[data-track]')
@@ -81,7 +80,7 @@ export function Faceplate(props) {
 	const set = (id, value) => hands.setControl(id, value)
 
 	return (
-		<div class="faceplate" onDragOver={(e) => props.tracks && e.preventDefault()} onDrop={drop}>
+		<div class="faceplate" onDragOver={(e) => e.preventDefault()} onDrop={drop}>
 			<Surface
 				onReady={(ready) => {
 					hands = ready

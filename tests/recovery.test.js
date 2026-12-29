@@ -289,7 +289,7 @@ test('stale or blocked storage starts the bare instrument afresh, and only an ed
 	expect(full.data.size).toBe(0)
 })
 
-test('two tracks open as you left them, on the one you were playing, and leave the single setup alone', () => {
+test('the preview opens as you left it, on the track you were playing, and leaves the setup at / alone', () => {
 	const here = browser()
 	const first = recoverBare(newTrack, here, true)
 	const [beat, tune] = first.mine
@@ -361,4 +361,68 @@ test('leaving a link goes back to the surface and sounds kept, and a sound never
 	expect(linked.home(track).chosen).toBe(sound('trumpet'))
 	const empty = recoverBare(newTrack, browser())
 	expect(empty.home(empty.editing)).toMatchObject({ surface: 'strum', chosen: null })
+})
+
+test('a setup saved with one track is Track 1 exactly as it was, beside a blank Steps, and only an edit rewrites it', () => {
+	const here = browser()
+	const first = recoverBare(newTrack, here)
+	expect(first.mine.map((t) => [t.name, t.active.id, t.active.count()])).toEqual([
+		['Track 1', 'strum', 0],
+		['Track 2', 'steps', 0],
+	])
+	const [old] = first.mine
+	old.instrument = old.instrument.change({ surface: 'steps', sound: sound('cello') })
+	old.setControl('steps.octave', 1)
+	for (const sheet of Object.values(old.surfaces)) sheet.example()
+	first.remember(true, old)
+	const saved = JSON.parse(here.data.get(here.key))
+	saved.tracks.length = 1
+	const single = JSON.stringify(saved)
+	here.data.set(here.key, single)
+	here.data.set('jukebox:bare-tracks', 'the preview')
+
+	const { mine, editing, remember } = recoverBare(newTrack, here)
+	expect(editing).toBe(mine[0])
+	remember(false, editing)
+	remember(true, editing)
+	expect(here.data.get(here.key)).toBe(single)
+	expect([mine[1].name, mine[1].active.id, mine[1].instrument.chosen]).toEqual(['Track 2', 'steps', null])
+	for (const sheet of Object.values(mine[1].surfaces)) expect(sheet.count()).toBe(0)
+	mine[1].active.example()
+	remember(true, mine[1])
+	const now = JSON.parse(here.data.get(here.key))
+	expect(now.tracks[0]).toEqual(saved.tracks[0])
+	expect([now.tracks.length, now.editing]).toEqual([2, 1])
+	expect(here.data.get('jukebox:bare-tracks')).toBe('the preview')
+})
+
+test('two full tracks still fit what a browser reopens', () => {
+	const here = browser()
+	const { mine, remember } = recoverBare(newTrack, here)
+	for (const track of mine) {
+		for (const sheet of Object.values(track.surfaces)) sheet.example()
+		track.surfaces.scribble.surface.state.pts = Array.from({ length: 400 }, (_, i) => [i / 400, 0.5, i ? 0 : 1])
+	}
+	remember(true, mine[1])
+	expect(here.data.get(here.key).length).toBeLessThan(32768)
+	expect(recoverBare(newTrack, here).mine[1].surfaces.scribble.count()).toBe(mine[1].surfaces.scribble.count())
+})
+
+test("a link shows on one track; drawing on the other keeps neither the link nor loses that track's own choice", () => {
+	const here = browser()
+	const { mine, remember, opened, home } = recoverBare(newTrack, here)
+	const [one, two] = mine
+	one.instrument = one.instrument.change({ surface: 'steps', sound: sound('cello') })
+	remember(true, one)
+	one.instrument = one.instrument.change({ surface: 'contour', sound: sound('flute') })
+	opened(one)
+	two.active.example()
+	remember(true, two)
+	const kept = JSON.parse(here.data.get(here.key)).tracks
+	expect([kept[0].surface, kept[0].sound, kept[1].drawings.steps.state.s.some(Boolean)]).toEqual(['steps', 'cello', true])
+	expect(home(one)).toMatchObject({ surface: 'steps', chosen: sound('cello') })
+	// Drawing on the link's own track makes it yours.
+	one.active.example()
+	remember(true, one)
+	expect(JSON.parse(here.data.get(here.key)).tracks[0]).toMatchObject({ surface: 'contour', sound: 'flute' })
 })

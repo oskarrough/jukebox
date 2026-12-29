@@ -209,33 +209,47 @@ export function recover(draft, newTrack, blank) {
 	return { mine, editing: editing ?? mine[0] }
 }
 
-// The bare instrument's setup: the surface, the sound and its settings count, drawn on or not.
-// With `two` there are always two tracks: a kit and, beside it, something to play over it.
-export function recoverBare(newTrack, tab, two = false) {
-	const store = bareDraft(tab, two)
-	const { mine, editing } = recover(store.draft, newTrack, two ? 'drums' : 'strum')
-	if (two && mine.length === 1) {
+// The bare instrument's setup: the surface, the sound and its settings count, drawn on or not. There are
+// always two tracks. A setup saved when there was one is Track 1 as it was, beside a blank Steps.
+// `preview` is the setup of its own at /?tracks, which starts with a beat.
+export function recoverBare(newTrack, tab, preview = false) {
+	const store = bareDraft(tab, preview)
+	const { mine, editing } = recover(store.draft, newTrack, preview ? 'drums' : 'strum')
+	if (mine.length === 1) {
 		mine[0].name = 'Track 1'
-		mine.push(newTrack('Track 2', rowLayout(mine[0].active.id) ? 'steps' : 'drums'))
+		mine.push(newTrack('Track 2', preview && !rowLayout(mine[0].active.id) ? 'drums' : 'steps'))
 	}
+	const first = mine.map((track) => track.instrument)
 	const at = (track) => Math.max(0, mine.indexOf(track))
-	store.opened(mine.map(snapshot), at(editing))
+	// The track a link's surface and sound are showing on, until you change something there yourself.
+	let link = null
+	const look = (track) => JSON.stringify(snapshot(track))
+	// What the browser keeps for this track now, to go back to when a link is left: its surface, its
+	// row and sounds, and whether its sound was ever picked. The drawings stay as they are.
+	function home(track) {
+		const kept = bareDraft(tab, preview).draft?.tracks[at(track)]
+		if (!kept) return first[at(track)]
+		const { surface, row, rows } = kept
+		const chosen = kept.sound === null ? null : sound(kept.sound)
+		const fits = Object.hasOwn(track.surfaces, surface) && int(row, 0, 2) && tuple(rows, 3) && rows.every(sound) && chosen !== undefined
+		return fits ? createInstrument(surface, row, rows.map(sound), chosen) : first[at(track)]
+	}
+	// Whatever you do on the other track, a link's choice isn't kept in place of yours.
+	const setup = () => mine.map((track) => snapshot(track === link?.track ? { ...track, instrument: home(track) } : track))
+	store.opened(setup(), at(editing))
 	return {
 		mine,
 		editing,
-		remember: (edited, track) => store.save(mine.map(snapshot), at(track), edited),
-		// A link chose the surface and sound, not the player: as with opening the page, nothing to keep yet.
-		opened: (track) => store.opened(mine.map(snapshot), at(track)),
-		// What the browser keeps for this track now, to go back to when a link is left: its surface, its
-		// row and sounds, and whether its sound was ever picked. The drawings stay as they are.
-		home(track) {
-			const kept = bareDraft(tab, two).draft?.tracks[at(track)]
-			const fresh = createInstrument(two ? 'drums' : 'strum')
-			if (!kept) return fresh
-			const { surface, row, rows } = kept
-			const chosen = kept.sound === null ? null : sound(kept.sound)
-			const fits = Object.hasOwn(track.surfaces, surface) && int(row, 0, 2) && tuple(rows, 3) && rows.every(sound) && chosen !== undefined
-			return fits ? createInstrument(surface, row, rows.map(sound), chosen) : fresh
+		home,
+		remember(edited, track) {
+			if (edited && link && track === link.track && look(track) !== link.look) link = null
+			store.save(setup(), at(track), edited)
 		},
+		// A link chose the surface and sound, not the player: nothing to keep yet.
+		opened: (track) => (link = { track, look: look(track) }),
+		get linked() {
+			return link?.track ?? null
+		},
+		left: () => (link = null),
 	}
 }

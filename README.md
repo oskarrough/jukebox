@@ -22,7 +22,7 @@ bun test         # every song compiles and loops, plus the format and playback r
 bun run render konvoi --seconds 20  # offline WAV and levels, no audio device needed
 ```
 
-In development `/` is an experiment, just the instrument (`src/ui/Faceplate.jsx`): a surface, a sound and Play, with no song behind it. It opens as you left it in this browser. `/jukebox` opens the whole page.
+In development `/` is an experiment, just the instrument (`src/ui/Faceplate.jsx`): two tracks, each with a surface and a sound, and Play, with no song behind it. It opens as you left it in this browser. `/jukebox` opens the whole page.
 
 On the built site `/` opens Midnight Octet on Surface, stopped. A song link like `/?song=konvoi` opens Score; add `&view=surface` to open Surface instead. The address bar keeps the song, view and game placement, for example `/?song=konvoi&kind=convoy&d=20&car=1`. Song links play straight away if the browser allows it, except in development.
 
