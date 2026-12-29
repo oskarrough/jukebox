@@ -1,7 +1,7 @@
 import { W } from '../jam/src/instruments/tide.js'
 import { bareDraft, rememberSurface } from '../src/ui/surface-draft.js'
 import { createInstrument, sounds } from './instrument.js'
-import { rowLayout, validSetting } from './surfaces.js'
+import { validSetting } from './surfaces.js'
 
 // Jam's state is the drawing itself. Swarm's `flies` are edited path templates and phases,
 // never the positions, trails or flashes computed for a frame.
@@ -190,18 +190,20 @@ function restore(track, data) {
 	return true
 }
 
-// `blank` is the surface to start on where a setup is kept even with nothing drawn: the bare instrument.
+// `blank` is for the bare instrument, where a setup is kept even with nothing drawn: the surface each track
+// starts on. One that can't be read starts again in its own place, and the other stays in its.
 export function recover(draft, newTrack, blank) {
 	const mine = []
 	let editing
 	for (const [i, data] of draft?.tracks.entries() ?? []) {
-		if (!data) continue
-		const track = newTrack('Your track', 'swarm')
-		if (!restore(track, data) || !(blank || worthKeeping(track))) continue
+		let track = newTrack('Your track', 'swarm')
+		const good = data && restore(track, data)
+		if (blank && !good) track = newTrack('Your track', blank[i])
+		else if (!good || !(blank || worthKeeping(track))) continue
 		mine.push(track)
 		if (i === draft.editing) editing = track
 	}
-	if (!mine.length) mine.push(newTrack('Your track', blank ?? 'swarm'))
+	for (const surface of (blank ?? ['swarm']).slice(mine.length)) mine.push(newTrack('Your track', surface))
 	if (mine.length === 2) {
 		mine[0].name = 'Track 1'
 		mine[1].name = 'Track 2'
@@ -214,11 +216,7 @@ export function recover(draft, newTrack, blank) {
 // `preview` is the setup of its own at /?tracks, which starts with a beat.
 export function recoverBare(newTrack, tab, preview = false) {
 	const store = bareDraft(tab, preview)
-	const { mine, editing } = recover(store.draft, newTrack, preview ? 'drums' : 'strum')
-	if (mine.length === 1) {
-		mine[0].name = 'Track 1'
-		mine.push(newTrack('Track 2', preview && !rowLayout(mine[0].active.id) ? 'drums' : 'steps'))
-	}
+	const { mine, editing } = recover(store.draft, newTrack, [preview ? 'drums' : 'strum', 'steps'])
 	const first = mine.map((track) => track.instrument)
 	const at = (track) => Math.max(0, mine.indexOf(track))
 	// The track a link's surface and sound are showing on, until you change something there yourself.

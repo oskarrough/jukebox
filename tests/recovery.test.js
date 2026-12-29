@@ -309,7 +309,12 @@ test('the preview opens as you left it, on the track you were playing, and leave
 	const saved = JSON.parse(here.data.get('jukebox:bare-tracks'))
 	saved.tracks[0].level = 3
 	here.data.set('jukebox:bare-tracks', JSON.stringify(saved))
-	expect(recoverBare(newTrack, here, true).mine.map((t) => t.active.id)).toEqual(['steps', 'drums'])
+	const mended = recoverBare(newTrack, here, true)
+	expect(mended.mine.map((t) => [t.name, t.active.id, t.active.count()])).toEqual([
+		['Track 1', 'drums', 0],
+		['Track 2', 'steps', tune.active.count()],
+	])
+	expect(mended.editing).toBe(mended.mine[1])
 })
 
 test("a link's surface and sound show without replacing what the faceplate was left with, until you change something", () => {
