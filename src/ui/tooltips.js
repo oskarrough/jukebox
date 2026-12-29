@@ -66,7 +66,8 @@ export function tooltips() {
 		if (byPointer || !e.target.matches(':focus-visible')) return
 		hide()
 		control = owner(e.target)
-		if (control) show()
+		// Escape returns focus while a picker is still closing. Let it finish before opening its tip.
+		if (control) timer = setTimeout(show, 0)
 	})
 	on('focusout', hide)
 	window.addEventListener('blur', hide, { signal })
