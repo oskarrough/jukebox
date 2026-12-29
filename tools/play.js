@@ -454,6 +454,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 		for (const track of mine) level(track)
 		inspector.mix()
 	}
+	const offPlay = jb.onPlay(schedule)
 	const timer = setInterval(schedule, 25)
 
 	// A surface can find a note a whole step early. Bind its sound close to
@@ -827,6 +828,7 @@ export function mountSurface(root, jb, onReady, two = false) {
 	return () => {
 		leave()
 		window.removeEventListener('pagehide', leave)
+		offPlay()
 		clearInterval(timer)
 		cancelAnimationFrame(frame)
 		keptPlayer.stop()

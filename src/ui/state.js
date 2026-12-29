@@ -289,6 +289,16 @@ export const jb = createRoot(() => {
 		hush()
 	}
 
+	// Surface normally runs on its own timer, but the first tick must reach Web Audio
+	// before asynchronous backing warmup can block the main thread.
+	let firstTick
+	function onPlay(schedule) {
+		firstTick = schedule
+		return () => {
+			if (firstTick === schedule) firstTick = null
+		}
+	}
+
 	function play() {
 		const s = song()
 		if (!s || parsed().errors.length) return
@@ -296,6 +306,7 @@ export const jb = createRoot(() => {
 		context.resume()
 		since = from - (context.currentTime + 0.05)
 		start(s)
+		firstTick?.()
 		setLive(true)
 	}
 
@@ -1008,6 +1019,7 @@ export const jb = createRoot(() => {
 		audio,
 		setVolume,
 		transport,
+		onPlay,
 		backing,
 		setBacking,
 		levelOf,
