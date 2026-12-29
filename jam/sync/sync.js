@@ -216,13 +216,7 @@ export function seatHistory(clock, isLocal) {
 	}
 }
 
-export function createTransport({
-	url,
-	room = 'open',
-	name = '',
-	seat = null,
-	color = null,
-} = {}) {
+export function createTransport({ url, room = 'open', name = '', seat = null, color = null } = {}) {
 	const clock = createClock()
 	const pending = new Map()
 	let ws = null,
@@ -257,10 +251,13 @@ export function createTransport({
 			retry = 0
 			tx({ t: 'hello', room, ...me })
 			let n = 0
+			// each ping also says how long the round trip has been taking, once that's known: the relay lands
+			// loop changes late enough to reach whoever is furthest away
+			const ping = () => tx({ t: 'ping', c0: localNow(), rtt: clock.stats().rtt ?? undefined })
 			const burst = () => {
-				tx({ t: 'ping', c0: localNow() })
+				ping()
 				if (++n < 10) pingTimer = setTimeout(burst, 50)
-				else pingTimer = setInterval(() => tx({ t: 'ping', c0: localNow() }), 1500)
+				else pingTimer = setInterval(ping, 1500)
 			}
 			burst()
 			emit('status', { connected })

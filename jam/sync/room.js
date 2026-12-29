@@ -3,6 +3,14 @@
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 const barMs = (l) => (l.beatsPerBar * 60000) / l.bpm
+// How far ahead of now a tab has already scheduled its notes: the engine's lookahead, in ms.
+export const SCHEDULED = 200
+// How long a change may take to reach a tab `latency` ms away (one way), with room for a slow packet and
+// a clock that's a little off.
+export const reach = (latency = 0, jitter = 0) => Math.max(80, latency * 1.5 + jitter + 40)
+// The furthest a peer can claim to be, one way, in ms: past that it hears a change late, not everyone later.
+const FAR = 300
+
 // A loop change lands on the next bar, and the loop keeps counting: bar 3 of the old loop is bar 3 of the new one
 export function nextLoopAt(cur, patch, t) {
 	const b = barMs(cur),
@@ -42,10 +50,19 @@ export function createRoom(io, state = {}) {
 	const broadcast = (msg, except) => {
 		for (const [id, p] of io.peers()) if (id !== except && p.joined) io.send(id, msg)
 	}
+	// one way to the peer furthest away, in ms, as each last measured it; one that hasn't said counts as near
+	const furthest = () =>
+		Math.max(0, ...[...io.peers()].map(([, p]) => (p.joined && p.rtt ? p.rtt / 2 : 0)))
 	const save = () => io.persist?.({ loop: s.loop, seats: s.seats, seq: s.seq })
 
 	function message(id, m, info) {
-		if (m.t === 'ping') return io.send(id, { t: 'pong', c0: m.c0, s: io.now() })
+		if (m.t === 'ping') {
+			// a peer says how long its round trips take, so a loop change can be set to land after it gets there
+			const rtt = Number.isFinite(m.rtt) ? clamp(Math.round(m.rtt), 0, FAR * 2) : null
+			if (rtt !== null && info?.joined && Math.abs(rtt - (info.rtt ?? -9)) >= 5)
+				io.setPeer(id, { ...info, rtt })
+			return io.send(id, { t: 'pong', c0: m.c0, s: io.now() })
+		}
 
 		if (m.t === 'hello') {
 			io.setPeer(id, {
@@ -106,7 +123,9 @@ export function createRoom(io, state = {}) {
 					...harmony(m, s.loop),
 					robots: typeof m.robots === 'boolean' ? m.robots : !!s.loop.robots,
 				},
-				io.now() + 150,
+				// The first bar no tab has started scheduling by the time this reaches it, the furthest one
+				// included. Sooner, and that tab's first notes of the bar are already on their way, in the old loop.
+				io.now() + SCHEDULED + reach(furthest()),
 			)
 			const at = next.at
 			s.loop = next.loop

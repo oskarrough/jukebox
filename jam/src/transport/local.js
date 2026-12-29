@@ -1,6 +1,6 @@
 // Local rooms share edits over BroadcastChannel. The debug panel can simulate latency and clock skew.
 import { LOOKAHEAD, loopTimeline, seatHistory } from '../../sync/sync.js'
-import { nextLoopAt } from '../../sync/room.js'
+import { SCHEDULED, nextLoopAt, reach } from '../../sync/room.js'
 
 const localNow = () => performance.timeOrigin + performance.now()
 
@@ -183,10 +183,9 @@ export function createLocalTransport({
 
 	function setLoop(patch) {
 		const current = clock.loopAt()
-		// A bar far enough off that no tab has scheduled its first notes yet: the engine's 200 ms of
-		// lookahead, and the time this takes to reach the other tabs.
-		const reach = Math.max(80, fake.latency * 1.5 + fake.jitter + 40)
-		const { at, loop } = nextLoopAt(current, { ...current, ...patch }, clock.now() + 200 + reach)
+		// A bar far enough off that no tab has scheduled its first notes yet, as the relay picks it.
+		const far = SCHEDULED + reach(fake.latency, fake.jitter)
+		const { at, loop } = nextLoopAt(current, { ...current, ...patch }, clock.now() + far)
 		clock.setLoop(loop, at)
 		tx({ t: 'loop', loop, at })
 		schedule(at - LOOKAHEAD, () => emit('loop', { loop, at }))
