@@ -1349,17 +1349,17 @@ const DRUM = {
 	},
 	akick: {
 		rev: 0.1,
-		level: 0.85,
+		level: 3.16,
 		hit: physicalDrum('akick'),
 	},
 	asnare: {
 		rev: 0.26,
-		level: 1.05,
+		level: 2.12,
 		hit: physicalDrum('asnare'),
 	},
 	atom: {
 		rev: 0.24,
-		level: 1.05,
+		level: 3.01,
 		hit: physicalDrum('atom'),
 	},
 	snare: {

@@ -43,9 +43,9 @@ const MIC_REACH: f64 = 0.85
 const MIC_HEIGHT: f64 = 0.40
 
 /// Output gain of a placed hit. With the (0,1) ring as short as measured a hit carries less
-/// energy; this brings a hit at spot 0.33, where unplaced hits land, to within about 1 dB of an
-/// unplaced one over the whole hit and over its first 30 ms. Tuned.
-const HEARD_GAIN: f64 = 2.0
+/// energy; this brings a plain hit at spot 0.33 within 1.5 dB of an unplaced one over the
+/// whole hit. Tuned.
+const HEARD_GAIN: f64 = 1.60
 
 /// Core coupled two-head 2D FDTD drum solver in SI units.
 /// `kind`: 0 = akick, 1 = asnare, 2 = atom.
@@ -271,9 +271,15 @@ pub fn render_membrane_into(
 
     // Hunt-Crossley beater/stick state (z_b <= 0 penetrates downward into batter head).
     let z_b = 0.0
-    let v_b = -(v0_base * (0.28 + 0.78 * v_in))
+    // Tune the stick speeds to the range across isolated hits, not to measured velocities.
+    // Virtuosity Drums (CC0, 9f04cf9), median 120 ms RMS, velocity quartiles 2 to 4:
+    // kick mic +17 dB, snare mic +13, overhead high/low tom +7/+12. Keep x unchanged.
+    let curve = if kind == 0u32 { 1.92 } else if kind == 1u32 { 2.03 } else { 1.44 }
+    let v_b = -(v0_base * 0.904 * (v_in / 0.8).pow(curve))
+    // Give the initial pressure spike room before the soft ceiling. The mix restores a
+    // plain x to its old level, not each hit separately. Tuned against 120 ms crest factors.
+    let trim = if kind == 0u32 { 0.19 } else if kind == 1u32 { 0.36 } else { 0.235 }
     let beater_active = true
-    let beater_ticks: u64 = 0
     let u_s_prev = 0.0
     let f_b_prev = 0.0
 
@@ -380,8 +386,9 @@ pub fn render_membrane_into(
                 f_b_avg += mut_fb
             }
             f_b_avg *= 0.25
-            beater_ticks += 1
-            if (z_b > u_s_curr + 0.0005 && v_b > 0.0) || beater_ticks > 800 {
+            // Wait for separation. Cutting off at sample 800 left the felt still pressing
+            // on a quiet kick, which clicked at different points at different sample rates.
+            if z_b > u_s_curr + 0.0005 && v_b > 0.0 {
                 beater_active = false
             }
         }
@@ -512,8 +519,10 @@ pub fn render_membrane_into(
             // Snare: crisp batter/reso head crack + physically rattling coiled snare wires + stick transient.
             8.0 * y_mono + 3.2 * y_dip + 0.24 * y_head + 0.92 * mut_wires + 0.42 * y_click
         } else {
-            // Tom: resonant coupled two-head dipole/monopole bloom + warm pitch-drop body + stick attack.
-            12.0 * y_mono + 4.2 * y_dip + 0.34 * y_head + 0.36 * y_click
+            // Tom: let the stick contact through. The real low tom has about -24 to -17 dB
+            // above 2 kHz in its first 12 ms, relative to the whole band (same overheads).
+            // Tuned, not an absolute mic calibration: about -23 to -13 here.
+            12.0 * y_mono + 4.2 * y_dip + 0.34 * y_head + 5.3 * y_click
         }
 
         // 7. Rotate state buffers.
@@ -535,7 +544,7 @@ pub fn render_membrane_into(
         let y = biquad_tick(mut mut_hp, if placed_snare { raw * HEARD_GAIN } else { raw })
         let rem = (frames - 1 - i).to_f64() * k
         let end_fade = (rem / 0.018).clamp(0.0, 1.0)
-        out[i] = (y.tanh() * end_fade).to_f32()
+        out[i] = ((y * trim).tanh() * end_fade).to_f32()
     }
 
     frames.to_u32()
@@ -634,4 +643,26 @@ test "the tom's rocking mode comes through as the stick moves out" {
     assert tom_ring(0.0f32) < 0.05
     assert half > 0.16 && half < 0.35
     assert outer > 0.39 && outer < 0.8
+}
+
+/// First 120 ms RMS, matching the isolated-hit comparison above, without a mix compressor.
+priv fn stroke_level(kind: u32, v: f32) -> f64 {
+    let samples: Vec<f32> = Vec.filled(5760, 0.0f32)
+    let _ = render_membrane_into(mut samples.slice_mut(0, 5760), 48000.0f32, v, kind, 53u32, -1.0f32)
+    rms_slice(samples, 0, 5760)
+}
+
+test "the quiet pickup gives the accent room on each drum" {
+    // Our mapping of o and X to velocity quartiles, not a measured trigger scale.
+    let lifts: [f64; 3] = [17.0, 13.4, 10.0]
+    for i in 0..3u64 {
+        let kind = i.to_u32()
+        let tap = stroke_level(kind, 0.42f32)
+        let beat = stroke_level(kind, 0.8f32)
+        let accent = stroke_level(kind, 1.05f32)
+        let lift = 20.0 * (accent / tap).ln() / 10.0f64.ln()
+        assert (lift - lifts[i]).abs() < 3.0
+        assert beat > 1.7 * tap
+        assert accent > 1.3 * beat
+    }
 }
