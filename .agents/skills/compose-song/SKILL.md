@@ -59,7 +59,16 @@ Use the real sound. If your style needs one that isn't there, say so rather than
 | Folk, acoustic                     | `altamesa`, `buschkrugallee`                  |
 | Rock                               | `grenzallee`, `a100`                          |
 
-For a wind tune, decide which notes are slurred and which tongued (the `~` rule is in the reference): in `the-fourth-tumbler` the bridge's bar 2 is a slurred flute trill and its bar 4 the same figure tongued.
+Write for what the player does while a note rings, not only which notes (AGENTS.md has the principle for instrument work; the marks are in the reference). `the-fourth-tumbler` leaves the flute exposed and sets two gestures side by side, so a listener can tell them apart:
+
+```
+# 0:32, bridge: one breath swells from straight tone into vibrato, then a slurred trill; bar 4 is the same trill tongued
+flute | G5<-------:novib --------:vib | G5 ~A5 ~G5 ~A5 ~G5 ~A5 ~G5 ~A5 ~G5------- | .... Bb5--- ~D6------- | C6 D6 C6 D6 C6 D6 C6 D6 C6--- .... |
+# 1:12, reveal: a flutter inside a held note, no new attack
+flute | C6---:flutter -------- Bb5- Ab5- |
+```
+
+Hand over the timestamps with the song: bar × beats × 60 / tempo, counted from the top with the intro.
 
 Some older songs came before the advice below: `a100`, `buschkrugallee`, `grenzallee`, `karl-marx-strasse`, `richardstr` and `weichselplatz` have no intro; `hasenheide`, `hermannplatz`, `konvoi`, `ringbahn`, `sonnenallee`, `sonnenallee-bei-nacht` and `weserstrasse` loop in about 30 seconds. Learn their bars, not their shape.
 
