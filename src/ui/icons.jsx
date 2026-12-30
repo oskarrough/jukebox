@@ -83,3 +83,10 @@ export const StopIcon = () => (
 		<rect x="5" y="5" width="10" height="10" rx="1.5" fill="currentColor" />
 	</svg>
 )
+export const RobotIcon = () => (
+	<svg viewBox="0 0 20 20" aria-hidden="true">
+		<rect x="4" y="7" width="12" height="9" rx="2" />
+		<path d="M10 7V3.5M2 10v3M18 10v3M8 13.5h4" />
+		<path d="M7.5 10.2v.6M12.5 10.2v.6" />
+	</svg>
+)

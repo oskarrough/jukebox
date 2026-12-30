@@ -36,7 +36,7 @@ function unpack(text) {
 	return { pts }
 }
 
-export function snapshot({ instrument, surfaces, level, muted, tones }) {
+export function snapshot({ instrument, surfaces, level, muted, tones, robot }) {
 	const { surface, chosen, row, rows } = instrument
 	return {
 		surface,
@@ -46,6 +46,7 @@ export function snapshot({ instrument, surfaces, level, muted, tones }) {
 		level,
 		muted,
 		tones,
+		...(robot && { robot }),
 		drawings: Object.fromEntries(
 			Object.values(surfaces).map(({ id, surface, params }) => [
 				id,
@@ -115,6 +116,20 @@ const bassLoop = (state, size) =>
 
 const validPages = (valid, bars) => (state) =>
 	valid(state, bars * 16) && pages.every(({ name, beats, steps }) => state[name] === undefined || valid(state[name], bars * beats * steps))
+
+// What a robot was handed (robot.js), or null for a track a person plays.
+function robotOf(robot) {
+	const { from, motif } = robot ?? {}
+	const good =
+		Number.isInteger(from) &&
+		typeof motif?.drums === 'boolean' &&
+		int(motif.steps, 24, 64) &&
+		Array.isArray(motif.notes) &&
+		motif.notes.length > 0 &&
+		motif.notes.length <= (motif.drums ? 96 : 32) &&
+		motif.notes.every((n) => tuple(n, 3) && int(n[0], 0, motif.steps - 1) && int(n[1], ...(motif.drums ? [0, 2] : [-30, 40])) && unit(n[2]))
+	return good ? { from, motif } : null
+}
 
 // setState accepts older formats too. Only feed it the shapes our sheets actually write.
 const valid = {
@@ -189,6 +204,7 @@ function restore(track, data) {
 	track.instrument = createInstrument(surface, row, rows.map(sound), chosen)
 	track.level = level
 	track.muted = muted
+	track.robot = robotOf(data.robot)
 	// Drafts from before these were kept have none.
 	track.restoreTones(data.tones)
 	return true
@@ -221,6 +237,7 @@ export function applySeatSnapshot(track, data) {
 	track.instrument = createInstrument(surface, row, rows.map(sound), chosen)
 	track.level = level
 	track.muted = muted
+	track.robot = robotOf(data.robot)
 	track.bars = [1, 2, 4, 8].includes(data.bars) ? data.bars : null
 	track.restoreTones(data.tones)
 	return true

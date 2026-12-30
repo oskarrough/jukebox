@@ -5,6 +5,7 @@ import { playable, rowLayout } from '../../tools/surfaces.js'
 import { INSTRUMENTS } from '../instruments.js'
 import { PlusIcon } from './icons.jsx'
 import { FACEPLATE_TRACKS } from './surface-draft.js'
+import { Robots } from './robots.jsx'
 import { InstrumentControls } from './instrument-controls.jsx'
 import { SoundPicker } from './sound-picker.jsx'
 import { Glyph, SurfacePicker } from './surface-picker.jsx'
@@ -68,11 +69,13 @@ export function Faceplate(props) {
 								aria-description={
 									track().taken
 										? `${track().taken} is sitting here.`
-										: track().focused
-											? 'Level, mute and kept loops'
-											: props.loopjam
-												? 'Sit down at this seat.'
-												: 'Play and change this track. Other tracks keep going.'
+										: track().robot
+											? 'Take the robot’s seat. What it plays becomes yours.'
+											: track().focused
+												? 'Level, mute and kept loops'
+												: props.loopjam
+													? 'Sit down at this seat.'
+													: 'Play and change this track. Other tracks keep going.'
 								}
 								aria-haspopup={track().focused ? 'dialog' : undefined}
 								data-inspect={track().focused ? 'Track' : undefined}
@@ -102,6 +105,7 @@ export function Faceplate(props) {
 					</Show>
 				</div>
 			</Show>
+			<Robots hands={props.hands} loopjam={props.loopjam} />
 			<Show when={props.loopjam}>
 				<div class="seg moulded seat-bars" role="group" aria-label="Seat loop length">
 					<For each={[1, 2, 4, 8]}>

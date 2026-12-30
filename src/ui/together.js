@@ -144,7 +144,12 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		const id = SEATS[i]
 		return transport.peers.find((p) => p.seat === id) ?? null
 	}
-	const firstFree = () => SEATS.findIndex((_, i) => !otherAt(i))
+	// A robot sits where nobody does. It gives up its seat to anyone, but a newcomer gets a bare one first.
+	const robotAt = (i) => !holderAt(i) && Boolean(latestSeats.get(i)?.robot)
+	function firstFree() {
+		const free = SEATS.map((_, i) => i).filter((i) => !otherAt(i))
+		return free.find((i) => !latestSeats.get(i)?.robot) ?? free[0] ?? -1
+	}
 
 	function seatNotice() {
 		if (!welcomed || !connected || needsReload) return
@@ -203,6 +208,14 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		transport.edit(SEATS[i], data, opts)
 	}
 
+	// Asks a robot to a seat nobody's in, gives it a new motif or sends it away: `data.robot` says which.
+	// Like any drawing it lands on the next bar, for you too.
+	function publishRobot(i, data) {
+		if (closed || !connected || i === mySeat || otherAt(i)) return false
+		transport.edit(SEATS[i], data)
+		return true
+	}
+
 	function setName(next) {
 		myName = String(next || '')
 			.trim()
@@ -220,6 +233,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 
 	function occupant(i) {
 		const p = holderAt(i)
+		if (robotAt(i)) return { name: 'robot', label: 'robot', me: false }
 		if (!p) return { name: '', label: 'sit', me: false }
 		const me = p.id === transport.id
 		const label = p.name || (me ? 'you' : `player ${i + 1}`)
@@ -326,7 +340,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		const i = seatIndex(seat)
 		if (i < 0 || !data) return
 		latestSeats.set(i, data)
-		if (local) return
+		if (local && !Object.hasOwn(data, 'robot')) return
 		notify('onApply', { seat: i, data, immediate: false })
 	})
 
@@ -362,6 +376,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		audience,
 		anchor,
 		publish,
+		publishRobot,
 		cursor,
 		peers: () => transport.peers,
 		connected: () => connected,

@@ -106,7 +106,7 @@ export function mountTable(stage, host) {
 		occupant(i) {
 			if (loopjam) return loopjam.occupant(i)
 			if (!mine[i]) return { name: '', label: '' }
-			const name = holds(i) ? 'you' : String(i + 1)
+			const name = holds(i) ? 'you' : mine[i].robot ? 'robot' : String(i + 1)
 			return { name, label: name, me: holds(i) }
 		},
 		audience: () => (loopjam ? loopjam.audience() : []),

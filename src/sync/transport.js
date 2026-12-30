@@ -262,11 +262,17 @@ export function createTransport({ url, room = 'open', name = '', seat = null, co
 				emit('peers', peers)
 			} else if (m.t === 'peers') {
 				peers = m.peers
+				// Someone sat down before our edit to that seat got there, so the relay has turned it away.
+				for (const [nonce, { seat, entry }] of pending) {
+					if (!peers.some((p) => p.seat === seat && p.id !== id)) continue
+					pending.delete(nonce)
+					history.forget(seat, entry)
+				}
 				emit('peers', peers)
 			} else if (m.t === 'edit') {
 				if (m.nonce && pending.has(m.nonce)) {
 					// Our own edit: already scheduled locally. Server may have pushed `at` later if we were late.
-					const entry = pending.get(m.nonce)
+					const { entry } = pending.get(m.nonce)
 					pending.delete(m.nonce)
 					// Once acknowledged, this edit no longer outranks the next player's on the same bar.
 					entry.rev = m.rev
@@ -300,7 +306,7 @@ export function createTransport({ url, room = 'open', name = '', seat = null, co
 		const nonce = Math.random().toString(36).slice(2)
 		const entry = record(seat, { at, data, rev: Infinity, from: id || 'me' })
 		if (!entry) return
-		pending.set(nonce, entry)
+		pending.set(nonce, { seat, entry })
 		tx({ t: 'edit', seat, data, at, nonce, proposed: at })
 		emit('pending', { seat, data, at })
 		return at

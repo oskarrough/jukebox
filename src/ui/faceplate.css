@@ -270,3 +270,31 @@
 		min-width: 1.65rem;
 	}
 }
+#robots {
+	width: 25rem;
+
+	p {
+		margin: 0;
+	}
+	button {
+		white-space: nowrap;
+	}
+	ul {
+		display: grid;
+		gap: 0.5rem;
+		margin: 0.7rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.8rem;
+		min-height: calc(var(--face) + var(--lift));
+	}
+	button:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+}

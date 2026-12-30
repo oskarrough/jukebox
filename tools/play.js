@@ -15,6 +15,7 @@ import { createKeptPlayer } from './keep-play.js'
 import { applySeatSnapshot, recover, seatSnapshot } from './recovery.js'
 import { createUndo } from '../src/undo.js'
 import { onGrid } from './steps.js'
+import { emptySeat, playRobot, readMotif, robotSeat } from './robot.js'
 import { createStepInHand } from './step-in-hand.js'
 import { createPalm } from './palm.js'
 import { createHand } from './hand.js'
@@ -206,6 +207,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 	function applyTrackSnapshot(track, data) {
 		const prevSurface = track.active.id
 		if (!applySeatSnapshot(track, data)) return false
+		track.turn = null
 		if (prevSurface !== track.active.id || track.muted || !track.level) {
 			stopStrings(track)
 			pauseDrawing(track)
@@ -315,7 +317,15 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			if (loopjam.otherAt(idx)) return
 			if (loopjam.mySeat() !== idx && !loopjam.sit(idx)) return
 		}
+		// Taking a robot's seat makes what it's playing yours.
+		const { robot } = track
+		if (robot) {
+			if (!on.why) playRobot(track, turnNow(), clock.gridSteps)
+			track.robot = null
+			history.clear(track)
+		}
 		if (track === editing) {
+			if (robot) rememberHere()
 			table?.follow()
 			controlsChanged()
 			return
@@ -329,10 +339,64 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		// Prepare a blank track’s channels only when you take it in hand.
 		if (clock.playing && !on.why && !track.hand) yours(track)
 		inspector.focus(track)
-		if (added) rememberHere()
+		if (added || robot) rememberHere()
 		else keepUp()
 		show()
 		guide()
+	}
+
+	// A seat for a robot: nobody in it and nothing drawn. Alone, your other surfaces' drawings count too, since
+	// the robot would draw over them and this browser keeps them.
+	const bare = (track) => (loopjam ? [track.active] : Object.values(track.surfaces)).every((sheet) => !sheet.count())
+	const inHandHere = () => !loopjam || loopjam.mySeat() === mine.indexOf(editing)
+	// The room's turn, which goes on while you're stopped.
+	function turnNow() {
+		const origin = loopjam?.anchor(audio)
+		return Math.floor(clock.turns(origin == null ? clock.elapsed() : audio.currentTime - origin))
+	}
+	function robots() {
+		revision()
+		const seats = mine.map((track, i) => {
+			const who = loopjam?.otherAt(i) ? loopjam.occupant(i).label : null
+			const you = track === editing && inHandHere()
+			return {
+				i,
+				surface: track.active.id,
+				who: you ? 'you' : who,
+				robot: !!track.robot,
+				free: !you && !who && !track.robot && bare(track),
+			}
+		})
+		if (!loopjam && mine.length < FACEPLATE_TRACKS.length)
+			seats.push({ i: mine.length, surface: null, who: null, robot: false, free: true })
+		return { seats, canHand: inHandHere() && editing.active.count() > 0 && editing.active.id !== 'scribble' }
+	}
+	// Hands your motif to a robot at another seat, and asks one to sit down there if it's empty.
+	function askRobot(i) {
+		const { seats, canHand } = robots()
+		if (!canHand || !(seats[i]?.free || seats[i]?.robot)) return false
+		const from = turnNow()
+		const motif = readMotif(editing, {
+			audio,
+			clock,
+			strings: (step) => on.strings(from * clock.gridSteps + step),
+			chord: (step) => bloomChord(on.strings(from * clock.gridSteps + step), on.song.key),
+		})
+		if (!motif) return false
+		const taken = mine.filter((_, j) => j !== i).map((track) => track.instrument.sound().inst)
+		// It starts on the motif at the top of the next turn, or right away if nothing's playing.
+		const seat = robotSeat(motif, loopjam || clock.playing ? from + 1 : from, { audio, clock }, taken)
+		return seatRobot(mine[i] ?? setup.add(), seat)
+	}
+	function sendRobotAway(i) {
+		return !!mine[i]?.robot && seatRobot(mine[i], emptySeat(mine[i], { audio, clock }))
+	}
+	function seatRobot(track, data) {
+		if (loopjam) return loopjam.publishRobot(mine.indexOf(track), data)
+		history.clear(track)
+		if (!applyTrackSnapshot(track, data)) return false
+		rememberHere()
+		return true
 	}
 
 	// The clock and the surfaces' notes follow the song.
@@ -670,6 +734,11 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		for (const tick of clock.due(now)) {
 			for (const track of mine) {
 				const { active } = track
+				const turn = Math.floor(tick / clock.ticks)
+				if (track.robot && track.turn !== turn) {
+					track.turn = turn
+					playRobot(track, turn, clock.gridSteps)
+				}
 				if (!clock.fits(active.id) || (active.cutOnChange && silent(track))) continue
 				if (track.length && active.id === 'strum') retune(track, tick)
 				const sparks = active.id === 'embers' && active.count()
@@ -1244,6 +1313,8 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		onApply({ seat, data }) {
 			const track = mine[seat]
 			if (!track) return
+			// You sat down just before a robot did. The seat is yours, so tell the room again what's on it.
+			if (Object.hasOwn(data, 'robot') && loopjam.mySeat() === seat) return publishSeat(track)
 			history.clear(track)
 			applyTrackSnapshot(track, data)
 		},
@@ -1278,9 +1349,13 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			return mine.map((track, i) => ({
 				surface: track.active.id,
 				focused: loopjam ? loopjam.mySeat() === i : track === editing,
+				robot: !!track.robot,
 				taken: loopjam ? (loopjam.otherAt(i) ? loopjam.occupant(i).label : null) : null,
 			}))
 		},
+		robots,
+		askRobot,
+		sendRobotAway,
 		focus: (i) => focus(mine[i]),
 		bars() {
 			revision()

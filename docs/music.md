@@ -32,6 +32,7 @@ A voice isn't a sound: two voices can share one. In `src/synth.js`, as in other 
 - **Instrument controls**: what shapes the next note, such as swing, octave, breath or strings. Only what the surface and sound in use answer to.
 - **Surface**: where you play.
 - **Track keys**: 1 and 2 to start; + adds another, up to four. The surface and sound pickers belong to the one you hold. Press its number again for level, mute and Keep last loop.
+- **Robots**: hand your motif to a robot at an empty seat, or send one away.
 - **Surface picker**: how you play, such as Steps or Strum.
 - **Sound picker**: what you hear. A filled diamond marks a physical model, a hollow circle a synth. The `demo` folder uses the same marks for its four-bar solos.
 - **Table**: your tracks as rings in a circle, over the song you’re in, from the table key beside the piano roll’s.
@@ -64,6 +65,19 @@ Press the table key on Surface to see your tracks as rings round one table, on t
 In a loopjam each player takes one ring. Playing alone, you can draw on every ring.
 
 When you play over a song, it sets the chords. Strum’s wood, damper and wheel are only on the flat sheet. The table key is hidden on a phone.
+
+### Robots
+
+Draw something, press the robot key and ask a robot to an empty seat. It works alone, with friends and in the open room, and none turn up by themselves.
+
+It learns four bars of what you hold, from any surface but Scribble, and plays them on an instrument of its own: a low one under a high motif, a high one over a low motif, hand drums for a beat. Of a chord it takes the top note. Over eight times round it plays your motif, thins it, lifts it (a beat comes in late instead), answers in the second half, plays it as it was, comes in late, plays only the opening, then answers again.
+
+It sits under you in level and never plays more notes than you gave it. If your motif is shorter than four bars, it leaves every other time round to you.
+
+- Press Give it this to hand it a new motif. It doesn’t follow what you draw after that.
+- Sit down in its seat and what it’s playing becomes yours. A newcomer gets a seat without a robot if there is one.
+- Send away empties the seat. Anyone in the room can do it.
+- When everyone has left, the robot and its motif stay for whoever comes next.
 
 ### Instruments
 
@@ -145,7 +159,6 @@ Musical moments a player can't have yet, most wanted first. Placeholders so noth
 - [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today a kept loop lasts as long as the tab, and its copy is a separate song.
 - [ ] Give the other rhythm drawings the song’s meter.
 - [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.
-- [ ] Let robots join a loopjam.
 - [ ] Record everyday sounds and play them as a sound. An idea only.
 
 Ekko Sound stays as it is.

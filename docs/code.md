@@ -17,6 +17,7 @@ What the parts are and how to run them. The words for what's on the page are in 
 - `src/surfaces/`: the 15 drawing surfaces, their settings and the empty ring. Keep ids stable: saved drawings use them. `src/sync/transport.js` and `src/sync/worker.js` share `src/room-protocol.js`.
 - `src/ui/together.js` joins a loopjam and tracks who's at each seat. `src/ui/state.js` chooses which room to join and `src/ui/top-bar.jsx` shows who's there. Keep connection notices over the surface, not in a row of their own: resizing the table moves the rings under a player's hand.
 - `tools/`: `src/ui/surface.jsx` loads `play.js` under the roll. `surfaces.js` takes gestures from `src/surfaces/`, `instrument.js` pairs them with sounds, `take.js` keeps what played for the roll, and `inspector.jsx` traces it back to the gesture. `table.js` shows the same tracks as rings. `src/table/view.js` draws the table, `heart.js` its eye and `harmony.js` its chords. `backings.js` checks which songs and patterns fit. `clock.js` keeps the drawing grid and supplies due ticks to both Surface and `/about`. Only the separate HTML tools are development pages.
+- `tools/robot.js`: reads a motif off any surface by playing its drawing to itself, and works out a robot's part. The room stores the motif and the turn it started on, never each variation: every browser gets the same part from the clock, so keep it free of chance. A robot has no connection of its own, so to the relay its seat is empty, which is why anyone can take it or send it away.
 - `src/songs.js`: every song in `music/` as text, via Vite's `import.meta.glob`.
 - `src/app.jsx`, `src/document.jsx`, `src/app.css` and `src/ui/`: the jukebox page, in [Solid 2](https://v2.solidjs.com) through `@solidjs/vite-plugin`'s start mode (no `index.html`). `src/ui/state.js` holds the page's state and actions; each part of the page is a component beside it: `TopBar`, `SongList`, `Roll`, `Surface`, `ChordPad`, `Bricks`, `Editor`, `Listen`, `Guide`. The score (`Editor`) is CodeMirror: `cm/look.js` draws it and `cm/controls.js` finds the numbers to drag and what the pointer is over; `paint.js` colours the score, `lint.js` places its mistakes, `link.js` ties it to the roll, `nudge.js` nudges notes, numbers and drum steps, `complete.js` suggests names, `keyboard.js` makes the keyboard a piano. After Teenage Engineering, Ableton, Logic and Dance eJay: the songs on the left, filtered by tag; a black screen with the piano roll, and under it the chord pad or the loop bricks, one at a time like the OP-1's modes; the surface or score below; Listen and the guide a click away.
 
@@ -28,6 +29,8 @@ The page depends on `solid-js` and `@solidjs/web`; what games import (`score`, `
 
 A `.song` file put in `music/` shows up on its own. On the dev server, Save in the page writes it there; the built site downloads the file instead. `bun run render` also takes a path to a `.song` file elsewhere, and stops at ten minutes; its options are in the [compose-song skill](../.agents/skills/compose-song/SKILL.md#check-it).
 
+To hear drawings without a browser, `node scripts/render-robot.js` renders a motif and eight turns of a robot's part, with notes and levels for each. Give it a surface and its state as JSON for another motif; `--with-you` keeps yours going.
+
 ## Preview with friends
 
 `bun run build && bun run preview` runs the built site and its real Worker locally. Loopjams need the WebSocket at `/sync/ws` on the same host as the page. The ordinary Vite dev server is for playing alone. Use `cf dev` via the preview script, not plain Wrangler, which misses `cloudflare.config.ts`.
@@ -36,9 +39,10 @@ For a shared preview on port 8444 follow [AGENTS.md](../AGENTS.md): check who’
 
 ## Browser tests
 
-`bun test` skips `tests/*.browser.js`. The root install includes Playwright and the test relay. On a fresh machine run `bunx playwright install chromium` once. Run one short muted check at a time:
+`bun test` skips `tests/*.browser.js`. The root install includes Playwright and the test relay. On a fresh machine run `bunx playwright install chromium` once. Run one short muted check at a time. If a page never finishes loading, listen for `requestfailed`: on WSL the network can change for a moment, and Chromium then drops the page’s files with `ERR_NETWORK_CHANGED`. Run it again.
 
 - `node tests/hand.browser.js` for the hand; each file gives its command at the top.
+- `node tests/robot.browser.js` for a robot, alone and in a loopjam.
 - `node tests/together.browser.js` for a loopjam. It starts its own Vite server and two separate muted browsers. This and the slow-connection test (`tests/relay.test.js`) each start the local WebSocket relay on a free port; neither needs a running preview. Extend this test for sharing, seat changes, drawings or timing.
 
 ## Other devices
