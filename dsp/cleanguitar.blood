@@ -14,8 +14,10 @@
 ///
 /// Under `:mute` and `:half` the string isn't stopped at the fret. It is an open string with fingers resting on it:
 /// - Each finger is a dashpot on both polarizations, the junction of `eguitar_palm`. What it turns back is R / (2Z + R), with
-///   Z the string's own impedance, so one hand kills a thick string in fewer swings than a thin one. Z follows from the
-///   maker's tensions for a 10-46 set (D'Addario EXL110) on a 648 mm scale.
+///   Z the string's own impedance, so one hand kills a thick string in fewer swings than a thin one. Z is tension over
+///   wave speed on a 648 mm scale. Checked against the tensions D'Addario lists for its 10-46 set, EXL110 (daddario.com, December
+///   2026: 16.2, 15.4, 16.6, 18.4, 19.0 and 16.9 lb from the high E): four strings agree, but A and low E here are 3 and
+///   4% high, under 0.2 dB each time the wave turns back.
 /// - Two fingers, because one alone at the fifth fret lets a harmonic ring, as it does on a guitar.
 /// - Fitted to 72 dead notes (18 places, four each) on each of three guitars, straight from the pickup (IDMT-SMT-Guitar,
 ///   Kehling et al., DAFx-14; CC BY-NC-ND, measured, nothing copied): `CLEAN_LAID`. They start about as loud as a ringing
@@ -27,7 +29,8 @@
 /// The scrape is the pick's edge dragging before the string gets away: a force that builds and slips, over and over, where
 /// the pick is. On a wound string it slips from one turn of the winding to the next, so its pitch is speed over spacing; on
 /// a plain one, at random.
-/// - Assumed: the wrap wires' thickness, the pick's speed along the string, the spacing on a plain string, how long it drags.
+/// - From memory, not checked against a maker's figures: the wrap wires' thickness.
+/// - Assumed: the pick's speed along the string, the spacing on a plain string, how long it drags.
 /// - From the same dead notes, only an upper bound: 2 ms before a release they are 15-20 dB under it. No recording of a
 ///   deliberate scrape was found, so `:scrape`'s level is tuned.
 namespace jukebox.dsp
