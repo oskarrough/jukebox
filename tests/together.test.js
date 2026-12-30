@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { trackData } from '../src/room-protocol.js'
 import { compile } from '../src/score.js'
+import { createUndo } from '../src/undo.js'
 import { read, write } from '../src/ui/address.js'
 import { LOOPJAM_NAME, loopScore, newLoopjamId, relayUrlOf, shareablePart } from '../src/ui/together.js'
 import { loadBacking, whyNotLoaded, WHOLE } from '../tools/backings.js'
@@ -113,4 +114,25 @@ loop A
 
 	const noKey = good.replace('key Dm\n', '')
 	expect(shareablePart(noKey, 'A')).toEqual({ ok: false, why: 'Add a key to the song before sharing this part.' })
+})
+
+test('createUndo steps back and forward per track and clears on remote apply', () => {
+	const state = { a: { n: 0 }, b: { n: 10 } }
+	const u = createUndo({
+		snapshot: (k) => ({ ...state[k] }),
+		restore: (k, v) => Object.assign(state[k], v),
+	})
+	u.remember('a')
+	state.a.n = 1
+	u.remember('a')
+	state.a.n = 2
+	expect(u.undo('a')).toBe(true)
+	expect(state.a.n).toBe(1)
+	expect(u.undo('a')).toBe(true)
+	expect(state.a.n).toBe(0)
+	expect(u.undo('a')).toBe(false)
+	expect(u.redo('a')).toBe(true)
+	expect(state.a.n).toBe(1)
+	u.clear('a')
+	expect(u.undo('a')).toBe(false)
 })

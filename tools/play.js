@@ -11,6 +11,7 @@ import { createScribbleSound } from './scribble-sound.js'
 import { loadSample } from './sample-sound.js'
 import { createKeptPlayer } from './keep-play.js'
 import { applySeatSnapshot, recover, seatSnapshot } from './recovery.js'
+import { createUndo } from '../src/undo.js'
 import { onGrid } from './steps.js'
 import { createStepInHand } from './step-in-hand.js'
 import { createPalm } from './palm.js'
@@ -204,6 +205,52 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		return true
 	}
 	let resting = null
+	function applyTrackSnapshot(track, data) {
+		const prevSurface = track.active.id
+		if (!applySeatSnapshot(track, data)) return false
+		if (prevSurface !== track.active.id || track.muted || !track.level) {
+			stopStrings(track)
+			pauseDrawing(track)
+		}
+		warm(track)
+		if (clock.playing && !on.why && !track.hand) yours(track)
+		level(track)
+		mix()
+		table?.follow()
+		controlsChanged()
+		if (track === editing) {
+			show()
+			guide()
+		}
+		return true
+	}
+	const history = createUndo({
+		snapshot: seatSnapshot,
+		restore(track, data) {
+			if (!applyTrackSnapshot(track, data)) return
+			rememberHere()
+		},
+	})
+	function undo() {
+		if (loopjam && mine.indexOf(editing) !== loopjam.mySeat()) return false
+		return history.undo(editing)
+	}
+	function redo() {
+		if (loopjam && mine.indexOf(editing) !== loopjam.mySeat()) return false
+		return history.redo(editing)
+	}
+	const onUndoKey = (e) => {
+		if (jb.view() !== 'surface' || !(e.metaKey || e.ctrlKey) || e.altKey) return
+		const el = document.activeElement
+		if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+		const k = e.key.toLowerCase()
+		if (k === 'z' && !e.shiftKey) {
+			if (undo()) e.preventDefault()
+		} else if ((k === 'z' && e.shiftKey) || k === 'y') {
+			if (redo()) e.preventDefault()
+		}
+	}
+	window.addEventListener('keydown', onUndoKey)
 	function publishSeat(track) {
 		if (!loopjam) return
 		const i = mine.indexOf(track)
@@ -1071,6 +1118,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		return { alt: alt || (erase && (active.id === 'steps' || active.id === 'strum')), before: drawing() }
 	}
 	function begin(e) {
+		history.remember(editing)
 		const { active, struck } = editing
 		press = {
 			...pressed(e.shiftKey),
@@ -1165,6 +1213,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 				if (loopjam && mine.indexOf(track) !== loopjam.mySeat()) return
 				if (type === 'down') {
 					focus(track)
+					history.remember(track)
 					letGo()
 					press = pressed(alt)
 				} else if (!press || track !== editing) return
@@ -1181,6 +1230,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		if (press?.id === e.pointerId) letGo()
 	}
 	$('clear').onclick = () => {
+		history.remember(editing)
 		const { active } = editing
 		const { state } = active.surface
 		const count = active.count()
@@ -1208,22 +1258,8 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		onApply({ seat, data }) {
 			const track = mine[seat]
 			if (!track) return
-			const prevSurface = track.active.id
-			if (!applySeatSnapshot(track, data)) return
-			if (prevSurface !== track.active.id || track.muted || !track.level) {
-				stopStrings(track)
-				pauseDrawing(track)
-			}
-			warm(track)
-			if (clock.playing && !on.why && !track.hand) yours(track)
-			level(track)
-			mix()
-			table?.follow()
-			controlsChanged()
-			if (track === editing) {
-				show()
-				guide()
-			}
+			history.clear(track)
+			applyTrackSnapshot(track, data)
 		},
 		onCursor({ from, seat, x, y, name }) {
 			table?.view.showCursor(`r:${from}:${seat}`, seat, x, y, name || '')
@@ -1260,12 +1296,15 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			}))
 		},
 		focus: (i) => focus(mine[i]),
+		undo,
+		redo,
 		showTable,
 	})
 
 	paint()
 	return () => {
 		gone = true
+		window.removeEventListener('keydown', onUndoKey)
 		offLoopjam?.()
 		leave()
 		showTable(null)

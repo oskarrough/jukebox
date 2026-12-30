@@ -120,6 +120,11 @@ export function Surface(props) {
 						</button>
 					</span>
 					<span class="k">
+						<button type="button" id="undo-stroke" onClick={() => hands()?.undo()}>
+							Undo
+						</button>
+					</span>
+					<span class="k">
 						<button type="button" id="clear" data-inspect="Track" />
 					</span>
 					<span class="k">
