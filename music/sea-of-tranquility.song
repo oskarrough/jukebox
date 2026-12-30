@@ -12,10 +12,10 @@ voice cello   cello        vol=0.88 pan=-0.24 bright=0.9 att=0.16 rel=0.6 glide=
 voice reed    bassclarinet vol=0.78 pan=-0.06 bright=0.8 att=0.14 rel=0.5 rev=0.42
 voice piano   piano        vol=0.7 pan=0.1   bright=0.85 rel=1.1 rev=0.48
 voice horn    trumpet      vol=0.42 pan=0.04  bright=0.8 att=0.07 rel=0.45 rev=0.5
-voice sax     sax          vol=0.68 pan=-0.04 bright=0.9 att=0.06 rel=0.45 rev=0.5
+voice sax     sax          vol=0.76 pan=-0.04 bright=0.8 att=0.06 rel=0.45 rev=0.5
 voice bass    upright      vol=1.4  pan=0     bright=0.9 rel=0.7 rev=0.2
-voice crash   crash        vol=0.8  pan=0.3   rev=0.45
-voice drum    akick        vol=0.6  pan=0     rev=0.35
+voice crash   crash        vol=0.35 pan=0.3   rev=0.45
+voice drum    akick        vol=0.8  pan=0     rev=0.35
 voice guitar  guitar       vol=1.3 pan=-0.05 bright=0.85 rel=0.9 rev=0.26
 voice thumb   guitar       vol=0.95 pan=-0.05 bright=0.75 rel=0.9 rev=0.26
 # the train, near to far
@@ -38,31 +38,32 @@ cello | Ab3!?<------- F4<>--------------- | Eb4!?----- Bb3!?<>--------- C4!?----
 reed  | Ab2!?<>--------------- F3?<------- | ------------ >------------ | Eb3!?----------- Bb2!?<>----------- | -------- C3!?<--------------- |
 piano | Ab2+Ab3!?----------------------- | -------- F2+F3!?--------------- | = | = |
 
-# 0:44, the bass falls as the line climbs, sixth over sixth: F, D flat, B.
+# 0:44, the bass falls as the tune climbs, sixth over sixth: F, D flat, B.
+# Nothing goes above C5: it grows by getting deeper, and the cello sinks past the sax on the way up.
 pattern climb tempo=69 steps=4
-horn  | ........ C4!?--- Ab4!?<------- G4!?--- | .... Eb4!?--- C5<--------- Bb4!?----- | G#4!?<>--------------- F#4?------- |
-sax   | _ | _ | G#4--- E5<----------- D#5------- |
-cello | C4<>----------- Bb3!?--- Ab3!?------- | Ab3!?----- F4<------------- Eb4!?--- | B3----- G#4<------------- F#4--- |
-reed  | C3!?<>----------------------- | Ab2<>----------------------- | E2<----------------------- |
-bass  | F2!?----------------------- | Db2----------------------- | B1----------------------- |
-piano | F3?- C4?- G4?- Ab4?- C5!?- Eb5!?- C5?- Ab4?- G4?- C4?- Ab3?- Eb4?- | Db3!?- Ab3?- Eb4?- F4?- Ab4!?- C5!?- Eb5!?- C5!?- Ab4?- F4?- Eb4!?- Ab4!?- | B2 B3!? E4!? F#4!? G#4!? B4!? E5 F#5 G#5 F#5 E5 B4!? B3!? E4!? F#4!? G#4!? B4 E5 F#5 G#5 B5 G#5 F#5 E5 |
-vibes | Ab5?----- G5?----- C5?----- Eb5?----- | F5!?----- Eb5!?----- Ab5!?----- C5!?----- | G#5!?----- F#5!?----- B5----- E5----- |
-drum  | o....................... | x................o...... | x...........o.....o..o.. |
+sax   | ........ C3!?--- Ab3!?<------- G3!?--- | .... Eb3!?--- C4<--------- Bb3!?----- | G#3--- E4<----------- D#4------- |
+horn  | _ | _ | B3?<----------------------- |
+cello | C4?<>----------- Bb3?--- Ab3?------- | Ab3!?----- F4!?<------------- Eb4!?--- | B3----- G#3<------------- F#3--- |
+reed  | F2?<>----------------------- | Db2!?<>----------------------- | B1!<----------------------- |
+bass  | F2!?----------------------- | Db2----------------------- | B1!----------------------- |
+piano | F2+F3??- C4??- G4??- Ab4??- G4??- Eb4??- C3+Ab3??- C4?- G4?- Ab4?- G4?- C4?- | Db2+Db3?- Ab3?- Eb4?- F4?- Ab4?- F4?- Ab2+Eb3!?- C4?- F4?- Ab4!?- F4!?- Eb4!?- | B1+B2- F#3+B3!?- E4+G#4!?- B3+F#4!?- E4+G#4!?- F#3+B3!?- B2- G#3+B3!?- E4+G#4!?- B3+F#4- E4+G#4- D#4+F#4- |
+vibes | G4??----------- C4??----------- | F4?----------- Ab4?----------- | B4?----------- G#4?----------- |
+drum  | o....................... | x................o...... | x.....o.....x..o..x..x.. |
 
-# 0:59, the crest. The sax takes the line from the horn and leaps C to A over a G that won't resolve,
+# 0:59, the crest. The sax leaps C to A over a G that won't resolve, the horn opens under it,
 # then everyone lets go.
 pattern crest tempo=60 steps=4
-sax   | C5------- A5!--------- >------ | G5--------- E5!?----- D5!?>--- .... |
+sax   | C4------- A4!--------- >------ | G4--------- E4!?----- D4!?>--- .... |
 horn  | E4!?------- F4<>--------------- | E4!?--------- D4?>--------- .... |
-cello | G3--- E4--- C5!<--------------- | C5--------- ~B4!?>--------- .... |
+cello | G3--- E3--- C4!<--------------- | C4--------- ~B3!?>--------- .... |
 reed  | G2!<----------------------- | G2!?>--------------- ........ |
-bass  | G1!------- G1--------------- | G1!?--------------- ........ |
-piano | G2! G3 C4 E4 G4 C5 E5 G5 G3! C4 F4 A4 C5 F5 A5 C6! A5 F5 C5 A4 F4!? C5!? A4!? F4!? | G3!?- E4?- G4?- C5?- E5?------- ........ |
-vibes | E5------- C6------- A5------- | G5!?--------- D5??--------- .... |
-crash | X....................... | _ |
-drum  | X.......x............... | o....................... |
+bass  | G1!------- G1!--------------- | G1!?--------------- ........ |
+piano | G1+G2!- E3+C4- G3+E4- C4+G4- G1+G2+F3!--- C4+F4+A4--- F3+C4--- A3+E4!?--- | G2+E3!?--- G3+C4?--- .. G3+D4??----- ........ |
+vibes | E4?------- C5!?--------------- | G4?--------- D4??--------- .... |
+crash | x....................... | _ |
+drum  | X.......X............... | o....................... |
 
-# 1:11, one guitar. The same leap, C to A, an octave down; this time it falls a half step
+# 1:11, one guitar. The same C and A, alone now; this time it falls a half step
 # (the station chime: C A Ab E). The rails tick faster and fainter while the tune slows.
 pattern goodbye tempo=60 beats=4 steps=4
 guitar | ........ C4!?------- | A4--------------- | Ab4!?--------------- | E4!?--------------- | .. G4!?- E5------- D5!?--- | C5!?----- A4!?------- .. | .. C5!?--- Ab4!?--------- | G4?----- E4!?--------- | _ |
