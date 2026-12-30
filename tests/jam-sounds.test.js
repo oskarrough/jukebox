@@ -3,7 +3,6 @@ import { expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { measure } from '../scripts/render.js'
-import { shared } from '../jam/scripts/lib/files.js'
 import { registry } from '../jam/src/instruments/index.js'
 import { ready, sound } from '../jam/src/instruments/lib/sounds.js'
 
@@ -64,19 +63,6 @@ test('a sound keeps each trim it is given, on one seat', async () => {
 			1.8 * RATE,
 		).rms
 	expect(20 * Math.log10((await level(-4)) / (await level(-10)))).toBeCloseTo(6, 0)
-})
-
-test('the files Jam borrows are the theme, the synth and all the synth imports', () => {
-	expect([...shared.keys()].toSorted()).toEqual([
-		'/src/amp.js',
-		'/src/dsp-wasm.js',
-		'/src/dsp.js',
-		'/src/hat.js',
-		'/src/synth.js',
-		'/src/theme.css',
-	])
-	const paths = readFileSync(new URL('../.github/workflows/jam.yml', import.meta.url), 'utf8')
-	for (const path of shared.keys()) expect(paths).toContain(path.slice(1)) // a new sound deploys Jam too
 })
 
 test('parts saved before each note had its own sound keep the one their seat had', () => {

@@ -1,10 +1,10 @@
-# Every push to main that touches jam/ or the jukebox's sounds, which it plays: lint, then deploy to jam.0sk.ar.
+# Every push to main that touches jam/ or src/, whose sounds and theme it borrows: lint, then deploy to jam.0sk.ar.
 # Without the repo secret CLOUDFLARE_API_TOKEN it only lints; deploy by hand with `pnpm run deploy` in jam/.
 name: jam
 on:
   push:
     branches: [main]
-    paths: ['jam/**', .github/workflows/jam.yml, src/synth.js, src/amp.js, src/dsp.js, src/dsp-wasm.js, src/hat.js, src/theme.css]
+    paths: ['jam/**', .github/workflows/jam.yml, 'src/**']
   workflow_dispatch:
 permissions:
   contents: read
