@@ -34,7 +34,7 @@ export const START = {
 }
 
 export const HINTS = {
-	// track options
+	// voice options
 	vol: 'How loud',
 	pan: 'Left to right',
 	rev: 'How much room',
@@ -65,10 +65,10 @@ export const HINTS = {
 	key: "The song's key",
 	tags: 'The first tag sets the song’s folder',
 	// lines
-	voice: 'A track: its name, then its sound',
-	chords: 'The chords, bar by bar, that tracks written in x steps play',
+	voice: 'A voice: its name, then its sound',
+	chords: 'The chords, bar by bar, that voices written in x steps play',
 	from: 'Starts as a copy of that pattern',
-	mute: 'Drops tracks',
+	mute: 'Drops voices',
 	play: 'Plays once, before the loop',
 	loop: 'Repeats forever: *2 plays a pattern twice, +5 or -2 transposes it',
 }

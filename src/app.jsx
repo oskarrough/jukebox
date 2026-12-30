@@ -13,6 +13,7 @@ import { Roll } from './ui/roll.jsx'
 import { Surface } from './ui/surface.jsx'
 import { tooltips } from './ui/tooltips.js'
 import { Guide } from './ui/guide.jsx'
+import { Hello } from './ui/hello.jsx'
 import { Feedback } from './ui/feedback.jsx'
 import '@fontsource-variable/bricolage-grotesque'
 import '@fontsource-variable/fraunces/wght-italic.css'
@@ -72,6 +73,7 @@ function Machine() {
 			<Show when={jb.link()?.song} keyed>
 				{(song) => <Surface song={song} table={table()} pair={jb.pair()} onPick={jb.pickedPair} />}
 			</Show>
+			<Hello />
 			<Guide />
 			<Feedback />
 			<NeedsHttps />

@@ -1,6 +1,6 @@
 // The top bar: songs toggle, play, volume, Listen, Surface or Score, loop one pattern, show the roll or the table, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
-// the key, download, Jam and the guide. On a phone the display is on top and the
-// controls just under it, the key, download, Jam, guide and feedback behind ⋯.
+// the key, download, Jam and help. On a phone the display is on top and the
+// controls just under it, the key, download, Jam, help and feedback behind ⋯.
 import { For, Show, flush } from 'solid-js'
 import { KEY_ROOTS } from '../key.js'
 import { jamUrl } from './jam.js'
@@ -13,7 +13,7 @@ import {
 	TableIcon,
 	DownloadIcon,
 	FeedbackIcon,
-	GuideIcon,
+	HelloIcon,
 	LoopIcon,
 	PianoIcon,
 	RollIcon,
@@ -146,7 +146,7 @@ export function TopBar(props) {
 			</span>
 			<Display />
 			<span class="k wobbly more-toggle">
-				<button type="button" popovertarget="more" aria-label="Open key, download, Jam, guide and feedback">
+				<button type="button" popovertarget="more" aria-label="Open key, download, Jam, help and feedback">
 					<MoreIcon />
 				</button>
 			</span>
@@ -177,9 +177,9 @@ export function TopBar(props) {
 						<span>Jam · play together</span>
 					</a>
 				</span>
-				<span class="k wobbly guide-toggle">
-					<button type="button" popovertarget="guide" aria-label="What this is, and how to write a song">
-						<GuideIcon />
+				<span class="k wobbly hello-toggle">
+					<button type="button" popovertarget="hello" aria-label="Help with what’s in front of you">
+						<HelloIcon />
 					</button>
 				</span>
 				<span class="k wobbly feedback-toggle">

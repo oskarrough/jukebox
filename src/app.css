@@ -446,7 +446,7 @@ svg {
 	grid-template-columns: repeat(6, auto);
 }
 
-/* the key, download, guide and feedback: behind ⋯ on a phone, in the bar otherwise */
+/* the key, download, help and feedback: behind ⋯ on a phone, in the bar otherwise */
 .more {
 	display: contents;
 }
@@ -986,16 +986,34 @@ input[type='range']::-moz-range-thumb {
 	font: 650 0.8rem var(--sans);
 	margin: 1rem 0 0.2rem;
 }
-.guide :not(.k) > a {
+.guide a {
 	color: var(--blue);
 }
-.guide .new-here {
-	margin-top: 0.7rem;
-	font-size: 0.95rem;
-	--face: 2.3rem;
+.guide .close {
+	position: sticky;
+	top: 0.4rem;
+	float: right;
+	margin: 0.4rem 0 0.4rem 0.6rem;
 }
-.guide .new-here a {
-	padding: 0 1.1em;
+.hello {
+	width: min(21rem, calc(100vw - 1rem));
+	padding: 1rem;
+	font-size: 0.95rem;
+	line-height: 1.45;
+
+	h3 {
+		font: 650 1.05rem var(--sans);
+		margin: 1.1rem 0 0.25rem;
+	}
+	p {
+		margin: 0 0 0.6rem;
+	}
+	.k {
+		--face: 2.3rem;
+	}
+	.k > * {
+		padding: 0 1.1em;
+	}
 }
 code,
 kbd {

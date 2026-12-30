@@ -605,6 +605,11 @@ export function Editor() {
 						{'{}'}
 					</button>
 				</span>
+				<span class="k guide-toggle">
+					<button type="button" popovertarget="guide">
+						How to write a song
+					</button>
+				</span>
 			</div>
 			<ChordLadder />
 		</section>

@@ -17,7 +17,7 @@ export const ListenIcon = () => (
 		<rect x="13.5" y="10.5" width="4" height="6.5" rx="1.5" />
 	</svg>
 )
-export const GuideIcon = () => (
+export const HelloIcon = () => (
 	<svg viewBox="0 0 20 20">
 		<path d="M7.5 7.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7v.5" />
 		<circle cx="10" cy="15" r=".6" />

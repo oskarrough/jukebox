@@ -11,12 +11,31 @@ await screenshot('/play/steps/piano', async (page) => {
 	const before = await drawn()
 	assert.match(before, /steps/)
 	await page.locator('.play button').click()
-	await page.locator('.guide-toggle button').click()
+	await page.locator('.hello-toggle button').click()
 	const [about] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: 'New here?' }).click()])
 	await about.locator('#about #table > .machine').waitFor()
 	assert.equal(await page.evaluate(async () => (await import('/src/ui/state.js')).jb.live()), false)
 	await Promise.all([about.waitForEvent('close'), about.getByRole('link', { name: 'Back to Jukebox' }).click()])
 	assert.equal(await drawn(), before)
+})
+
+// On the score, the ? leads to how to write a song, and that stays open while you write.
+await screenshot('/song/midnight-octet', async (page) => {
+	const guide = page.locator('#guide:popover-open')
+	await page.locator('.hello-toggle button').click()
+	await page.locator('#hello').getByRole('button', { name: 'How to write a song' }).click()
+	await guide.waitFor()
+	await page
+		.locator('.cm-line')
+		.first()
+		.click({ position: { x: 5, y: 5 } })
+	assert.equal(await guide.count(), 1)
+	await page.keyboard.press('Escape')
+	await guide.waitFor({ state: 'detached' })
+	await page.locator('.guide-toggle button').click()
+	await guide.waitFor()
+	await guide.getByRole('button', { name: 'Close' }).click()
+	await guide.waitFor({ state: 'detached' })
 })
 
 console.log(

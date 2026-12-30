@@ -255,12 +255,25 @@
 	color: transparent;
 }
 
-/* painted or plain, bottom right of the score */
-.cm .look-toggle {
+/* how to write one, and painted or plain: bottom right of the score */
+.cm :is(.look-toggle, .guide-toggle) {
 	position: absolute;
 	right: 0.6rem;
 	bottom: 0.6rem;
 	z-index: 5;
+}
+.cm .guide-toggle {
+	right: 3.6rem;
+}
+/* on a phone it would lie over the text; the ? leads there too */
+@media (max-width: 720px) {
+	.cm .guide-toggle {
+		display: none;
+	}
+}
+.cm .guide-toggle > button {
+	padding: 0 0.9em;
+	white-space: nowrap;
 }
 .cm .look-toggle > button {
 	font: 600 0.75rem var(--score);

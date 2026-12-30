@@ -11,7 +11,7 @@ A **score** is written. A **loopjam** is played. You can turn one into the other
 - **Instrument**: a surface + a sound.
 - **Table**: the circle you see a loopjam on. It shows the four bars a drawing lasts, even when the song's loop is longer.
 
-Proposed, not settled: a **voice** is a part typed in the score, a **track** is one you draw, and a **ring** is a track seen on the table.
+A **voice** is a part typed in the score, and a **track** is one you draw. Proposed, not settled: a **ring** is a track seen on the table.
 
 ## Keeping something
 
@@ -64,7 +64,7 @@ Each step moves code out of the Jukebox's own Surface, with a second page using 
 ## Where the code says something else
 
 - **instrument**: a surface in `jam/src/instruments/`, a sound in `src/instruments.js`. `createInstrument` in `tools/instrument.js` has it right. Drums and Gears have a sound per row.
-- **track**: `tools/play.js` and the Guide use it for the score's voices too.
+- **track**: `tools/play.js` and the inspector use it for the score's voices too.
 - **player**: `src/player.js` is the playback engine, not a person.
 - **dial**: Jam's own code and docs keep this word for the table.
 - One at a time: the key belongs to the audio context (`kit(audio).key`) and the take to the whole page (`tools/take.js`), so two loopjams can't share a page yet.

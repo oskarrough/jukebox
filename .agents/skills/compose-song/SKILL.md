@@ -13,7 +13,7 @@ Half a sentence ("can we do some X?") is a whole brief. Don't ask back, write it
 2. Find one unforgettable idea. Before writing notes, finish this sentence: "it's the one where…". It can be a tune, a groove, a sound or a chord change. Everything else makes room for it; a part that doesn't help it goes.
 3. Write in the spirit, never a copy. From an artist or record they name, take the feel, groove, harmony and arrangement. Never its melody, riff or lyrics.
 4. Use only the physical instruments (`bun scripts/physical-sounds.js`), without `brush`, unless they ask for a synth. Most older songs use synths: learn their bars, not their sounds.
-5. Fake nothing. If the style leans on a sound we don't have (a sitar, a pedal steel), leave its part out; a near sound in its place, or a track named after it, is still a fake. Write for what the instruments we have do well, and say what's missing in one line.
+5. Fake nothing. If the style leans on a sound we don't have (a sitar, a pedal steel), leave its part out; a near sound in its place, or a voice named after it, is still a fake. Write for what the instruments we have do well, and say what's missing in one line.
 6. If it gets chaotic or harsh, take away before you add.
 
 For NK GTA, Ekko or anything a game plays, read [games.md](games.md) too: its lengths and sounds go before 1 and 4.
@@ -31,9 +31,9 @@ At most four short lines, no tour of the sections:
 
 Songs live in `music/<name>.song`, one per file; the page and `bun test` find new ones on their own. Everything the format can say is in [reference.md](reference.md), which ends with what it can't do yet; every sound, with a line on it, is in `src/instruments.js`. Then read one or two of the examples below, nearest your style first: they show how much goes in a bar, not how long to write.
 
-A Sound is what you hear. An Instrument is a playing surface plus a sound. A score names only the sound: `voice bass upright part=root` is the track `bass`, its sound `upright` and its chord role `root`. Say track, sound and chord role; write `voice` and `part=`.
+A Sound is what you hear. An Instrument is a playing surface plus a sound. A score names only the sound: `voice bass upright part=root` is the voice `bass`, its sound `upright` and its chord role `root`. A track is what someone draws on a surface, never a line in a score.
 
-For the physical palette, run `bun scripts/physical-sounds.js` from the repo root. It lists the exact `.song` names for notes and drums. Count the playable instruments in the ensemble, not the code behind them: kick, snare and tom share a drumhead solver but are three drums. `hat` and `ohat` are one pair with different default strikes (closed or open). Each track gets its own pair, so keep open strikes and foot closes on the same track.
+For the physical palette, run `bun scripts/physical-sounds.js` from the repo root. It lists the exact `.song` names for notes and drums. Count the playable instruments in the ensemble, not the code behind them: kick, snare and tom share a drumhead solver but are three drums. `hat` and `ohat` are one pair with different default strikes (closed or open). Each voice gets its own pair, so keep open strikes and foot closes on the same voice.
 
 ```
 title    Weserstraße bei Nacht
@@ -64,7 +64,7 @@ play intro
 loop A B A B*2
 ```
 
-For piano, give the bass its own track so it can ring under changing notes. Stack touch marks for in-between strengths: `?` is soft (0.48), `!?` is a little stronger (0.60), unmarked is normal (0.80). The same marks work on drum hits. No volume changes needed.
+For piano, give the bass its own voice so it can ring under changing notes. Stack touch marks for in-between strengths: `?` is soft (0.48), `!?` is a little stronger (0.60), unmarked is normal (0.80). The same marks work on drum hits. No volume changes needed.
 
 ```
 voice line piano
@@ -124,14 +124,14 @@ When one instrument takes over another's note in unison, put `trans=0.06` on one
 ## Check it
 
 - `bun test`: every song compiles without errors and loops; a failure names its song file.
-- `bun run render <name>`: render the intro and one loop to `music/renders/<name>.wav` (gitignored), and read the levels as they arrive. Use `--seconds 20` for a short check; it repeats the loop as needed. Add `--from drop` to start at the first played `drop`, without earlier notes or reverb tails, except a note held into it; it continues in play order, and combines with `--seconds`. The WAV stops exactly there, unfinished notes and reverb included. Add `--voices` for the slower per-track solo measurements; otherwise only the mix is rendered. Node 22+ is required; no audio device is needed.
-- Check the overall peak/RMS and clipping, each pattern's RMS in play order, intro vs loop RMS, and the loudness strip (one character per bar). With `--voices`, also check each track's peak/RMS and energy share. The solo RMS table (weighted dBFS) has one row per played pattern occurrence and one column per track. `*` marks a partial pattern, `.` silence or a level below −120 dBFS. A resting track may still show its reverb tail. Track measurements are solo, roughly K-weighted and before shared compression; overall measurements are the finished mix. Shares estimate balance, not exact contributions to the compressed mix. Lower `vol=` for a track that dominates or clips; render again. A short check labels partial patterns and may not reach the loop or may cover only part of it; `--from` skips the intro comparison when starting later. Use the default render for the full comparison.
+- `bun run render <name>`: render the intro and one loop to `music/renders/<name>.wav` (gitignored), and read the levels as they arrive. Use `--seconds 20` for a short check; it repeats the loop as needed. Add `--from drop` to start at the first played `drop`, without earlier notes or reverb tails, except a note held into it; it continues in play order, and combines with `--seconds`. The WAV stops exactly there, unfinished notes and reverb included. Add `--voices` for the slower per-voice solo measurements; otherwise only the mix is rendered. Node 22+ is required; no audio device is needed.
+- Check the overall peak/RMS and clipping, each pattern's RMS in play order, intro vs loop RMS, and the loudness strip (one character per bar). With `--voices`, also check each voice's peak/RMS and energy share. The solo RMS table (weighted dBFS) has one row per played pattern occurrence and one column per voice. `*` marks a partial pattern, `.` silence or a level below −120 dBFS. A resting voice may still show its reverb tail. Voice measurements are solo, roughly K-weighted and before shared compression; overall measurements are the finished mix. Shares estimate balance, not exact contributions to the compressed mix. Lower `vol=` for a voice that dominates or clips; render again. A short check labels partial patterns and may not reach the loop or may cover only part of it; `--from` skips the intro comparison when starting later. Use the default render for the full comparison.
 - In the page, errors show under the score, their line numbers in red. Stop a dev server you started yourself.
-- Watch the piano roll: it shows the shape of the hook, tracks crowding one register, a bar left empty by mistake.
+- Watch the piano roll: it shows the shape of the hook, voices crowding one register, a bar left empty by mistake.
 
 ## You can't hear it
 
-Render it and use the numbers to check levels between tracks. Describe the song from the score and measurements, honestly: which sounds, rhythms and harmony are there, not that it "slaps" or "sits well in the mix". RMS isn't a listening judgment: tone, masking and musical feel still need ears.
+Render it and use the numbers to check levels between voices. Describe the song from the score and measurements, honestly: which sounds, rhythms and harmony are there, not that it "slaps" or "sits well in the mix". RMS isn't a listening judgment: tone, masking and musical feel still need ears.
 
 To look at it in the page, use `agent-browser --session <your-name>`: the default session is shared with other agents. The page waits for a click on Play before it makes a sound.
 

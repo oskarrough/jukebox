@@ -294,7 +294,7 @@ function addVoice(ctx) {
 	const first = lines.findIndex(isPattern)
 	const ln = last >= 0 ? last + 2 : first >= 0 ? first + 1 : e.line
 	const to = `voice ${e.word} ${guess(e.word, body.slice(body.indexOf('|')))}`
-	return { ln, start: 0, end: 0, to: `${to}\n`, label: `+ ${to}`, tip: `Add track ${e.word}` }
+	return { ln, start: 0, end: 0, to: `${to}\n`, label: `+ ${to}`, tip: `Add voice ${e.word}` }
 }
 
 const ALIAS = {

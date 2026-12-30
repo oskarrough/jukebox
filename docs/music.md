@@ -14,15 +14,16 @@ Score, loopjam and table, and where they're heading, are in [loopjam.md](loopjam
 - **Instrument**: surface + sound.
 - **Interpretation**: how an instrument reads a gesture. The surface holds the drawing; the sound decides how it's read. Part of the instrument, never a third picker.
 - **Sound**: what you hear, such as the Blood vibraphone.
-- **Track**: a musical contribution. It's editable, whoever plays it.
-- **Pattern**: a named passage that can span tracks, as in `.song`.
+- **Voice**: a part typed in the score, on a `voice` line.
+- **Track**: a part you draw on a surface. It's editable, whoever plays it.
+- **Pattern**: a named passage that can span voices, as in `.song`.
 - **Arrangement**: order and repeats.
 - **Clock**: shared musical time.
 - **Mix**: levels, pan, effects and placement.
 
 A track keeps whatever is needed to reproduce it. For Swarm that's wires, fly paths and seed; for Steps, each step's pitch, length, loudness and fog, plus the swing. For Strum, where each swipe landed, which strings it crossed and how hard. For Drums it's the sound of each row and the position and loudness of each hit. Keeping the drawing isn't the same as recording the resulting notes.
 
-"Voice" doesn't mean sound: in synth polyphony, a four-note chord normally uses four voices.
+A voice isn't a sound: two voices can share one. In `src/synth.js`, as in other synths, it can also mean one sounding note of a chord.
 
 ### On the faceplate
 
@@ -39,11 +40,7 @@ A track keeps whatever is needed to reproduce it. For Swarm that's wires, fly pa
 
 ## Today
 
-The Guide and the editor's hints use the words above. `.song` files and saved Jam parts keep their old ones, and nothing needs migrating:
-
-| In a `.song` file              | Means                                            |
-| ------------------------------ | ------------------------------------------------ |
-| `voice bass upright part=root` | track `bass`, sound `upright`, chord role `root` |
+The Guide and the editor's hints use the words above. In a score, `voice bass upright part=root` is the voice `bass`, with the sound `upright` and the chord role `root`.
 
 ### Surface and Score
 

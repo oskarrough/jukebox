@@ -493,7 +493,7 @@ function parse(text) {
 					err(ln, 'Write one speed, like tempo 120. To change speed, start a new pattern', { kind: 'value', word: words[0] })
 				else if (!cur) err(ln, `No setting called ${words[0]}`, { kind: 'line', word: words[0] })
 				else if (song.voiceMap[words[0]]) err(ln, 'Missing |', { kind: 'bars', word: words[0] })
-				else err(ln, `No track called ${words[0]}`, { kind: 'line', word: words[0], music: true })
+				else err(ln, `No voice called ${words[0]}`, { kind: 'line', word: words[0], music: true })
 		}
 	})
 
@@ -560,7 +560,7 @@ function parse(text) {
 						0,
 						2,
 						0.8,
-						/[<>]/.test(val) ? 'one volume from 0 to 2. For a fade, use separate tracks at different volumes' : undefined,
+						/[<>]/.test(val) ? 'one volume from 0 to 2. For a fade, use separate voices at different volumes' : undefined,
 					)
 					break
 				case 'pan':
@@ -571,7 +571,7 @@ function parse(text) {
 						-1,
 						1,
 						0,
-						/[<>]/.test(val) ? 'one position from -1 to 1. For movement, use separate tracks at different positions' : undefined,
+						/[<>]/.test(val) ? 'one position from -1 to 1. For movement, use separate voices at different positions' : undefined,
 					)
 					break
 				case 'rev':
@@ -649,7 +649,7 @@ function parse(text) {
 		}
 		v.trans += 12 * oct
 		if (name === 'chords') err(ln, 'chords is the chord row', { kind: 'twice', word: name })
-		else if (song.voiceMap[name]) err(ln, `${name} is already a track`, { kind: 'twice', word: name })
+		else if (song.voiceMap[name]) err(ln, `${name} is already a voice`, { kind: 'twice', word: name })
 		else {
 			song.voiceMap[name] = v
 			song.voices.push(v)
@@ -660,7 +660,7 @@ function parse(text) {
 	const kicked = song.voices.some((v) => v.inst === 'kick')
 	for (const v of song.voices)
 		if (v.pump && (v.inst === 'kick' || !kicked))
-			err(v.ln, v.inst === 'kick' ? 'A kick cannot pump itself' : 'pump needs a track that plays kick', { kind: 'pump', word: 'pump' })
+			err(v.ln, v.inst === 'kick' ? 'A kick cannot pump itself' : 'pump needs a voice that plays kick', { kind: 'pump', word: 'pump' })
 
 	return { song, errors }
 }
@@ -876,7 +876,7 @@ function parseChordBars(bars, barSteps, ctx) {
 	return at
 }
 
-// A hi-hat track is one pair. Its usual x, X, o strikes are closed on hat and open on ohat.
+// A hi-hat voice is one pair. Its usual x, X, o strikes are closed on hat and open on ohat.
 // Dashes after a hit make it last: a brush sweeps, a roof gets a shower.
 export const HELD_DRUMS = new Set(['brush', 'roof'])
 
@@ -1073,7 +1073,7 @@ function compile(text, only) {
 			const voice = song.voiceMap[vName]
 			const lines = r.raw[vName]
 			if (!voice) {
-				err(lines[0].ln, `No track called ${vName}`, { kind: 'novoice', word: vName })
+				err(lines[0].ln, `No voice called ${vName}`, { kind: 'novoice', word: vName })
 				continue
 			}
 			const bars = [].concat(...lines.map((l) => l.bars))

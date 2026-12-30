@@ -172,7 +172,7 @@ export function Surface(props) {
 								class="backing"
 								data-inspect="Mix"
 								aria-pressed={String(jb.backing())}
-								aria-description="Turn the song’s own tracks on or off."
+								aria-description="Turn the song’s own voices on or off."
 								onClick={() => jb.setBacking((on) => !on)}
 							>
 								Backing

@@ -21,7 +21,7 @@ test('bad pump values and a song with no kick give a plain error', () => {
 		expect(errors[0].line).toBe(3)
 	}
 	const none = parse(song('pump=0.5', 'voice snare snare')).errors
-	expect(none.map((e) => e.msg)).toEqual(['pump needs a track that plays kick'])
+	expect(none.map((e) => e.msg)).toEqual(['pump needs a voice that plays kick'])
 	expect(parse(song('pump=0.5', 'voice kick kick pump=0.5')).errors.map((e) => e.msg)).toContain('A kick cannot pump itself')
 })
 
