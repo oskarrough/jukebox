@@ -102,10 +102,8 @@ export default function About() {
 	return (
 		<main id="about">
 			<header>
-				<h1>
-					<img src={ekkoleg} alt="" />
-					Ekkoleg
-				</h1>
+				<img src={ekkoleg} alt="" />
+				<h1>Ekkoleg</h1>
 				<p>Draw music or type it out, from a single sound to a whole song. Have fun!</p>
 				<span class="k wobbly">
 					<a href="/" onClick={back}>

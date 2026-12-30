@@ -21,17 +21,26 @@
 		font: italic 650 clamp(1.55rem, 2vw, 1.9rem)/1.05 var(--display);
 		letter-spacing: -0.035em;
 	}
-	& header,
 	& footer,
-	& h1,
 	& .clock {
 		display: flex;
 		align-items: center;
 		gap: 1.25rem;
 	}
+	/* The name starts where the circle does, and the logo leans on it from the column before. */
 	& header {
-		padding: 1.8rem 0;
-		gap: var(--space);
+		--gap: calc((100cqi - 2 * var(--side) - var(--circle)) / 2);
+		display: grid;
+		grid-template-columns: calc(var(--side) + var(--gap)) 1fr auto;
+		grid-template-areas: 'logo name open' 'logo slogan .';
+		align-items: start;
+		padding: 2.6rem 0 clamp(3.5rem, 5.5vw, 6rem);
+		& > img {
+			grid-area: logo;
+			justify-self: end;
+			width: 184px;
+			margin-right: 1.4rem;
+		}
 	}
 	/* scripts/paint-about.js: always at their own size, or the logo's double, so every pixel is the same. */
 	& img {
@@ -39,21 +48,21 @@
 		flex: none;
 	}
 	& h1 {
-		font-size: clamp(3.2rem, 6vw, 5.25rem);
+		grid-area: name;
+		font-size: clamp(6rem, 9.4vw, 10rem);
+		line-height: 0.86;
 		letter-spacing: -0.055em;
-		gap: 0.12em;
-		& img {
-			width: 92px;
-		}
 	}
 	& header p {
 		font-size: clamp(1.1rem, 1.6vw, 1.35rem);
 		letter-spacing: -0.025em;
-		max-width: 22em;
-		text-wrap: balance;
+		grid-area: slogan;
+		/* three short lines, clear of the g's tail */
+		max-width: 13em;
+		margin: 0.7em 0 0 0.3em;
 	}
 	& header .k {
-		margin-left: auto;
+		grid-area: open;
 		white-space: nowrap;
 	}
 	& header a {
@@ -381,6 +390,16 @@
 		}
 	}
 	@media (max-width: 63rem) {
+		& header {
+			grid-template-columns: auto 1fr auto;
+			padding: 1.8rem 0 2.6rem;
+			& > img {
+				width: 138px;
+			}
+		}
+		& h1 {
+			font-size: 5.5rem;
+		}
 		& footer section {
 			flex-basis: 36%;
 		}
@@ -422,15 +441,16 @@
 		border-radius: 0;
 		box-shadow: none;
 		& header {
-			flex-wrap: wrap;
-			gap: 0.7rem;
-			padding: 1.25rem 0;
+			grid-template-areas: 'logo name open' 'slogan slogan slogan';
+			align-items: center;
+			padding: 1.25rem 0 1.6rem;
+			& > img {
+				width: 46px;
+				margin-right: 0.4rem;
+			}
 		}
 		& h1 {
 			font-size: min(10vw, 3rem);
-			& img {
-				width: 46px;
-			}
 		}
 		& header a {
 			font-size: 0.85rem;
@@ -438,8 +458,8 @@
 			--face: 2rem;
 		}
 		& header p {
-			order: 1;
 			max-width: none;
+			margin: 0.9rem 0 0;
 		}
 		& .map {
 			grid-template-columns: minmax(0, 1fr);
