@@ -55,10 +55,19 @@ pub const LIVE_TOUCH_POS: u32 = 3u32
 pub const LIVE_BRIGHT: u32 = 4u32
 pub const LIVE_RING: u32 = 5u32
 pub const LIVE_STRETCH: u32 = 6u32
+pub const LIVE_LOW: u32 = 7u32
 
 /// What a crossing nail leaves of the motion it meets. Tuned: resting `GUITAR_PLANT` would empty the string, a brush of 2 ms
 /// would leave most of it, and a nail that pulls the string aside is somewhere in between.
 const LIVE_CATCH: f64 = 0.25
+
+/// How much of a knock's sound comes out of the strings' end of the bridge, for a string of impedance 1 Ns/m. A bridge
+/// that moves at v sends a slope of 2v / c up the string, which pushes back with Z times as much: against the knock itself,
+/// 2 Y Z. Z is measured (Woodhouse 2004, Part II, Table I). Assumed: Y, 0.02 s/kg over the body's whole range, and that
+/// a push from the string and one from the finger sound equally loud for the same movement of the bridge.
+const LIVE_SHAKE: f64 = 0.04
+/// A knock is over by then.
+const SHAKE_TIME: f64 = 0.2
 
 const LONG_LEN: u64 = 131072
 const LONG_MASK: u64 = 131071
@@ -80,6 +89,11 @@ pub struct LiveGuitar {
     shape: Vec<f64>
     round: Vec<f64>
     frets: GuitarFrets
+    neck: GuitarNeck
+    low: bool
+    shake: Vec<f64>
+    shake_i: u64
+    shake_n: u64
     w_idx: u64
     lph: f64
     lpv: f64
@@ -152,6 +166,11 @@ pub fn live_guitar_new(sr: f32, seed: u32) -> LiveGuitar {
         shape: Vec.filled(DELAY_LEN, 0.0),
         round: Vec.filled(DELAY_LEN, 0.0),
         frets: guitar_frets_new(sr64 * 2.0, 146.83),
+        neck: guitar_neck_new(sr64 * 2.0),
+        low: false,
+        shake: Vec.filled((sr64 * SHAKE_TIME).to_u64(), 0.0),
+        shake_i: 0,
+        shake_n: 0,
         w_idx: 0,
         lph: 0.0,
         lpv: 0.0,
@@ -222,7 +241,7 @@ priv fn live_guitar_loss(mut st: LiveGuitar) {
     let f = st.freq
     let br = st.bright
     let ring_tau = (3.4 * (146.83 / f).pow(0.54)).clamp(0.55, 5.2) * st.ring
-    let t60_hi = guitar_treble_t60(ring_tau * 0.68, br, st.ring)
+    let t60_hi = guitar_treble_t60(ring_tau * 0.68, br, if st.low { st.ring * NECK_WORN } else { st.ring })
     let (g_v, b_loss) = solve_iir_loss(st.fs2, f, 4000.0, ring_tau * 0.68, t60_hi, 0.88)
     let (g_h, _b_h) = solve_iir_loss(st.fs2, f, 4000.0, ring_tau * 1.18, t60_hi, 0.88)
     st.g_v = g_v
@@ -291,6 +310,8 @@ pub fn live_guitar_reset(mut st: LiveGuitar) {
     live_biquad_clear(mut st.body.lp)
     st.pick_age = 1_000_000_000
     st.frets.on = false
+    st.neck.on = false
+    st.shake_n = 0
     st.quiet = 0
     st.active = false
     st.long = false
@@ -338,6 +359,10 @@ pub fn live_guitar_set(mut st: LiveGuitar, id: u32, value: f32) {
     if id == LIVE_TOUCH_POS { st.pos_t = v.clamp(0.01, 0.99) }
     if id == LIVE_BRIGHT { st.bright_t = v.clamp(0.25, 3.0) }
     if id == LIVE_RING { st.ring_t = v.clamp(0.25, 4.0) }
+    if id == LIVE_LOW && st.low != (v > 0.5) {
+        st.low = v > 0.5
+        st.loss_f = 0.0
+    }
     if id == LIVE_STRETCH { st.stretch_t = v.clamp(1.0, 400.0) }
 }
 
@@ -372,6 +397,7 @@ priv fn live_guitar_catch(mut st: LiveGuitar) {
     st.dc_x *= LIVE_CATCH
     st.env_e *= LIVE_CATCH * LIVE_CATCH
     st.frets.on = false
+    for k in 0..st.neck.n { st.neck.y[k] *= LIVE_CATCH }
 }
 
 priv fn live_guitar_let_go(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32, hand: GuitarHand) {
@@ -418,8 +444,13 @@ priv fn live_guitar_let_go(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32, ha
         let idx = (st.w_idx + 1 + DELAY_LEN - n + k) & DELAY_MASK
         st.wave_h[idx] = (st.wave_h[idx] + st.round[k]).clamp(-5.0, 5.0)
     }
-    let last_x = st.frets.last_x
-    let last_h = st.frets.last_h
+    let (last_x, last_h) = if st.low {
+        // Strum's strings are tuned to the chord, so each one is open.
+        guitar_neck_place(mut st.neck, st.freq, 1.0)
+        guitar_neck_last(st.neck)
+    } else {
+        (st.frets.last_x, st.frets.last_h)
+    }
     live_guitar_pull(mut st, n, beta, amp * vv_gain, last_x, last_h, width)
     let edge_v = st.round[0]
     for k in 0..n {
@@ -436,8 +467,13 @@ priv fn live_guitar_let_go(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32, ha
     st.aa_prev += edge
     st.dc_x += edge
 
-    guitar_frets_press(mut st.frets, amp * vv_gain * beta)
-    if was {
+    st.neck.on = false
+    if st.low {
+        guitar_neck_press(mut st.neck, beta, amp * vv_gain)
+    } else {
+        guitar_frets_press(mut st.frets, amp * vv_gain * beta)
+    }
+    if was && !st.low {
         st.frets.last_y += last_y
         st.frets.near_y += near_y
         st.frets.on = true
@@ -447,6 +483,48 @@ priv fn live_guitar_let_go(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32, ha
     st.pick_amp = 0.065 * v_in * br.sqrt() * hand.scratch
     st.quiet = 0
     st.active = true
+}
+
+/// The impedance of a nylon string by its open pitch, in Ns/m, between the strings of Woodhouse's Table I.
+priv fn live_impedance(f: f64) -> f64 {
+    (0.668 * (82.41 / f).pow(1.03)).max(0.165)
+}
+
+/// A knock on the wood (`knock`, as `render_golpe_at` makes it) moves the bridge, and the bridge the string: whatever it was
+/// doing, it goes on with this added. A string a hand lies on is as dead to this as to a pluck.
+pub fn live_guitar_shake(mut st: LiveGuitar, knock: [f32]) {
+    if !st.active { live_guitar_snap(mut st) }
+    if st.long { return }
+    let n = std.num.min(knock.len(), st.shake.len())
+    let share = LIVE_SHAKE * live_impedance(st.freq)
+    for i in 0..n {
+        let left = if i + st.shake_i < st.shake_n { st.shake[i + st.shake_i] } else { 0.0 }
+        let x = knock[i].to_f64()
+        st.shake[i] = left + if x.is_finite() { share * x * ((n - i).to_f64() / n.to_f64()) } else { 0.0 }
+    }
+    st.shake_i = 0
+    st.shake_n = n
+    st.quiet = 0
+    st.active = true
+}
+
+/// What the strings that are ringing add to a knock, on top of what `out` holds. `strings` is two numbers for each: its
+/// pitch and how long until a hand stops it.
+pub fn render_shaken_into(mut out: [f32], sr: f32, knock: [f32], strings: [f32]) {
+    let some: Vec<f32> = Vec.filled(out.len(), 0.0f32)
+    for s in 0..(strings.len() / 2) {
+        let st = live_guitar_new(sr, s.to_u32() + 1u32)
+        live_guitar_set(mut st, LIVE_FREQ, strings[2 * s])
+        live_guitar_shake(mut st, knock)
+        let stop = (strings[2 * s + 1].to_f64().max(0.0) * sr.to_f64()).to_u64()
+        let held = std.num.min(stop, out.len())
+        let _ = live_guitar_process(mut st, mut some.slice_mut(0, held))
+        live_guitar_set(mut st, LIVE_DAMP, 1.0f32)
+        let _ = live_guitar_process(mut st, mut some.slice_mut(held, out.len()))
+        for i in 0..out.len() { out[i] += some[i] }
+    }
+    let fade = std.num.min(out.len(), (0.02 * sr.to_f64()).to_u64())
+    for i in 0..fade { out[out.len() - 1 - i] *= (i.to_f64() / fade.to_f64()).to_f32() }
 }
 
 /// Write the rounded shape of a string pulled aside by `amp` at `beta` into `st.round`.
@@ -520,6 +598,8 @@ priv fn live_long_enter(mut st: LiveGuitar) {
         st.wave_v[i] = 0.0
     }
     st.frets.on = false
+    st.neck.on = false
+    st.shake_n = 0
 }
 
 /// Home again, and about to be plucked: back to the ordinary string.
@@ -791,6 +871,12 @@ priv fn live_guitar_tick(mut st: LiveGuitar) -> f64 {
     let k = st.touch * st.touch
     let top = (DELAY_LEN - 16).to_f64()
 
+    let jolt = 0.0
+    if st.shake_i < st.shake_n {
+        jolt = st.shake[st.shake_i]
+        st.shake_i += 1
+    }
+
     let bridge_aa = 0.0
     for _sub in 0..2 {
         let pitch_mul = (1.0 + (st.gamma_tm * st.env_e).min(0.032)).sqrt()
@@ -804,6 +890,7 @@ priv fn live_guitar_tick(mut st: LiveGuitar) -> f64 {
         }
 
         if st.frets.on { guitar_frets_tick(mut st.frets, mut st.wave_v, st.w_idx, d_v) }
+        if st.neck.on { guitar_neck_tick(mut st.neck, mut st.wave_h, mut st.wave_v, st.w_idx, d_h, d_v) }
 
         let yh_del = read_cubic(st.wave_h, st.w_idx, d_h)
         let yv_del = read_cubic(st.wave_v, st.w_idx, d_v)
@@ -824,7 +911,7 @@ priv fn live_guitar_tick(mut st: LiveGuitar) -> f64 {
         if st.phase * f_now >= st.fs2 { st.phase -= st.fs2 / f_now }
         let next_w = (st.w_idx + 1) & DELAY_MASK
         st.wave_h[next_w] = yh_out.clamp(-5.0, 5.0)
-        st.wave_v[next_w] = yv_out.clamp(-5.0, 5.0)
+        st.wave_v[next_w] = (yv_out + jolt).clamp(-5.0, 5.0)
         st.w_idx = next_w
 
         let sig = 0.78 * yv_ref + 0.24 * yh_ref
@@ -966,7 +1053,7 @@ test "live guitar rings at pitch across blocks and matches the one-shot guitar's
     assert (est - 146.83).abs() / 146.83 < 0.006
 
     let shot: Vec<f32> = Vec.filled(28000, 0.0f32)
-    let _ = render_guitar_into(mut shot.slice_mut(0, 28000), 44100.0f32, 146.83f32, 0.0f32, 0.07f32, 2.0f32, 0.85f32, 1.0f32, 0.2f32, 9u32)
+    let _ = render_guitar_into(mut shot.slice_mut(0, 28000), 44100.0f32, 146.83f32, 0.0f32, 0.07f32, 2.0f32, 0.85f32, 1.0f32, 0.2f32, 9u32, 0u32)
     let ratio = rms_slice(buf, 600, 20000) / rms_slice(shot, 600, 20000)
     assert ratio > 0.7 && ratio < 1.4
 }
@@ -1006,6 +1093,42 @@ test "live guitar damping reaches a ringing string, and lifting the hand leaves 
         if d > after { after = d }
     }
     assert after < before
+}
+
+test "a knock shakes a ringing string and one a hand lies on stays dead" {
+    let knock: Vec<f32> = Vec.filled(8000, 0.0f32)
+    let _ = render_golpe_into(mut knock.slice_mut(0, 8000), 44100.0f32, 0.8f32, 3u32)
+    let open: Vec<f32> = Vec.filled(22050, 0.0f32)
+    let held: Vec<f32> = Vec.filled(22050, 0.0f32)
+    let st = live_guitar_new(44100.0f32, 3u32)
+    live_guitar_set(mut st, LIVE_FREQ, 110.0f32)
+    live_guitar_shake(mut st, knock.slice(0, 8000))
+    let _ = live_run(mut st, mut open, 0, 22050)
+    live_guitar_reset(mut st)
+    live_guitar_set(mut st, LIVE_DAMP, 1.0f32)
+    live_guitar_shake(mut st, knock.slice(0, 8000))
+    let _ = live_run(mut st, mut held, 0, 22050)
+    // Audible, well under the wood, and it goes on after the wood has stopped.
+    let loud = rms_slice(open, 0, 4410) / rms_slice(knock, 0, 4410)
+    assert loud > 0.003 && loud < 0.3
+    assert rms_slice(open, 15000, 20000) > 0.1 * rms_slice(open, 0, 4410)
+    assert rms_slice(held, 15000, 20000) < 0.1 * rms_slice(open, 15000, 20000)
+}
+
+test "a live guitar set low rattles when struck hard, and not when it is brushed" {
+    for k in 0..2u64 {
+        let vel = if k == 0 { 0.3f32 } else { 1.0f32 }
+        let low = live_guitar_new(44100.0f32, 3u32)
+        live_guitar_set(mut low, LIVE_LOW, 1.0f32)
+        live_guitar_stroke(mut low, vel, 1.0f32, 0u32, 146.83f32, 0.0f32)
+        let b: Vec<f32> = Vec.filled(8820, 0.0f32)
+        let _ = live_run(mut low, mut b, 0, 8820)
+        if k == 0 {
+            assert low.neck.hits == 0u32
+        } else {
+            assert low.neck.hits > 20u32
+        }
+    }
 }
 
 test "live guitar finger at the middle of the string leaves the octave harmonic" {

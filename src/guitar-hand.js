@@ -84,7 +84,7 @@ const tidy = (x) => Math.round(x * 50) / 50
 // Adds to every marked event of one track, in order, what its fingers do: `hand` is a list of
 // { m, at, d, vel, hand }, `at` in seconds after the event and `hand` what the string needs to know. A string rings until the next finger lands on it, or until its
 // written end, whichever comes first.
-export function playHands(events, capo) {
+export function playHands(events, capo, low = false) {
 	const slurs = [] // the notes of each ligado, and the string they are on
 	const last = [] // by string: the note ringing there, and the event it belongs to
 	events.forEach((ev, n) => {
@@ -123,6 +123,7 @@ export function playHands(events, capo) {
 				vel: ev.vel * share * touch,
 				hand: { open: OPEN[s], stroke: ev.stroke, mute: !!ev.mute, take: n % 2 },
 			}
+			if (low) note.hand.low = true
 			if (left && s === strings[left.i]) {
 				note.hand.ligado = slurred.map((e) => [
 					Math.round((e.t - ev.t - at + 0.004 * r()) * 500) / 500,
@@ -148,5 +149,21 @@ export function playHands(events, capo) {
 		const left = t - ringing.t
 		if (left < ringing.note.d + 0.05) ringing.note.d = tidy(Math.max(0.02, left))
 		last[s] = null
+	}
+}
+
+// Which strings each golpe shakes: those a stroke before it left ringing, as [note, seconds until a finger stops it].
+export function shakeStrings(golpes, strokes) {
+	for (const golpe of golpes) {
+		const ringing = strokes.flatMap((ev) =>
+			(ev.hand ?? [])
+				.filter((n) => !n.hand.mute && ev.t + n.at < golpe.t - 0.01 && ev.t + n.at + n.d > golpe.t + 0.04)
+				.map((n) => {
+					// Under a ligado the string is as long as the left hand has it by now.
+					const m = n.hand.ligado?.findLast(([at]) => ev.t + n.at + at <= golpe.t)?.[1] ?? n.m
+					return [m, tidy(Math.min(1.5, ev.t + n.at + n.d - golpe.t))]
+				}),
+		)
+		if (ringing.length) golpe.shakes = ringing
 	}
 }

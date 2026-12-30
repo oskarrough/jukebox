@@ -85,20 +85,21 @@ pub fn dsp_guitar_note(
     bright: f32,
     rel: f32,
     seed: u32,
+    low: u32,
 ) -> u32 {
-    render_guitar_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, seed)
+    render_guitar_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, seed, low)
 }
 
 /// One nylon string under a flamenco hand: stroke 0 picado, 1 thumb, 2 down, 3 up (`guitar`).
 @export("dsp_guitar_stroke")
-pub fn dsp_guitar_stroke(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32, open: f32, stroke: u32, mute: u32) -> u32 {
-    render_guitar_stroke_into(mut out, sr, freq, dur, vel, bright, seed, open, stroke, mute)
+pub fn dsp_guitar_stroke(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32, open: f32, stroke: u32, mute: u32, low: u32) -> u32 {
+    render_guitar_stroke_into(mut out, sr, freq, dur, vel, bright, seed, open, stroke, mute, low)
 }
 
 /// A stroke that rings on under the left hand (`~` after a stroke on `guitar`): three numbers a finger, when, pitch, how hard.
 @export("dsp_guitar_ligado")
-pub fn dsp_guitar_ligado(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32, open: f32, stroke: u32, moves: [f32]) -> u32 {
-    render_guitar_ligado_into(mut out, sr, freq, dur, vel, bright, seed, open, stroke, moves)
+pub fn dsp_guitar_ligado(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32, open: f32, stroke: u32, low: u32, moves: [f32]) -> u32 {
+    render_guitar_ligado_into(mut out, sr, freq, dur, vel, bright, seed, open, stroke, low, moves)
 }
 
 /// Knuckle, nail or fingertip on the guitar's top (`golpe`).
@@ -111,6 +112,16 @@ pub fn dsp_golpe(mut out: [f32], sr: f32, vel: f32, seed: u32) -> u32 {
 @export("dsp_golpe_at")
 pub fn dsp_golpe_at(mut out: [f32], sr: f32, vel: f32, seed: u32, x: f32, y: f32) -> u32 {
     render_golpe_at(mut out, sr, vel, seed, x.to_f64().clamp(0.05, 0.95), y.to_f64().clamp(0.05, 0.95))
+}
+
+/// What the ringing strings add to a `golpe`, without the knock. `strings` is pitch and seconds left, two numbers each.
+@export("dsp_golpe_shaken")
+pub fn dsp_golpe_shaken(mut out: [f32], sr: f32, vel: f32, seed: u32, strings: [f32]) -> u32 {
+    let knock: Vec<f32> = Vec.filled(out.len(), 0.0f32)
+    let _ = render_golpe_into(mut knock.slice_mut(0, out.len()), sr, vel, seed)
+    for i in 0..out.len() { out[i] = 0.0f32 }
+    render_shaken_into(mut out, sr, knock.slice(0, out.len()), strings)
+    out.len().to_u32()
 }
 
 /// Electric guitar string at its pickup (`eguitar`), for the amp.
@@ -269,6 +280,14 @@ pub fn dsp_live_guitar_stroke(handle: u64, vel: f32, hard: f32, stroke: u32, ope
     let _ = std.hot.try_box_put(handle, move st)
 }
 
+/// A knock on the wood, as samples: the string is shaken by its bridge.
+@export("dsp_live_guitar_shake")
+pub fn dsp_live_guitar_shake(handle: u64, knock: [f32]) {
+    let .Some(st) = std.hot.try_box_take<LiveGuitar>(handle) else { return }
+    live_guitar_shake(mut st, knock)
+    let _ = std.hot.try_box_put(handle, move st)
+}
+
 /// Write the next `out.len()` samples. Returns 1 while sounding, 0 when idle or the handle is bad.
 @export("dsp_live_guitar_process")
 pub fn dsp_live_guitar_process(handle: u64, mut out: [f32]) -> u32 {
@@ -404,10 +423,10 @@ pub fn root(flag: u32) -> u32 {
         let _ = dsp_marimba_note(mut mut_one, 44100.0f32, 440.0f32, 0.8f32, 1.0f32)
         let _ = dsp_rhodes_note(mut mut_one, 44100.0f32, 440.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.12f32)
         let _ = dsp_upright_note(mut mut_one, 44100.0f32, 73.42f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32, -1.0f32)
-        let _ = dsp_guitar_note(mut mut_one, 44100.0f32, 146.83f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32)
-        let _ = dsp_guitar_stroke(mut mut_one, 44100.0f32, 146.83f32, 0.05f32, 0.8f32, 1.0f32, 1u32, 146.83f32, 0u32, 0u32)
+        let _ = dsp_guitar_note(mut mut_one, 44100.0f32, 146.83f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32, 1u32)
+        let _ = dsp_guitar_stroke(mut mut_one, 44100.0f32, 146.83f32, 0.05f32, 0.8f32, 1.0f32, 1u32, 146.83f32, 0u32, 0u32, 1u32)
         let moves: [f32; 3] = [0.02f32, 164.81f32, 0.8f32]
-        let _ = dsp_guitar_ligado(mut mut_one, 44100.0f32, 146.83f32, 0.05f32, 0.8f32, 1.0f32, 1u32, 146.83f32, 0u32, moves)
+        let _ = dsp_guitar_ligado(mut mut_one, 44100.0f32, 146.83f32, 0.05f32, 0.8f32, 1.0f32, 1u32, 146.83f32, 0u32, 1u32, moves)
         let _ = dsp_golpe(mut mut_one, 44100.0f32, 0.8f32, 1u32)
         let _ = dsp_golpe_at(mut mut_one, 44100.0f32, 0.8f32, 1u32, 0.36f32, 0.31f32)
         let _ = dsp_trumpet_note(mut mut_one, 44100.0f32, 293.66f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.02f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)

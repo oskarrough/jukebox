@@ -3,7 +3,7 @@
 // Ours now: change it to whatever the game needs.
 import { INSTRUMENTS } from './instruments.js'
 import { HANDS, dice, near } from './roof.js'
-import { STROKES, grip as handGrip, ligadoString, playHands, stringsFor } from './guitar-hand.js'
+import { STROKES, grip as handGrip, ligadoString, playHands, shakeStrings, stringsFor } from './guitar-hand.js'
 
 const names = (drum) => INSTRUMENTS.filter((i) => i.drum === drum).map((i) => i.name)
 const MELODIC = names(false)
@@ -46,6 +46,7 @@ const OPTIONS = [
 	'motor',
 	'spot',
 	'near',
+	'action',
 	'part',
 ]
 
@@ -534,6 +535,7 @@ function parse(text) {
 			motor: null,
 			spot: null,
 			near: 0.65,
+			action: null,
 			ln,
 		}
 		let oct = 0
@@ -625,6 +627,11 @@ function parse(text) {
 					if (instL !== 'eguitar')
 						err(ln, 'near is how close < brings the guitar to its amp: only eguitar takes it', { kind: 'opt', word: 'near' })
 					else v.near = inRange(ln, k, val, 0.2, 3, 0.65, '0.2 to 3 metres, how close < brings the guitar to its amp')
+					break
+				case 'action':
+					if (instL !== 'guitar') err(ln, 'action is how high the strings lie: only guitar takes it', { kind: 'opt', word: 'action' })
+					else if (val.toLowerCase() !== 'low') err(ln, 'action takes low, for a flamenco guitar', { kind: 'opt', word: 'action' })
+					else v.action = 'low'
 					break
 				case 'part':
 					if (PARTS.includes(val.toLowerCase())) v.part = val.toLowerCase()
@@ -1205,7 +1212,13 @@ function compile(text, only) {
 		voices.forEach((v, i) => {
 			if (v.inst !== 'guitar') return
 			const mine = events.filter((e) => e.v === i)
-			if (mine.some((e) => e.stroke)) playHands(mine, (e) => v.trans + sections[e.s].trans)
+			if (mine.some((e) => e.stroke)) playHands(mine, (e) => v.trans + sections[e.s].trans, v.action === 'low')
+			// A knock on a guitar set up low shakes what is ringing on it. On any other the golpe stays as it was.
+			if (v.action === 'low')
+				shakeStrings(
+					events.filter((e) => voices[e.v].inst === 'golpe'),
+					mine,
+				)
 		})
 		return { events, sections, dur: t }
 	}

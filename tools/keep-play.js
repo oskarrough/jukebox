@@ -43,7 +43,7 @@ export function createKeptPlayer({ audio, playAlong, changed, strumSound = creat
 				...session,
 				play(e, at) {
 					if (e.string == null) return session.play(e, at)
-					strings.pluck(input, { midi: e.m[0], velocity: e.vel, duration: e.d, string: e.string, steel: e.steel }, at)
+					strings.pluck(input, { midi: e.m[0], velocity: e.vel, duration: e.d, string: e.string, steel: e.steel, action: e.action }, at)
 				},
 			}
 		}

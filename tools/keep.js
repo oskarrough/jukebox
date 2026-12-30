@@ -80,7 +80,7 @@ export function joinBreaths(take) {
 
 // Answers a song like compile's, silent through `song`'s intro, so on the same clock every note falls where it
 // was heard. It shares nothing with the take, the track or the song; null if whyNotKeep has a reason.
-// Notes of one breath share a `run`. A guitar string Strum plucked also has its `string` and `steel`, for tools/strum-sound.js.
+// Notes of one breath share a `run`. A guitar string Strum plucked also has its `string`, `steel` and `action`, for tools/strum-sound.js.
 export function keep(take, track, song) {
 	if (whyNotKeep(take, track, song)) return null
 	const { intro, loop } = song
@@ -88,12 +88,15 @@ export function keep(take, track, song) {
 
 	const voices = []
 	const byMix = new Map()
-	function voiceOf({ voice, surface, steel }) {
+	function voiceOf({ voice, surface, steel, action }) {
 		// Replay and Score both read sound settings from the voice. Give each setting heard its own channel,
 		// including a plain hit (spot: null) alongside one in the centre (spot: 0).
 		const vol = track.level * track.instrument.change({ surface }).gain(voice)
 		const channel = { ...voice, vol }
-		if (surface === 'strum' && voice.inst === 'guitar') channel.bright = INK[steel ? 'steel' : 'nylon'].bright
+		if (surface === 'strum' && voice.inst === 'guitar') {
+			channel.bright = INK[steel ? 'steel' : 'nylon'].bright
+			channel.action = action ?? null
+		}
 		const mix = JSON.stringify(channel)
 		if (!byMix.has(mix)) byMix.set(mix, voices.push(channel) - 1)
 		return byMix.get(mix)
@@ -105,7 +108,8 @@ export function keep(take, track, song) {
 		const s = loop.sections.findLastIndex(({ start }) => start <= t + HAIR)
 		const event = { ...n.event, v: voiceOf(n), t, s }
 		if (breaths.includes(n.event.slur?.run)) event.run = breaths.indexOf(n.event.slur.run)
-		if (n.surface === 'strum' && n.inst === 'guitar') Object.assign(event, { string: n.string, steel: !!n.steel })
+		if (n.surface === 'strum' && n.inst === 'guitar')
+			Object.assign(event, { string: n.string, steel: !!n.steel, ...(n.action && { action: n.action }) })
 		return event
 	})
 	events.sort((a, b) => a.t - b.t)

@@ -229,6 +229,28 @@ test('one live nail is the one a score plays with :down', async () => {
 	expect(Math.abs(20 * Math.log10(rms(live) / rms(written)))).toBeLessThan(1)
 })
 
+test('a flamenco guitar rattles under a hard nail, and a knock on its wood shakes strings no hand is on', async () => {
+	const play = async (velocity, action) => {
+		const g = await strum()
+		g.pluck({ ...hit(2, 0, 2), velocity, stroke: 'down', along: 0, action })
+		const x = g.render(9600)
+		g.dispose()
+		return rms(x.map((v, i) => (i ? v - x[i - 1] : 0))) / rms(x)
+	}
+	// The hardest swipe against a light one, on this guitar and on the other.
+	expect((await play(0.6, 'low')) / (await play(0.24, 'low'))).toBeGreaterThan(1.3 * ((await play(0.6)) / (await play(0.24))))
+	const knock = async (palm) => {
+		const g = await strum()
+		if (palm) g.damp(1, 0)
+		g.shake(renderPhysical('golpe', rate, 0, 0, 0.8, {}, 7))
+		const x = g.render(24000)
+		g.dispose()
+		return rms(x.slice(12000))
+	}
+	expect(await knock()).toBeGreaterThan(0)
+	expect(await knock(true)).toBeLessThan(0.1 * (await knock()))
+})
+
 test('a hand that lands stops a rasgueado dead, and only from there', async () => {
 	const play = async (hand) => {
 		const g = await strum()

@@ -10,6 +10,7 @@ export const guitarControls = {
 	bright: { id: 4, min: 0.25, max: 3 },
 	ring: { id: 5, min: 0.25, max: 4 }, // decay time multiplier
 	stretch: { id: 6, min: 1, max: 400 }, // times the length that sounds freq
+	low: { id: 7, min: 0, max: 1 }, // 1 for strings set low over the frets, from the next pluck on
 }
 
 function clamp(value, min, max) {
@@ -87,6 +88,10 @@ export async function createLiveGuitar(ctx, { seed = 1, strings = 1 } = {}) {
 				open,
 				along,
 			})
+		},
+		// A knock on the wood, as samples: every string is shaken by its bridge.
+		shake(knock) {
+			node.port.postMessage({ type: 'shake', knock })
 		},
 		// OfflineAudioContext can render the entire song before pending messages
 		// arrive. Await this after scheduling and before startRendering().

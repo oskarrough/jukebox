@@ -1,8 +1,9 @@
 // What Strum's six strings are tuned to in Flip: the chord the backing plays on that step.
 import { parseChord } from '../src/score.js'
 
-// Steel is the same guitar picked brighter, lifted to nylon's loudness.
-export const INK = { nylon: { bright: 1, gain: 1 }, steel: { bright: 1.7, gain: 1.4 } }
+// Steel is the same guitar picked brighter, lifted to nylon's loudness. A swipe on nylon stops at 0.6, a stroke that never
+// reaches the frets, so on a flamenco guitar the same hand digs in up to 1.08 and `level` brings the loudness back.
+export const INK = { nylon: { bright: 1, gain: 1 }, steel: { bright: 1.7, gain: 1.4 }, flamenco: { bright: 1, gain: 1.8, level: 0.6 } }
 
 const above = (pc, lo) => lo + ((((pc - lo) % 12) + 12) % 12)
 

@@ -39,7 +39,17 @@ The flamenco strokes (`:picado`, `:thumb`, `:down`, `:up`, `golpe`) were checked
 - Measured, and used: the body, since the first modes of a 1964 Conde are within 4 Hz of ours (Mores 2021, Table I); 5 to 12.5 ms between the strings of a strum (Freire et al. 2018), of which fingers take the quick end.
 - Assumed or tuned: where each finger plays, its angle, how fast a nail lets go, how quickly a fingertip stops a string, and most of the golpe above 408 Hz, which is a plain spruce panel with textbook stiffness, without struts.
 - Ligados (`~` after a stroke) keep the waves on the string and move its end. The finger pushes or plucks it by moving that end, so nothing is added on top. From measurements: the string's height over the frets, and half a millisecond to slip off (a plucking finger's). Assumed: the finger's speed, 1.5 m/s, and that it draws the string aside for 12 ms. Tuned: how far, 2.2 mm. Slurred 90 ms after a stroke, a note is a median 4 dB below it going up and 2 going down, mostly between 7 dB below and level. No recording of ligados on nylon strings could be fetched to compare with: the one made for it, numediart's GuitarDB (234 of each), is behind a broken certificate.
-- Still off: a hard stroke's rasp on the frets ends at its first ligado; the finger's knock on the neck isn't there; every rasgueado finger is the same nail, so the little finger differs only by its mark; a nail crossing a wound string is a short burst of noise, not a modelled scrape; the golpe doesn't shake the strings; the low, buzzing action of a flamenco guitar isn't modelled, only our guitar's.
+- Still off: on the usual guitar a hard stroke's rasp on the frets ends at its first ligado; the finger's knock on the neck isn't there; every rasgueado finger is the same nail, so the little finger differs only by its mark; a nail crossing a wound string is a short burst of noise, not a modelled scrape.
+
+`action=low` sets the guitar up for flamenco. Nobody has judged it by ear yet, and the guitar without it is unchanged to the sample.
+
+- The string hits any of the 19 frets, on the waves themselves (Evangelista and Eckerholm 2010, [doi](https://doi.org/10.1109/TASL.2009.2038822)). Issanchou et al. measured this on an electric bass (2018, [doi](https://doi.org/10.1016/j.apacoust.2017.07.021)): 12 frets hit at once, then fewer and fewer, all 20 when plucked harder. How springy each hit is hardly matters in their simulation, nor in ours.
+- From makers' figures, not papers: 2.3–2.8 mm over the 12th fret, against 3–4 on a classical guitar. The other heights follow from a straight string over a slightly hollow neck.
+- Tuned to El Amir's solo: how far a stroke pulls the string, and how fast the treble dies (0.2 s at 4 kHz, where new nylon has 1.07). The edge of an attack is now −29, −18 and −10 dB (10, 50 and 90%), against −29, −20 and −11 there and −21, −16 and −12 before. Between 2 and 8 kHz a note falls a median 5.5 dB in its first 40 ms, against 5.4 there and 2.9 before. It's one produced recording, on strings and a guitar we don't know.
+- From soft to hard, a picado's edge rises by about 15 dB on most strings, against about 9 on the usual guitar. A hard note is about 3 dB softer.
+- A golpe shakes the strings that are ringing, about 35 dB under the wood. From string impedances (Woodhouse 2004, Part II, Table I) and an assumed bridge mobility of 0.02 s/kg, so that small number is a rough one. In a score, a string a finger has stopped stays silent.
+- Assumed: the neck's hollow, 0.2 mm, the height at the nut, and the friction of nylon on a fret.
+- Still off: neighbouring notes rattle unevenly, the fret's blow isn't heard through the neck, and the body is the same as the usual guitar's.
 
 ### Tenor sax
 

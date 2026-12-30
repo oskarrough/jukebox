@@ -8,6 +8,7 @@ import {
 	leans,
 	physicalDrum,
 	physicalVoice,
+	playGolpe,
 	playHowl,
 	prepareAhead,
 	stopPrepare,
@@ -1384,7 +1385,7 @@ const DRUM = {
 	golpe: {
 		rev: 0.25,
 		level: 0.9,
-		hit: physicalDrum('golpe'),
+		hit: (S, out, t, v, p, event) => playGolpe(S, out, t, v, p, event, mtof),
 	},
 	asnare: {
 		rev: 0.26,
@@ -2095,6 +2096,7 @@ function createSynth(ctx, dest, opts = {}) {
 							drive: c.v.drive,
 							motor: c.v.motor,
 							spot: c.v.spot,
+							low: c.v.action === 'low',
 							from: null,
 						}
 						p.slur = null

@@ -148,7 +148,7 @@ export function mountSurface(root, jb, onReady, store) {
 		},
 		knock(spot) {
 			if (silent(editing)) return
-			editing.strings.knock(yours(editing).ch[channelOf(editing.instrument.sound())].input, spot)
+			editing.strings.knock(yours(editing).ch[channelOf(editing.instrument.sound())].input, spot, editing.action)
 		},
 	})
 	const colors = getComputedStyle(document.documentElement)

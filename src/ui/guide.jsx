@@ -100,6 +100,10 @@ export function Guide() {
 				.
 			</p>
 			<p>
+				<code>action=low</code> on a <code>guitar</code> track makes it a flamenco one: dry, with its strings so low that they buzz on the
+				frets when you strike them hard.
+			</p>
+			<p>
 				Alone in a bar, <code>%</code> repeats the previous bar, <code>_</code> leaves it silent and <code>=</code> holds the last note
 				through it. Two lines for the same track in one pattern run on: the second line's bars follow the first's.
 			</p>

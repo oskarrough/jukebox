@@ -15,7 +15,10 @@ class LiveGuitar extends AudioWorkletProcessor {
 			return { handle, next: null, end: Infinity, damping: 0, stretch: 1, echo: 1, out: 0, low: 146.83, active: false }
 		})
 		this.ptr = e.blood_alloc(CAPACITY * 4, 16) >>> 0
-		if (!this.ptr) throw new Error('Could not allocate a live guitar buffer')
+		// A knock is over in a fifth of a second (SHAKE_TIME in dsp/live.blood).
+		this.knocks = Math.ceil(sampleRate / 5)
+		this.knock = e.blood_alloc(this.knocks * 4, 16) >>> 0
+		if (!this.ptr || !this.knock) throw new Error('Could not allocate a live guitar buffer')
 		// The live ABI does not allocate or grow memory after setup.
 		this.samples = new Float32Array(e.memory.buffer, this.ptr, CAPACITY)
 		this.port.onmessage = ({ data }) => {
@@ -25,8 +28,16 @@ class LiveGuitar extends AudioWorkletProcessor {
 			} else if (data.type === 'dispose') {
 				for (const voice of this.voices) e.dsp_live_guitar_free(voice.handle)
 				e.blood_free(this.ptr, CAPACITY * 4)
+				e.blood_free(this.knock, this.knocks * 4)
 				this.voices = null
 				this.port.close()
+			} else if (data.type === 'shake') {
+				const knock = data.knock.subarray(0, this.knocks)
+				new Float32Array(e.memory.buffer, this.knock, knock.length).set(knock)
+				for (const voice of this.voices) {
+					e.dsp_live_guitar_shake(voice.handle, this.knock, knock.length)
+					voice.active = true
+				}
 			} else if (data.type === 'reset') {
 				for (let i = 0; i < strings; i++) {
 					if (data.string != null && data.string !== i) continue

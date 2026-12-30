@@ -115,7 +115,7 @@ describe('the shorthand, said plainly', () => {
 
 describe('what an option starts at', () => {
 	test('every option goes in with a value to drag', () => {
-		for (const o of OPTIONS) if (o !== 'part') expect(START[o]).toMatch(/^-?[\d.]+$|^[A-G]/)
+		for (const o of OPTIONS) if (o !== 'part' && o !== 'action') expect(START[o]).toMatch(/^-?[\d.]+$|^[A-G]/)
 		expect(START.echo).toBe('3')
 	})
 	test('suggestions write them in', () => {

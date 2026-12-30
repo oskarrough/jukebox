@@ -700,6 +700,147 @@ pub fn guitar_frets_tick(mut fr: GuitarFrets, mut wave: Vec<f64>, w_idx: u64, d:
     }
 }
 
+/// A guitar set up low, as for flamenco (`action=low`): the strings lie so close that a hard stroke slaps them on the
+/// frets, and every fret beyond the finger is in the way, not the two of `GuitarFrets`. The harder, the more of them.
+/// The guitar without it never comes here.
+///
+/// - Each fret is a point the string can push on but not pass and that never holds it, found on the travelling waves
+///   (Evangelista & Eckerholm, IEEE TASLP 18(4), 2010, section III). While the string pushes, the wave turns back there; the
+///   rattle is the wave going back and forth between frets. Nothing is added on top.
+/// - Measured, on an electric bass (Issanchou et al., Applied Acoustics 129, 2018): a hard pluck hits 12 frets at first and
+///   then fewer and fewer, a harder one all 20, and rigid points at the frets' heights reproduce it.
+/// - Calculated there too (Issanchou et al., J. Acoust. Soc. Am. 143(5), 2018): how springy the hit is hardly matters. Here
+///   as well: `NECK_HOLD` from 0.98 to 1 and `NECK_DRAG` from 0 to 0.2 change the edge by a dB or two on most notes.
+/// - Makers' figures: at the 12th fret 2.3-2.7 mm for hard flamenco playing and 2.7-3.8 for classical (D. Duyos), or 2.5-3
+///   against 3-4 (Guitar from Spain). Here 2.3 on the high E to 2.8 on the low.
+/// - Follows from them: every other height, on a straight line from nut to saddle, over a neck that dips by `NECK_RELIEF`.
+/// - Assumed: that dip, the height at the nut, that a fret gives a little (`NECK_HOLD`), and the friction of nylon on metal
+///   (`NECK_DRAG`), which lets a fret slow the string sideways too.
+/// - Tuned, both to the attacks of one recorded solo (docs/sound-gaps.md): `NECK_MM`, how far a stroke pulls the string,
+///   so a plain one begins to touch and `!` rattles; and `NECK_WORN`, how fast the treble dies, 0.2 s at 4 kHz where new
+///   nylon has 1.07. That is what makes it dry. No measurement of played-in flamenco strings was found to back it.
+///   With the tensions of Woodhouse (2004, Part II, Table I) a plain picado then pulls the high E with about 5 N.
+const NECK_OCTAVE: f64 = 0.6931471805599453
+const NECK_FRETS: u64 = 19
+const NECK_MM: f64 = 66.0 // millimetres in one unit of height
+const NECK_TREBLE: f64 = 2.3 // mm over the 12th fret, high E
+const NECK_BASS: f64 = 2.8 // and low E
+const NECK_NUT: f64 = 0.5 // mm
+const NECK_RELIEF: f64 = 0.2 // mm
+const NECK_HOLD: f64 = 0.98
+const NECK_DRAG: f64 = 0.2
+pub const NECK_WORN: f64 = 0.18 // of the time a new string's treble rings
+
+/// The frets beyond the finger, the last one first: where they are (bridge 0, finger 1), how far below the string at rest,
+/// and how far down the string is there now.
+pub struct GuitarNeck {
+    x: Vec<f64>
+    h: Vec<f64>
+    y: Vec<f64>
+    n: u64
+    leak: f64
+    idle: u64
+    limit: u64
+    hits: u32
+    on: bool
+}
+
+pub fn guitar_neck_new(fs2: f64) -> GuitarNeck {
+    GuitarNeck {
+        x: Vec.filled(NECK_FRETS, 0.0),
+        h: Vec.filled(NECK_FRETS, 0.0),
+        y: Vec.filled(NECK_FRETS, 0.0),
+        n: 0,
+        leak: 1.0 - (-std.f64.TAU * 2.0 / fs2).exp(),
+        idle: 0,
+        limit: (fs2 * 0.25).to_u64(),
+        hits: 0u32,
+        on: false,
+    }
+}
+
+/// How far the fret `k` lies under a straight line from the nut to the last one, in mm: the neck's relief.
+priv fn neck_dip(k: f64) -> f64 {
+    let u = (1.0 - (-k / 12.0 * NECK_OCTAVE).exp()) / 0.6663
+    4.0 * NECK_RELIEF * u * (1.0 - u)
+}
+
+/// Lay the frets under a string stopped at `n` times its open pitch, the last fret first.
+pub fn guitar_neck_place(mut nk: GuitarNeck, open: f64, n: f64) {
+    let stop = (12.0 * n.ln() / NECK_OCTAVE).round().clamp(0.0, 24.0)
+    let up = ((open / 82.41).ln() / (2.0 * NECK_OCTAVE)).clamp(0.0, 1.0)
+    let twelfth = NECK_BASS + (NECK_TREBLE - NECK_BASS) * up
+    let saddle = 2.0 * twelfth - NECK_NUT
+    let end = if stop < 0.5 { NECK_NUT } else { -neck_dip(stop) }
+    nk.n = 0
+    let k = NECK_FRETS.to_f64()
+    while k > stop + 0.5 {
+        let x = ((stop - k) / 12.0 * NECK_OCTAVE).exp()
+        nk.x[nk.n] = x
+        nk.h[nk.n] = (saddle * (1.0 - x) + end * x + neck_dip(k)).max(0.02) * n / NECK_MM
+        nk.y[nk.n] = 0.0
+        nk.n += 1
+        k -= 1.0
+    }
+}
+
+/// The last fret, where a pulled string lies first.
+pub fn guitar_neck_last(nk: GuitarNeck) -> (f64, f64) {
+    if nk.n == 0 { return (1.0, 9.0) }
+    (nk.x[0], nk.h[0])
+}
+
+/// The string is held at `beta`, pulled by `amp`, and lies on the last fret if that is in the way.
+pub fn guitar_neck_press(mut nk: GuitarNeck, beta: f64, amp: f64) {
+    let (last_x, last_h) = guitar_neck_last(nk)
+    let last_y = (amp * beta * (1.0 - last_x)).min(last_h)
+    for k in 0..nk.n { nk.y[k] += last_y * (1.0 - nk.x[k]) / (1.0 - last_x) }
+    nk.idle = 0
+    nk.on = nk.n > 0
+}
+
+/// One step of all the frets. Energy only leaves the string here; they switch off once it has stayed clear for 0.25 s.
+@inline
+pub fn guitar_neck_tick(mut nk: GuitarNeck, mut wave_h: Vec<f64>, mut wave_v: Vec<f64>, w_idx: u64, d_h: f64, d_v: f64) {
+    let half = 0.5 * d_v
+    let half_h = 0.5 * d_h
+    let step = 0.5 / half
+    let hit = false
+    for k in 0..nk.n {
+        let x = nk.x[k]
+        let ia = (w_idx + DELAY_LEN - (x * half).to_u64()) & DELAY_MASK
+        let ib = (w_idx + DELAY_LEN - (d_v - x * half).to_u64()) & DELAY_MASK
+        let va = wave_v[ia]
+        let vb = wave_v[ib]
+        let v = vb - va
+        let y = nk.y[k]
+        if y >= nk.h[k] && v > 0.0 {
+            let push = NECK_HOLD * v
+            wave_v[ia] = va + push
+            wave_v[ib] = vb - push
+            nk.y[k] = y + (v - push) * step
+            // The fret also rubs: it can hold the string sideways with no more than a share of what it pushes.
+            let ja = (w_idx + DELAY_LEN - (x * half_h).to_u64()) & DELAY_MASK
+            let jb = (w_idx + DELAY_LEN - (d_h - x * half_h).to_u64()) & DELAY_MASK
+            let ha = wave_h[ja]
+            let hb = wave_h[jb]
+            let rub = (0.5 * (hb - ha)).clamp(-NECK_DRAG * push, NECK_DRAG * push)
+            wave_h[ja] = ha + rub
+            wave_h[jb] = hb - rub
+            hit = true
+        } else {
+            nk.y[k] = y + v * step - nk.leak * y
+        }
+    }
+    if hit {
+        nk.hits += 1
+        nk.idle = 0
+    } else {
+        nk.idle += 1
+        if nk.idle > nk.limit { nk.on = false }
+    }
+}
+
 /// Decay time at 4 kHz: what the string itself loses there, on top of what the bridge takes.
 pub fn guitar_treble_t60(t60_lo: f64, br: f64, ring: f64) -> f64 {
     1.0 / (1.0 / t60_lo + 1.0 / (1.07 * br.pow(1.18) * ring))
@@ -754,13 +895,14 @@ pub struct GuitarHand {
     slip: f64 // time to let go, 1 the plain finger
     scratch: f64
     mute: bool // the left hand lies across the strings
+    low: bool // the strings set low (`GuitarNeck`)
 }
 
 const GUITAR_SCALE: f64 = 0.65
 const GUITAR_PLANT: f64 = 0.009
 
 priv fn guitar_plain() -> GuitarHand {
-    GuitarHand { on: false, open: 0.0, spot: 0.0, angle: 0.0, slip: 1.0, scratch: 1.0, mute: false }
+    GuitarHand { on: false, open: 0.0, spot: 0.0, angle: 0.0, slip: 1.0, scratch: 1.0, mute: false, low: false }
 }
 
 /// Stroke 0 picado (rest stroke, nail and tip), 1 thumb (rest stroke, mostly flesh), 2 down (backs of the nails flung
@@ -777,7 +919,7 @@ pub fn guitar_hand(stroke: u32, open: f64, mute: bool) -> GuitarHand {
     } else {
         [0.140, 0.50, 0.45, 1.5]
     }
-    GuitarHand { on: true, open: open, spot: how[0], angle: how[1], slip: how[2], scratch: how[3] * wound, mute: mute }
+    GuitarHand { on: true, open: open, spot: how[0], angle: how[1], slip: how[2], scratch: how[3] * wound, mute: mute, low: false }
 }
 
 /// The left hand on a string that is already ringing (ligado): a finger comes down closer to the bridge and shortens it,
@@ -788,7 +930,8 @@ pub fn guitar_hand(stroke: u32, open: f64, mute: bool) -> GuitarHand {
 ///   end: it takes the string from wherever it is swinging to the top of the fret, at `GUITAR_HAMMER`, and stops dead.
 ///   An end moving at v sends out a slope of v / c, so the push is as long as the way down and as strong as it is fast.
 ///   A harder finger is therefore brighter, hardly louder in the fundamental. No fingertip bounce, and
-///   from here on the string is taken to clear the frets: the rasp of a hard stroke ends with its first ligado.
+///   from here on the string is taken to clear the frets: the rasp of a hard stroke ends with its first ligado, except on
+///   a guitar set low, whose frets stay in the way at every length.
 /// - Off (`guitar_ligado_off`): the finger draws the string sideways while it still stops it, then slips off. What it held,
 ///   sideways and down on its fret, is released there, a pluck far from the bridge, and the waves run on into the rest.
 /// - Measured on guitars: the height of the string over the frets, 2.5-3 mm at the 12th on a flamenco guitar and 0.5-1 at
@@ -847,15 +990,17 @@ priv fn guitar_let_out(mut wave: Vec<f64>, mut spare: Vec<f64>, w_idx: u64, d1: 
 
 /// A `guitar` stroke whose string rings on under the left hand. `moves` holds three numbers for each finger: when, in
 /// seconds from the stroke, the pitch it leaves, and how hard. Up is a finger down, down is a finger off.
-pub fn render_guitar_ligado_into(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32, open: f32, stroke: u32, moves: [f32]) -> u32 {
+pub fn render_guitar_ligado_into(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32, open: f32, stroke: u32, low: u32, moves: [f32]) -> u32 {
     let hand = guitar_hand(stroke, open.to_f64().clamp(60.0, 700.0), false)
+    hand.low = low == 1u32
     render_guitar_core(mut out, sr, freq, 0.0f32, 0.07f32, dur, vel, bright, 0.0f32, seed, hand, moves)
 }
 
 /// One string under a flamenco hand (`guitar` with :picado, :thumb, :down or :up). `dur` is when the next finger lands on
 /// it. The string stops there and the body rings on.
-pub fn render_guitar_stroke_into(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32, open: f32, stroke: u32, mute: u32) -> u32 {
+pub fn render_guitar_stroke_into(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32, open: f32, stroke: u32, mute: u32, low: u32) -> u32 {
     let hand = guitar_hand(stroke, open.to_f64().clamp(60.0, 700.0), mute == 1u32)
+    hand.low = low == 1u32
     let none: Vec<f32> = Vec.filled(1, 0.0f32)
     render_guitar_core(mut out, sr, freq, 0.0f32, 0.07f32, dur, vel, bright, 0.0f32, seed, hand, none.slice(0, 0))
 }
@@ -872,9 +1017,12 @@ pub fn render_guitar_into(
     bright: f32,
     rel: f32,
     seed: u32,
+    low: u32,
 ) -> u32 {
     let none: Vec<f32> = Vec.filled(1, 0.0f32)
-    render_guitar_core(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, seed, guitar_plain(), none.slice(0, 0))
+    let plain = guitar_plain()
+    plain.low = low == 1u32
+    render_guitar_core(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, seed, plain, none.slice(0, 0))
 }
 
 priv fn render_guitar_core(
@@ -910,7 +1058,8 @@ priv fn render_guitar_core(
     let ring_tau = (3.4 * (146.83 / f_target).pow(0.54)).clamp(0.55, 5.2)
     let t60_lo_v = if hand.mute { 0.075 } else { ring_tau * 0.68 }
     let t60_lo_h = if hand.mute { 0.09 } else { ring_tau * 1.18 }
-    let t60_hi = if hand.mute { 0.045 } else { guitar_treble_t60(t60_lo_v, br, 1.0) }
+    let worn = if hand.low { NECK_WORN } else { 1.0 }
+    let t60_hi = if hand.mute { 0.045 } else { guitar_treble_t60(t60_lo_v, br, worn) }
     let (first_g_v, first_b) = solve_iir_loss(fs2, f_target, 4000.0, t60_lo_v, t60_hi, 0.88)
     let (first_g_h, _b_h) = solve_iir_loss(fs2, f_target, 4000.0, t60_lo_h, t60_hi, 0.88)
     let g_v_base = first_g_v
@@ -961,6 +1110,10 @@ priv fn render_guitar_core(
     let vh_gain = alpha_p.cos()
     let vv_gain = alpha_p.sin()
     let mut_frets = if hand.on { guitar_frets_at(fs2, shorter) } else { guitar_frets_new(fs2, f_target) }
+    let mut_neck = guitar_neck_new(fs2)
+    let neck_open = if hand.on { hand.open } else { f_target / guitar_stop(f_target) }
+    if hand.low { guitar_neck_place(mut mut_neck, neck_open, f_target / neck_open) }
+    let (last_x, last_h) = if hand.low { guitar_neck_last(mut_neck) } else { (mut_frets.last_x, mut_frets.last_h) }
     let raw_h: Vec<f64> = Vec.filled(init_n, 0.0)
     let raw_v: Vec<f64> = Vec.filled(init_n, 0.0)
     for k in 0..init_n {
@@ -968,7 +1121,7 @@ priv fn render_guitar_core(
         let u = 2.0 * (k.to_f64() + 0.5) / init_n.to_f64()
         let x = if u < 1.0 { u } else { 2.0 - u }
         raw_h[k] = guitar_slope(x, beta, amp * vh_gain, 1.0, 9.0) * jit
-        raw_v[k] = guitar_slope(x, beta, amp * vv_gain, mut_frets.last_x, mut_frets.last_h) * jit
+        raw_v[k] = guitar_slope(x, beta, amp * vv_gain, last_x, last_h) * jit
     }
     let width = guitar_release(amp, br) * hand.slip * fs2
     let init_h: Vec<f64> = Vec.filled(init_n, 0.0)
@@ -980,7 +1133,11 @@ priv fn render_guitar_core(
         wave_h[idx] = init_h[k]
         wave_v[idx] = init_v[k]
     }
-    guitar_frets_press(mut mut_frets, amp * vv_gain * beta)
+    if hand.low {
+        guitar_neck_press(mut mut_neck, beta, amp * vv_gain)
+    } else {
+        guitar_frets_press(mut mut_frets, amp * vv_gain * beta)
+    }
 
     // The string starts held still: the body hears the release, not the pull before it.
     let w_idx: u64 = DELAY_LEN - 1
@@ -1055,7 +1212,7 @@ priv fn render_guitar_core(
                 let d1_v = fs2 / (f_stop * tight * 1.00055) - old_delay
 
                 let tau = (3.4 * (146.83 / f_to).pow(0.54)).clamp(0.55, 5.2)
-                let hi = guitar_treble_t60(tau * 0.68, br, 1.0)
+                let hi = guitar_treble_t60(tau * 0.68, br, worn)
                 let (new_g_v, new_b) = solve_iir_loss(fs2, f_to, 4000.0, tau * 0.68, hi, 0.88)
                 let (new_g_h, _new_b_h) = solve_iir_loss(fs2, f_to, 4000.0, tau * 1.18, hi, 0.88)
                 g_v_base = new_g_v
@@ -1102,6 +1259,17 @@ priv fn render_guitar_core(
                 f_stop = f_to
                 len_now = len_to
                 rest = guitar_rest(len_to)
+                // Set low, the frets beyond the finger are in the way at the new length too.
+                if hand.low {
+                    let n_to = f_to / hand.open
+                    guitar_neck_place(mut mut_neck, hand.open, n_to)
+                    for k in 0..mut_neck.n {
+                        let x = mut_neck.x[k]
+                        mut_neck.y[k] = (guitar_height(wave_v, w_idx, d2_v, 0.5 * d2_v * x, around) - rest * x * len_to) * n_to
+                    }
+                    mut_neck.idle = 0
+                    mut_neck.on = mut_neck.n > 0
+                }
                 next_move += 1
             }
         }
@@ -1138,6 +1306,7 @@ priv fn render_guitar_core(
             let d_v = ((fs2 / (f_eff * 1.00055)) - filter_delay).clamp(8.0, (DELAY_LEN - 16).to_f64())
 
             if mut_frets.on { guitar_frets_tick(mut mut_frets, mut wave_v, w_idx, d_v) }
+            if mut_neck.on { guitar_neck_tick(mut mut_neck, mut wave_h, mut wave_v, w_idx, d_h, d_v) }
 
             // The string's end moves with the finger that stops it.
             if push_i < push_n {
@@ -1302,6 +1471,7 @@ test "guitar E2, D3, and E4 pluck cleanly with accurate pitch and decay" {
             1.0f32,
             0.20f32,
             (k + 9).to_u32(),
+            0u32,
         )
         assert n > 18000
         for i in 0..n.to_u64() {
@@ -1317,7 +1487,7 @@ test "guitar E2, D3, and E4 pluck cleanly with accurate pitch and decay" {
 
 priv fn guitar_struck(f: f32, open: f32, stroke: u32, mute: u32, dur: f32, vel: f32) -> Vec<f32> {
     let buf: Vec<f32> = Vec.filled(44100, 0.0f32)
-    let _ = render_guitar_stroke_into(mut buf.slice_mut(0, 44100), 44100.0f32, f, dur, vel, 1.0f32, 7u32, open, stroke, mute)
+    let _ = render_guitar_stroke_into(mut buf.slice_mut(0, 44100), 44100.0f32, f, dur, vel, 1.0f32, 7u32, open, stroke, mute, 0u32)
     buf
 }
 
@@ -1337,7 +1507,7 @@ test "a flamenco hand keeps the string in tune, wherever it plays" {
 
 priv fn guitar_slurred(f: f32, open: f32, dur: f32, moves: Vec<f32>) -> Vec<f32> {
     let buf: Vec<f32> = Vec.filled(66150, 0.0f32)
-    let _ = render_guitar_ligado_into(mut buf.slice_mut(0, 66150), 44100.0f32, f, dur, 0.8f32, 1.0f32, 7u32, open, 0u32, moves.slice(0, moves.len()))
+    let _ = render_guitar_ligado_into(mut buf.slice_mut(0, 66150), 44100.0f32, f, dur, 0.8f32, 1.0f32, 7u32, open, 0u32, 0u32, moves.slice(0, moves.len()))
     buf
 }
 
@@ -1413,7 +1583,7 @@ priv fn guitar_band(xs: Vec<f32>, from: u64, lo: f64, hi: f64) -> f64 {
 
 priv fn guitar_note(f: f32, vel: f32, bright: f32) -> Vec<f32> {
     let buf: Vec<f32> = Vec.filled(44100, 0.0f32)
-    let _ = render_guitar_into(mut buf.slice_mut(0, 44100), 44100.0f32, f, 0.0f32, 0.07f32, 1.0f32, vel, bright, 0.24f32, 7u32)
+    let _ = render_guitar_into(mut buf.slice_mut(0, 44100), 44100.0f32, f, 0.0f32, 0.07f32, 1.0f32, vel, bright, 0.24f32, 7u32, 0u32)
     buf
 }
 
@@ -1461,6 +1631,85 @@ test "a guitar fret pushes but never holds, and takes energy instead of adding i
     let (_, stuck) = guitar_fret_tick(mut wave, 100, 200.0, 0.5, 0.1, 0.2, 0.0)
     assert !stuck
     assert wave[ia] == 0.7 && wave[ib] == 0.2
+}
+
+test "the neck knows where the string is: the height it follows is the one in the waves, and a fret only takes" {
+    let fs2 = 88200.0
+    let d: f64 = 400.0
+    let nk = guitar_neck_new(fs2)
+    guitar_neck_place(mut nk, 220.5, 1.0)
+    // All 19 frets of an open string, lower and lower toward the nut.
+    assert nk.n == NECK_FRETS
+    for k in 1..nk.n { assert nk.x[k] > nk.x[k - 1] && nk.h[k] < nk.h[k - 1] }
+    let wave_h: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let wave_v: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    for amp_i in 0..2u64 {
+        let w: u64 = DELAY_LEN - 1
+        let amp = if amp_i == 0 { 0.2 } else { 1.0 }
+        guitar_neck_place(mut nk, 220.5, 1.0)
+        let (last_x, last_h) = guitar_neck_last(nk)
+        for k in 0..400u64 {
+            let u = 2.0 * (k.to_f64() + 0.5) / d
+            let x = if u < 1.0 { u } else { 2.0 - u }
+            wave_v[(DELAY_LEN - 400 + k) & DELAY_MASK] = guitar_slope(x, 0.2, amp, last_x, last_h)
+            wave_h[(DELAY_LEN - 400 + k) & DELAY_MASK] = guitar_slope(x, 0.2, 0.5 * amp, 1.0, 9.0)
+        }
+        nk.hits = 0u32
+        guitar_neck_press(mut nk, 0.2, amp)
+        let had: f64 = 0.0
+        for k in 0..400u64 { had += wave_v[(w + DELAY_LEN - k) & DELAY_MASK].pow(2.0) + wave_h[(w + DELAY_LEN - k) & DELAY_MASK].pow(2.0) }
+        for _ in 0..1000u64 {
+            guitar_neck_tick(mut nk, mut wave_h, mut wave_v, w, d, d)
+            let v = wave_v[(w + DELAY_LEN - 399) & DELAY_MASK]
+            let h = wave_h[(w + DELAY_LEN - 399) & DELAY_MASK]
+            w = (w + 1) & DELAY_MASK
+            wave_v[w] = v
+            wave_h[w] = h
+        }
+        let has: f64 = 0.0
+        for k in 0..400u64 { has += wave_v[(w + DELAY_LEN - k) & DELAY_MASK].pow(2.0) + wave_h[(w + DELAY_LEN - k) & DELAY_MASK].pow(2.0) }
+        assert has <= had * 1.000001
+        if amp_i == 0 { assert nk.hits == 0u32 } else { assert nk.hits > 20u32 }
+        for k in 0..nk.n {
+            let y = guitar_height(wave_v, w, d, 0.5 * d * nk.x[k], d)
+            assert (y - nk.y[k]).abs() < 0.01
+            assert y < nk.h[k] + 0.01
+        }
+    }
+}
+
+priv fn guitar_low(f: f32, open: f32, vel: f32, low: u32) -> Vec<f32> {
+    let buf: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let _ = render_guitar_stroke_into(mut buf.slice_mut(0, 44100), 44100.0f32, f, 0.9f32, vel, 1.0f32, 7u32, open, 0u32, 0u32, low)
+    buf
+}
+
+test "set low, a hard note rattles, is weaker for it and stays in tune, and every note is dry" {
+    let opens: [f32; 4] = [82.41f32, 110.0f32, 196.0f32, 329.63f32]
+    let fall: f64 = 0.0
+    let edge: f64 = 0.0
+    let dark: f64 = 0.0
+    let dry: f64 = 0.0
+    for k in 0..4u64 {
+        let f = opens[k] * 1.122462f32
+        let soft = guitar_low(f, opens[k], 0.35f32, 0u32)
+        let soft_low = guitar_low(f, opens[k], 0.35f32, 1u32)
+        dark += guitar_edge(soft_low, 0) - guitar_edge(soft, 0)
+        dry += guitar_edge(soft_low, 4410) - guitar_edge(soft, 4410)
+        let hard = guitar_low(f, opens[k], 1.0f32, 0u32)
+        let hard_low = guitar_low(f, opens[k], 1.0f32, 1u32)
+        edge += guitar_edge(hard_low, 0) - guitar_edge(soft_low, 0)
+        fall += (rms_slice(hard_low, 4410, 8820) / rms_slice(hard, 4410, 8820)).ln()
+        let hz = f.to_f64()
+        let lag = (44100.0 / hz).round().to_u64()
+        let est = estimate_freq(hard_low, 44100.0, 8000, 2200, (lag * 8) / 10, (lag * 12) / 10)
+        assert (est - hz).abs() / hz < 0.009
+    }
+    // Not every note, but the four together.
+    assert edge > 40.0
+    assert fall < -0.8
+    // The treble is gone sooner, however softly it was played.
+    assert dry < dark - 20.0
 }
 
 /// One second of open A (55 Hz) plucked at `spot`, and the string before the body.

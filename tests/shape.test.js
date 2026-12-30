@@ -203,6 +203,7 @@ test('changing a physical control reaches its channel but not another track or a
 	const other = setup('steps').track
 	for (const [id, value, field, expected] of [
 		['guitar.pick', 'steel', 'bright', 1.7],
+		['guitar.pick', 'flamenco', 'action', 'low'],
 		['piano.tone', 'mellow', 'bright', 0.4],
 		['rhodes.pickup', 'bark', 'bright', 1.8],
 		['upright.pluck', 'bridge', 'spot', 0],

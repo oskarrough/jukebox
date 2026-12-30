@@ -94,8 +94,12 @@ const words = {
 	},
 	pick: {
 		label: 'Strings',
-		does: 'How brightly the strings are picked',
-		options: { nylon: 'Round and soft', steel: 'The same guitar, picked brighter' },
+		does: 'What the strings are, and how low they lie',
+		options: {
+			nylon: 'Round and soft',
+			steel: 'The same guitar, picked brighter',
+			flamenco: 'Nylon set low: dig in and it buzzes on the frets',
+		},
 	},
 }
 

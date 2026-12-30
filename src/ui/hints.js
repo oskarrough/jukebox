@@ -25,6 +25,7 @@ export const START = {
 	motor: '4',
 	spot: '0.7',
 	near: '0.65',
+	action: 'low',
 	tempo: '120',
 	beats: '4',
 	steps: '4',
@@ -52,6 +53,7 @@ export const HINTS = {
 	motor: 'Vibes tremolo, pulses a second',
 	spot: 'Snare and tom: centre to rim. Bass: bridge to neck',
 	near: 'Electric guitar: metres from its amp after a <',
+	action: 'Guitar: low is a flamenco one, whose strings buzz on the frets when struck hard',
 	part: 'Chord role: which notes an x plays',
 	// settings, in the head or on a pattern
 	tempo: 'Beats a minute',

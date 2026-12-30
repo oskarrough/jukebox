@@ -52,14 +52,15 @@ export function createLiveStrum(audio, out, { seed = 1 } = {}) {
 			midi.forEach((m, string) => guitar.retune({ freq: mtof(m) }, { string, time, duration, low: mtof(midi[0]) }))
 		},
 		flush: () => guitar?.flush(),
-		pluck({ string, midi, time, duration, velocity, steel, pos, hard, low, stroke, along }) {
+		shake: (knock) => guitar?.shake(knock),
+		pluck({ string, midi, time, duration, velocity, steel, action, pos, hard, low, stroke, along }) {
 			if (!guitar) {
 				warm()
 				return false
 			}
 			// Strum already supplies Blood velocities. Match render_guitar_into's
 			// harder, nearer-bridge steel pluck; changing loss alone barely colours it.
-			const { bright, gain } = INK[steel ? 'steel' : 'nylon']
+			const { bright, gain } = INK[action === 'low' ? 'flamenco' : steel ? 'steel' : 'nylon']
 			guitar.pluck(mtof(midi), (velocity * gain) / MAX_VELOCITY, {
 				string,
 				time,
@@ -67,7 +68,7 @@ export function createLiveStrum(audio, out, { seed = 1 } = {}) {
 				low: low == null ? undefined : mtof(low),
 				pos: pos ?? 0.175 / Math.sqrt(bright),
 				hard: hard ?? bright,
-				values: { bright },
+				values: { bright, low: action === 'low' ? 1 : 0 },
 				// Strum's strings are tuned to the chord, so each one is open.
 				...(stroke && { stroke: STROKES.indexOf(stroke), open: mtof(midi), along }),
 			})

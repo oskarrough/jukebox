@@ -95,7 +95,7 @@ Swarm and Steps start on vibraphone, Strum on guitar, Bass on synbass, Bell on g
 The controls beside the sound picker affect the next note. Each track remembers them for each sound. Name the instrument to carry them to another track. Normal gives you the original sound.
 
 - Bow on cello and Breath on sax, bass clarinet, trumpet and flute shape a single stroke or breath. Try swell on a long note.
-- Pluck on upright moves the finger from the bridge towards the neck. Strings on guitar switches between nylon and steel.
+- Pluck on upright moves the finger from the bridge towards the neck. Strings on guitar switches between nylon, steel and flamenco: nylon set low, dry, and buzzing on the frets when you dig in. On Strum, a knock on its wood also shakes the strings.
 - Motor on vibes turns the tremolo off, slows it to two pulses a second or speeds it up to eight.
 - Tone on piano changes the brightness. Pickup on Rhodes moves the tine closer to the pickup axis for more bite.
 - Strike on asnare and atom moves the stick from the centre of the head towards the rim. Pedal on akick changes the force of the hits you drew.

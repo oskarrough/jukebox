@@ -324,9 +324,9 @@ const PHYSICAL = {
 		key(sr, f, d, v, p) {
 			// A string under a flamenco hand, from guitar-hand.js.
 			if (p.hand) {
-				const { open, stroke, mute, take, ligado } = p.hand
+				const { open, stroke, mute, take, ligado, low } = p.hand
 				return [
-					'hand',
+					low ? 'hand-low' : 'hand',
 					Math.round(sr),
 					quant(f, 0.25),
 					quant(d, 0.02),
@@ -341,7 +341,7 @@ const PHYSICAL = {
 			}
 			const from = p.from || 0
 			return [
-				'guitar',
+				p.low ? 'guitar-low' : 'guitar',
 				Math.round(sr),
 				quant(f, 0.25),
 				from ? quant(from, 0.5) : 0,
@@ -357,7 +357,7 @@ const PHYSICAL = {
 		},
 		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
 			if (p.hand) {
-				const { open, stroke, mute, take, ligado } = p.hand
+				const { open, stroke, mute, take, ligado, low } = p.hand
 				const hz = (m) => 440 * 2 ** ((m - 69) / 12)
 				const args = [sr, f, dur, v, p.bright || 1, finger(take), hz(open), STROKES.indexOf(stroke)]
 				if (ligado) {
@@ -366,15 +366,30 @@ const PHYSICAL = {
 					if (!list) throw new Error('guitar wasm allocation failed')
 					new Float32Array(e.memory.buffer, list, moves.length).set(moves)
 					try {
-						return e.dsp_guitar_ligado(ptr, maxFrames, ...args, list, moves.length) >>> 0
+						return e.dsp_guitar_ligado(ptr, maxFrames, ...args, low ? 1 : 0, list, moves.length) >>> 0
 					} finally {
 						e.blood_free(list, moves.length * 4)
 					}
 				}
-				args.push(mute ? 1 : 0)
+				args.push(mute ? 1 : 0, low ? 1 : 0)
 				return e.dsp_guitar_stroke(ptr, maxFrames, ...args) >>> 0
 			}
-			return e.dsp_guitar_note(ptr, maxFrames, sr, f, p.from || 0, p.glide || 0.07, dur, v, p.bright || 1, p.rel || 0.24, seed) >>> 0
+			return (
+				e.dsp_guitar_note(
+					ptr,
+					maxFrames,
+					sr,
+					f,
+					p.from || 0,
+					p.glide || 0.07,
+					dur,
+					v,
+					p.bright || 1,
+					p.rel || 0.24,
+					seed,
+					p.low ? 1 : 0,
+				) >>> 0
+			)
 		},
 	},
 	eguitar: {
@@ -518,6 +533,17 @@ const PHYSICAL_DRUMS = {
 		dur: 0.42,
 		render(e, ptr, maxFrames, sr, d, v, seed) {
 			return e.dsp_golpe(ptr, maxFrames, sr, v, seed) >>> 0
+		},
+		// What the strings ringing at the time add to it: [pitch in Hz, seconds until a hand stops it] for each.
+		shaken(e, ptr, maxFrames, sr, v, strings) {
+			const list = e.blood_alloc(strings.length * 8, 16) >>> 0
+			if (!list) throw new Error('golpe wasm allocation failed')
+			new Float32Array(e.memory.buffer, list, strings.length * 2).set(strings.flat())
+			try {
+				return e.dsp_golpe_shaken(ptr, maxFrames, sr, v, finger(0), list, strings.length * 2) >>> 0
+			} finally {
+				e.blood_free(list, strings.length * 8)
+			}
 		},
 	},
 	asnare: { kind: 1, dur: 0.45 },
@@ -761,7 +787,7 @@ export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
 	const spec = PHYSICAL[name]
 	const drum = PHYSICAL_DRUMS[name]
 	const e = getWasm()
-	const seconds = drum ? drum.dur + (drum.render ? Math.min(d, MAX_NOTE_SEC) : 0) : d + spec.tail(f, p)
+	const seconds = p.strings ? shakenFor(p.strings) : drum ? drum.dur + (drum.render ? Math.min(d, MAX_NOTE_SEC) : 0) : d + spec.tail(f, p)
 	const maxFrames = Math.ceil((seconds + 0.02) * sr)
 	const takes = name === 'asnare' && p.roll ? SNARE_TAKES : 1
 	const byteLen = maxFrames * 4 * takes
@@ -770,7 +796,8 @@ export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
 	try {
 		const seed = fixedSeed >>> 0 || (seedCounter++ * 2654435761) >>> 0 || 1
 		let written
-		if (!drum) written = spec.render(e, ptr, maxFrames, sr, f, d, v, p, seed)
+		if (p.strings) written = drum.shaken(e, ptr, maxFrames, sr, v, p.strings)
+		else if (!drum) written = spec.render(e, ptr, maxFrames, sr, f, d, v, p, seed)
 		else if (drum.render) written = drum.render(e, ptr, maxFrames, sr, d, v, seed)
 		else if (takes > 1) written = e.dsp_snare_repeats(ptr, maxFrames * takes, sr, v, seed, spotOf(name, p.spot), takes) >>> 0
 		else written = e.dsp_drum_hit(ptr, maxFrames, sr, v, drum.kind, seed, spotOf(name, p.spot)) >>> 0
@@ -1072,6 +1099,23 @@ export function physicalDrum(name) {
 	}
 }
 
+// A golpe shakes whatever strings are ringing (`shakes`, from guitar-hand.js): the wood, and their answer.
+const shakenFor = (strings) => Math.max(...strings.map(([, left]) => left)) + 0.15
+const shakenKey = (sr, v, strings) => `shaken:${Math.round(sr)}:${quant(v, 0.05)}:${strings}`
+const shakenStrings = (shakes, mtof) => shakes.map(([m, left]) => [mtof(m), left])
+export function playGolpe(S, out, t, v, p, event, mtof) {
+	golpe(S, out, t, v, p, event)
+	if (!event?.shakes) return
+	const strings = shakenStrings(event.shakes, mtof)
+	const sr = S.ctx.sampleRate
+	const key = shakenKey(sr, v, strings)
+	const src = S.ctx.createBufferSource()
+	src.buffer = storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical('golpe', sr, 0, 0, v, { strings }))
+	src.connect(out)
+	src.start(t)
+}
+const golpe = physicalDrum('golpe')
+
 // The same keys and render arguments for advance preparation and the regular lookahead.
 // `entries` is a list of `{ ev, t }` where `t` is the exact Web Audio start time, or `null`
 // before a song's clock is known. Returns `{ allKeys, missing }`.
@@ -1104,6 +1148,10 @@ function collectNotes(S, song, entries, mtof) {
 			continue
 		}
 		if (PHYSICAL_DRUMS[voice.inst]) {
+			if (ev.shakes) {
+				const strings = shakenStrings(ev.shakes, mtof)
+				add(shakenKey(sr, ev.vel, strings), [voice.inst, sr, 0, 0, ev.vel, { strings }, 0])
+			}
 			const sweep = sweepOf(voice.inst, ev)
 			const base = drumKey(voice.inst, sr, ev.vel, spotOf(voice.inst, voice.spot), sweep)
 			const taps = (!sweep && PHYSICAL_DRUMS[voice.inst].taps) || 1
@@ -1152,6 +1200,7 @@ function collectNotes(S, song, entries, mtof) {
 				glide,
 				motor: voice.motor,
 				spot: voice.spot,
+				low: voice.action === 'low',
 				from,
 				breath: ev.breath || null,
 				palm: ev.palm,

@@ -106,7 +106,12 @@ const tones = {
 	sax: breath,
 	bassclarinet: breath,
 	cello: { name: 'bow', choices: shapes },
-	guitar: { name: 'pick', field: 'bright', initial: 'nylon', choices: { nylon: INK.nylon.bright, steel: INK.steel.bright } },
+	guitar: {
+		name: 'pick',
+		field: 'bright',
+		initial: 'nylon',
+		choices: { nylon: INK.nylon.bright, steel: INK.steel.bright, flamenco: INK.nylon.bright },
+	},
 	upright: { name: 'pluck', field: 'spot', choices: { bridge: 0, normal: null, neck: 1 } },
 	vibes: { name: 'motor', field: 'motor', choices: { off: 0, slow: 2, normal: null, fast: 8 } },
 	piano: { name: 'tone', field: 'bright', choices: { mellow: 0.4, normal: 1, bright: 2.5 } },
@@ -128,6 +133,17 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 		const { inst } = voice
 		const spec = tones[inst]
 		if (!spec?.field) return voice
+		// Flamenco is the nylon guitar with its strings set low, as `action=low` in a score.
+		if (inst === 'guitar')
+			return {
+				...voice,
+				get bright() {
+					return spec.choices[setting(inst)]
+				},
+				get action() {
+					return track.action
+				},
+			}
 		return {
 			...voice,
 			get [spec.field]() {
@@ -219,6 +235,9 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 		get steel() {
 			return tone.guitar.pick === 'steel'
 		},
+		get action() {
+			return tone.guitar.pick === 'flamenco' ? 'low' : null
+		},
 		// Resolve the actual sound (including a different kit row or a temporary audition) before
 		// shaping it. A scheduled note keeps its gesture when the next one changes.
 		note(gesture, key, startTime, source = track.instrument) {
@@ -228,7 +247,7 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 			const spec = tones[note.inst]
 			if (spec?.field) {
 				const voice = voices[note.event.v]
-				if (voice[spec.field] !== note.voice[spec.field]) note.voice = { ...voice }
+				if (voice[spec.field] !== note.voice[spec.field] || voice.action !== note.voice.action) note.voice = { ...voice }
 			} else if (spec && (gesture.surface ?? source.surface) !== 'scribble') {
 				const value = spec.choices[setting(note.inst)]
 				if (note.inst === 'brush') {
@@ -259,6 +278,7 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 				}
 			}
 			if (note.inst === 'guitar' && track.steel) note.steel = true
+			if (note.inst === 'guitar' && track.action && !note.steel) note.action = track.action
 			if (gesture.surface) note.octave = track.surfaces[gesture.surface].params.octave
 			return note
 		},
