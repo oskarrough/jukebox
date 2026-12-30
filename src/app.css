@@ -1083,6 +1083,15 @@ input[type='range']::-moz-range-thumb {
 .guide a {
 	color: var(--blue);
 }
+.guide pre {
+	margin: 0.5rem 0;
+	padding: 0.6rem 0.8rem;
+	font: 0.85rem/1.5 var(--score);
+	background: var(--cream);
+	border: var(--ink-rim);
+	border-radius: var(--r);
+	user-select: all;
+}
 .guide .close {
 	position: sticky;
 	top: 0.4rem;

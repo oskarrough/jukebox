@@ -4,6 +4,12 @@ import { For, createEffect, onSettled } from 'solid-js'
 import { GROUPS, VOICE_OPTIONS, choiceHint, optionHint } from '../instruments.js'
 import { jb } from './state.js'
 
+// Compiled in tests/guide.test.js, so it always plays.
+export const FIRST = `voice bass upright
+pattern A
+bass | D2--- F2--- A2--- C3--- |
+loop A`
+
 export function Guide() {
 	let pop
 	// The address opens and closes it; however else it opens or closes, the address hears.
@@ -26,9 +32,10 @@ export function Guide() {
 					×
 				</button>
 			</span>
+			<p>A whole song. Copy it into a new one, press Play and change a note:</p>
+			<pre>{FIRST}</pre>
 			<p>
-				The song format started as Simon Willison's <a href="https://tools.simonwillison.net/scrimshaw-jukebox">Scrimshaw</a>. A song is a
-				head, some voices, some patterns and a <code>loop</code> line. Anything after <code>#</code> is a comment.
+				A song is a head, some voices, some patterns and a <code>loop</code> line. Anything after <code>#</code> is a comment.
 			</p>
 			<h3>Writing</h3>
 			<p>
@@ -229,6 +236,9 @@ export function Guide() {
 					</p>
 				)}
 			</For>
+			<p>
+				The song format started as Simon Willison's <a href="https://tools.simonwillison.net/scrimshaw-jukebox">Scrimshaw</a>.
+			</p>
 		</div>
 	)
 }
