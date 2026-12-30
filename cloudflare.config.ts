@@ -6,19 +6,15 @@ export default defineConfig({
 		name: 'jukebox',
 		compatibilityDate: '2026-10-10',
 		entrypoint: 'src/sync/worker.js',
-		// The build has one page; the app reads /song/…, /play/… and /room/… from the address itself.
-		// Only /sync/relay and /sync/ws invoke the Worker; every other request goes straight to static assets.
-		assets: {
-			notFoundHandling: 'single-page-application',
-			runWorkerFirst: ['/sync/relay', '/sync/ws'],
-		},
 		domains: ['jukebox.0sk.ar'],
 		env: {
 			ROOMS: bindings.durableObject({
 				worker: 'jukebox',
 				exportName: 'JukeboxRoom',
 			}),
+			// Keep asset-first routing: missing files must reach the Worker, not index.html.
 			ASSETS: bindings.assets(),
+			ARCHIVE: bindings.r2({ name: 'jukebox-assets' }),
 		},
 		exports: {
 			JukeboxRoom: exports.durableObject({

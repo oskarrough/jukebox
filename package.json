@@ -30,7 +30,7 @@
 		"test": "bun test",
 		"check": "oxlint --quiet --disable-nested-config && oxfmt --check --disable-nested-config && bun scripts/check-names.js",
 		"format": "oxfmt --disable-nested-config",
-		"deploy": "cf deploy"
+		"deploy": "bun scripts/deploy.js"
 	},
 	"devDependencies": {
 		"@codemirror/autocomplete": "^6.20.4",

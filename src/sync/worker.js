@@ -1,6 +1,7 @@
 // Jukebox loopjam relay on Cloudflare: one SQLite Durable Object per room, static site from Workers assets.
 // Wraps src/room-protocol.js using WebSocket hibernation so idle rooms bill zero duration.
 import { DurableObject } from 'cloudflare:workers'
+import { missingAsset } from './assets.js'
 import { createRoom, peerId } from '../room-protocol.js'
 
 export class JukeboxRoom extends DurableObject {
@@ -85,6 +86,6 @@ export default {
 			const room = (url.searchParams.get('room') || 'open').slice(0, 64)
 			return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(req)
 		}
-		return env.ASSETS.fetch(req)
+		return missingAsset(req, env, url)
 	},
 }

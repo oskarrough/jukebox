@@ -26,6 +26,14 @@ The page depends on `solid-js` and `@solidjs/web`; what games import (`score`, `
 
 A `.song` file put in `music/` shows up on its own. On the dev server, Save in the page writes it there; the built site downloads the file instead. `bun run render` also takes a path to a `.song` file elsewhere, and stops at ten minutes; its options are in the [compose-song skill](../.agents/skills/compose-song/SKILL.md#check-it).
 
+## Deploys
+
+Use `bun run build && bun run deploy`, not `cf deploy`. [Cloudflare can serve the page and its scripts from different versions](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/), even with a 100% rollout. The page revalidates on every visit. Before switching it, `scripts/deploy.js` copies all of Vite’s hashed files to the private `jukebox-assets` R2 bucket. Keep them there: an old tab may open the editor for the first time weeks later. Cloudflare serves the current files directly; the Worker looks up only missing `/assets/` paths in R2.
+
+When introducing the archive, create the bucket once (`bunx cf r2 buckets create --name jukebox-assets`). First deploy the new Worker with the **unchanged live** `dist/client` so both versions serve the same page. Once the archive is reachable, deploy normally. Backfill earlier builds with `bun run deploy --archive-only <old-client-directory>`; this never switches traffic. Add `--local` to seed a local `cf dev` instead.
+
+To check a rollout, save the old script URL and open a tab before deploying. Afterwards both old and new scripts should return JavaScript, and `/assets/missing.js` should return 404, not HTML. Open the score in the old tab without reloading it.
+
 ## Browser tests
 
 `bun test` skips `tests/*.browser.js`. In a fresh checkout, `pnpm --dir jam install --frozen-lockfile` supplies Playwright; for the local relay also run `pnpm --dir jam/sync install --frozen-lockfile`. Run one short muted check at a time:
