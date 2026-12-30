@@ -4,7 +4,6 @@ import { clamp, playhead } from '../jam/src/instruments/lib/util.js'
 import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
-import { prepareDrumTap, usesTapClock } from '../src/dsp.js'
 import { drawingTime, loadBacking, placeAt, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
 import { cutContour, playContour } from './contour.js'
 import { bloomChord, channelOf, createTrack, rowPitch, sounds } from './instrument.js'
@@ -17,7 +16,6 @@ import { createStepInHand } from './step-in-hand.js'
 import { createPalm } from './palm.js'
 import { lowestOf, strumStrings } from './strum.js'
 import { lengthName } from './string-length.js'
-import { createLiveStrum } from './live-blood/strum.js'
 import { createStrumSound } from './strum-sound.js'
 import { drumLevels, drumRows, madeBy, rowLayout, stepsGesture, strumsOf } from './surfaces.js'
 import { mountInspector } from './inspector.jsx'
@@ -36,8 +34,6 @@ export function mountSurface(root, jb, onReady, store) {
 	const canvas = $('surface')
 	const g = canvas.getContext('2d')
 	const { context: audio, playAlong, meter } = jb.audio()
-	// Browsers without worklets keep the rendered guitar.
-	const liveStrings = !!audio.audioWorklet && !!Uint8Array.fromBase64
 	const samples = new Float32Array(meter.fftSize)
 	const key = kit(audio).key
 	// The song you play over: the whole of it, or the one pattern the page loops, as its text stands now,
@@ -119,7 +115,7 @@ export function mountSurface(root, jb, onReady, store) {
 				else fire(track, noise)
 			},
 			strings: (step) => on.strings(step),
-			lengthText: liveStrings && ((at) => lengthName(at, beat(), 146.83)),
+			lengthText: (at) => lengthName(at, beat(), 146.83),
 			chord: (step) => bloomChord(on.strings(step), on.song.key),
 			previewHit(row, velocity) {
 				preview(track, { surface: 'drums', row, velocity, duration: clock.gridDur })
@@ -127,15 +123,15 @@ export function mountSurface(root, jb, onReady, store) {
 			previewNote: (note) => preview(track, note),
 		})
 		track.grains = createScribbleSound(audio)
-		track.strings = createStrumSound(audio, liveStrings ? createLiveStrum : undefined)
+		track.strings = createStrumSound(audio)
 		return track
 	}
 	const beat = () => (clock.gridDur * clock.gridSteps) / (4 * clock.beats)
 	const setup = recover(store, newTrack, on.song.game === 'demo' ? on.song.voices[0] : null)
 	const { mine } = setup
 	let { editing } = setup
-	const hasPalm = () => liveStrings && editing.active.id === 'strum' && editing.instrument.sound().inst === 'guitar'
-	const palm = liveStrings ? createPalm(canvas, hasPalm, (depth) => editing.strings.damp(depth)) : null
+	const hasPalm = () => editing.active.id === 'strum' && editing.instrument.sound().inst === 'guitar'
+	const palm = createPalm(canvas, hasPalm, (depth) => editing.strings.damp(depth))
 	// Key these snapshots by id. Reads follow the current track immediately; a selection, a
 	// control edit or a drag on the sheet tells Solid to read again. Audition is opt-in.
 	const [revision, revise] = createSignal(0)
@@ -176,7 +172,7 @@ export function mountSurface(root, jb, onReady, store) {
 		inspector.settle()
 		letGo()
 		for (const track of mine) if (track.active.cutOnChange) pauseDrawing(track)
-		if (liveStrings) for (const track of mine) stopStrings(track)
+		for (const track of mine) stopStrings(track)
 		if (resting) rememberHere()
 		else keepUp()
 	}
@@ -206,7 +202,7 @@ export function mountSurface(root, jb, onReady, store) {
 	function focus(track, added = false) {
 		if (track === editing || !mine.includes(track)) return
 		letGo()
-		palm?.release()
+		palm.release()
 		// A setting still on its way belongs to the track you're leaving.
 		if (resting) rememberHere()
 		editing = track
@@ -241,7 +237,7 @@ export function mountSurface(root, jb, onReady, store) {
 		}
 		tune()
 		// An edit can keep the transport but change the duration of a drawing.
-		palm?.release()
+		palm.release()
 		const retimed = resized || clock.tickDur !== was.time.tickDur
 		if (retimed) {
 			next = 0
@@ -394,10 +390,10 @@ export function mountSurface(root, jb, onReady, store) {
 		stopHand(track)
 	}
 	function stopStrings(track) {
-		if (track === editing) palm?.release()
+		if (track === editing) palm.release()
 		track.strings.stop()
 		// A stroke can still be waiting here, not yet in the worklet's queue.
-		if (!liveStrings || track.instrument.sound('strum').inst !== 'guitar') return
+		if (track.instrument.sound('strum').inst !== 'guitar') return
 		for (let i = pending.length - 1; i >= 0; i--) if (pending[i].track === track && pending[i].surface === 'strum') pending.splice(i, 1)
 	}
 	// Previews and scheduled notes share the same channels.
@@ -409,7 +405,7 @@ export function mountSurface(root, jb, onReady, store) {
 		if (track.preview) note.preview = track.preview
 		// Steps keeps a page per meter. Which one this came from.
 		note.beats = clock.beats
-		if (liveStrings && note.surface === 'strum' && note.inst === 'guitar' && (track.muted || !track.level)) return
+		if (note.surface === 'strum' && note.inst === 'guitar' && (track.muted || !track.level)) return
 		const session = yours(track)
 		if (note.surface === 'scribble') {
 			// Scan the sound, never retrigger the instrument. A drum grain still has pitch.
@@ -430,9 +426,6 @@ export function mountSurface(root, jb, onReady, store) {
 		if (note.through) delete note.through
 	}
 	function warm(track, listen = false) {
-		const { instrument } = track
-		if (rowLayout(track.active.id)) for (const voice of instrument.rows) prepareDrumTap(audio, voice.inst)
-		else prepareDrumTap(audio, instrument.sound().inst)
 		const source = track.active.id === 'scribble' && !track.instrument.sample ? track.voices[channelOf(track.instrument.sound())] : null
 		const ready = track.grains.prepare(source)
 		// A picker audition waits for the selected source. Never replay a cold pointer event, or a pick since superseded.
@@ -445,9 +438,7 @@ export function mountSurface(root, jb, onReady, store) {
 			})
 		}
 		if (track.active.id !== 'strum' || track.instrument.sound().inst !== 'guitar' || on.why || !clock.fits('strum')) return
-		if (liveStrings) return track.strings.warm()
-		const pitches = on.sections.flatMap((s) => s.chords.flatMap((c) => on.strings(s.step + c.step).midi))
-		track.strings.warm([...new Set(pitches)], track.steel)
+		track.strings.warm()
 	}
 	function preview(track, gesture) {
 		track.listen = null
@@ -455,7 +446,6 @@ export function mountSurface(root, jb, onReady, store) {
 		if (track.active.cutOnChange && (on.why || silent(track))) return
 		if (track.muted || !track.level || !clock.fits(gesture.surface) || (on.why && gesture.surface === 'embers')) return
 		const note = track.note(gesture, on.song.key)
-		if (usesTapClock(note.inst) && !audio.audioWorklet) note.event.tapMs = performance.now()
 		play(track, note, clock.now() + 0.005)
 	}
 	function audition(sound) {
@@ -501,7 +491,7 @@ export function mountSurface(root, jb, onReady, store) {
 		adjust(track, changes) {
 			if (track.instrument) {
 				Object.assign(track, changes)
-				if (liveStrings && (track.muted || !track.level)) stopStrings(track)
+				if (track.muted || !track.level) stopStrings(track)
 				rememberHere()
 			} else {
 				if ('level' in changes) jb.setLevel(track.name, changes.level)
@@ -530,7 +520,7 @@ export function mountSurface(root, jb, onReady, store) {
 		band = now
 		clock.playing = !!now
 		if (!now) {
-			palm?.release()
+			palm.release()
 			keptPlayer.stop()
 			crossings(clock.now())
 			for (const track of mine) {
@@ -556,7 +546,7 @@ export function mountSurface(root, jb, onReady, store) {
 			if (!was) track.instrument.sample?.stop()
 			if (was || track.active.id === 'contour' || track.active.cutOnChange) pauseDrawing(track)
 		}
-		palm?.reapply()
+		palm.reapply()
 		if (was) return
 		// Each Play is a new take.
 		on.recent.length = 0
@@ -695,7 +685,7 @@ export function mountSurface(root, jb, onReady, store) {
 	function drawSurface(now) {
 		const { active, instrument } = editing
 		const full = canvas.clientWidth,
-			w = palm?.span(full) ?? full,
+			w = palm.span(full) ?? full,
 			h = canvas.clientHeight,
 			r = devicePixelRatio
 		if (canvas.width !== Math.round(full * r) || canvas.height !== Math.round(h * r)) {
@@ -874,7 +864,7 @@ export function mountSurface(root, jb, onReady, store) {
 		const reinterpret = (id === 'contour' || cutOnChange) && selected.surface === id && switched && !(changes.seamless && id === 'contour')
 		if (reinterpret && (clock.playing || id === 'scribble')) pauseDrawing(track)
 		else if (reinterpret && cutOnChange) track.active.surface.pause()
-		const leftStrings = liveStrings && track.active.id === 'strum' && selected.surface !== 'strum'
+		const leftStrings = track.active.id === 'strum' && selected.surface !== 'strum'
 		if (leftStrings || track.instrument.sound('strum') !== selected.sound('strum')) stopStrings(track)
 		const { sample } = track.instrument
 		if (sample && sample !== selected.sample) {
@@ -989,7 +979,7 @@ export function mountSurface(root, jb, onReady, store) {
 	function point(e, type) {
 		const { active } = editing
 		const box = canvas.getBoundingClientRect()
-		const w = palm?.span(box.width) ?? box.width
+		const w = palm.span(box.width) ?? box.width
 		const swing = active.params.swing
 		active.surface.pointer({
 			type,
@@ -1005,7 +995,7 @@ export function mountSurface(root, jb, onReady, store) {
 		if (active.params.swing !== swing) controlsChanged()
 	}
 	canvas.onpointerdown = (e) => {
-		if (e.button !== 0 || palm?.start(e) || press) return
+		if (e.button !== 0 || palm.start(e) || press) return
 		const { active, erase } = editing
 		press = { id: e.pointerId, alt: e.shiftKey || (erase && (active.id === 'steps' || active.id === 'strum')), before: drawing() }
 		canvas.setPointerCapture(e.pointerId)
@@ -1090,7 +1080,7 @@ export function mountSurface(root, jb, onReady, store) {
 	return () => {
 		gone = true
 		leave()
-		palm?.dispose()
+		palm.dispose()
 		window.removeEventListener('pagehide', leave)
 		offPlay()
 		clearInterval(timer)

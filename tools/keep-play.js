@@ -13,7 +13,9 @@ export function createKeptPlayer({ audio, playAlong, changed, strumSound = creat
 		if (!on) return
 		clearInterval(on.timer)
 		on.p?.stop(0.005)
-		on.strings?.dispose()
+		// Once the channel has faded, or the ringing strings would click.
+		const { strings } = on
+		if (strings) setTimeout(strings.dispose, 20)
 		on = null
 		changed()
 	}
@@ -27,8 +29,8 @@ export function createKeptPlayer({ audio, playAlong, changed, strumSound = creat
 		changed()
 		audio.resume()
 		if (strings) {
-			// The strings are rendered first, or the first strum would sound like another guitar.
-			await Promise.all([false, true].map((steel) => strings.warm(pitches(plucked, steel), steel)))
+			// The guitar loads first, or the first strum would sound like another one.
+			await strings.warm()
 			if (mine !== turn) return
 		}
 		// Alone, a hair before the loop, so rounding can't lose the downbeat.
@@ -60,5 +62,3 @@ export function createKeptPlayer({ audio, playAlong, changed, strumSound = creat
 		holds: (track) => !!on && on.holds === track,
 	}
 }
-
-const pitches = (events, steel) => [...new Set(events.filter((e) => e.steel === steel).map((e) => e.m[0]))]

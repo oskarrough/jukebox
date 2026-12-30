@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { strikeHat } from '../src/dsp.js'
-import { RingingDrum, bufferedHat } from '../src/hat.js'
+import { RingingDrum } from '../src/hat.js'
 import { DSP_WASM_B64 } from '../src/dsp-wasm.js'
 import { ready } from '../jam/src/instruments/lib/sounds.js'
 import drums from '../jam/src/instruments/drums.js'
@@ -102,31 +102,4 @@ test('native Jam Drums and Gears play the same hat in separate seats', async () 
 	expect(tick.slice(0, 11025)).toEqual(ring.slice(0, 11025))
 	expect(rms(tick, 0, 0.02)).toBeGreaterThan(0.005)
 	expect(rms(ring, 0.5, 0.7)).toBeGreaterThan(10 * rms(tick, 0.5, 0.7))
-})
-
-test('plain HTTP: a 5 ms tap and a late pedal replace only the unplayed ring', async () => {
-	const rate = 48000
-	const module = new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64'))
-	const audio = new OfflineAudioContext(1, 2880, rate)
-	const send = bufferedHat(audio, audio.destination, new RingingDrum(module, rate, 981273))
-	const reference = new RingingDrum(module, rate, 981273)
-	// Queue a future strike, then intervene twice inside the same buffer.
-	for (const [frame, hat] of [
-		[240, 'open'],
-		[1270, 'closed'],
-		[864, 'foot'],
-		[732, 'open'],
-	]) {
-		const event = { frame, hat, vel: 0.8, pressure: 1, tail: rate }
-		send({ ...event })
-		reference.queue(event)
-		await Promise.resolve()
-	}
-	send(null)
-	const expected = new Float32Array(audio.length)
-	reference.read(expected, 0)
-	reference.free()
-	const actual = (await audio.startRendering()).getChannelData(0).slice()
-	expect(actual.findIndex((x) => x !== 0)).toBe(240)
-	expect(actual.every((x, i) => Math.abs(x - expected[i]) < 1e-6)).toBe(true)
 })

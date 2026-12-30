@@ -2,7 +2,7 @@
 // Adding a new physical instrument: add its WASM export in dsp/exports.blood,
 // register it in PHYSICAL (melodic) or PHYSICAL_DRUMS below, and wire it into
 // src/synth.js and src/instruments.js.
-import { RingingDrum, bufferedHat } from './hat.js'
+import { RingingDrum } from './hat.js'
 import { DSP_WASM_B64 } from './dsp-wasm.js'
 import { addUp, dropKey, dropsOf, hitKey, hitOf } from './roof.js'
 import { shapes } from './amp.js'
@@ -494,28 +494,13 @@ function offlineRingingDrum(ctx, out, kind, event) {
 	tracks[kind].get(out).push(event)
 }
 
-const preparedTaps = { conga: new WeakMap(), crash: new WeakMap() }
-export const usesTapClock = (name) => Object.hasOwn(preparedTaps, name)
-// Plain HTTP builds each instrument on the main thread. Do it when the player
-// chooses the sound, not in the five milliseconds before a tap is due.
-export function prepareDrumTap(ctx, kind) {
-	if (!usesTapClock(kind) || ctx.startRendering || ctx.audioWorklet) return
-	const ready = preparedTaps[kind]
-	if (ready.has(ctx)) return
-	drumModule ??= new WebAssembly.Module(getBytes())
-	const drum = new RingingDrum(drumModule, ctx.sampleRate, seeds[kind], kind)
-	ready.set(ctx, { drum, snapshot: drum.prime() })
-}
-
+let warned = false
 function liveRingingDrum(ctx, out, kind) {
 	if (!ctx.audioWorklet) {
-		const ready = preparedTaps[kind]
-		if (ready?.has(ctx)) {
-			const { drum, snapshot } = ready.get(ctx)
-			ready.delete(ctx)
-			return bufferedHat(ctx, out, drum, snapshot)
-		}
-		return bufferedHat(ctx, out, new RingingDrum(drumModule, ctx.sampleRate, seeds[kind], kind))
+		if (!warned)
+			console.warn('Hi-hats, ride, crash and conga are silent here: browsers only play them live on an https address or localhost')
+		warned = true
+		return () => {}
 	}
 	if (!worklets.has(ctx)) worklets.set(ctx, ctx.audioWorklet.addModule(new URL('./hat.js', import.meta.url)))
 	const loaded = worklets.get(ctx).then(() => {
@@ -550,9 +535,8 @@ export function strikeRide(ctx, out, time, vel, zone) {
 	})
 }
 
-export function strikeCrash(ctx, out, time, vel, tapMs) {
+export function strikeCrash(ctx, out, time, vel) {
 	sendRingingDrum(ctx, out, time, 'crash', {
-		tapMs,
 		frame: Math.max(0, Math.round(time * ctx.sampleRate)),
 		vel,
 		spot: 0.9,
@@ -560,9 +544,8 @@ export function strikeCrash(ctx, out, time, vel, tapMs) {
 	})
 }
 
-export function strikeConga(ctx, out, time, vel, tapMs) {
+export function strikeConga(ctx, out, time, vel) {
 	sendRingingDrum(ctx, out, time, 'conga', {
-		tapMs,
 		frame: Math.max(0, Math.round(time * ctx.sampleRate)),
 		vel,
 		slap: vel > 0.95 ? 1 : 0,

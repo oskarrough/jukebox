@@ -1430,8 +1430,8 @@ const DRUM = {
 	crash: {
 		rev: 0.3,
 		level: 0.61,
-		hit(S, out, t, v, _p, event) {
-			strikeCrash(S.ctx, out, t, v, event?.tapMs)
+		hit(S, out, t, v) {
+			strikeCrash(S.ctx, out, t, v)
 		},
 	},
 	shaker: {
@@ -1452,8 +1452,8 @@ const DRUM = {
 	conga: {
 		rev: 0.18,
 		level: 1.24,
-		hit(S, out, t, v, _p, event) {
-			strikeConga(S.ctx, out, t, v, event?.tapMs)
+		hit(S, out, t, v) {
+			strikeConga(S.ctx, out, t, v)
 		},
 	},
 	tumba: {

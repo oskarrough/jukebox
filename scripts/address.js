@@ -1,5 +1,5 @@
 // The dev server's https address for other devices, or localhost if Tailscale isn't serving it.
-// Browsers switch off low-latency audio on a plain http address, and Strum loses its real guitar.
+// On a plain http address, browsers switch off the low-latency audio our ringing drums and Strum need.
 import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 

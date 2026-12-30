@@ -5,8 +5,8 @@ import { INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats, scaleOf } from '../src/key.js'
 import { parse, parseChord } from '../src/score.js'
 import { HELD } from '../src/synth.js'
-import { INK } from './strum-guitar.js'
 import { RESTS } from './string-length.js'
+import { INK } from './strum.js'
 import { controlFits, createSurfaces, defaultSound, drumRows, rowLayout, validSetting } from './surfaces.js'
 
 // Your track's channels stay put even when the score gains or loses a voice.

@@ -1,10 +1,9 @@
 import { mtof } from '../../jam/src/instruments/lib/kit.js'
-import { INK } from '../strum-guitar.js'
 import { reachOf } from '../string-length.js'
+import { INK } from '../strum.js'
 import { createLiveGuitar, MAX_VELOCITY } from './host.js'
 
-// Pass as the guitar factory to createStrumSound. Warm once per track, not per
-// pitch; a cold preview still returns false for Strum's existing stand-in.
+// Strum's guitar. Warm it once per track; until then a pluck returns false, for a stand-in.
 export function createLiveStrum(audio, out, { seed = 1 } = {}) {
 	let loading
 	let guitar

@@ -1,6 +1,9 @@
 // What Strum's six strings are tuned to in Flip: the chord the backing plays on that step.
 import { parseChord } from '../src/score.js'
 
+// Steel is the same guitar picked brighter, lifted to nylon's loudness.
+export const INK = { nylon: { bright: 1, gain: 1 }, steel: { bright: 1.7, gain: 1.4 } }
+
 const above = (pc, lo) => lo + ((((pc - lo) % 12) + 12) % 12)
 
 // Six pitches, low to high, for a chord symbol: the bass between G2 and F#3, every other tone of the

@@ -59,6 +59,7 @@ function Machine() {
 			</Show>
 			<Guide />
 			<Feedback />
+			<NeedsHttps />
 		</>
 	)
 }
@@ -150,6 +151,20 @@ function Session(props) {
 		>
 			{props.children}
 		</main>
+	)
+}
+
+// Browsers give live audio only to https and localhost.
+function NeedsHttps() {
+	const [shown, setShown] = createSignal(false)
+	onSettled(() => void setShown(!window.isSecureContext))
+	return (
+		<Show when={shown()}>
+			<p class="needs-https" role="status">
+				Open the Jukebox at its https address to hear everything. Here, hi-hats, ride, crash and conga are silent, and Strum’s guitar is
+				only a stand-in.
+			</p>
+		</Show>
 	)
 }
 

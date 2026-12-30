@@ -1,9 +1,9 @@
-// Both guitars plug into the track's channel for the same level, reverb, fader and Mute.
-// A cold string is stood in for by Jam's pluck, cut short.
+// Plugs Strum's guitar into the track's channel, for its level, reverb, fader and Mute.
+// Until the guitar has loaded, Jam's pluck stands in for it, cut short.
 import { kit, mtof } from '../jam/src/instruments/lib/kit.js'
-import { createStrumGuitar } from './strum-guitar.js'
+import { createLiveStrum } from './live-blood/strum.js'
 
-export function createStrumSound(audio, create = createStrumGuitar) {
+export function createStrumSound(audio, create = createLiveStrum) {
 	const out = audio.createGain()
 	const guitar = create(audio, out)
 	let into = null
@@ -36,7 +36,7 @@ export function createStrumSound(audio, create = createStrumGuitar) {
 		damp: guitar.damp,
 		lengthen: guitar.lengthen,
 		retune: guitar.retune,
-		warm: (pitches, steel = false) => guitar.warm(pitches, { steel }),
+		warm: guitar.warm,
 		stop() {
 			cutStandIns()
 			guitar.stop()

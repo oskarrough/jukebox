@@ -5,7 +5,6 @@ import { createSynth } from '../src/synth.js'
 import { drawingTime } from '../tools/backings.js'
 import { createTrack, sounds } from '../tools/instrument.js'
 import { madeBy } from '../tools/surfaces.js'
-import { createStrumSound } from '../tools/strum-sound.js'
 
 const rate = 44100
 const key = parseKey('Am')
@@ -98,33 +97,26 @@ test('a Steps trumpet swells once per note through the real synth, then returns 
 	expect(power(2.08)).toBeGreaterThan(4 * power(0.08))
 })
 
-test('steel brightens the picker audition and the real Strum worker without changing the drawing or another guitar', async () => {
+test('steel brightens the picker audition without changing the drawing or another guitar', async () => {
 	const { audio, track, step, heard } = setup('strum', 6)
 	const session = dry(audio, track)
-	const strings = createStrumSound(audio)
-	try {
-		for (const type of ['down', 'up']) track.active.surface.pointer({ type, x: 0, y: 1 / 12, w: 800, h: 400, shape: 'sheet' })
-		expect(heard[0].steel).toBe(false)
-		for (const i of [0, 1]) {
-			if (i) track.setControl('guitar.pick', 'steel')
-			const n = step(i * 64)
-			expect(n.steel).toBe(!!i)
-			await strings.warm([n.midi], track.steel)
-			strings.pluck(audio.destination, n, i * 1.5)
-			session.play(track.audition(key, undefined, n).event, 3 + i * 1.5)
-		}
-		expect(track.active.surface.state.hits).toEqual([[0, 0, 0.6]])
-		expect(sounds.find((v) => v.inst === 'guitar').bright).toBe(1)
-		const samples = (await audio.startRendering()).getChannelData(0).slice()
-		// Steepness relative to amplitude, not loudness.
-		function edge(t) {
-			const x = samples.slice(t * rate, (t + 0.3) * rate)
-			return x.reduce((sum, v, i) => sum + (v - (x[i - 1] ?? 0)) ** 2, 0) / x.reduce((sum, v) => sum + v * v, 0)
-		}
-		for (const t of [0, 3]) expect(edge(t + 1.5)).toBeGreaterThan(edge(t) * 1.1)
-	} finally {
-		strings.dispose()
+	for (const type of ['down', 'up']) track.active.surface.pointer({ type, x: 0, y: 1 / 12, w: 800, h: 400, shape: 'sheet' })
+	expect(heard[0].steel).toBe(false)
+	for (const i of [0, 1]) {
+		if (i) track.setControl('guitar.pick', 'steel')
+		const n = step(i * 64)
+		expect(n.steel).toBe(!!i)
+		session.play(track.audition(key, undefined, n).event, i * 1.5)
 	}
+	expect(track.active.surface.state.hits).toEqual([[0, 0, 0.6]])
+	expect(sounds.find((v) => v.inst === 'guitar').bright).toBe(1)
+	const samples = (await audio.startRendering()).getChannelData(0).slice()
+	// Steepness relative to amplitude, not loudness.
+	function edge(t) {
+		const x = samples.slice(t * rate, (t + 0.3) * rate)
+		return x.reduce((sum, v, i) => sum + (v - (x[i - 1] ?? 0)) ** 2, 0) / x.reduce((sum, v) => sum + v * v, 0)
+	}
+	expect(edge(1.5)).toBeGreaterThan(edge(0) * 1.1)
 })
 
 test('Embers plays the chosen sound on each spark, even after changing it from a pitch to a hit', () => {

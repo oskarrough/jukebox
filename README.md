@@ -30,7 +30,7 @@ A song link like `/?song=konvoi` opens Score; add `&view=surface` to open Surfac
 
 ### Other devices
 
-Open the dev server over https. On a plain http address, browsers switch off low-latency audio, and Strum falls back to a pre-rendered guitar. On a Tailscale network with HTTPS certificates on, run this once:
+Open the dev server over https. On a plain http address, browsers switch off low-latency audio: hi-hats, ride, crash and conga are silent, Strum’s guitar is only a stand-in, and the page says so. On a Tailscale network with HTTPS certificates on, run this once:
 
 ```sh
 sudo tailscale serve --bg --https=8443 http://127.0.0.1:5173

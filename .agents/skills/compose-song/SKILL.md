@@ -22,7 +22,7 @@ For NK GTA, Ekko or anything a game plays, read [games.md](games.md) too: its le
 
 At most four short lines, no tour of the sections:
 
-- a link that opens on their device: `<address>/song/<name>`, with the address `node scripts/address.js` prints. Give the https one: on plain http, browsers switch off low-latency audio and Strum loses its real guitar. If it prints localhost, see “Other devices” in the [README](../../../README.md#other-devices). The dev server is normally running already; start one only if nothing answers.
+- a link that opens on their device: `<address>/song/<name>`, with the address `node scripts/address.js` prints. Give the https one: on plain http, hi-hats, ride, crash and conga are silent. If it prints localhost, see “Other devices” in the [README](../../../README.md#other-devices). The dev server is normally running already; start one only if nothing answers.
 - the size you made, and the second to listen at, with what happens there
 - what's missing, if anything
 - that you can't hear it, so it's theirs to judge

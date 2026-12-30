@@ -105,6 +105,16 @@ svg {
 	grid-area: editor;
 }
 
+/* a row of its own under the machine's parts, on a plain http address */
+.needs-https {
+	grid-column: 1 / -1;
+	margin: 0;
+	padding: 0.5rem 0.75rem;
+	border: var(--rim);
+	border-radius: var(--corners);
+	background: var(--c-naples-yellow);
+}
+
 /* top bar */
 .top {
 	display: flex;

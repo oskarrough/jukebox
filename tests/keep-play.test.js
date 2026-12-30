@@ -51,7 +51,7 @@ test('while the song plays, it lands on the song’s clock and stands in for its
 	expect(player.holds(track)).toBe(false)
 })
 
-test('Strum’s strings go to Strum’s guitar once rendered, and never start after a stop', async () => {
+test('Strum’s strings go to Strum’s guitar once it has loaded, and never start after a stop', async () => {
 	const plucked = []
 	const renders = []
 	const strumSound = () => ({
