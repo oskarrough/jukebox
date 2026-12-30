@@ -6,6 +6,7 @@ import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
 import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { drawingTime, loadBacking, placeAt, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
+import { createClock, POLL_MS } from './clock.js'
 import { cutContour, playContour } from './contour.js'
 import { bloomChord, channelOf, createTrack, rowPitch, sounds } from './instrument.js'
 import { createScribbleSound } from './scribble-sound.js'
@@ -78,19 +79,10 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		return true
 	}
 	load()
-	// What the page is playing, as last seen.
-	let band = null
 	let frame
-	let next = 0
 	const historySize = 6
 	const pending = []
-	const clock = {
-		startTime: 0,
-		playing: false,
-		now: () => audio.currentTime,
-		elapsed: () => Math.max(0, jb.elapsed()),
-		pos: () => (clock.turns(clock.elapsed()) % 1) * clock.steps,
-	}
+	const clock = createClock(audio, on.time, jb.elapsed)
 	tune()
 	let setup = null
 	// A track's colour is its ring's on the table, and stays its own when another track goes.
@@ -346,7 +338,6 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 	// The clock and the surfaces' notes follow the song.
 	function tune() {
 		const { song, sections } = on
-		Object.assign(clock, on.time)
 		on.strings = on.why || !clock.fits('strum') ? () => null : strumStrings(sections, on.loopAt)
 		if (on.why) return
 		key.root = Object.keys(ROOTS).find((name) => ROOTS[name] % 12 === (song.key?.pc ?? 0))
@@ -363,14 +354,10 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			if (onGrid(editing.active.id)) letGo()
 			roll.letGo()
 		}
+		const retimed = clock.retime(on.time)
 		tune()
-		// An edit can keep the transport but change the duration of a drawing.
 		hand.release()
-		const retimed = resized || clock.tickDur !== was.time.tickDur || clock.map?.key !== was.time.map?.key
-		if (retimed) {
-			next = 0
-			pending.length = 0
-		}
+		if (retimed) pending.length = 0
 		for (const track of mine) {
 			track.strings.stop()
 			if ((track.active.cutOnChange && was.song.reverb !== on.song.reverb) || retimed || was.passage !== on.passage || was.why !== on.why)
@@ -637,21 +624,11 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 
 	show()
 
-	// The page's transport, as it starts, stops and jumps. Its clock is the only one: `start` is when the
-	// song began on the audio clock, wherever in it you pressed Play.
 	function sync() {
 		follow()
-		const now = jb.transport()
-		if (now === band) {
-			// In a Jam room (src/ui/room.js) the page takes up a few milliseconds of slip in place: the same
-			// take and the same steps, on the clock where it is now.
-			if (band) clock.startTime = band.start
-			return
-		}
-		const was = band
-		band = now
-		clock.playing = !!now
-		if (!now) {
+		const was = clock.playing
+		if (!clock.sync(jb.transport())) return
+		if (!clock.playing) {
 			hand.release()
 			keptPlayer.stop()
 			crossings(clock.now())
@@ -667,11 +644,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			inspector.tick(clock.elapsed(), 0)
 			return
 		}
-		// An edit swaps in the new score on the same clock; anything else is a new place in the song.
-		if (was && Math.abs(now.start - clock.startTime) < 1e-4) return
 		keptPlayer.stop()
-		clock.startTime = now.start
-		next = Math.max(0, Math.ceil(clock.tickAt(audio.currentTime - now.start) - 1e-6))
 		pending.length = 0
 		for (const track of mine) {
 			track.strings.stop()
@@ -688,24 +661,22 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		if (on.why) return
 		for (const track of mine) if (track === editing || track.active.count()) yours(track)
 	}
-	// One monotonically increasing tick, even at the seam. Never replay a hidden tab's backlog.
 	function schedule() {
 		// Play can fire after the song changes but before this pane unmounts.
 		if (!here()) return
 		sync()
-		if (!band || on.why) return
-		const now = audio.currentTime
-		next = Math.max(next, Math.floor(clock.tickAt(now - clock.startTime)))
-		while (clock.startTime + clock.tickTime(next) < now + 0.06) {
+		if (!clock.playing || on.why) return
+		const now = clock.now()
+		for (const tick of clock.due(now)) {
 			for (const track of mine) {
 				const { active } = track
 				if (!clock.fits(active.id) || (active.cutOnChange && silent(track))) continue
-				if (track.length && active.id === 'strum') retune(track, next)
+				if (track.length && active.id === 'strum') retune(track, tick)
 				const sparks = active.id === 'embers' && active.count()
-				if (track.change && clock.startTime + clock.tickTime(next) >= track.soundsUntil - 1e-6) onset(track)
-				stepDrawing(clock, next, active, track.bars ?? 4)
+				if (track.change && clock.startTime + clock.tickTime(tick) >= track.soundsUntil - 1e-6) onset(track)
+				stepDrawing(clock, tick, active, track.bars ?? 4)
 				// Embers is the only drawing that erases itself. Keep recovery and the readout in step.
-				if (sparks && (next % clock.steps === 0 || sparks !== active.count())) {
+				if (sparks && (tick % clock.steps === 0 || sparks !== active.count())) {
 					keepUp()
 					if (editing === track && sparks !== active.count()) {
 						guide()
@@ -713,7 +684,6 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 					}
 				}
 			}
-			next++
 		}
 		pending.sort((a, b) => a.time - b.time)
 		// Drain here too: animation frames pause in background tabs.
@@ -748,7 +718,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		inspector.mix()
 	}
 	const offPlay = jb.onPlay(schedule)
-	const timer = setInterval(schedule, 25)
+	const timer = setInterval(schedule, POLL_MS)
 
 	// A surface can find a note a whole step early. Bind its sound close to
 	// the strike, then show that exact event when the clock reaches it.
@@ -1009,9 +979,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		}
 		track.instrument = selected
 		if (reinterpret && clock.playing && !on.why && clock.fits(id) && !(cutOnChange && silent(track))) {
-			// Re-read only this track's unsounded steps inside the scheduler's lookahead, not the clock.
-			const from = Math.max(0, Math.ceil(clock.tickAt(clock.now() - clock.startTime)))
-			for (let i = from; i < next; i++) stepDrawing(clock, i, track.active)
+			for (const tick of clock.queued()) stepDrawing(clock, tick, track.active, track.bars ?? 4)
 			pending.sort((a, b) => a.time - b.time)
 		}
 		if (!asked) rememberHere()

@@ -63,12 +63,13 @@ The hard parts belong to the track: held notes and their bends, the one breath C
 
 ## In what order
 
-Each step moves code out of the Jukebox's own Surface, with a second page using it as proof. A second copy would drift.
+Surface and `/about` now share `tools/clock.js`. It follows the start time the player gives it, keeps the grid (`drawingTime`) and says which ticks are due. Both pages ask on a timer, not while painting: a hidden tab can stop painting. Each page still plays the steps (`stepDrawing`) and handles its own sounds.
 
-1. The clock. Both pages share the grid (`drawingTime`, `stepDrawing`) but each works out for itself which steps are due.
-2. A track's plain notes, then held notes and breaths, then kept loops.
-3. Play and stop.
-4. Players, and joining a loopjam with a friend: first on a fresh loop, then on one taken from a song.
+Next, in order:
+
+1. A track's plain notes, then held notes and breaths, then kept loops.
+2. Play and stop.
+3. Players, and joining a loopjam with a friend: first on a fresh loop, then on one taken from a song.
 
 ## Where the code says something else
 

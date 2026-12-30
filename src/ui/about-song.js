@@ -2,6 +2,7 @@
 import { kit } from '../../jam/src/instruments/lib/kit.js'
 import { INK_THEME, SEAT_COLORS } from '../../jam/src/palette.js'
 import { drawingTime, stepDrawing } from '../../tools/backings.js'
+import { createClock, POLL_MS } from '../../tools/clock.js'
 import { mountTable } from '../../tools/table.js'
 import { createTrack } from '../../tools/instrument.js'
 import { createTake, yours } from '../../tools/take.js'
@@ -27,15 +28,8 @@ export function aboutSong({ sheet, stage, roll, onBeat, onStop }) {
 	const audio = new AudioContext()
 	ensureDspReady()
 	const synth = synthFor(audio, audio.destination)
-	let player, next, frame, heard
-	const clock = {
-		...drawingTime(song.loop.sections[0]),
-		startTime: 0,
-		playing: false,
-		now: () => audio.currentTime,
-		elapsed: () => (player ? Math.max(0, clock.now() - clock.startTime) : 0),
-		pos: () => (clock.turns(clock.elapsed()) % 1) * clock.steps,
-	}
+	let player, timer, frame, heard
+	const clock = createClock(audio, drawingTime(song.loop.sections[0]))
 	Object.assign(kit(audio).key, { root: song.key.letter, scale: 'minor pent' })
 	const take = createTake()
 	// Keep one green lane for the drawing, whichever pitched sound plays it.
@@ -125,13 +119,14 @@ export function aboutSong({ sheet, stage, roll, onBeat, onStop }) {
 	const g = sheet.getContext('2d')
 	const muted = new Set()
 	let lastBeat
-	function paint() {
+	function schedule() {
 		const now = clock.now()
+		feed(player, now + AHEAD, now)
+		for (const tick of clock.due(now)) stepDrawing(clock, tick, track.active)
+		if (take.trim(clock.elapsed(), song)) take.show(song.voices.length, true)
+	}
+	function paint() {
 		if (player) {
-			feed(player, now + AHEAD, now)
-			next = Math.max(next, Math.floor(clock.tickAt(clock.elapsed())))
-			while (clock.startTime + clock.tickTime(next) < now + 0.06) stepDrawing(clock, next++, track.active)
-			if (take.trim(clock.elapsed(), song)) take.show(song.voices.length, true)
 			const beat = Math.floor(clock.pos() / 4)
 			if (beat !== lastBeat) onBeat((lastBeat = beat))
 		}
@@ -152,7 +147,8 @@ export function aboutSong({ sheet, stage, roll, onBeat, onStop }) {
 	function stop() {
 		if (player) end(player, audio, 0.005)
 		player = null
-		clock.playing = false
+		clearInterval(timer)
+		clock.sync(null)
 		part.stop(0.005)
 		part = session()
 		synth.cut()
@@ -169,14 +165,18 @@ export function aboutSong({ sheet, stage, roll, onBeat, onStop }) {
 			player.level.gain.value = DRY.level
 			player.wet.gain.value = DRY.wet
 			player.tone.frequency.value = DRY.cutoff
-			clock.startTime = player.start
-			clock.playing = true
-			next = 0
+			clock.sync(player)
+			schedule()
+			timer = setInterval(schedule, POLL_MS)
 			onBeat(0)
 		},
 		rewrite(bars, changed) {
 			song = compile(score(bars))
-			if (player) return void (player = handoff(player, synth, audio, song, DRY))
+			if (player) {
+				player = handoff(player, synth, audio, song, DRY)
+				clock.sync(player)
+				return
+			}
 			// Stopped, let the new chord be heard once.
 			audio.resume()
 			heard?.stop(0.05)
@@ -202,6 +202,7 @@ export function aboutSong({ sheet, stage, roll, onBeat, onStop }) {
 		controls,
 		dispose() {
 			window.removeEventListener('pagehide', stop)
+			clearInterval(timer)
 			cancelAnimationFrame(frame)
 			table.dispose()
 			take.reset()

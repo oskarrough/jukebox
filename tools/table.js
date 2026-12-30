@@ -84,7 +84,7 @@ export function mountTable(stage, host) {
 			const G = BARS * clock.beats * 4
 			const S = engine.steps(seat)
 			if (S === G) return { rep: 1, off: 0 }
-			const turns = Math.floor(clock.elapsed() / (clock.stepDur * clock.steps))
+			const turns = Math.floor(clock.turns(clock.elapsed()))
 			return { rep: G / S, off: ((((turns * G) % S) + S) % S) / S }
 		},
 		heard: (i) => !mine[i] || heard(mine[i]),
