@@ -1,42 +1,12 @@
 // node tests/together.browser.js: two muted browsers play a loopjam together over Jam's real WebSocket relay.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
-import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createServer } from 'vite'
 import { launch } from '../jam/scripts/lib/browser.js'
-
-function freePort() {
-	return new Promise((resolve, reject) => {
-		const s = createNetServer()
-		s.listen(0, '127.0.0.1', () => {
-			const { port } = s.address()
-			s.close(() => resolve(port))
-		})
-		s.on('error', reject)
-	})
-}
-
-async function startRelay(port) {
-	const proc = spawn(process.execPath, ['jam/sync/server.js'], {
-		env: { ...process.env, PORT: String(port) },
-		stdio: ['ignore', 'pipe', 'pipe'],
-	})
-	await new Promise((resolve, reject) => {
-		let out = ''
-		const onData = (chunk) => {
-			out += chunk
-			if (out.includes('roughjam relay')) resolve()
-		}
-		proc.stdout.on('data', onData)
-		proc.stderr.on('data', (c) => (out += c))
-		proc.once('exit', (code) => reject(new Error(`relay exited (${code}): ${out}`)))
-	})
-	return proc
-}
+import { start } from '../jam/sync/server.js'
 
 async function rings(page) {
 	const { x, y, width, height } = await page.locator('#table').boundingBox()
@@ -52,9 +22,8 @@ const seatSteps = (page, i) =>
 	page.evaluate((idx) => window.jukeboxLoopjam?.transport.seatAt(`seat${idx + 1}`)?.state?.s?.filter(Boolean).length ?? 0, i)
 const seatHits = (page, i) => page.evaluate((idx) => window.jukeboxLoopjam?.transport.seatAt(`seat${idx + 1}`)?.state?.hits?.length ?? 0, i)
 
-const relayPort = await freePort()
-const relay = await startRelay(relayPort)
-const relayUrl = `ws://127.0.0.1:${relayPort}`
+const relay = await start()
+const relayUrl = `ws://127.0.0.1:${relay.port}`
 const cacheDir = await mkdtemp(join(tmpdir(), 'jukebox-together-vite-'))
 let server
 const browsers = []
@@ -195,6 +164,6 @@ try {
 } finally {
 	await Promise.all(browsers.map((browser) => browser.close()))
 	await server?.close()
-	relay.kill()
+	relay.close()
 	await rm(cacheDir, { recursive: true, force: true })
 }

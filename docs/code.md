@@ -38,7 +38,7 @@ For a shared preview on port 8444 follow [AGENTS.md](../AGENTS.md): check who’
 `bun test` skips `tests/*.browser.js`. In a fresh checkout, `pnpm --dir jam install --frozen-lockfile` supplies Playwright; for the local relay also run `pnpm --dir jam/sync install --frozen-lockfile`. Run one short muted check at a time:
 
 - `node tests/hand.browser.js` for the hand; each file gives its command at the top.
-- `node tests/together.browser.js` for a loopjam. It starts its own Vite server, local WebSocket relay and two separate muted browsers. Extend this test for sharing, seat changes, drawings or timing.
+- `node tests/together.browser.js` for a loopjam. It starts its own Vite server and two separate muted browsers. This and the slow-connection test (`tests/jam-relay.test.js`) each start the local WebSocket relay on a free port; neither needs a running preview. Extend this test for sharing, seat changes, drawings or timing.
 - For the separate Jam site, see [its checks](../jam/AGENTS.md#landing). Give `pnpm two-tabs` a few minutes, not 50 seconds. If a browser check times out under load, retry once when idle, then compare with unchanged main before blaming the edit.
 
 ## Other devices

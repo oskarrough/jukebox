@@ -1,6 +1,7 @@
 // roughjam relay for Node; wraps room.js like worker.js.
 // PORT=8787 node sync/server.js also serves jam/. LAG=60 fakes 60 ms (±20%) one-way latency.
 
+import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
@@ -10,8 +11,6 @@ import { inOrder } from './lag.js'
 import { createRoom, peerId } from './room.js'
 import { fileOf } from '../scripts/lib/files.js'
 
-const PORT = Number(process.env.PORT || 8787)
-const LAG = Number(process.env.LAG || 0)
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const MIME = {
 	'.html': 'text/html',
@@ -31,7 +30,7 @@ const recId = () =>
 		() => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)],
 	).join('')
 
-const http = createServer(async (req, res) => {
+async function serve(req, res) {
 	if (req.url === '/api/r' && req.method === 'POST') {
 		let body = ''
 		for await (const c of req)
@@ -55,9 +54,10 @@ const http = createServer(async (req, res) => {
 	const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname))
 	const page = path.endsWith('/') ? path + 'index.html' : path
 	const file = join(ROOT, page)
+	// Only the requested path must be public. The checkout itself may be under a hidden directory.
 	if (
 		!file.startsWith(ROOT) ||
-		file.split(sep).some((p) => p === 'node_modules' || p.startsWith('.'))
+		path.split(sep).some((p) => p === 'node_modules' || p.startsWith('.'))
 	)
 		return res.writeHead(403).end()
 	try {
@@ -82,12 +82,9 @@ const http = createServer(async (req, res) => {
 				)
 		res.writeHead(404).end('not found')
 	}
-})
+}
 
-const later = (fn) => (LAG ? setTimeout(fn, LAG * (0.8 + Math.random() * 0.4)) : fn())
-const rooms = new Map()
-
-function getRoom(roomId) {
+function getRoom(rooms, roomId) {
 	if (!rooms.has(roomId)) {
 		const sockets = new Map(),
 			info = new Map()
@@ -104,49 +101,71 @@ function getRoom(roomId) {
 	return rooms.get(roomId)
 }
 
-const wss = new WebSocketServer({ server: http })
-wss.on('connection', (ws, req) => {
-	const roomId = (new URL(req.url, 'http://x').searchParams.get('room') || '').slice(0, 64)
-	const id = peerId()
-	const receive = inOrder(later),
-		send = inOrder(later)
-	let r = null
-	const join = (name) => {
-		r = getRoom(name)
-		r.sockets.set(id, (s) => send(() => ws.readyState === 1 && ws.send(s)))
-		r.info.set(id, {})
+// Tests bind once, on loopback. Let the OS choose the port and report it only after listen succeeds.
+export async function start({ port = 0, host = '127.0.0.1', lag = 0 } = {}) {
+	const http = createServer(serve)
+	const rooms = new Map()
+	const later = (fn) => (lag ? setTimeout(fn, lag * (0.8 + Math.random() * 0.4)) : fn())
+	const wss = new WebSocketServer({ server: http })
+	wss.on('connection', (ws, req) => {
+		const roomId = (new URL(req.url, 'http://x').searchParams.get('room') || '').slice(0, 64)
+		const id = peerId()
+		const receive = inOrder(later),
+			send = inOrder(later)
+		let r = null
+		const join = (name) => {
+			r = getRoom(rooms, name)
+			r.sockets.set(id, (s) => send(() => ws.readyState === 1 && ws.send(s)))
+			r.info.set(id, {})
+		}
+		if (roomId) join(roomId)
+
+		ws.on('message', (raw) =>
+			receive(() => {
+				let m
+				try {
+					m = JSON.parse(raw)
+				} catch {
+					return
+				}
+				if (!r) join(String(m.room || 'open').slice(0, 64)) // legacy: room named in hello
+				r.room.message(id, m, r.info.get(id))
+			}),
+		)
+		ws.on('close', () =>
+			receive(() => {
+				if (!r) return
+				r.sockets.delete(id)
+				r.info.delete(id)
+				r.room.left()
+				if (r.sockets.size === 0)
+					setTimeout(
+						() => r.sockets.size === 0 && rooms.delete([...rooms].find(([, v]) => v === r)?.[0]),
+						10 * 60_000,
+					).unref()
+			}),
+		)
+	})
+
+	http.listen(port, host)
+	await once(http, 'listening')
+	return {
+		port: http.address().port,
+		close() {
+			for (const client of wss.clients) client.terminate()
+			wss.close()
+			http.close()
+		},
 	}
-	if (roomId) join(roomId)
+}
 
-	ws.on('message', (raw) =>
-		receive(() => {
-			let m
-			try {
-				m = JSON.parse(raw)
-			} catch {
-				return
-			}
-			if (!r) join(String(m.room || 'open').slice(0, 64)) // legacy: room named in hello
-			r.room.message(id, m, r.info.get(id))
-		}),
-	)
-	ws.on('close', () =>
-		receive(() => {
-			if (!r) return
-			r.sockets.delete(id)
-			r.info.delete(id)
-			r.room.left()
-			if (r.sockets.size === 0)
-				setTimeout(
-					() => r.sockets.size === 0 && rooms.delete([...rooms].find(([, v]) => v === r)?.[0]),
-					10 * 60_000,
-				)
-		}),
-	)
-})
-
-http.listen(PORT, () =>
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+	const { port } = await start({
+		port: Number(process.env.PORT || 8787),
+		host: '0.0.0.0',
+		lag: Number(process.env.LAG || 0),
+	})
 	console.log(
-		`roughjam relay on http://localhost:${PORT}  (ws on the same port; /sync/ is the sync demo)`,
-	),
-)
+		`roughjam relay on http://localhost:${port}  (ws on the same port; /sync/ is the sync demo)`,
+	)
+}

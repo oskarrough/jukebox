@@ -2,6 +2,7 @@
 // next 200 ms of notes, so the bar it picks must still be further off than that when the change arrives,
 // for every tab: otherwise the bar's first notes sound in the old loop. No sound, and only a relay on this machine.
 import { expect, test } from 'bun:test'
+import { start } from '../jam/sync/server.js'
 import { inOrder } from '../jam/sync/lag.js'
 import { PROTOCOL, SCHEDULED, createRoom, reach } from '../jam/sync/room.js'
 import { createTransport } from '../jam/sync/sync.js'
@@ -96,19 +97,9 @@ function observe(clock) {
 
 test('a late chord change skips exactly one bar for both players, with time to schedule', async () => {
 	const deadline = performance.now() + 12_000 // leave room for the bar, delivery window and teardown
-	let port
-	const relay = Bun.spawn(['node', `${import.meta.dir}/jam-relay-server.js`], {
-		env: { ...process.env, PORT: '0', LAG: '100' },
-		stdout: 'ignore',
-		stderr: 'inherit',
-		serialization: 'json',
-		ipc(value) {
-			port = value
-		},
-	})
+	const relay = await start({ lag: 100 })
 	async function until(description, ready) {
 		while (!ready()) {
-			if (relay.exitCode !== null) throw new Error(`Relay exited while waiting for ${description}`)
 			if (performance.now() > deadline) throw new Error(`Timed out waiting for ${description}`)
 			await Bun.sleep(10)
 		}
@@ -117,7 +108,7 @@ test('a late chord change skips exactly one bar for both players, with time to s
 	const room = crypto.randomUUID()
 	const players = []
 	function join(name) {
-		const url = `ws://127.0.0.1:${port}/sync/relay`
+		const url = `ws://127.0.0.1:${relay.port}/sync/ws`
 		// The browser transport resolves its URL against location.href on connect.
 		const needsLocation = !('location' in globalThis)
 		if (needsLocation) globalThis.location = { href: url }
@@ -131,7 +122,6 @@ test('a late chord change skips exactly one bar for both players, with time to s
 	}
 
 	try {
-		await until('relay', () => port)
 		const sender = join('sender')
 		const receiver = join('receiver')
 		await until('clock lock and both peers', () => sender.peers.length === 2 && players.every((p) => p.clock.stats().locked))
@@ -166,7 +156,6 @@ test('a late chord change skips exactly one bar for both players, with time to s
 		}
 	} finally {
 		for (const player of players) player.close()
-		relay.kill()
-		await relay.exited
+		relay.close()
 	}
 }, 15_000)
