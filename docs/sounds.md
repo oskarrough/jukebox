@@ -66,6 +66,11 @@ What makes it worth hearing:
 
 Blood wants a type on a float that starts a sum: `let x: f64 = 0.0`.
 
+## Working in small steps
+
+- Run one short thing at a time, with a time limit, and say what you found before starting the next. A long batch, such as rendering every song in one command, shows nothing until it ends, so nobody can tell slow from stuck or steer you.
+- Don't wait for a process with `pgrep -f <text>` in a loop: the text is in the loop's own shell command, so it finds itself and never ends. Start the job from the same shell and use `wait` on its process id.
+
 ## Songs that already use it
 
 A changed sound shifts the balance of every song that uses it, and not evenly. When the acoustic snare was replaced, quiet rim hits came up while centre backbeats went down, by up to 7 dB between them in one song.
