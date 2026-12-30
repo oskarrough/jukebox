@@ -1,6 +1,5 @@
-// node scripts/screenshot.js /play/steps/piano --click 'text=+1' --tap .3 .6
-// Add --console after the path for warning/error counts at startup and during actions.
-// Or import { screenshot } and pass an async Playwright callback for drags, keys, assertions, etc.
+// Opens a page for tests/*.browser.js in a private, muted browser with its own dev server, runs `act` with
+// Playwright and returns a picture. To look at a page yourself, use agent-browser (AGENTS.md).
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -9,29 +8,20 @@ import { launch } from '../jam/scripts/lib/browser.js'
 import { read } from '../src/ui/address.js'
 import { slug } from '../src/ui/slug.js'
 
-// The canvas is in the DOM before its player has even loaded. Both the roll and
-// the surface resize their backing store and paint on animation frames.
+// The page says when it has drawn (src/ui/ready.js), then two frames show whatever was just done to it.
 async function painted(page) {
-	await page.waitForFunction(() => {
-		const canvases = [...document.querySelectorAll('#roll, #surface, #table > .machine')].filter((c) => c.clientWidth && c.clientHeight)
-		return (
-			canvases.length &&
-			canvases.every((c) => {
-				if (c.width !== c.clientWidth || c.height !== c.clientHeight) return false
-				return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean)
-			})
-		)
-	})
-	await page.evaluate(async () => {
-		await document.fonts.ready
-		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-	})
+	await page.locator('html[data-ready]').waitFor()
+	await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
 }
 
 async function open(page, url) {
 	const response = await page.goto(url.href)
 	// Use the original request (after HTTP redirects), not a fallback the router wrote later.
 	const { pathname, search } = new URL(response.url())
+	if (/^\/about\/?$/.test(pathname)) {
+		await page.locator('#about #table > .machine').waitFor()
+		return painted(page)
+	}
 	const { resume, pair, song, view, panel } = read(pathname, search, true)
 	if (!pair && !/^\/(?:song\/[^/]+\/?|jukebox)?$/.test(pathname)) throw new Error(`Unknown Jukebox path ${pathname}`)
 	await page.locator(resume ? '#surface:visible, .cm-content:visible' : view === 'surface' ? '#surface' : '.cm-content').waitFor()
@@ -64,7 +54,7 @@ async function navigationAtFailure(page) {
 	console.error(`Navigation: route ${route}, selected ${selected.map(safe).join(', ') || '[none]'}`)
 }
 
-export async function screenshot(address = '/', act, { diagnostics = false } = {}) {
+export async function screenshot(address, act) {
 	const start = performance.now()
 	let cacheDir, server, browser, page
 	try {
@@ -94,28 +84,16 @@ export async function screenshot(address = '/', act, { diagnostics = false } = {
 		})
 		const errors = []
 		page.on('pageerror', (error) => errors.push(error))
-		// Count only: messages and source URLs may contain private drafts.
-		let warnings = 0
-		let consoleErrors = 0
-		if (diagnostics)
-			page.on('console', (message) => {
-				if (message.type() === 'warning') warnings++
-				if (message.type() === 'error') consoleErrors++
-			})
 		await open(page, url)
-		if (diagnostics) console.error(`Startup: ${warnings} warnings, ${consoleErrors} errors`)
-		warnings = consoleErrors = 0
 		const opened = performance.now()
 		if (act) {
 			await act(page)
-			// The second pixel read in painted() itself triggers a Chromium warning.
-			if (diagnostics) console.error(`Actions: ${warnings} warnings, ${consoleErrors} errors`)
 			await painted(page)
 		}
 		if (errors.length) throw errors[0]
 		const ready = performance.now()
 		const path = join(await mkdtemp(join(tmpdir(), 'jukebox-')), 'screen.png')
-		await page.screenshot({ path })
+		await page.screenshot({ path, fullPage: !!(await page.locator('#about').count()) })
 		console.error(
 			`Open ${Math.round(opened - start)}ms, interact ${Math.round(ready - opened)}ms, capture ${Math.round(performance.now() - ready)}ms`,
 		)
@@ -128,30 +106,4 @@ export async function screenshot(address = '/', act, { diagnostics = false } = {
 		await server?.close()
 		if (cacheDir) await rm(cacheDir, { recursive: true, force: true })
 	}
-}
-
-if (import.meta.main) {
-	const [address, ...actions] = process.argv.slice(2)
-	const diagnostics = actions[0] === '--console'
-	if (diagnostics) actions.shift()
-	console.log(
-		await screenshot(
-			address,
-			async (page) => {
-				while (actions.length) {
-					const action = actions.shift()
-					if (action === '--click') await page.locator(actions.shift()).click()
-					else if (action === '--select') await page.locator(actions.shift()).selectOption(actions.shift())
-					else if (action === '--wait') await page.locator(actions.shift()).waitFor()
-					else if (action === '--tap') {
-						const surface = page.locator('#surface')
-						const { width, height } = await surface.boundingBox()
-						await surface.click({ position: { x: width * Number(actions.shift()), y: height * Number(actions.shift()) } })
-					} else
-						throw new Error(`Unknown action ${action}. Use --click selector, --select selector value, --wait selector or --tap x y (0–1)`)
-				}
-			},
-			{ diagnostics },
-		),
-	)
 }

@@ -2,6 +2,7 @@
 // so a link to a score never waits for it.
 import { createEffect, createSignal, onSettled, Show, untrack } from 'solid-js'
 import { Faceplate } from './faceplate.jsx'
+import { drawn, starting } from './ready.js'
 import { jb } from './state.js'
 import { drawing } from './surface-draft.js'
 import './surface.css'
@@ -41,8 +42,11 @@ export function Surface(props) {
 		(needed) => {
 			if (!needed || asked) return
 			asked = true
+			starting('surface')
 			import('../../tools/play.js').then(({ mountSurface }) => {
-				if (!gone) unmount = mountSurface(root, jb, setHands, store)
+				if (gone) return
+				unmount = mountSurface(root, jb, setHands, store)
+				drawn('surface')
 			})
 		},
 	)

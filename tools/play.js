@@ -19,6 +19,7 @@ import { lowestOf, strumStrings } from './strum.js'
 import { lengthName } from './string-length.js'
 import { createStrumSound } from './strum-sound.js'
 import { drumLevels, drumRows, madeBy, rowLayout, stepsGesture, strumsOf } from './surfaces.js'
+import { drawn, starting } from '../src/ui/ready.js'
 import { FACEPLATE_TRACKS } from '../src/ui/surface-draft.js'
 import { mountInspector } from './inspector.jsx'
 import { createTake, yours as roll } from './take.js'
@@ -1120,7 +1121,8 @@ export function mountSurface(root, jb, onReady, store) {
 		hand.release()
 		table?.dispose()
 		table = null
-		if (!stage) return
+		if (!stage) return drawn('table')
+		starting('table')
 		const { mountTable } = await import('./table.js')
 		if (gone || stage !== tableStage || table) return
 		table = mountTable(stage, {
@@ -1148,6 +1150,7 @@ export function mountSurface(root, jb, onReady, store) {
 				if (type === 'up') finish()
 			},
 		})
+		drawn('table')
 	}
 	canvas.onlostpointercapture = (e) => {
 		hand.up(e)

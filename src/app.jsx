@@ -6,6 +6,7 @@ import { createRouter, useLocation, useNavigate } from '@solidjs/router'
 import { read, write } from './ui/address.js'
 import { jb } from './ui/state.js'
 import { pageKeydown } from './ui/page-keys.js'
+import { drawn, starting } from './ui/ready.js'
 import { TopBar } from './ui/top-bar.jsx'
 import { SongSidebar } from './ui/song-list.jsx'
 import { Roll } from './ui/roll.jsx'
@@ -24,7 +25,8 @@ import './app.css'
 import './ui/kit.css'
 import './ui/corners.css'
 
-// CodeMirror is only needed once Score is open; keep Surface's initial load free of it.
+// Load the illustrated song and the score editor only on their own pages.
+const About = lazy(() => import('./ui/about.jsx'))
 const Editor = lazy(() => import('./ui/editor.jsx').then((m) => ({ default: m.Editor })))
 
 // A /play link names only a pairing. Back should also know which song it was on.
@@ -42,7 +44,9 @@ function Machine() {
 	createEffect(
 		() => Boolean(jb.link()) && jb.view() === 'score',
 		(isScore) => {
-			if (isScore) setScoreShown(true)
+			if (!isScore || untrack(scoreShown)) return
+			starting('score')
+			setScoreShown(true)
 		},
 	)
 	const visible = () => jb.view() === 'score' || (roll() && !table()) || jb.piano() || jb.padOpen() || jb.bricksOpen()
@@ -78,7 +82,20 @@ function Machine() {
 // Only links that ask for it are the router's: the ones to Jam, the tools and the guide's songs load
 // their own pages, as they always have.
 const Router = createRouter({
-	routes: [{ path: ['/', '/song/:slug', '/play/:surface/:sound', '/jukebox', '*other'], component: Machine }],
+	routes: [
+		{
+			path: '/about',
+			component: () => (
+				<Loading>
+					<About />
+				</Loading>
+			),
+		},
+		{
+			component: Session,
+			children: [{ path: ['/', '/song/:slug', '/play/:surface/:sound', '/jukebox', '*other'], component: Machine }],
+		},
+	],
 	explicitLinks: true,
 })
 
@@ -110,6 +127,7 @@ function Session(props) {
 		() => jb.link(),
 		(now, before) => {
 			if (!now) return
+			drawn('song')
 			const to = write(now)
 			// Against the last one written if it's still on its way, else the one in the address bar.
 			const state = now.pair ? { song: now.song } : undefined
@@ -125,6 +143,7 @@ function Session(props) {
 	)
 	onSettled(tooltips)
 	onSettled(() => {
+		starting('song')
 		const stopBoot = jb.boot(asked())
 		// Space plays outside inputs; ⌘↩ plays anywhere.
 		const keys = (e) => pageKeydown(e, jb.toggle)
@@ -180,5 +199,5 @@ function NeedsHttps() {
 }
 
 export default function App() {
-	return <Router>{(props) => <Session>{props.children}</Session>}</Router>
+	return <Router />
 }
