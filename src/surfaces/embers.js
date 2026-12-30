@@ -90,8 +90,7 @@ export default {
 	glyph:
 		'<path class="f" d="M16 22l2 3-2 3-2-3zM10 13l1.5 2.2L10 17.5 8.5 15.2zM21 7l1.5 2.2L21 11.5 19.5 9.2z"/><path d="M11 28c3-2 7-2 10 0"/>',
 	name: 'Embers',
-	trim: 14,
-	how: 'Tap or drag in the dark above the fire to throw sparks. Each one pops on the grid and fades after a few loops; flick upward fast to blow on them and bring them back.',
+	how: 'Sparks pop on the beat grid and come back each loop. Life sets how many loops they last. Set it to zero to keep them alight.',
 	playhead: false, // across is where a spark flies, not when it pops
 	params: {
 		life: { value: 4, min: 0, max: 16, step: 1 },
@@ -99,7 +98,7 @@ export default {
 		crackle: { value: 0.35, min: 0, max: 1, step: 0.01 },
 		tone: { value: 0.5, min: 0, max: 1, step: 0.01 },
 	},
-	sample: (steps) => gen(steps),
+	sample: gen,
 	create(ctx) {
 		const { audio, params, clock } = ctx
 		const engine = kit(audio)

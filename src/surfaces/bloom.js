@@ -35,34 +35,10 @@ const swell = (o) => 0.45 + 0.75 * o
 // how far voice v has flowered at openness o
 const bloomOf = (o, at) => (at === 0 ? 1 : clamp((o - at) / 0.18, 0, 1))
 
-function gen(withFilter) {
-	// one slow breath or two over the loop, sometimes a rest
-	const turns = 1 + Math.floor(Math.random() * 2),
-		ph = Math.random() * 6,
-		base = 0.35 + Math.random() * 0.3
-	const ys = []
-	for (let s = 0; s < SLOTS; s++) {
-		const y = base - 0.3 * Math.sin((s / SLOTS) * Math.PI * 2 * turns + ph)
-		ys.push(+clamp(y, 0.05, 0.95).toFixed(2))
-	}
-	if (Math.random() < 0.4) {
-		const a = Math.floor(Math.random() * SLOTS)
-		for (let k = 0; k < 10; k++) ys[(a + k) % SLOTS] = null
-	}
-	// and sometimes a filter line over part of it, a quicker wobble
-	const fs = Array(SLOTS).fill(null)
-	if (withFilter || Math.random() < 0.5) {
-		const a = Math.floor(Math.random() * SLOTS),
-			n = Math.floor(SLOTS * 0.4)
-		for (let k = 0; k < n; k++) fs[(a + k) % SLOTS] = +clamp(0.5 - 0.35 * Math.sin((k / n) * Math.PI * 3), 0.05, 0.95).toFixed(2)
-	}
-	return { ys, fs }
-}
-
 export default {
 	id: 'bloom',
 	name: 'Bloom',
-	how: "Holds the room's chord. Draw across the loop: higher opens it up and lets the 7th and 9th flower. Shift-drag erases to silence.",
+	how: 'Held sounds, like strings or choir, sustain the chord and bend into the next. Other notes strike on entry and each chord change, then only as new tones open. Drums hit once for each opening. Only strikes go into the take.',
 	glyph:
 		'<path d="M16 27V15"/><path d="M16 15c-6 0-8-5-8-9 4 0 8 3 8 9zM16 15c6 0 8-5 8-9-4 0-8 3-8 9z"/><path d="M5 27h22" stroke-dasharray="1 2"/>',
 	params: {
@@ -73,7 +49,6 @@ export default {
 		detune: { value: 7, min: 0, max: 30, step: 1 },
 		octave: { value: -1, min: -2, max: 1, step: 1 },
 	},
-	sample: () => gen(true),
 	optional: ['fs'],
 	create(ctx) {
 		const { audio, params, clock } = ctx

@@ -21,20 +21,11 @@ import { withPointer, absOf, absNow, theme, SLOTS, clamp, subSlots, stepSpan } f
 const cutoffOf = (y) => 60 * Math.pow(2, (1 - y) * 7.5)
 const qOf = (x) => 0.4 + x * 16
 
-function gen() {
-	const a = Math.random(),
-		b = Math.floor(Math.random() * 3) + 1
-	const auto = []
-	for (let s = 0; s < SLOTS; s++)
-		auto.push([+(0.5 + 0.4 * Math.sin((s / SLOTS) * Math.PI * 2 * b + a * 6)).toFixed(3), +(Math.random() * 0.5).toFixed(3)])
-	return { auto }
-}
-
 export default {
 	id: 'sweep',
 	glyph: '<path d="M5 25A13 13 0 0 1 27 12"/><path d="M23 9l4 3-3 4"/><path d="M8 19h4M11 14h4" stroke-dasharray="1 2"/>',
 	name: 'Sweep',
-	how: 'Hold and move to sweep the filter: up is brighter, right is more resonant. It records as you play; the eraser or Shift rubs it out.',
+	how: 'Held sounds, like strings or choir, sustain the chord. Other sounds strike on each beat through the same filter. The drawing keeps your moves; Keep can’t copy the filter yet.',
 	params: {
 		record: { value: true },
 		detune: { value: 9, min: 0, max: 40, step: 1 },
@@ -42,7 +33,6 @@ export default {
 		octave: { value: -1, min: -2, max: 1, step: 1 },
 		level: { value: 0.11, min: 0, max: 0.3, step: 0.005 },
 	},
-	sample: (steps) => gen(steps),
 	create(ctx) {
 		const { audio, params, clock } = ctx
 		const engine = kit(audio)

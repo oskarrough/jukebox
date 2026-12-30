@@ -14,27 +14,12 @@ export function grainOf(speed) {
 	return +(COARSE * (FINE / COARSE) ** u).toFixed(3)
 }
 
-function gen() {
-	const pts = []
-	let x = Math.random(),
-		y = Math.random(),
-		a = Math.random() * TAU
-	for (let k = 0; k < 120; k++) {
-		a += (Math.random() - 0.5) * 1.2
-		x = clamp(x + Math.cos(a) * 0.03, 0, 1)
-		y = clamp(y + Math.sin(a) * 0.03, 0, 1)
-		pts.push([+x.toFixed(3), +y.toFixed(3), k === 0 ? 1 : 0])
-	}
-	return { pts }
-}
-
 export default {
 	id: 'scribble',
 	glyph: '<path d="M4 21c3-11 6 6 8-5s4 11 7 0 3 9 9-7"/>',
 	name: 'Scribble',
-	trim: 5,
 	playhead: false,
-	how: 'Scribble anywhere. The drawing replays once per loop in stroke order; left is oo, right is ee, height is pitch, and a fast scribble crackles where a slow one swells. The eraser or Shift rubs it out.',
+	how: 'The drawing plays in stroke order. Even a drum hit changes pitch. Keep can’t copy the grains yet.',
 	params: {
 		range: { value: 10, min: 3, max: 16, step: 1 },
 		octave: { value: 0, min: -2, max: 1, step: 1 },
@@ -43,7 +28,6 @@ export default {
 		jitter: { value: 0.02, min: 0, max: 0.3, step: 0.005 },
 		level: { value: 0.22, min: 0, max: 0.6, step: 0.01 },
 	},
-	sample: (steps) => gen(steps),
 	create(ctx) {
 		const { audio, params, clock } = ctx
 		const engine = kit(audio)

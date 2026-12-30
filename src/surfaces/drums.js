@@ -63,7 +63,6 @@ export default {
 	id: 'drums',
 	glyph: '<circle cx="11" cy="18" r="6"/><path class="f" d="M20 11h8v8h-8z"/><circle class="f" cx="23" cy="25" r="1.6"/>',
 	name: 'Drums',
-	trim: -3,
 	how: 'Kick, snare and hat in three rows. Tap a step for a hit: higher in the row hits harder. Drag up or down to adjust, sideways to paint. Shift-drag erases.',
 	optional: ['vel', 'k'],
 	params: { decay: { value: 0.045, min: 0.01, max: 0.3, step: 0.005 } },

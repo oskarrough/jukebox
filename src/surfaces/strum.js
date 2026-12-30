@@ -8,25 +8,10 @@ import { withPointer, view, absNow, absOf, theme, tint, flashes, subSlots, SLOTS
 
 const STRINGS = 6
 const MAX_HITS = 96
-function gen() {
-	const hits = []
-	;[0, 6, 12, 20, 24, 28, 36, 44, 48, 54, 60].forEach((s) => {
-		if (Math.random() < 0.3) return
-		const down = Math.random() < 0.6,
-			steel = s >= 32
-		for (let k = 0; k < STRINGS; k++) {
-			const h = [s, down ? k : STRINGS - 1 - k, +(0.5 + Math.random() * 0.4).toFixed(2)]
-			hits.push(steel ? [...h, 1] : h)
-		}
-	})
-	return { hits }
-}
-
 export default {
 	id: 'strum',
 	glyph: '<path d="M4 9h24M4 13h24M4 17h24M4 21h24" stroke-width="1"/><path d="M9 26L23 5" stroke-width="2.2"/>',
 	name: 'Strum',
-	trim: 3,
 	how: 'Swipe down or up across the strings: the strum plays where you swiped, harder the faster you go. Shift or the eraser rubs it out.',
 	params: {
 		record: { value: true },
@@ -35,7 +20,6 @@ export default {
 		octave: { value: 0, min: -1, max: 1, step: 1 },
 		level: { value: 0.5, min: 0, max: 1, step: 0.01 },
 	},
-	sample: (steps) => gen(steps),
 	create(ctx) {
 		const { audio, params, clock } = ctx
 		const slots = ctx.stepSlots ? clock.steps : SLOTS

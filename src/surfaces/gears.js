@@ -32,8 +32,8 @@ function toggle(gear, n, j) {
 	gear.rot = best
 }
 
-function gen(steps, p = {}) {
-	const n = [p.outer ?? 16, p.middle ?? 12, p.inner ?? 16]
+function gen() {
+	const n = [16, 12, 16]
 	return {
 		gears: n.map((len) => ({
 			k: 1 + Math.floor(Math.random() * len * 0.6),
@@ -56,7 +56,7 @@ export default {
 		kickPitch: { value: 50, min: 30, max: 90, step: 1 },
 		hatOpen: { value: false },
 	},
-	sample: (steps) => gen(steps),
+	sample: gen,
 	create(ctx) {
 		const { params, audio, clock } = ctx
 		const th = theme(ctx)

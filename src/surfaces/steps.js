@@ -62,23 +62,6 @@ const thickOf = (st) => 9 - clamp(st[3], 0, 9) // 0 is clear air
 // a stable 0..1 roll per absolute step, the same on every machine
 const roll = (abs, k) => ((Math.imul((abs * 2654435761) ^ (k * 40503), 2246822519) >>> 0) % 10007) / 10007
 
-function gen(len = 16) {
-	const s = Array(len).fill(0)
-	let p = 5 + Math.floor(Math.random() * 5)
-	for (let k = 0; k < len; k++) {
-		const strong = k % 4 === 0
-		if (Math.random() > (strong ? 0.85 : 0.4)) continue
-		p = clamp(p + Math.round((Math.random() - 0.5) * 5), 0, PMAX)
-		s[k] = [
-			p,
-			strong ? 2 + Math.floor(Math.random() * 3) : 1 + Math.floor(Math.random() * 1.6),
-			strong ? 8 : 5 + Math.floor(Math.random() * 3),
-			strong || Math.random() < 0.6 ? 9 : 4 + Math.floor(Math.random() * 4),
-		]
-	}
-	return { v: 2, len, s }
-}
-
 function blob(g, x, y, rx, ry, seed) {
 	g.beginPath()
 	for (let k = 0; k <= 18; k++) {
@@ -105,13 +88,6 @@ export default {
 		octave: { value: 0, min: -2, max: 1, step: 1 },
 		tone: { value: 0.55, min: 0, max: 1, step: 0.01 },
 		swing: { value: 0, min: 0, max: 0.5, step: 0.01 },
-	},
-	// a sample with every ink in it, so the difference shows at once
-	sample: () => {
-		const g = gen()
-		let n = 0
-		g.s.forEach((st) => st && (st[4] = n++ % INKS.length))
-		return g
 	},
 	create(ctx) {
 		// Steps starts with sixteen cells per bar. A host can give a waltz its own sheet.

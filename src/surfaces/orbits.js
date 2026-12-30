@@ -23,7 +23,6 @@ export default {
 	glyph:
 		'<ellipse cx="16" cy="16" rx="12" ry="6" transform="rotate(-25 16 16)"/><circle class="f" cx="16" cy="16" r="2.4"/><circle class="f" cx="26.5" cy="11" r="2"/>',
 	name: 'Orbits',
-	trim: 5,
 	playhead: false,
 	how: 'Press to place a planet and drag outward to grow it (bigger is lower). Drag a planet to another orbit; tap it to remove.',
 	params: {
@@ -32,7 +31,7 @@ export default {
 		snap: { value: false },
 		decay: { value: 0.7, min: 0.1, max: 2, step: 0.01 },
 	},
-	sample: (steps) => gen(steps),
+	sample: gen,
 	create(ctx) {
 		const { audio, params, clock } = ctx
 		const engine = kit(audio)

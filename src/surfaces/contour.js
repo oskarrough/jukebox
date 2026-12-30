@@ -13,21 +13,11 @@ import { kit } from './lib/kit.js'
 import { withPointer, view, theme, SLOTS, clamp, subSlots, absOf, stepSpan } from './lib/util.js'
 import { interpret, remainder } from './lib/contour-interpretation.js'
 
-function gen() {
-	const ys = []
-	let y = Math.random()
-	for (let s = 0; s < SLOTS; s++) {
-		if (s % 4 === 0) y = clamp(y + (Math.random() - 0.5) * 0.5, 0.05, 0.95)
-		ys.push(Math.random() < 0.85 ? +y.toFixed(3) : null)
-	}
-	return { ys }
-}
-
 export default {
 	id: 'contour',
 	glyph: '<path d="M3 22l5-7 4 3 6-11 5 7 6-4"/>',
 	name: 'Contour',
-	how: 'Draw a line left to right; height is pitch. Shift-drag erases.',
+	how: 'One flute breath or brush sweep per line. Other pitched sounds strike each new pitch. Drums tap at the start and at the bottom of each hill.',
 	params: {
 		range: { value: 12, min: 5, max: 20, step: 1 },
 		octave: { value: 0, min: -2, max: 1, step: 1 },
@@ -37,7 +27,6 @@ export default {
 		articulate: { value: true },
 	},
 	optional: ['w'], // parts saved before per-slot waves have none
-	sample: (steps) => gen(steps),
 	create(ctx) {
 		const { audio, params, clock } = ctx
 		const engine = kit(audio)

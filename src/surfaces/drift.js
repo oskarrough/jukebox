@@ -21,23 +21,13 @@ import { withPointer, view, absOf, absNow, theme, clamp, dist, TAU, tint, stepSp
 
 const MAX = 5
 
-function gen() {
-	return {
-		stones: Array.from({ length: 3 + Math.floor(Math.random() * 2) }, () => ({
-			x: +Math.random().toFixed(3),
-			y: +(0.3 + Math.random() * 0.6).toFixed(3),
-		})),
-	}
-}
-
 export default {
 	id: 'drift',
 	glyph:
 		'<circle class="f" cx="16" cy="16" r="2.6"/><circle cx="16" cy="16" r="7"/><circle cx="16" cy="16" r="12" stroke-dasharray="2 3"/>',
 	name: 'Drift',
-	trim: 3,
 	playhead: false,
-	how: 'Tap to drop a stone, drag it to bend, tap it again to lift it out.',
+	how: 'Held sounds, like strings or choir, bend as you drag. Other notes strike at the crest of each ripple. Drums hit at the stone’s place across the loop. Only strikes go into the take.',
 	params: {
 		range: { value: 10, min: 4, max: 16, step: 1 },
 		octave: { value: -1, min: -2, max: 1, step: 1 },
@@ -45,7 +35,6 @@ export default {
 		glide: { value: 0.25, min: 0.01, max: 2, step: 0.01 },
 		level: { value: 0.09, min: 0, max: 0.25, step: 0.005 },
 	},
-	sample: (steps) => gen(steps),
 	create(ctx) {
 		const { audio, params, clock } = ctx
 		const engine = kit(audio)

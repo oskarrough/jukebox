@@ -169,7 +169,6 @@ const sheets = {
 		sound: 'celesta',
 		empty: { sparks: [] },
 		help: 'Tap or drag to throw sparks. Flick up to fan them back to life. Shift-drag to erase.',
-		how: 'Sparks pop on the beat grid and come back each loop. Life sets how many loops they last. Set it to zero to keep them alight.',
 		what: 'sparks',
 		trigger: 'spark',
 		count: ({ sparks }) => sparks.length,
@@ -185,7 +184,6 @@ const sheets = {
 		empty: { ys: Array(64).fill(null) },
 		example: { ys: hills },
 		help: 'Draw left to right over four bars. Leave gaps for rests. Shift-drag to erase.',
-		how: 'One flute breath or brush sweep per line. Other pitched sounds strike each new pitch. Drums tap at the start and at the bottom of each hill.',
 		what: 'lines',
 		trigger: 'line start or landing',
 		count: lines,
@@ -211,7 +209,6 @@ const sheets = {
 			],
 		},
 		help: 'Tap to drop a stone. Drag sideways for pitch, up for brightness. Tap again to lift it.',
-		how: 'Held sounds, like strings or choir, bend as you drag. Other notes strike at the crest of each ripple. Drums hit at the stone’s place across the loop. Only strikes go into the take.',
 		what: 'stones',
 		trigger: 'stone',
 		count: ({ stones }) => stones.length,
@@ -229,7 +226,6 @@ const sheets = {
 			ys: Array.from({ length: 64 }, (_, i) => (i % 32 >= 29 ? null : +(0.86 - 0.79 * Math.sin((Math.PI * (i % 32)) / 30)).toFixed(2))),
 		},
 		help: 'Draw across the chords. Rise through the lines to add a seventh, a ninth and a high fifth. Shift-drag to erase.',
-		how: 'Held sounds, like strings or choir, sustain the chord and bend into the next. Other notes strike on entry and each chord change, then only as new tones open. Drums hit once for each opening. Only strikes go into the take.',
 		what: 'lines',
 		trigger: 'chord opening',
 		count: lines,
@@ -246,7 +242,6 @@ const sheets = {
 			),
 		},
 		help: 'Hold and move. Up opens the filter, right adds resonance. Play to record your moves. Shift-drag to erase.',
-		how: 'Held sounds, like strings or choir, sustain the chord. Other sounds strike on each beat through the same filter. The drawing keeps your moves; Keep can’t copy the filter yet.',
 		what: 'moves',
 		trigger: 'beat under the filter',
 		count: ({ auto }) => auto.filter(Boolean).length,
@@ -269,7 +264,6 @@ const sheets = {
 			}),
 		},
 		help: 'Draw through one sound, left to right from attack to tail. Higher plays faster and higher. Quick strokes make shorter grains. Shift-drag to erase.',
-		how: 'The drawing plays in stroke order. Even a drum hit changes pitch. Keep can’t copy the grains yet.',
 		what: 'strokes',
 		trigger: 'grain',
 		count: ({ pts }) => pts.filter((p) => p[2]).length,
@@ -329,10 +323,7 @@ export function createSurfaces({ swing = 0, playNote, previewNote, holdNote, int
 			}
 			const { help, what, trigger, controls, cutOnChange } = start
 			const count = () => start.count(surface.state, params)
-			return [
-				id,
-				{ id, name, specs, params, surface, example, how: start.how ?? how, help, what, trigger, controls, count, playhead, cutOnChange },
-			]
+			return [id, { id, name, specs, params, surface, example, how, help, what, trigger, controls, count, playhead, cutOnChange }]
 		}),
 	)
 }
