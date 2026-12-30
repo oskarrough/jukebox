@@ -34,7 +34,7 @@ export function aboutSong({ sheet, stage, roll, onBeat, onStop }) {
 		playing: false,
 		now: () => audio.currentTime,
 		elapsed: () => (player ? Math.max(0, clock.now() - clock.startTime) : 0),
-		pos: () => (clock.elapsed() / clock.stepDur) % clock.steps,
+		pos: () => (clock.turns(clock.elapsed()) % 1) * clock.steps,
 	}
 	Object.assign(kit(audio).key, { root: song.key.letter, scale: 'minor pent' })
 	const take = createTake()
@@ -129,8 +129,8 @@ export function aboutSong({ sheet, stage, roll, onBeat, onStop }) {
 		const now = clock.now()
 		if (player) {
 			feed(player, now + AHEAD, now)
-			next = Math.max(next, Math.floor(clock.elapsed() / clock.tickDur))
-			while (clock.startTime + next * clock.tickDur < now + 0.06) stepDrawing(clock, next++, track.active)
+			next = Math.max(next, Math.floor(clock.tickAt(clock.elapsed())))
+			while (clock.startTime + clock.tickTime(next) < now + 0.06) stepDrawing(clock, next++, track.active)
 			if (take.trim(clock.elapsed(), song)) take.show(song.voices.length, true)
 			const beat = Math.floor(clock.pos() / 4)
 			if (beat !== lastBeat) onBeat((lastBeat = beat))

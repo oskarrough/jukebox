@@ -184,7 +184,10 @@ export default {
 		function throwAt(x, y) {
 			const stepsPerSlot = SLOTS / clock.steps
 			// the first step boundary at least FLIGHT/2 ahead
-			const a = absNow(clock) + FLIGHT / 2 / clock.stepDur
+			const a =
+				clock.stepAt && clock.playing
+					? clock.stepAt(clock.now() + FLIGHT / 2)
+					: absNow(clock) + FLIGHT / 2 / clock.stepDur
 			const target = Math.ceil(a)
 			const sp = {
 				s: (((target % clock.steps) + clock.steps) % clock.steps) * stepsPerSlot,
@@ -196,7 +199,12 @@ export default {
 			state.sparks.push(sp)
 			if (state.sparks.length > MAX) state.sparks.shift()
 			if (clock.playing ?? true)
-				pop(sp, clock.startTime + target * clock.stepDur, step, ctx.playNote)
+				pop(
+					sp,
+					clock.timeAt ? clock.timeAt(target) : clock.startTime + target * clock.stepDur,
+					step,
+					ctx.playNote,
+				)
 			else if (hosted) {
 				// heard now, and due in the first loop once the host plays
 				sp.born = loopNow() - 1

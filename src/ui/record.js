@@ -3,6 +3,7 @@
 // playing then, and lasts the steps you held it; it replaces what was in
 // those steps, so a take over a line rewrites it rather than piling up. While
 // it's stopped, each note goes in after the last and lasts to the next beat.
+import { stepAt, stepTime } from '../tempo.js'
 import { HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, compile } from '../score.js'
 import { barAt, columnOf } from './link.js'
 
@@ -113,14 +114,13 @@ export function moment(song, t) {
 	if (i < 0) i = all.length - 1
 	let s = all[i]
 	if (!s) return null
-	const stepDur = 60 / s.tempo / s.steps
-	let step = Math.round((at - s.start) / stepDur)
+	let step = Math.round(stepAt(s, at - s.start))
 	if (step >= s.bars * s.beats * s.steps) {
 		const next = all[i + 1] ?? (loop.dur ? loop.sections[0] : null)
 		if (next) [s, step] = [next, 0]
 		else step--
 	}
-	return { s, step, stepDur: 60 / s.tempo / s.steps }
+	return { s, step, stepDur: stepTime(s, step + 1) - stepTime(s, step) }
 }
 
 // Writes `note` on `voice`, pressed at song time `from` and let go at `to`,
@@ -195,7 +195,7 @@ export function record(text, song, { voice, from, to, note, chord }) {
 		}
 		return true
 	}
-	let left = Math.min(Math.max(1, Math.round((to - from) / m.stepDur)), s.bars * size - step)
+	let left = Math.min(Math.max(1, Math.round(stepAt(s, stepTime(s, step) + (to - from)) - step)), s.bars * size - step)
 	let at = step % size
 	for (let b = bar; b < s.bars; b++, at = 0) {
 		const n = Math.min(left, size - at)
@@ -222,7 +222,6 @@ export function recordStep(text, { voice, pattern, step = 0, note }) {
 	const total = s.bars * s.beats * s.steps
 	step = ((step % total) + total) % total
 	const len = s.steps - (step % s.steps)
-	const dur = 60 / s.tempo / s.steps
-	const out = record(text, song, { voice, from: step * dur, to: (step + len) * dur, note })
+	const out = record(text, song, { voice, from: stepTime(s, step), to: stepTime(s, step + len), note })
 	return out && { ...out, step: (step + len) % total }
 }

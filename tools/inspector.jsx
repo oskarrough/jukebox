@@ -1,4 +1,5 @@
 import { render } from '@solidjs/web'
+import { stepAt, barAtTime, tempoAt } from '../src/tempo.js'
 import { createEffect, createMemo, createSignal, For, Show, onSettled, untrack } from 'solid-js'
 import { drumCell } from '../jam/src/instruments/drums.js'
 import { segDist } from '../jam/src/instruments/lib/util.js'
@@ -77,6 +78,10 @@ export function mountInspector(root, model) {
 	const [now, update] = createSignal(0)
 	// The section sounding now. In a passage it never changes.
 	const groove = createMemo(() => placeAt(tune(), now()).section)
+	const bpm = () => {
+		const { section, at } = placeAt(tune(), now())
+		return tempoAt(section, at)
+	}
 	const pass = () => 1 + placeAt(tune(), now()).turn
 	// What's written in this section, and which tracks play at all.
 	const here = () => tune().events.filter((e) => tune().sections[e.s] === groove())
@@ -85,14 +90,14 @@ export function mountInspector(root, model) {
 	const position = (beat) => `${Math.floor(beat / groove().beats) + 1}.${(beat % groove().beats) + 1}`
 	const beatAt = (time) => {
 		const { section, at } = placeAt(tune(), time)
-		return Math.floor((at / section.barDur) * section.beats)
+		return Math.floor(stepAt(section, at) / section.steps)
 	}
 	// Bar.beat, and in a whole song the section it's in.
 	const named = (section, beat) => (whole() ? `${section.name} ${position(beat)}` : position(beat))
 	const spot = (time) => named(placeAt(tune(), time).section, beatAt(time))
 	const chordAt = (time) => {
 		const { section, at } = placeAt(tune(), time)
-		return chordAtStep(section, Math.floor((at / section.barDur) * section.beats * section.steps))
+		return chordAtStep(section, Math.floor(stepAt(section, at)))
 	}
 	const chordName = (time) => chordAt(time)?.sym ?? 'No chord'
 	const harmony = () => [song().key?.name ?? 'No key', chordAt(now())?.sym].filter(Boolean).join(' · ')
@@ -333,7 +338,7 @@ export function mountInspector(root, model) {
 		const found = new Map()
 		for (const note of notes()) {
 			const { section, at } = placeAt(tune(), note.event.t)
-			const bar = Math.floor(at / section.barDur)
+			const bar = barAtTime(section, at)
 			const label = `${section.name} · bar ${bar + 1}`
 			if (!found.has(label)) found.set(label, { label, order: section.step + bar * section.beats * section.steps, notes: [] })
 			found.get(label).notes.push(note)
@@ -950,7 +955,7 @@ export function mountInspector(root, model) {
 				</Link>
 				<Link to="Harmony">{harmony()}</Link>
 				<Link to="Clock & beat">
-					{groove().tempo} bpm · {position(beat())}
+					{Math.round(bpm() * 10) / 10} bpm · {position(beat())}
 				</Link>
 				<Link to="Tracks">
 					{backing().length} backing + {mine().length} yours
@@ -1027,15 +1032,14 @@ export function mountInspector(root, model) {
 		'Clock & beat': () => (
 			<>
 				<h2>
-					{groove().tempo} bpm · {position(beat())}
+					{Math.round(bpm() * 10) / 10} bpm · {position(beat())}
 				</h2>
 				<p>
 					{whole() ? `${groove().name}, bar` : 'Bar'} {Math.floor(beat() / groove().beats) + 1} of {groove().bars}, beat{' '}
 					{(beat() % groove().beats) + 1} of {groove().beats}. The surface and the score share it.
 				</p>
 				<p>
-					{seconds(groove().barDur / groove().beats)} per beat · {groove().steps} steps per beat · {percent(tune().swing)} swing in the
-					backing.
+					{seconds(60 / bpm())} per beat · {groove().steps} steps per beat · {percent(tune().swing)} swing in the backing.
 				</p>
 				<Link to="Arrangement">Pass {pass()}</Link>
 				<Link to="Harmony">{chordName(now())}</Link>
@@ -1165,8 +1169,7 @@ export function mountInspector(root, model) {
 				<Show when={flies().find((fly) => fly.k === k)} fallback={<p>Caught.</p>}>
 					{(fly) => (
 						<p>
-							{fly().a} horizontal and {fly().b} vertical cycles every four bars. Position:{' '}
-							{coords(flyPos(fly(), now() / (clock.steps * clock.stepDur)))}
+							{fly().a} horizontal and {fly().b} vertical cycles every four bars. Position: {coords(flyPos(fly(), clock.turns(now())))}
 						</p>
 					)}
 				</Show>

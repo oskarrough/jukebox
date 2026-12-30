@@ -3,6 +3,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
+import { barTime } from '../src/tempo.js'
 import { isHat, shareOfflineHat } from '../src/dsp.js'
 import { createSynth } from '../src/synth.js'
 
@@ -103,7 +104,14 @@ export function sections(song, seconds, from = 0) {
 			const last = Math.round(end * SAMPLE_RATE)
 			// Adjacent sections can disagree by a fraction of a sample after subtraction.
 			if (first >= frames) break
-			if (last > 0) result.push({ ...section, start: Math.max(0, start), end: Math.min(seconds, end), partial: first < 0 || last > frames })
+			if (last > 0)
+				result.push({
+					...section,
+					offset: start,
+					start: Math.max(0, start),
+					end: Math.min(seconds, end),
+					partial: first < 0 || last > frames,
+				})
 		}
 	}
 	append(song.intro, 0)
@@ -112,12 +120,15 @@ export function sections(song, seconds, from = 0) {
 }
 
 export function bars(song, seconds, from = 0) {
-	return sections(song, seconds, from).flatMap((section) =>
-		Array.from({ length: Math.min(section.bars, Math.ceil((section.end - section.start) / section.barDur)) }, (_, bar) => {
-			const start = section.start + bar * section.barDur
-			return [start, Math.min(section.end, start + section.barDur)]
-		}),
-	)
+	const windows = []
+	for (const s of sections(song, seconds, from)) {
+		for (let b = 0; b < s.bars; b++) {
+			const start = Math.max(s.start, s.offset + barTime(s, b))
+			const end = Math.min(s.end, s.offset + barTime(s, b + 1))
+			if (Math.round(start * SAMPLE_RATE) < Math.round(end * SAMPLE_RATE)) windows.push([start, end])
+		}
+	}
+	return windows
 }
 
 async function main(args) {

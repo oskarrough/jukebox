@@ -13,6 +13,7 @@ import {
 	TAU,
 	tint,
 	mtof,
+	stepSpan,
 } from './lib/util.js'
 
 const MAX_PTS = 400
@@ -209,7 +210,7 @@ export default {
 					for (let k = 0; k < n; k++) {
 						const idx = a + Math.floor((k * span) / n)
 						const p = state.pts[idx]
-						const tt = t + (k * dur) / (SLOTS / clock.steps) / n
+						const tt = t + stepSpan(clock, t, k / (SLOTS / clock.steps) / n, dur)
 						grain(p[0], p[1], tt, gs[idx])
 						fx.hit(idx, tt)
 					}

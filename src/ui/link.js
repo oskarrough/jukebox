@@ -1,6 +1,7 @@
 // What ties the score to the roll: where the caret is in the song's music,
 // which bars on the roll that is, and where in the text a note on the roll
 // was written.
+import { barTime } from '../tempo.js'
 import { FOLLOW_BAR, HIT_STEP, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN } from '../score.js'
 
 const MUSIC = /^\s*([A-Za-z_]\w*)(?:@\d+)?\s*\|/
@@ -42,7 +43,7 @@ export function marksFor(song, at) {
 			written.forEach((w, b) => {
 				if (w.ln !== at.ln || w.k !== at.k) return
 				bars.add(`${s.name}:${b}`)
-				first ??= off + s.start + b * s.barDur
+				first ??= off + s.start + barTime(s, b)
 			})
 			if (!written.length && s.name === at.pattern) {
 				whole.add(s.name)

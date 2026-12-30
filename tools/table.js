@@ -82,7 +82,7 @@ export function mountTable(stage, host) {
 			clock: {
 				now: () => performance.now(),
 				pos() {
-					const turns = clock.elapsed() / (clock.stepDur * clock.steps)
+					const turns = clock.turns(clock.elapsed())
 					return { loopPhase: turns % 1, loops: Math.floor(turns), beats: turns * BARS * clock.beats, loop: loop() }
 				},
 			},

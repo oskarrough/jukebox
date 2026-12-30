@@ -64,6 +64,8 @@ play intro
 loop A B A B*2
 ```
 
+To bend the tempo, write `pattern riff tempo=132>90`. For a slow ending try `tempo=96>96>56`; to lean into a landing and hang back after it, `tempo=96>112>84`. The middle speed falls halfway through the written beats. Each repeat starts the bend again. Dashes hold a note through it.
+
 For piano, give the bass its own voice so it can ring under changing notes. Stack touch marks for in-between strengths: `?` is soft (0.48), `!?` is a little stronger (0.60), unmarked is normal (0.80). The same marks work on drum hits. No volume changes needed.
 
 ```
@@ -112,7 +114,7 @@ flute | C6---:flutter -------- Bb5- Ab5- |
 horn  | D4 F#4 A4 C5 ~Eb5<>------- .... |
 ```
 
-Hand over the timestamps with the song: bar × beats × 60 / tempo, counted from the top with the intro.
+Hand over the timestamps with the song: count from the top with the intro. At a steady tempo use bars × beats × 60 / tempo; for bends read the times from `compile` (add `song.intro.dur` to loop times).
 
 ## Balance
 

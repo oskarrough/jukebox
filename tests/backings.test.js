@@ -1,4 +1,5 @@
 // What Flip can play over, checked against the real songs, silently.
+import { barAtTime, barTime } from '../src/tempo.js'
 import { expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
@@ -55,7 +56,8 @@ test('every song and passage that fits is on offer, and nothing else', () => {
 		const sections = [...song.intro.sections, ...song.loop.sections]
 		const offered = passages.filter((p) => !p.why).map((p) => p.name)
 		const expected = [...new Set(sections.filter((s) => fits(song, s) && s.bars % 4 === 0).map((s) => s.name))]
-		const steady = sections.every((s) => fits(song, s) && s.tempo === sections[0].tempo && s.beats === sections[0].beats && !s.trans)
+		const timed = sections.some((s) => s.bend) || sections.every((s) => s.tempo === sections[0].tempo)
+		const steady = timed && sections.every((s) => fits(song, s) && s.beats === sections[0].beats && !s.trans)
 		const aligned = [song.intro, song.loop].every((part) => part.sections.reduce((sum, s) => sum + s.bars, 0) % 4 === 0)
 		if (sections.length && steady && aligned && song.loop.dur) expected.unshift(WHOLE)
 		expect([name, ...offered]).toEqual([name, ...expected])
@@ -71,7 +73,7 @@ test('every passage on offer is a whole number of drawings long, at its own temp
 		expect(groove.name).toBe(passage)
 		const steps = groove.bars * groove.beats * groove.steps
 		expect(steps % (4 * groove.beats * groove.steps)).toBe(0)
-		expect(song.loop.dur).toBeCloseTo((steps * 60) / groove.tempo / 4)
+		expect(song.loop.dur).toBeCloseTo(barTime(groove, groove.bars))
 		expect(song.loop.events.every((e) => e.t < song.loop.dur)).toBe(true)
 	}
 })
@@ -143,15 +145,16 @@ function nthSection({ song, sections, loopAt }, n) {
 test('every bar of a whole song has its place, on each turn', () => {
 	for (const name of wholes) {
 		const on = whole(name)
+		const clock = drawingTime(on.sections[0], on)
 		let bar = 0
 		for (let n = 0; n < on.sections.length * 3; n++) {
 			const { section, start } = nthSection(on, n)
 			if (section === on.sections[on.loopAt]) expect(bar % 4).toBe(0)
 			for (let b = 0; b < section.bars; b++) {
-				const t = start + b * section.barDur
-				expect(t).toBeCloseTo(bar++ * section.barDur, 6)
+				const t = start + barTime(section, b)
+				expect(clock.turns(t) * 4).toBeCloseTo(bar++, 6)
 				const place = placeAt(on, t)
-				expect([place.n, Math.floor(place.at / section.barDur)]).toEqual([n, b])
+				expect([place.n, barAtTime(section, place.at)]).toEqual([n, b])
 			}
 		}
 	}

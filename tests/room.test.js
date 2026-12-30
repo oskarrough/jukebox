@@ -32,6 +32,7 @@ test('every degree it names is the same three notes in Jam', () => {
 
 test('anything Jam would have to round is held, with the reason', () => {
 	const why = (s) => harmonyOf(s).why
+	expect(why(score('| Am | C | Dm | Em |', { head: 'tempo 96>120' }))).toBe('the tempo changes')
 	expect(why(score('| Am | C | Dm7 | Em |'))).toBe('Dm7 is more than a triad')
 	expect(why(score('| Am | C | D | Em |'))).toBe('D is not a triad of Am')
 	expect(why(score('| Am | C | Dm/F | Em |'))).toBe('Dm/F is more than a triad')

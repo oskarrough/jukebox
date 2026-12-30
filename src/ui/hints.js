@@ -58,7 +58,7 @@ export const HINTS = {
 	action: 'Guitar: low is a flamenco one, whose strings buzz on the frets when struck hard',
 	part: 'Chord role: which notes an x plays',
 	// settings, in the head or on a pattern
-	tempo: 'Beats a minute',
+	tempo: 'Beats a minute. Try 120>80 to slow down over the pattern.',
 	beats: 'Beats to a bar',
 	steps: 'Steps to a beat',
 	swing: 'Lazy off-beats',

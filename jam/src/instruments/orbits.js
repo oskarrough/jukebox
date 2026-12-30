@@ -17,6 +17,7 @@ import {
 	dist,
 	flashes,
 	TAU,
+	stepSpan,
 } from './lib/util.js'
 import { tap, line, arc } from './lib/demo.js'
 
@@ -237,7 +238,7 @@ export default {
 						for (let c = Math.ceil(p.a + n * p0); (c - p.a) / n < p1; c++) {
 							let ph = (c - p.a) / n
 							if (params.snap) ph = Math.round(ph * clock.steps) / clock.steps
-							const tt = Math.max(t, t + (ph - p0) * SLOTS * slotDur)
+							const tt = Math.max(t, t + stepSpan(clock, t, (ph - p0) * SLOTS, slotDur))
 							const x = note(k, i, tt)
 							if (ctx.playNote) ctx.playNote(x)
 							else {

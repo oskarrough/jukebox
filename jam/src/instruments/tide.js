@@ -28,6 +28,7 @@ import {
 	flashes,
 	absOf,
 	absNow,
+	stepSpan,
 } from './lib/util.js'
 import { wave } from './lib/demo.js'
 import { INK } from '../palette.js'
@@ -375,8 +376,8 @@ export default {
 						)
 							break
 					}
-					const d = Math.max(0.5, (end * steps) / W - t) * dur
-					const when = time + Math.max(0, t - i) * dur
+					const when = time + stepSpan(clock, time, Math.max(0, t - i), dur)
+					const d = stepSpan(clock, when, Math.max(0.5, (end * steps) / W - t), dur)
 					const velocity = c.entry ? 0.75 : 0.62
 					if (ctx.playNote)
 						ctx.playNote({

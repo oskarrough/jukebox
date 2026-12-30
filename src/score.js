@@ -1,6 +1,7 @@
 // The score parser, started from Simon Willison's Scrimshaw Jukebox
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
+import { stepTime, tempoAt, tempoMap } from './tempo.js'
 import { INSTRUMENTS } from './instruments.js'
 import { HANDS, dice, near } from './roof.js'
 import { STROKES, grip as handGrip, ligadoString, playHands, shakeStrings, stringsFor } from './guitar-hand.js'
@@ -330,8 +331,12 @@ function parse(text) {
 	}
 	function timing(ln, name, val) {
 		switch (name) {
-			case 'tempo':
-				return inRange(ln, name, val, 20, 400, 120, 'one speed, 20 to 400 BPM. For a gradual change, set a new tempo on each short pattern')
+			case 'tempo': {
+				const speeds = val.split('>').map(Number)
+				if (speeds.every((n) => n >= 20 && n <= 400)) return speeds.every((n) => n === speeds[0]) ? speeds[0] : speeds
+				err(ln, 'tempo takes 20 to 400 BPM, or a change like 132>90', { kind: 'value', word: val || name })
+				return 120
+			}
 			case 'beats':
 				return inRange(ln, name, val, 1, 16, 4, 'a whole number from 1 to 16')
 			case 'steps':
@@ -497,8 +502,7 @@ function parse(text) {
 			}
 			default:
 				// Inside a pattern, a word on its own is most likely a voice.
-				if (kw.startsWith('tempo='))
-					err(ln, 'Write one speed, like tempo 120. To change speed, start a new pattern', { kind: 'value', word: words[0] })
+				if (kw.startsWith('tempo=')) err(ln, 'Write tempo 120 or tempo 120>90 without the =', { kind: 'value', word: words[0] })
 				else if (!cur) err(ln, `No setting called ${words[0]}`, { kind: 'line', word: words[0] })
 				else if (song.voiceMap[words[0]]) err(ln, 'Missing |', { kind: 'bars', word: words[0] })
 				else err(ln, `No voice called ${words[0]}`, { kind: 'line', word: words[0], music: true })
@@ -963,7 +967,8 @@ const FALLING = { roof: 1.2, drip: 0.8 }
 
 // Where a drop lands. `loose` is [from, to] over the pattern, which starts at `start` and lasts `dur`: a loose drop misses
 // its step and its place on the roof, and a loose bough comes down as separate drops. The same score always lands the same.
-function land(ev, voice, loose, start, dur, { tempo }, where) {
+function land(ev, voice, loose, start, dur, pattern, where) {
+	const tempo = tempoAt(pattern, ev.t - start)
 	const r = dice([...where].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261))
 	const roof = voice.inst === 'roof'
 	const x = (ev.t - start) / dur
@@ -1106,7 +1111,7 @@ function compile(text, only) {
 			}
 		return (compiled[name] = {
 			name,
-			tempo,
+			...tempoMap(tempo, Math.max(1, nBars) * beats),
 			beats,
 			steps,
 			swing,
@@ -1132,7 +1137,7 @@ function compile(text, only) {
 	// When each step of pattern `p` starts, in seconds from the pattern's own start.
 	const clockOf = (p) => {
 		const sw = p.steps % 2 === 0 ? p.swing : 0
-		return (s) => (s + (s % 2 === 1 ? sw : 0)) * (60 / p.tempo / p.steps)
+		return (s) => stepTime(p, s + (s % 2 === 1 ? sw : 0))
 	}
 
 	// Which patterns' opening dashes have found a note to hold.
@@ -1183,18 +1188,18 @@ function compile(text, only) {
 				err(ref.ln, `No pattern called ${ref.name}`, { kind: 'nopattern', word: ref.name })
 				continue
 			}
-			const stepDur = 60 / p.tempo / p.steps
 			const timeOf = clockOf(p)
 			const total = p.bars * p.barSteps
+			const dur = stepTime(p, total)
 			for (let rep = 0; rep < ref.times; rep++) {
 				const sIdx = sections.length
 				sections.push({
 					name: ref.name,
 					trans: ref.trans,
 					start: t,
-					dur: total * stepDur,
+					dur,
 					bars: p.bars,
-					barDur: p.barSteps * stepDur,
+					...(p.bend ? { bend: p.bend } : { barDur: stepTime(p, p.barSteps) }),
 					tempo: p.tempo,
 					beats: p.beats,
 					steps: p.steps,
@@ -1225,7 +1230,7 @@ function compile(text, only) {
 					for (const e of p.perVoice[vName]) {
 						if (e.step >= total) continue
 						const t0 = timeOf(e.step)
-						let d = timeOf(Math.min(total, e.step + e.len)) - t0
+						const d = timeOf(Math.min(total, e.step + e.len)) - t0
 						// b and st: the bar in the pattern, and the step in it
 						const ev = { t: t + t0, d, v: vi, vel: e.vel, s: sIdx, b: Math.floor(e.step / p.barSteps), st: e.step % p.barSteps }
 						if (e.hat) ev.hat = e.hat
@@ -1235,12 +1240,14 @@ function compile(text, only) {
 							ev.d = d * voice.gate
 						}
 						if (voice.inst === 'roof' && e.len > 1) ev.rain = true
-						if (voice.echo) ev.sd = stepDur
+						if (voice.echo) ev.sd = p.bend ? (stepTime(p, e.step + voice.echo) - stepTime(p, e.step)) / voice.echo : 60 / p.tempo / p.steps
 						// a kick tells the voices that pump how long a beat is
-						if (pumped && voice.inst === 'kick') ev.bt = 60 / p.tempo
+						if (pumped && voice.inst === 'kick') ev.bt = p.bend ? stepTime(p, e.step + p.steps) - stepTime(p, e.step) : 60 / p.tempo
 						if (!voice.drum) {
 							ev.m = e.notes.map((n) => n + voice.trans + ref.trans)
 							ev.d = Math.max(0.02, d * voice.gate)
+							// Joining halfway through a bend should pick up a held note, too.
+							if (p.bend && e.len > 1) ev.carried = true
 							if (e.glide && prev != null) ev.g = prev
 							if (e.palm) ev.palm = true
 							if (e.stroke) ev.stroke = e.stroke
@@ -1271,7 +1278,7 @@ function compile(text, only) {
 								held = { ev, end: e.step + e.len }
 							}
 						}
-						if (FALLING[voice.inst]) evs.push(...land(ev, voice, p.loose, t, total * stepDur, p, `${sIdx} ${vi} ${e.step}`))
+						if (FALLING[voice.inst]) evs.push(...land(ev, voice, p.loose, t, dur, p, `${sIdx} ${vi} ${e.step}`))
 						else evs.push(ev)
 					}
 				}
@@ -1280,7 +1287,7 @@ function compile(text, only) {
 					if (ev.m) lastMidi[ev.v] = ev.m[ev.m.length - 1]
 					events.push(ev)
 				}
-				t += total * stepDur
+				t += dur
 			}
 		}
 		return { events, sections, dur: t, patterns, ringing }
@@ -1351,7 +1358,7 @@ function compile(text, only) {
 		tags: song.tags,
 		// Nothing to play yet: a new song, before its first pattern.
 		empty,
-		tempo: song.tempo,
+		tempo: Array.isArray(song.tempo) ? song.tempo[0] : song.tempo,
 		beats: song.beats,
 		steps: song.steps,
 		reverb: song.reverb,

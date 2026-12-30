@@ -39,6 +39,7 @@ export function harmonyOf(song) {
 	if (!song || song.errors?.length) return no('the score has a mistake')
 	if (song.intro.dur || secs.length !== 1) return no('one looped pattern, played once')
 	const [sec] = secs
+	if (sec.bend) return no('the tempo changes')
 	if (sec.trans) return no('a transposed pattern')
 	if (sec.bars !== BARS || sec.beats !== BEATS) return no('four bars of four beats')
 	if (!song.key) return no('a key written in the head')

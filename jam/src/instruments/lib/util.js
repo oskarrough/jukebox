@@ -24,7 +24,12 @@ export function subSlots(i, time, dur, steps, fn) {
 	for (let s = a; s < b; s++) fn(s, time + (s / per - i) * dur)
 }
 
-export const absOf = (clock, time) => Math.round((time - clock.startTime) / clock.stepDur)
+// A host with changing tempo supplies both directions in audio seconds. A
+// duration in steps can cross many beats, even the seam of a loop.
+export const absOf = (clock, time) =>
+	Math.round(clock.stepAt ? clock.stepAt(time) : (time - clock.startTime) / clock.stepDur)
+export const stepSpan = (clock, time, steps, dur) =>
+	clock.timeAt ? clock.timeAt(clock.stepAt(time) + steps) - time : steps * dur
 
 export const absNow = (clock) =>
 	clock.abs

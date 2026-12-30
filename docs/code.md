@@ -5,6 +5,7 @@ What the parts are and how to run them. The words for what's on the page are in 
 ## Where it lives
 
 - `src/score.js`: parses a `.song` text into a song: voices, a timeline of notes for the intro and the loop, and any errors. `compile(text)`.
+- `src/tempo.js`: converts written steps to seconds and back for the score, roll, drawings and renders. Use `stepTime` and `stepAt` within a section, `barTime` for a bar line and `passageTime` across loop turns. Only steady sections have a fixed `barDur`.
 - `src/synth.js`: the Web Audio synth that plays them. `createSynth(context, destination)` plays songs; `playSound` plays one note without a song, which is how Jam uses it.
 - `dsp/`, `src/dsp.js`, `src/dsp.wasm`: physical sounds (`bun scripts/physical-sounds.js` lists the score names) written in [Blood](https://github.com/anomalyco/blood) and compiled into one zero-import WebAssembly module (`bun run build:dsp`).
 - `src/player.js`: plays a compiled song as a source of some kind at some distance, picked up wherever it has got to: `begin`, `feed`, `tune`, `shape`, `end`, `synthFor`.

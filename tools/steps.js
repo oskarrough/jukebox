@@ -23,6 +23,15 @@ export function stepPages(create, ctx, count) {
 		// Drums sizes its sheet on creation, even when another page is showing.
 		const grid = {
 			steps: 4 * barSteps,
+			get stepAt() {
+				return clock.map && ((time) => clock.map.step(time - clock.startTime))
+			},
+			get timeAt() {
+				return clock.map && ((step) => clock.startTime + clock.map.time(step))
+			},
+			get abs() {
+				return clock.map && (() => clock.map.step(clock.elapsed()))
+			},
 			get stepDur() {
 				return clock.gridDur
 			},

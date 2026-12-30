@@ -19,6 +19,7 @@ import {
 	isStrip,
 	TAU,
 	mtof,
+	stepSpan,
 } from './lib/util.js'
 import { line } from './lib/demo.js'
 
@@ -209,7 +210,7 @@ export default {
 							if (u === null) return
 							const ym = (wr[1] + wr[3]) / 2
 							const deg = Math.round((1 - ym) * params.range) + (f.k % 3 === 0 ? 2 : 0)
-							const tt = t + (u * (dur * clock.steps)) / SLOTS
+							const tt = t + stepSpan(clock, t, (u * clock.steps) / SLOTS, dur)
 							const midi = engine.degree(deg, 0)
 							const freq = mtof(midi)
 							const form = FORMS[f.k % FORMS.length]

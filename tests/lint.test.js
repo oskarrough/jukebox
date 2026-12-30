@@ -159,10 +159,10 @@ test('fractional trans tunes the whole part and combines with oct in either orde
 })
 
 test('the score points at the whole bad number instead of playing its first digits', () => {
-	for (const line of ['tempo 132>90', 'pattern A tempo=132>90', 'pattern A\ntempo 132>90']) {
+	for (const line of ['tempo 132>9', 'pattern A tempo=132>9', 'pattern A\ntempo 132>9']) {
 		const text = HEAD + line + (line.startsWith('pattern') ? '' : '\npattern A') + '\nlead | D4--- |'
-		expect(at(text)[0].word).toBe('132>90')
-		expect(fixed(text).msg).toContain('short pattern')
+		expect(at(text)[0].word).toBe('132>9')
+		expect(fixed(text).msg).toContain('20 to 400')
 	}
 	for (const option of ['vol=0.8>0', 'vol=3', 'pan=left', 'oct=0.5', 'trans=12c']) {
 		const text = `voice a rhodes ${option}\npattern A beats=1\na | A4--- |`

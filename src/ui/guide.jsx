@@ -167,8 +167,9 @@ export function Guide() {
 			<h3>Patterns and the loop</h3>
 			<p>
 				<code>pattern A</code> starts a pattern; its music lines follow, <code>name | bar | bar |</code>. A pattern lasts as long as its
-				longest voice. <code>pattern A tempo=90 beats=3</code> changes timing for that pattern alone. Each pattern has one tempo. To slow
-				down, step the tempo down over several short patterns.
+				longest voice. <code>pattern A tempo=90 beats=3</code> changes timing for that pattern alone. <code>tempo=132&gt;90</code> slows
+				down across the pattern. <code>tempo=96&gt;112&gt;84</code> reaches 112 halfway through the beats, then slows to 84. Each repeat
+				starts at 96 again.
 			</p>
 			<p>
 				<code>pattern B from A</code> starts as a copy of A. A voice you write in B replaces A's whole line for that voice;

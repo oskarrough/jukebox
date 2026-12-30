@@ -16,7 +16,7 @@
 // For a host: pause() lets go of everything, for Stop or a change of sound; the next step takes it up again.
 import { heldNotes } from './lib/held.js'
 import { kit } from './lib/kit.js'
-import { withPointer, absOf, absNow, theme, SLOTS, clamp, subSlots } from './lib/util.js'
+import { withPointer, absOf, absNow, theme, SLOTS, clamp, subSlots, stepSpan } from './lib/util.js'
 
 const cutoffOf = (y) => 60 * Math.pow(2, (1 - y) * 7.5)
 const qOf = (x) => 0.4 + x * 16
@@ -168,7 +168,12 @@ export default {
 			if (as === 'hits') return send?.({ ...note, duration: stepDur })
 			const velocity = VELOCITY / Math.sqrt(PARTS.length)
 			for (const n of PARTS)
-				send?.({ ...note, velocity, midi: midiOf(chord, n), duration: 4 * stepDur })
+				send?.({
+					...note,
+					velocity,
+					midi: midiOf(chord, n),
+					duration: stepSpan(clock, time, 4, stepDur),
+				})
 		}
 		// the move in force at a slot: the last one recorded, round the loop
 		function lastMove(slot) {

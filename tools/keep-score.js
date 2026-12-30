@@ -28,7 +28,8 @@ const no = (why) => ({ text: null, why, changes: [] })
 export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 	const { loop, key, reverb } = kept
 	const [{ tempo, beats, steps: grid }] = loop.sections
-	if (loop.sections.some((s) => s.tempo !== tempo || s.beats !== beats || s.steps !== grid)) return no('the tempo or meter changes')
+	if (loop.sections.some((s) => s.bend || s.tempo !== tempo || s.beats !== beats || s.steps !== grid))
+		return no('the tempo or meter changes')
 	// Give a sweep on the last step room for its dash without extending the pattern or moving its attack.
 	const last = loop.dur - 60 / tempo / grid
 	const split = grid <= 6 && loop.events.some((e) => e.sweep && Math.abs(e.t - last) < HAIR)

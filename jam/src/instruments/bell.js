@@ -21,6 +21,7 @@ import {
 	isStrip,
 	flashes,
 	dist,
+	stepSpan,
 } from './lib/util.js'
 import { rub } from './lib/erase.js'
 import { INK } from '../palette.js'
@@ -139,7 +140,7 @@ export default {
 		const strike = (j, s, step, time, dur) => ({
 			midi: midi(list[j]),
 			time,
-			duration: Math.max(1, s.gap || 2) * dur,
+			duration: stepSpan(clock, time, Math.max(1, s.gap || 2), dur),
 			velocity: 0.75 * Math.pow(0.74, s.k),
 			marble: j,
 			bounce: s.k,
@@ -240,7 +241,7 @@ export default {
 						// where this strike falls in the loop, wrapped
 						const at = (((t0 + s.at - i) % steps) + steps) % steps
 						if (at >= 1) continue
-						const when = time + at * dur
+						const when = time + stepSpan(clock, time, at, dur)
 						const x = strike(j, s, i, when, dur)
 						if (ctx.playNote) ctx.playNote(x)
 						else fn(ctx, x.midi, x.time, x.duration, x.velocity)

@@ -13,7 +13,7 @@
 // For a host: snapshot() is { ys }, the line to save, and setState takes it. pause() forgets what's sounding.
 // Call it on stop, seek and switching away: the next step picks the line up from where it is.
 import { kit } from './lib/kit.js'
-import { withPointer, view, theme, SLOTS, clamp, subSlots, absOf } from './lib/util.js'
+import { withPointer, view, theme, SLOTS, clamp, subSlots, absOf, stepSpan } from './lib/util.js'
 import { wave } from './lib/demo.js'
 import { interpret, remainder } from './lib/contour-interpretation.js'
 
@@ -119,7 +119,7 @@ export default {
 				const note = {
 					interpretation: as,
 					time: t,
-					duration: part.len * slotDur,
+					duration: stepSpan(clock, t, part.len, slotDur),
 					velocity: VELOCITY,
 					step: i,
 					slot: part.slot,
@@ -128,8 +128,8 @@ export default {
 				if (as !== 'landings') note.midi = part.midi ?? part.notes[0].midi
 				if (as === 'breath')
 					note.notes = part.notes.map((x) => ({
-						at: x.at * slotDur,
-						duration: x.len * slotDur,
+						at: stepSpan(clock, t, x.at, slotDur),
+						duration: stepSpan(clock, t + stepSpan(clock, t, x.at, slotDur), x.len, slotDur),
 						midi: x.midi,
 						slot: (part.slot + x.at) % SLOTS,
 					}))

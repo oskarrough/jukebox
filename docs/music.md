@@ -48,7 +48,7 @@ The Guide and the editor's hints use the words above. In a score, `voice bass up
 
 A song link opens on Score unless it asks for Surface. `/jukebox` opens Midnight Octet in Score. Both views share the clock and mix. Unsaved score edits are heard too. Muting a track in one view mutes it in the other; the faders in Mix don’t write to the score.
 
-Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, one meter, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay with the song you drew them on.
+Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one meter and no section transpositions. The intro and loop must each fit a whole number of drawings. Drawings follow tempo bends (`pattern riff tempo=132>90`); songs with only abrupt tempo changes still play alone. Otherwise the song plays alone and Surface says why. Drawings stay with the song you drew them on. To play together in a loopjam, choose a pattern with a steady tempo.
 
 Every surface plays in 4/4. In 3/4, play Steps, Drums, Bass or Swarm over Nocturne in G Minor. Strum also plays in 3/4 if the score has a chord row. Steps repeats every twelve sixteenths. The flies take four bars to come round, crossing wires between steps. Other surfaces sit out until you return to 4/4.
 

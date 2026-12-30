@@ -4,6 +4,7 @@
 // the one before (%) or holds (=) is written out first; a bar a pattern
 // takes from the one it's built on gets a `voice@N` line of its own, so the
 // other pattern stays as it was. Where that can't be done, the edit is null.
+import { barAtTime, stepAt, stepTime } from '../tempo.js'
 import {
 	FOLLOW_BAR,
 	HAT_MARKS,
@@ -28,7 +29,6 @@ const parsedOf = (text) => (last.text === text ? last.song : (last = { text, son
 
 // The section a place is in: { tl: 'intro' | 'loop', i } of `song`.
 const sectionOf = (song, place) => song[place.tl]?.sections[place.i]
-const stepDur = (sec) => 60 / sec.tempo / sec.steps
 
 // The swing of pattern `name`: its own, the one it's built on, or the song's.
 function swingOf(text, sec) {
@@ -47,17 +47,18 @@ export function placeAt(text, song, t) {
 	if (t >= song.intro.dur) {
 		if (!song.loop.dur) return null
 		tl = 'loop'
-		off = song.intro.dur + Math.floor((t - song.intro.dur) / song.loop.dur) * song.loop.dur
+		off = song.intro.dur + Math.floor((t - song.intro.dur + 1e-10) / song.loop.dur) * song.loop.dur
 	}
 	const local = t - off
-	const i = song[tl].sections.findIndex((s) => local >= s.start && local < s.start + s.dur)
+	const i = song[tl].sections.findIndex((s) => local >= s.start - 1e-10 && local < s.start + s.dur - 1e-10)
 	if (i < 0) return null
 	const sec = song[tl].sections[i]
 	const n = sec.beats * sec.steps
-	const b = Math.min(sec.bars - 1, Math.floor((local - sec.start) / sec.barDur))
-	const x = (local - sec.start - b * sec.barDur) / stepDur(sec)
-	let st = Math.floor(x)
-	if (st % 2 === 1 && x - st < swingOf(text, sec)) st--
+	const at = Math.max(0, local - sec.start)
+	const b = barAtTime(sec, at)
+	const x = stepAt(sec, at) - b * n
+	let st = Math.floor(x + 1e-9)
+	if (st % 2 === 1 && x - st + 1e-9 < swingOf(text, sec)) st--
 	return { tl, i, off, b, st: Math.max(0, Math.min(n - 1, st)), x }
 }
 
@@ -65,7 +66,7 @@ export function placeAt(text, song, t) {
 export function timeAt(text, song, place, st = place.st) {
 	const sec = sectionOf(song, place)
 	const sw = st % 2 === 1 ? swingOf(text, sec) : 0
-	return place.off + sec.start + place.b * sec.barDur + (st + sw) * stepDur(sec)
+	return place.off + sec.start + stepTime(sec, place.b * sec.beats * sec.steps + st + sw)
 }
 
 // The pitch to write nearest `m` (a written midi number, with a fraction):

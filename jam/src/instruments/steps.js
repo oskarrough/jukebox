@@ -185,9 +185,12 @@ export default {
 		}
 		const late = (abs, dur) => (abs % 2 ? params.swing * dur : 0)
 		// seconds from the note at abs to the next one that plays within `steps`, which cuts it
-		function nextIn(abs, steps, dur) {
+		function nextIn(abs, steps, dur, time, bent) {
 			for (let j = 1; j <= steps; j++)
-				if (noteAt(abs + j)) return j * dur + late(abs + j, dur) - late(abs, dur)
+				if (noteAt(abs + j))
+					return bent
+						? clock.timeAt(abs + j + late(abs + j, 1)) - time
+						: j * dur + late(abs + j, dur) - late(abs, dur)
 			return Infinity
 		}
 
@@ -197,12 +200,15 @@ export default {
 			const midi = engine.degree(p, params.octave + 1)
 			const f = mtof(midi)
 			// a held note: full steps, a short release; a one-step note stays a snappy blip
-			const hold = steps === 1 ? dur * 0.55 : steps * dur - 0.03
+			const bent = clock.timeAt && send === ctx.playNote
+			const end = abs + steps
+			const span = bent ? clock.timeAt(end + late(end, 1)) - time : steps * dur
+			const hold = steps === 1 ? dur * 0.55 : span - 0.03
 			const gain = 0.03 + (v / 9) * 0.16
 			const velocity = 0.35 + (v / 9) * 0.6
 			// a host with its own sound can't be cut later, so it's told now when the note ends
 			if (send) {
-				const duration = Math.min(hold, nextIn(abs, steps, dur))
+				const duration = Math.min(hold, nextIn(abs, steps, dur, time, bent))
 				return send({ midi, time, duration, velocity, step: k })
 			}
 			cut(time)
@@ -783,7 +789,7 @@ export default {
 				const st = noteAt(abs)
 				if (!st) return
 				const k = ((abs % state.len) + state.len) % state.len
-				const t = time + late(abs, dur)
+				const t = clock.timeAt ? clock.timeAt(abs + late(abs, 1)) : time + late(abs, dur)
 				voice(st, t, dur, k, abs)
 				fx.hit(k, t)
 				fx.hit(`a${abs % 256}`, t)

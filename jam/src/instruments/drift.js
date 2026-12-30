@@ -17,7 +17,18 @@
 import { rub } from './lib/erase.js'
 import { heldNotes, sameMarks } from './lib/held.js'
 import { kit } from './lib/kit.js'
-import { withPointer, view, absOf, absNow, theme, clamp, dist, TAU, tint } from './lib/util.js'
+import {
+	withPointer,
+	view,
+	absOf,
+	absNow,
+	theme,
+	clamp,
+	dist,
+	TAU,
+	tint,
+	stepSpan,
+} from './lib/util.js'
 import { tap, line } from './lib/demo.js'
 
 const MAX = 5
@@ -103,7 +114,7 @@ export default {
 			const note = {
 				interpretation: as,
 				time,
-				duration: as === 'hits' ? stepDur : (stepDur * clock.steps) / 2,
+				duration: as === 'hits' ? stepDur : stepSpan(clock, time, clock.steps / 2, stepDur),
 				velocity: 0.35 + 0.55 * (1 - s.y),
 				tone: 1 - s.y,
 				pan: (s.x - 0.5) * 1.2,
@@ -127,7 +138,7 @@ export default {
 					if (since >= 0 && since < clock.steps / 2) return
 					struck.set(s, abs)
 				}
-				due.push(strikeOf(s, time + Math.max(0, late) * dur, i, dur))
+				due.push(strikeOf(s, time + stepSpan(clock, time, Math.max(0, late), dur), i, dur))
 			})
 			if (interpretation() === 'hits' && due.length)
 				ctx.playNote?.(due.reduce((a, b) => (b.velocity > a.velocity ? b : a)))

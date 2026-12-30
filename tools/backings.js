@@ -1,18 +1,42 @@
 import { compile, parse } from '../src/score.js'
+import { passageTime } from '../src/tempo.js'
 import { playingScore } from '../src/ui/playing-score.js'
 import { onGrid, pageFor } from './steps.js'
 
 // Grid surfaces use the written steps; Swarm still flies 64 slices. Use the smallest
 // common clock so neither is rounded (e.g. 40 steps and 64 slices meet in 320 ticks).
 const gcd = (a, b) => (b ? gcd(b, a % b) : a)
-export function drawingTime({ tempo, beats, steps: beatSteps = 4, barDur }) {
+export function drawingTime(section, { sections = [section], loopAt = 0 } = {}) {
+	const { tempo, beats, steps: beatSteps = 4, barDur } = section
+	const map = sections.some((s) => s.bend) ? passageTime(sections, loopAt) : null
 	const steps = 64
 	const page = pageFor(beats, beatSteps)
 	const gridSteps = 4 * beats * beatSteps
 	const ticks = (gridSteps * steps) / gcd(gridSteps, steps)
-	const duration = 4 * barDur
+	const duration = 4 * (barDur ?? (60 * beats) / tempo)
 	return {
 		bpm: tempo,
+		map,
+		// The scheduler counts ticks, a surface counts steps, the table counts turns.
+		turns: (t) => (map ? map.step(t) / gridSteps : t / duration),
+		tickAt: (t) => (map ? (map.step(t) * ticks) / gridSteps : t / (duration / ticks)),
+		tickTime: (n) => (map ? map.time((n * gridSteps) / ticks) : n * (duration / ticks)),
+		// Jam surfaces ask for audio times, including the host's start offset.
+		stepAt:
+			map &&
+			function (time) {
+				return (map.step(time - this.startTime) * steps) / gridSteps
+			},
+		timeAt:
+			map &&
+			function (step) {
+				return this.startTime + map.time((step * gridSteps) / steps)
+			},
+		abs:
+			map &&
+			function () {
+				return this.turns(this.elapsed()) * steps
+			},
 		page,
 		beats,
 		steps,
@@ -31,6 +55,11 @@ export function stepDrawing(clock, tick, { id, surface }) {
 	const stride = clock.ticks / steps
 	if (tick % stride) return
 	const step = tick / stride
+	if (clock.map) {
+		const time = clock.tickTime(tick)
+		surface.step(step % steps, clock.startTime + time, clock.tickTime(tick + stride) - time)
+		return
+	}
 	const dur = grid ? clock.gridDur : clock.stepDur
 	surface.step(step % steps, clock.startTime + step * dur, dur)
 }
@@ -56,13 +85,14 @@ function whyNot(song, { beats, steps, bars }, whole = false) {
 // pattern can be called this.
 export const WHOLE = ''
 
-// The whole song keeps one tempo and key under your drawings, with a fresh drawing at each loop turn.
+// The whole song keeps one meter and key under your drawings, with a fresh drawing at each loop turn.
 function whyNotWhole(song, sections) {
 	const problem = songProblem(song)
 	if (problem) return problem
 	const odd = sections.find((s) => whyNot(song, s, true))
 	if (odd) return `${odd.name}: ${whyNot(song, odd, true)}`
-	if (sections.some((s) => s.tempo !== sections[0].tempo)) return 'changes tempo'
+	// Don't start playing saved drawings over an older song that used to sit out.
+	if (!sections.some((s) => s.bend) && sections.some((s) => s.tempo !== sections[0].tempo)) return 'changes tempo'
 	if (sections.some((s) => s.beats !== sections[0].beats || s.steps !== sections[0].steps)) return 'changes meter'
 	if (sections.some((s) => s.trans)) return 'changes key'
 	for (const part of ['intro', 'loop']) {

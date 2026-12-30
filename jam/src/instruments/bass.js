@@ -12,7 +12,19 @@
 import { sound as jukebox } from './lib/sounds.js'
 import { voiced, head, dash } from './lib/voiced.js'
 import { kit } from './lib/kit.js'
-import { mtof, env, osc, rnd, val, rgba, clamp, withPointer, isStrip, fit } from './lib/util.js'
+import {
+	mtof,
+	env,
+	osc,
+	rnd,
+	val,
+	rgba,
+	clamp,
+	withPointer,
+	isStrip,
+	fit,
+	stepSpan,
+} from './lib/util.js'
 import { wave } from './lib/demo.js'
 import { INK } from '../palette.js'
 
@@ -153,7 +165,7 @@ export default {
 		const note = (c, step, time, dur) => ({
 			midi: harmony.degree(cells[c], val(ctx.params.octave) - 2), // the key's A3 is 57; bass sits two octaves down
 			time,
-			duration: dur * Math.max(0.5, L() / cells.length),
+			duration: stepSpan(clock, time, Math.max(0.5, L() / cells.length), dur),
 			velocity: 0.7,
 			cell: c,
 			step,
@@ -274,7 +286,7 @@ export default {
 					const t = k * l + (c * l) / n
 					if (t >= at + 1 - 1e-9) break
 					if (cells[c] < 0) continue
-					const x = note(c, i, time + (t - at) * dur, dur)
+					const x = note(c, i, time + stepSpan(clock, time, t - at, dur), dur)
 					if (ctx.playNote) ctx.playNote(x)
 					else V.fn(ks[c])(ctx, x.midi, x.time, x.duration)
 				}

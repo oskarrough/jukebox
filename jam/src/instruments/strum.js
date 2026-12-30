@@ -98,7 +98,12 @@ export default {
 				midi: tuned.midi[j],
 				time,
 				// it stops where the chord does
-				duration: Math.max(0.02, (Math.floor(at) + tuned.left - at) * clock.stepDur),
+				duration: Math.max(
+					0.02,
+					clock.timeAt
+						? clock.timeAt(Math.floor(at) + tuned.left) - clock.timeAt(at)
+						: (Math.floor(at) + tuned.left - at) * clock.stepDur,
+				),
 				velocity: vel * 0.6,
 				chord: tuned.chord,
 				string: j,
@@ -257,7 +262,16 @@ export default {
 					for (const [hs, j, v, steel] of state.hits)
 						if (hs === s) {
 							const when = t + 0.011 * k
-							if (hosted) hand(ctx.playNote, j, v, when, abs + (when - time) / dur, s, !!steel)
+							if (hosted)
+								hand(
+									ctx.playNote,
+									j,
+									v,
+									when,
+									clock.stepAt && when !== time ? clock.stepAt(when) : abs + (when - time) / dur,
+									s,
+									!!steel,
+								)
 							else pluck(j, v, when, abs, steel)
 							lit.hit(s * 8 + j, t + 0.011 * k++)
 						}

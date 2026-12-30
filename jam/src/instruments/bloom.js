@@ -11,7 +11,17 @@
 // A stopped press auditions the chord under the pen. Call pause() on Stop, seek or a sound change.
 import { heldNotes } from './lib/held.js'
 import { kit } from './lib/kit.js'
-import { withPointer, absOf, view, theme, rgba, SLOTS, clamp, subSlots } from './lib/util.js'
+import {
+	withPointer,
+	absOf,
+	view,
+	theme,
+	rgba,
+	SLOTS,
+	clamp,
+	subSlots,
+	stepSpan,
+} from './lib/util.js'
 import { line } from './lib/demo.js'
 
 // [chord tone (0 root, 1 third, 2 fifth, 3 seventh, 4 ninth), octaves up, wave, opens at]
@@ -234,7 +244,7 @@ export default {
 					const note = {
 						interpretation: as,
 						time,
-						duration: 4 * clock.stepDur, // one beat, then the sound's own decay
+						duration: stepSpan(clock, time, 4, clock.stepDur), // one beat, then the sound's own decay
 						velocity: 0.32 + 0.22 * (1 - height),
 						step: abs % clock.steps,
 						slot: s,

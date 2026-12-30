@@ -114,6 +114,7 @@ export function shareablePart(text, pattern) {
 	}
 	const [sec] = loaded.sections
 	if (!sec) return { ok: false, why: 'This part has nothing written in it yet.' }
+	if (sec.bend) return { ok: false, why: 'Choose a part with a steady tempo to play together.' }
 	if (sec.tempo < 30 || sec.tempo > 300) return { ok: false, why: `Loopjams support 30 to 300 BPM (this part is ${sec.tempo}).` }
 	if (sec.bars > 64) return { ok: false, why: `Loopjams support up to 64 bars (this part has ${sec.bars}).` }
 	return {

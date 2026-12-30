@@ -1,5 +1,6 @@
 // The keyboard in the tape's tool slot. Its dots choose the same voice as
 // the tape's brush; the score's caret only chooses where, not who plays.
+import { stepTime } from '../tempo.js'
 import { createEffect, createMemo, createSignal, For, onSettled, untrack } from 'solid-js'
 import { compile } from '../score.js'
 import { keyLabel, OCTAVE_KEYS, octaveAt, pianoKeys } from './keyboard.js'
@@ -82,7 +83,7 @@ export function Piano() {
 		if (song.errors.length) return
 		const chord =
 			last?.pattern === s.name && last.voice === h.voice && last.step === step && Math.abs(last.since - h.since) < stepDur * 1000
-		const from = step * stepDur
+		const from = stepTime(s, step)
 		write(record(text, song, { voice: h.voice, note: h.note, from, to: from + (performance.now() - h.since) / 1000, chord }))
 		last = { pattern: s.name, voice: h.voice, step, since: h.since }
 	}

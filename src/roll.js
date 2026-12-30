@@ -4,6 +4,7 @@
 // play; each drum voice has a lane of step blocks along the bottom (the whole
 // screen when there's no melody); muted voices fade out. A song with a chord
 // row has its chords along the top, under the pattern names.
+import { barAtTime, barTime, stepTime } from './tempo.js'
 
 // Caran d'Ache pigments (see --c-* in app.css), spelled out because roll.js has no CSS.
 // Widely separated pigments first, so small ensembles differ most clearly.
@@ -214,7 +215,7 @@ export function hitRoll(canvas, song, at, x, y, frame, take) {
 	if (L.chorded && y >= 18 && y < 34)
 		for (const [tl, off] of L.windows) {
 			const s = tl.sections.find((s) => t >= off + s.start && t < off + s.start + s.dur)
-			if (s) return { ...place, bar: { section: s, b: Math.min(s.bars - 1, Math.floor((t - off - s.start) / s.barDur)) } }
+			if (s) return { ...place, bar: { section: s, b: barAtTime(s, t - off - s.start) } }
 		}
 	for (const [tl, off] of L.windows) {
 		const s = tl.sections.find((s) => t >= off + s.start && t < off + s.start + s.dur)
@@ -278,13 +279,14 @@ export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next, tak
 	for (const [tl, off] of windows) {
 		for (const s of tl.sections)
 			for (let b = 0; b < s.bars; b++) {
-				const bt = off + s.start + b * s.barDur
-				if (bt < a - 1 || bt > z) continue
+				const bt = off + s.start + barTime(s, b)
+				const width = barTime(s, b + 1) - barTime(s, b)
+				if (bt + width < a || bt > z) continue
 				const x = Math.round(x0 + (bt - at) * pps)
 				// the bar the caret is in
 				if (marks && (marks.whole.has(s.name) || marks.bars.has(`${s.name}:${b}`))) {
 					g.fillStyle = '#ffffff14'
-					g.fillRect(x, 0, Math.round(s.barDur * pps), H)
+					g.fillRect(x, 0, Math.round(width * pps), H)
 				}
 				g.fillStyle = b === 0 ? '#555' : '#2c2c2c'
 				g.fillRect(x, 0, 1, H)
@@ -298,20 +300,20 @@ export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next, tak
 				if (chorded && next?.pattern === s.name && next.bar === b) {
 					g.strokeStyle = '#ffd96b99'
 					g.setLineDash([3, 3])
-					g.strokeRect(x + 1.5, 19.5, Math.round(s.barDur * pps) - 3, 14)
+					g.strokeRect(x + 1.5, 19.5, Math.round(width * pps) - 3, 14)
 					g.setLineDash([])
 				}
 			}
 		// the chords, each from where it starts, the one sounding bright
 		if (chorded)
 			for (const s of tl.sections) {
-				const per = s.barDur / (s.beats * s.steps)
 				for (const c of s.chords ?? []) {
-					const t = off + s.start + c.step * per
-					const w = c.len * per * pps
-					if (t > z || t + c.len * per < a) continue
+					const t = off + s.start + stepTime(s, c.step)
+					const end = off + s.start + stepTime(s, c.step + c.len)
+					const w = (end - t) * pps
+					if (t > z || end < a) continue
 					const x = Math.round(x0 + (t - at) * pps)
-					const on = at >= t && at < t + c.len * per
+					const on = at >= t && at < end
 					g.fillStyle = on ? '#ffffff30' : '#ffffff12'
 					g.fillRect(x + 1, 20, Math.max(1, w - 2), 13)
 					g.save()

@@ -1,4 +1,5 @@
 // Jam's playing surfaces over the song that's open, on its clock and through its synth.
+import { stepAt, tempoAt } from '../src/tempo.js'
 import { createSignal, flush } from 'solid-js'
 import { clamp, playhead } from '../jam/src/instruments/lib/util.js'
 import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
@@ -71,7 +72,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			mixed.set(voice.name, track)
 			return Object.assign(track, { voice })
 		})
-		const time = drawingTime(why ? { tempo: 120, beats: 4, barDur: 2 } : loaded.sections[0])
+		const time = why ? drawingTime({ tempo: 120, beats: 4, barDur: 2 }) : drawingTime(loaded.sections[0], loaded)
 		on = { ...loaded, name, passage, text, why, time, tracks, recent: played.get(passage) }
 		on.stoppedAt = Math.max(0, jb.elapsed())
 		return true
@@ -88,7 +89,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		playing: false,
 		now: () => audio.currentTime,
 		elapsed: () => Math.max(0, jb.elapsed()),
-		pos: () => (clock.elapsed() / clock.stepDur) % clock.steps,
+		pos: () => (clock.turns(clock.elapsed()) % 1) * clock.steps,
 	}
 	tune()
 	let setup = null
@@ -142,7 +143,11 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		track.strings = createStrumSound(audio)
 		return track
 	}
-	const beat = () => (clock.gridDur * clock.gridSteps) / (4 * clock.beats)
+	const beat = () => (clock.map ? 60 / tempoAtPlace(clock.elapsed()) : (clock.gridDur * clock.gridSteps) / (4 * clock.beats))
+	function tempoAtPlace(time) {
+		const { section, at } = placeAt(on, time)
+		return tempoAt(section, at)
+	}
 	setup = recover(store, newTrack, on.song.game === 'demo' ? on.song.voices[0] : null)
 	const { mine } = setup
 	if (loopjam) {
@@ -351,7 +356,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		tune()
 		// An edit can keep the transport but change the duration of a drawing.
 		hand.release()
-		const retimed = resized || clock.tickDur !== was.time.tickDur
+		const retimed = resized || clock.tickDur !== was.time.tickDur || clock.map?.key !== was.time.map?.key
 		if (retimed) {
 			next = 0
 			pending.length = 0
@@ -656,7 +661,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		if (was && Math.abs(now.start - clock.startTime) < 1e-4) return
 		keptPlayer.stop()
 		clock.startTime = now.start
-		next = Math.max(0, Math.ceil((audio.currentTime - now.start) / clock.tickDur - 1e-6))
+		next = Math.max(0, Math.ceil(clock.tickAt(audio.currentTime - now.start) - 1e-6))
 		pending.length = 0
 		for (const track of mine) {
 			track.strings.stop()
@@ -680,14 +685,14 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		sync()
 		if (!band || on.why) return
 		const now = audio.currentTime
-		next = Math.max(next, Math.floor((now - clock.startTime) / clock.tickDur))
-		while (clock.startTime + next * clock.tickDur < now + 0.06) {
+		next = Math.max(next, Math.floor(clock.tickAt(now - clock.startTime)))
+		while (clock.startTime + clock.tickTime(next) < now + 0.06) {
 			for (const track of mine) {
 				const { active } = track
 				if (!clock.fits(active.id) || (active.cutOnChange && silent(track))) continue
 				if (track.length && active.id === 'strum') retune(track, next)
 				const sparks = active.id === 'embers' && active.count()
-				if (track.change && clock.startTime + next * clock.tickDur >= track.soundsUntil - 1e-6) onset(track)
+				if (track.change && clock.startTime + clock.tickTime(next) >= track.soundsUntil - 1e-6) onset(track)
 				stepDrawing(clock, next, active)
 				// Embers is the only drawing that erases itself. Keep recovery and the readout in step.
 				if (sparks && (next % clock.steps === 0 || sparks !== active.count())) {
@@ -716,9 +721,11 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		const stride = clock.ticks / clock.gridSteps
 		if (tick % stride) return
 		const step = tick / stride
+		const at = clock.tickTime(tick)
+		if (clock.map) track.strings.lengthen(track.length, 60 / tempoAtPlace(at), clock.startTime + at)
 		const now = on.strings(step)
 		if (!now || (step && on.strings(step - 1)?.left > 1)) return
-		track.strings.retune(now.midi, clock.startTime + step * clock.gridDur, now.left * clock.gridDur)
+		track.strings.retune(now.midi, clock.startTime + at, clock.tickTime(tick + now.left * stride) - at)
 	}
 	function mix() {
 		for (const track of mine) {
@@ -860,7 +867,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 	}
 	// Over Strum: the chords of the four bars you're in, the pitches its strings have now, and the playhead.
 	function drawTuning(w, h) {
-		const at = Math.floor(clock.elapsed() / clock.gridDur)
+		const at = Math.floor(clock.turns(clock.elapsed()) * clock.gridSteps)
 		const from = at - (at % clock.gridSteps)
 		g.font = 'bold 12px monospace'
 		g.fillStyle = INK_THEME.fg
@@ -890,7 +897,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		let pos = ''
 		if (!on.why) {
 			const { section, at } = placeAt(on, elapsed)
-			const beat = Math.floor((at / section.barDur) * section.beats)
+			const beat = Math.floor(stepAt(section, at) / section.steps)
 			pos = `${1 + Math.floor(beat / section.beats)}.${1 + (beat % section.beats)}`
 		}
 		const changed = $('position').textContent !== pos
@@ -993,7 +1000,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		track.instrument = selected
 		if (reinterpret && clock.playing && !on.why && clock.fits(id) && !(cutOnChange && silent(track))) {
 			// Re-read only this track's unsounded steps inside the scheduler's lookahead, not the clock.
-			const from = Math.max(0, Math.ceil((clock.now() - clock.startTime) / clock.tickDur))
+			const from = Math.max(0, Math.ceil(clock.tickAt(clock.now() - clock.startTime)))
 			for (let i = from; i < next; i++) stepDrawing(clock, i, track.active)
 			pending.sort((a, b) => a.time - b.time)
 		}

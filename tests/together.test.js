@@ -81,6 +81,10 @@ loop A
 	expect(ok.backing.pattern).toBe('A')
 	expect(ok.backing.title).toBe('Demo')
 
+	const bend = shareablePart(good.replace('pattern A', 'pattern A tempo=96>112>84'), 'A')
+	expect(bend.ok).toBe(false)
+	expect(bend.why).toContain('steady tempo')
+
 	const oddMeter = `title Odd
 key Dm
 tempo 104

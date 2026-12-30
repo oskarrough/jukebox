@@ -164,7 +164,8 @@ export function Roll() {
 	// Another voice's note: clicking it picks that voice up as the brush.
 	const otherVoice = (song, hit) => hit.event && !ownEvent(song, hit) && song.voices[hit.event.v]
 	const sectionOf = (song, place) => song[place.tl].sections[place.i]
-	const stepOf = (sec) => 60 / sec.tempo / sec.steps
+	const span = (cur, place, length = 1) => timeAt(cur.text, cur.song, place, place.st + length) - timeAt(cur.text, cur.song, place)
+	const halfStep = (d, t) => span(d, placeAt(d.text, d.song, t) ?? d.from) / 2
 	// Where an event on the roll is in the song, from the moment clicked.
 	function placeOf(song, hit) {
 		const e = hit.event
@@ -208,7 +209,7 @@ export function Roll() {
 		if (!out) return { place, blocked: blocked(cur.text, cur.song, place, v.name) ?? 'broken' }
 		const show = m + shift(cur.song, place, v)
 		const i = cur.song.voices.indexOf(v)
-		return { place, out, m, ghost: { t: timeAt(cur.text, cur.song, place), d: out.len * stepOf(sec), v: i, m: show } }
+		return { place, out, m, ghost: { t: timeAt(cur.text, cur.song, place), d: span(cur, place, out.len), v: i, m: show } }
 	}
 
 	// Pointing: the cursor, the tooltip and the outline say what a click does.
@@ -234,7 +235,7 @@ export function Roll() {
 			const v = cur.song.voices[hit.lane]
 			const can = place && (setHit(cur.text, cur.song, place, v.name, true) ?? setHit(cur.text, cur.song, place, v.name, false))
 			if (!can) return refuse(cur, place, v)
-			ghost = { t: timeAt(cur.text, cur.song, place), d: stepOf(sectionOf(cur.song, place)), v: hit.lane }
+			ghost = { t: timeAt(cur.text, cur.song, place), d: span(cur, place), v: hit.lane }
 			return say('pointer', TIPS.hit)
 		}
 		const v = voiceFor(cur.song)
@@ -362,13 +363,13 @@ export function Roll() {
 			length = add.out.len
 			token = nameOf(d.text, add.m + sectionOf(d.song, d.from).trans, key)
 		} else if (d.kind === 'stretch') {
-			const len = reach(d, { ...d.from, st: d.note.st }, hit.t - stepOf(sectionOf(d.song, d.from)) / 2)
+			const len = reach(d, { ...d.from, st: d.note.st }, hit.t - halfStep(d, hit.t))
 			id = `${len}`
 			next = stretchNote(d.text, d.song, d.from, d.v.name, len) ?? { text: d.text, unchanged: true }
 			length = len
 		} else if (d.kind === 'move') {
 			if (!d.moved) return
-			const to = placeAt(d.text, d.song, Math.max(0, hit.t - d.dt + stepOf(sectionOf(d.song, d.from)) / 2))
+			const to = placeAt(d.text, d.song, Math.max(0, hit.t - d.dt + halfStep(d, hit.t - d.dt)))
 			if (!to) return
 			const trans = sectionOf(d.song, to).trans
 			const by = hit.m == null ? 0 : snap(d.song, to, hit.m - d.dm - d.v.trans - trans, key) - d.grab

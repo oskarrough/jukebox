@@ -1,6 +1,7 @@
 // The jukebox page's state and what you can do with it: which song is open,
 // its text as you edit it, what's muted, how the game would place it, and
 // the audio playing it. Components read the signals and call the actions.
+import { barTime, stepAt, stepTime } from '../tempo.js'
 import { createEffect, createMemo, createRoot, createSignal, createStore, flush, untrack } from 'solid-js'
 import { BRICKS, addBrick, brickBar, brickInto, brickVoice, growRepeats, tonic } from '../bricks.js'
 import { ensureModule, isPhysical, isRingingDrum } from '../dsp.js'
@@ -696,7 +697,7 @@ export const jb = createRoot(() => {
 		// a hair past the start, so rounding can't land in the section before
 		const at = s.start + into + 0.001
 		const here = sectionAt(w, at)
-		const bar = here ? here.bar * here.sec.barDur : 0
+		const bar = here ? barTime(here.sec, here.bar) : 0
 		if (!untrack(only)) seek(here ? (at < w.intro.dur ? 0 : w.intro.dur) + here.sec.start + bar : s.start)
 		else if (untrack(only) !== s.name) loop(s.name)
 		else seek(bar)
@@ -740,8 +741,8 @@ export const jb = createRoot(() => {
 		const t = at < s.intro.dur ? at : at - s.intro.dur
 		const sec = tl.sections.find((x) => t >= x.start && t < x.start + x.dur)
 		if (!sec) return null
-		const step = Math.floor(((t - sec.start) / sec.barDur) * sec.beats * sec.steps)
-		return { sec, bar: Math.floor((t - sec.start) / sec.barDur), step }
+		const step = Math.floor(stepAt(sec, t - sec.start) + 1e-9)
+		return { sec, bar: Math.floor(step / (sec.beats * sec.steps)), step }
 	}
 	// The chord sounding now.
 	const chordNow = createMemo(() => {
@@ -761,7 +762,8 @@ export const jb = createRoot(() => {
 		// A bar the last tap left, while you keep tapping: two bars' wait and
 		// it goes back to the bar playing.
 		const pick = picked()
-		const stale = here && pick?.at != null && performance.now() - pick.at > 2000 * here.sec.barDur
+		const stale =
+			here && pick?.at != null && performance.now() - pick.at > 2000 * (barTime(here.sec, here.bar + 1) - barTime(here.sec, here.bar))
 		if (pick?.pattern === pattern && !stale) return pick
 		if (here) return { pattern, bar: here.bar }
 		const { row, voices } = barsIn(compileText(text(), pattern).loop.sections[0])
@@ -803,8 +805,8 @@ export const jb = createRoot(() => {
 		const tl = [s.intro, s.loop].find((tl) => tl.sections.some((x) => x.name === pattern))
 		const sec = tl?.sections.find((x) => x.name === pattern)
 		if (!sec) return
-		const from = (tl === s.loop ? s.intro.dur : 0) + sec.start + bar * sec.barDur
-		const beat = 60 / sec.tempo
+		const from = (tl === s.loop ? s.intro.dur : 0) + sec.start + barTime(sec, bar)
+		const beat = stepTime(sec, (bar * sec.beats + 1) * sec.steps) - barTime(sec, bar)
 		const play = followers(t)
 		const off = untrack(mutedSet)
 		const events = [...s.intro.events.map((e) => [e, e.t]), ...s.loop.events.map((e) => [e, e.t + s.intro.dur])]
