@@ -77,11 +77,12 @@ export function Guide() {
 				<a href="?song=the-fourth-tumbler" link>
 					The Fourth Tumbler
 				</a>
-				. Those three colon marks are for flute alone. On <code>trumpet</code>, <code>sax</code> and <code>bassclarinet</code>,{' '}
-				<code>&lt;</code>, <code>&gt;</code> and <code>&lt;&gt;</code> are the breath alone: blow harder, then ease back. Breath marks take
-				no steps: <code>Eb5&lt;--- ---- &gt;----</code> swells for four steps, holds steady for four and tapers for four. On a{' '}
-				<code>cello</code> they are one bow stroke: through a <code>&lt;</code> the bow drifts toward the bridge, faster and heavier, and
-				the note grows without a new attack.
+				. On a <code>trumpet</code>, <code>F5:novib------- --------:vib</code> starts straight and sings late, and <code>F4:scoop---</code>{' '}
+				slides up into the note from just below. On <code>trumpet</code>, <code>sax</code> and <code>bassclarinet</code>, <code>&lt;</code>,{' '}
+				<code>&gt;</code> and <code>&lt;&gt;</code> are the breath alone: blow harder, then ease back. Breath marks take no steps:{' '}
+				<code>Eb5&lt;--- ---- &gt;----</code> swells for four steps, holds steady for four and tapers for four. On a <code>cello</code> they
+				are one bow stroke: through a <code>&lt;</code> the bow drifts toward the bridge, faster and heavier, and the note grows without a
+				new attack.
 			</p>
 			<p>
 				An <code>eguitar</code> voice plays every note through one small amp. <code>:palm</code> rests the hand on the strings, on the notes

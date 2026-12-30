@@ -25,6 +25,11 @@
 /// marked `fitted`. They stay within what a trumpet and a player could have.
 /// Approximated: from F♯4 up every note is the tube's fourth harmonic, on a shorter and shorter tube,
 /// where a real player goes on to the fifth, sixth and eighth; one mass won't hold those.
+///
+/// Bending a note (`:vib`, `:scoop`) is the lips' and the breath's doing; the tube stays the note's own
+/// length. Lips that are only blown open sound above the tube's resonance and drop to the next harmonic
+/// about 15 cents down. Real ones also swing upward, across the stream, and bend from above it to below
+/// without a break (Boutin et al. 2015, 2020). See `UP_SHARE`.
 namespace jukebox.dsp
 
 const AIR: f64 = 1.18
@@ -85,6 +90,31 @@ const FIRM_TIME: f64 = 0.5
 
 /// Holds the top of a swell within about 1 dB of the same note unmarked.
 const SWELL_TOP: f64 = 0.82
+
+/// The lips' second motion, pushed open by the cup's pressure instead of shut. Measured on players: a
+/// weaker resonance above the played note (Newton et al. 2008), and the two motions trading places as a
+/// note is lipped down, which reaches 10 to 12 % below (Boutin et al. 2015, on trombone). A plain note leaves
+/// it out, as it was fitted. Tuned: the resonance as a share of the note, its Q, its size against the
+/// first motion with the jaw dropped, and how much slacker (or, leaning the other way, firmer) that makes the lips.
+const UP_RATIO: f64 = 1.1
+const UP_Q: f64 = 4.0
+const UP_SHARE: f64 = 1.5
+const DROP_SLACK: f64 = 0.1
+const FIRM_LIFT: f64 = 0.1
+
+/// `:vib`, a jaw vibrato. Fitted to VSCO 2 CE's vibrato takes, C4 to F5: straight, then within half a second 10 to
+/// 25 cents and 1 to 3 dB either way at 5 to 6.5 Hz, centred on the straight pitch. The breath pulses with
+/// the lips, more so higher up, because lips alone hardly change the level from A4 on.
+const SING_HZ: f64 = 5.6
+const SING_RISE: f64 = 0.45
+const SING_DROP: f64 = 0.18
+const SING_LIFT: f64 = 0.8
+const SING_AIR: f64 = 0.05
+
+/// `:scoop`: the jaw starts dropped and comes up. Tuned; slides noted in jazz trumpet solos span a
+/// median 49 cents, a quarter of them over 77 (Weimar Jazz Database).
+const SCOOP_FROM: f64 = 0.03
+const SCOOP_TIME: f64 = 0.17
 
 /// One written breath on a trumpet note (`<`, `>`, `<>`): the mouth pressure rises over
 /// `rise_from..rise_to` and falls over `fall_from..fall_to` (seconds into the note; an empty span
@@ -256,6 +286,8 @@ priv fn hard_pull(freq: f64, mode: f64, v: f64, v_now: f64, hard: f64, firm: f64
 
 /// Render one trumpet note into `out`, returning frames written.
 /// A negative `rise_from` plays the note unshaped, as every score without breath marks does.
+/// `scoop` is how far the jaw starts dropped, 0 to 1. `vibs` are pairs, seconds into the note and the
+/// vibrato from there: 0 the faint one every note has, 1 none, 2 singing. Empty is 0 throughout.
 pub fn render_trumpet_into(
     mut out: [f32],
     sr: f32,
@@ -272,6 +304,8 @@ pub fn render_trumpet_into(
     rise_to: f32,
     fall_from: f32,
     fall_to: f32,
+    scoop: f32,
+    vibs: [f32],
 ) -> u32 {
     let breath = TrumpetBreath {
         shaped: rise_from >= 0.0,
@@ -281,7 +315,7 @@ pub fn render_trumpet_into(
         fall_to: fall_to.to_f64(),
         steepen: true,
     }
-    render_trumpet_breath(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed, breath)
+    render_trumpet_breath(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed, breath, scoop, vibs)
 }
 
 priv fn render_trumpet_breath(
@@ -297,6 +331,8 @@ priv fn render_trumpet_breath(
     rel: f32,
     seed: u32,
     shape: TrumpetBreath,
+    scoop: f32,
+    vibs: [f32],
 ) -> u32 {
     let max_frames = out.len()
     if max_frames == 0 { return 0 }
@@ -407,6 +443,21 @@ priv fn render_trumpet_breath(
     let beam_k = 1.0 - (-std.f64.TAU * beam_hz / rate).exp()
     let gain = trumpet_level(note, v_in) * (v_in / v_blown).pow(1.3) * if shape.shaped { SWELL_TOP } else { 1.0 }
 
+    // Everything a mark on the lips adds. Without one, none of it runs.
+    let marked = scoop > 0.0 || vibs.len() > 1
+    let scooped = scoop.to_f64().clamp(0.0, 1.0)
+    let scoop_t = SCOOP_TIME.min(0.5 * dur_t)
+    let vib_n = vibs.len() / 2
+    let turn: f64 = 0.0
+    let faint: f64 = 1.0
+    let sing: f64 = 0.0
+    let sing_at: f64 = 0.0
+    if vib_n > 0 && vibs[0] <= 0.0 && vibs[1] > 0.0 { faint = 0.0 }
+    let up_share: f64 = 0.0
+    let up_w: f64 = 0.0
+    let up_gap: f64 = 0.0
+    let up_v: f64 = 0.0
+
     let trip = trip_to
     let lip_w = 0.0
     let effort = 1.0
@@ -421,7 +472,17 @@ priv fn render_trumpet_breath(
         if (i & 7) == 0 {
             let slide = if from_freq > 20.0 && t < glide_t { t / glide_t } else { 1.0 }
             let vib_env = ease((t - vib_delay) / 0.45)
-            let vib = 1.0 + vib_env * vib_depth * (std.f64.TAU * vib_rate * (t - vib_delay)).sin()
+            if marked {
+                turn = 0.0
+                for j in 0..vib_n {
+                    if vibs[2 * j].to_f64() <= t { turn = vibs[2 * j + 1].to_f64() }
+                }
+                let tick = 8.0 * dt
+                faint = if turn < 0.5 { (faint + tick / 0.2).min(1.0) } else { (faint - tick / 0.2).max(0.0) }
+                if sing <= 0.0 { sing_at = t }
+                sing = if turn > 1.5 { (sing + tick / SING_RISE).min(1.0) } else { (sing - tick / 0.2).max(0.0) }
+            }
+            let vib = 1.0 + faint * vib_env * vib_depth * (std.f64.TAU * vib_rate * (t - vib_delay)).sin()
             effort = if shape.shaped {
                 let up = if shape.rise_to > shape.rise_from {
                     ease((t - shape.rise_from) / (shape.rise_to - shape.rise_from))
@@ -448,6 +509,16 @@ priv fn render_trumpet_breath(
             let f_now = start * (note / start).pow(slide)
             trip = (trip_from.max(20.0) * (log_trip * slide).exp() + pull * rate / f_now) / vib
             lip_w = std.f64.TAU * f_now * vib * (LIP_RATIO + 0.12 * (-t / 0.05).exp())
+            if marked {
+                let wave = ease(sing) * (std.f64.TAU * (SING_HZ + 0.5 * j1) * (t - sing_at)).sin()
+                effort *= 1.0 + SING_AIR * height.min(2.4) * wave
+                let jaw = if wave < 0.0 { SING_DROP * wave } else { SING_LIFT * (1.0 - 0.45 * hard) * wave }
+                let lean = jaw - scooped * (1.0 - ease((t - SCOOP_FROM) / scoop_t))
+                let drop = (-lean).max(0.0)
+                lip_w *= 1.0 + FIRM_LIFT * lean.max(0.0) - DROP_SLACK * drop
+                up_share = UP_SHARE * drop
+                up_w = std.f64.TAU * f_now * UP_RATIO
+            }
         }
 
         let env = if t < dur_t {
@@ -522,8 +593,17 @@ priv fn render_trumpet_breath(
             gap += 0.5 * step * (gap_v + v_new)
             gap_v = v_new
 
+            let up: f64 = 0.0
+            if marked {
+                let up_hold = 0.5 * step * up_w / UP_Q + 0.25 * step * step * up_w * up_w
+                let up_new = (up_v * (1.0 - up_hold) + step * (cup_p / mass_now - up_w * up_w * up_gap)) / (1.0 + up_hold)
+                up_gap += 0.5 * step * (up_v + up_new)
+                up_v = up_new
+                up = up_share * up_gap
+            }
+
             // 6. Flow through the gap into the cup and on through the throat, solved together.
-            let open = flow * gap.max(0.0) * (1.0 + hiss * n)
+            let open = flow * (gap + up).max(0.0) * (1.0 + hiss * n)
             let t0 = (throat_u * (1.0 - throat_k * load) + throat_k * (cup_p - 2.0 * (back_p + p_back))) * throat_d
             let still = (cup_p + cup_k * (cup_u - throat_u - t0)) * cup_d
             let drop = p_mouth - still
@@ -587,9 +667,13 @@ priv fn brass_spectrum(xs: Vec<f32>, sr: f64, at: f64, guess: f64) -> (f64, f64,
 }
 
 priv fn trumpet_take(freq: f64, dur: f64, vel: f64, seed: u32, shape: TrumpetBreath) -> Vec<f32> {
+    trumpet_bent(freq, dur, vel, seed, shape, 0.0f32, [])
+}
+
+priv fn trumpet_bent(freq: f64, dur: f64, vel: f64, seed: u32, shape: TrumpetBreath, scoop: f32, vibs: Vec<f32>) -> Vec<f32> {
     let buf: Vec<f32> = Vec.filled(((dur + 0.3) * 44100.0).to_u64(), 0.0f32)
     let n = buf.len()
-    let _ = render_trumpet_breath(mut buf.slice_mut(0, n), 44100.0f32, freq.to_f32(), 0.0f32, 0.07f32, dur.to_f32(), vel.to_f32(), 1.0f32, 0.028f32, 0.12f32, seed, shape)
+    let _ = render_trumpet_breath(mut buf.slice_mut(0, n), 44100.0f32, freq.to_f32(), 0.0f32, 0.07f32, dur.to_f32(), vel.to_f32(), 1.0f32, 0.028f32, 0.12f32, seed, shape, scoop, vibs)
     buf
 }
 
@@ -701,4 +785,52 @@ test "a hard high trumpet note isn't dark" {
     // VSCO 2 CE, A5 loud: the third harmonic 11 dB below the first. It was 24 without the bell's share.
     let buf = trumpet_take(880.0, 1.0, 0.93, 7u32, plain_breath())
     assert partial_level(buf, 44100.0, 17640, 13230, 2640.0) > 0.16 * partial_level(buf, 44100.0, 17640, 13230, 880.0)
+}
+
+/// Highest and lowest pitch in cents around `freq`, over windows from `from` to `to` seconds.
+priv fn trumpet_sway(buf: Vec<f32>, freq: f64, from: f64, to: f64) -> (f64, f64) {
+    let low: f64 = 1000.0
+    let high: f64 = -1000.0
+    let at = from
+    while at < to {
+        let (_register, cents) = register_of(buf, 44100.0, (at * 44100.0).to_u64(), 1764, freq)
+        low = low.min(cents)
+        high = high.max(cents)
+        at += 0.015
+    }
+    (low, high)
+}
+
+test "a trumpet note marked to sing starts straight, then sways both ways without leaving its harmonic" {
+    let notes: [f64; 5] = [174.61, 261.63, 392.0, 587.33, 880.0]
+    let vels: [f64; 3] = [0.3, 0.8, 1.15]
+    for k in 0..5u64 {
+        for v in 0..3u64 {
+            let buf = trumpet_bent(notes[k], 1.8, vels[v], 7u32, plain_breath(), 0.0f32, [0.0f32, 1.0f32, 0.7f32, 2.0f32])
+            let (low_a, high_a) = trumpet_sway(buf, notes[k], 0.25, 0.65)
+            let (low_b, high_b) = trumpet_sway(buf, notes[k], 1.2, 1.7)
+            assert high_a - low_a < 14.0
+            assert high_b - low_b > 18.0
+            assert high_b < 60.0
+            assert low_b > -60.0
+        }
+    }
+}
+
+test "a scooped trumpet note starts below and arrives on pitch" {
+    let notes: [f64; 5] = [174.61, 261.63, 392.0, 587.33, 880.0]
+    let vels: [f64; 3] = [0.3, 0.8, 1.15]
+    for k in 0..5u64 {
+        for v in 0..3u64 {
+            let buf = trumpet_bent(notes[k], 0.7, vels[v], 7u32, plain_breath(), 1.0f32, [])
+            // looked for around 71 cents flat: the check only searches 50 either way
+            let (found, flat) = register_of(buf, 44100.0, 2205, 1764, 0.96 * notes[k])
+            let under = flat - 70.7
+            assert found == 1
+            let (register, cents) = register_of(buf, 44100.0, 13230, 13230, notes[k])
+            assert under < -30.0
+            assert register == 1
+            assert cents.abs() < 10.0
+        }
+    }
 }

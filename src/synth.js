@@ -2125,6 +2125,7 @@ function createSynth(ctx, dest, opts = {}) {
 						p.slur = null
 						p.breath = ev.breath || null
 						p.palm = ev.palm
+						p.scoop = ev.scoop
 						p.gone = ev.gone
 						// Played from any note of a slur, the rest of the phrase follows on one breath.
 						if (s && s.i < s.run.length - 1) {

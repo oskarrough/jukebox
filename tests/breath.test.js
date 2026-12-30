@@ -237,7 +237,7 @@ test('a trumpet breath swells and relaxes in one render, cached apart from the u
 	// the top of the swell is as loud as the unmarked note, within 1 dB
 	expect(Math.abs(20 * Math.log10(rms(bloom, 0.36, 0.44) / rms(plain, 0.36, 0.44)))).toBeLessThan(1)
 	// marks a trumpet doesn't play leave the note exactly as it was
-	expect(note([{ at: 0, d: 1, shape: '', vib: 'vib' }])).toEqual(plain)
+	expect(note([{ at: 0, d: 1, shape: '', vib: null, flutter: true }])).toEqual(plain)
 
 	// each shape is its own cached buffer, and warming renders the shape the score will ask for
 	const ctx = {
@@ -253,6 +253,67 @@ test('a trumpet breath swells and relaxes in one render, cached apart from the u
 	play(S, null, 0, 0.8, 622.25, 0.8, { breath: [{ at: 0, d: 1, shape: '>' }] })
 	play(S, null, 0, 0.8, 622.25, 0.8, { breath: swell })
 	expect(S.dsp.size).toBe(3)
+})
+
+// Seconds until `x` repeats best, from `at` seconds in, searched within a tone of `f`; as cents from it.
+function centsAt(x, at, f) {
+	const from = Math.round(at * 44100)
+	let best = -1
+	let found = 0
+	for (let lag = Math.floor(44100 / (f * 1.12)); lag <= 44100 / (f * 0.89); lag++) {
+		let ab = 0
+		let aa = 0
+		let bb = 0
+		for (let i = from; i < from + 900; i++) {
+			ab += x[i] * x[i + lag]
+			aa += x[i] ** 2
+			bb += x[i + lag] ** 2
+		}
+		const r = ab / Math.sqrt(aa * bb)
+		if (r > best) [best, found] = [r, lag]
+	}
+	return 1200 * Math.log2(44100 / found / f)
+}
+
+test('a trumpet scoops into a note and starts to sing late, each only when marked', () => {
+	const late = compile(song('F4!:novib------- --------:vib', 'trumpet'))
+	expect(late.errors).toEqual([])
+	expect(late.loop.events[0].breath.map((b) => b.vib)).toEqual(['novib', 'vib'])
+	const scooped = compile(song('F4!:scoop---------------', 'trumpet'))
+	expect(scooped.errors).toEqual([])
+	expect(scooped.loop.events[0].scoop).toBe(true)
+	expect(compile(song('F4---------------', 'trumpet')).loop.events[0]).not.toHaveProperty('scoop')
+
+	for (const [bar, inst] of [
+		['F4:scoop---------------', 'flute'],
+		['F4------- --------:scoop', 'trumpet'],
+		['F4- ~A4:scoop-------------', 'trumpet'],
+		['F4------- --------:flutter', 'trumpet'],
+		['F4------- --------:vib', 'sax'],
+	])
+		expect(compile(song(bar, inst)).errors).toHaveLength(1)
+
+	const f = 349.23
+	const note = (p) => renderPhysical('trumpet', 44100, f, 2, 0.8, { bright: 1, rel: 0.12, ...p }, 7)
+	const plain = note({})
+	const scoop = note({ scoop: true })
+	expect(centsAt(plain, 0.06, f)).toBeGreaterThan(-20)
+	expect(centsAt(scoop, 0.06, f)).toBeLessThan(-40)
+	expect(Math.abs(centsAt(scoop, 0.3, f))).toBeLessThan(12)
+
+	const spans = (after) => [
+		{ at: 0, d: 0.8, shape: '', vib: 'novib' },
+		{ at: 0.8, d: 1.2, shape: '', vib: after },
+	]
+	const straight = note({ breath: spans('novib') })
+	const sung = note({ breath: spans('vib') })
+	// one breath: the same note up to the mark, then it sways
+	expect(sung.slice(0, 35000)).toEqual(straight.slice(0, 35000))
+	const sway = (x) => {
+		const c = Array.from({ length: 20 }, (_, i) => centsAt(x, 1.4 + i * 0.02, f))
+		return Math.max(...c) - Math.min(...c)
+	}
+	expect(sway(sung)).toBeGreaterThan(sway(straight) + 15)
 })
 
 test('The Fourth Tumbler compiles cleanly with its three flute breath gestures and keeps comparisons intact', () => {
@@ -274,7 +335,8 @@ test('The Fourth Tumbler compiles cleanly with its three flute breath gestures a
 })
 
 test('shared note/hold tokens accept only real breath marks and reject arbitrary :words', () => {
-	for (const ok of ['G5<-------:novib', '~D5>---------', 'C6---:flutter', 'G5<>---', 'G5:vib']) expect(NOTE_TOKEN.test(ok)).toBe(true)
+	for (const ok of ['G5<-------:novib', '~D5>---------', 'C6---:flutter', 'F5!:scoop---', 'G5<>---', 'G5:vib'])
+		expect(NOTE_TOKEN.test(ok)).toBe(true)
 	for (const ok of ['--------:vib', '<----', '----:flutter', '----']) expect(HOLD_TOKEN.test(ok)).toBe(true)
 	for (const bad of ['G5:bogus---', 'G5:vibrato---', 'G5:flz---', '----:nope', '----:vibrato']) {
 		expect(NOTE_TOKEN.test(bad)).toBe(false)

@@ -213,8 +213,8 @@ function voicing(c, center, prev) {
 // Whose strings take :down, :up and :mute. The other strokes are guitar's alone.
 const STRUMMED = new Set(['guitar', 'cleanguitar'])
 const SHAPED = new Set(['flute', 'trumpet', 'sax', 'bassclarinet', 'cello', 'eguitar'])
-const BREATH_TAGS = new Set(['vib', 'novib', 'flutter', 'palm', 'mute', ...STROKES])
-const VALID_MARK_SRC = '(?:[!?<>]|:(?:novib|vib|flutter|palm|mute|picado|thumb|down|up)(?![A-Za-z]))'
+const BREATH_TAGS = new Set(['vib', 'novib', 'flutter', 'scoop', 'palm', 'mute', ...STROKES])
+const VALID_MARK_SRC = '(?:[!?<>]|:(?:novib|vib|flutter|scoop|palm|mute|picado|thumb|down|up)(?![A-Za-z]))'
 const MARK_SRC = '(?:[!?<>]|:[A-Za-z]+)'
 const T_HOLD = new RegExp(`^(${MARK_SRC}*)(-+)(${MARK_SRC}*)$`)
 const T_REST = /^(\.+)(-*)$/
@@ -271,6 +271,7 @@ function parseMarks(raw, err, inst, word, hold) {
 	let shape = ''
 	let vib = null
 	let flutter = false
+	let scoop = false
 	let palm = false
 	let stroke = null
 	let mute = false
@@ -283,7 +284,7 @@ function parseMarks(raw, err, inst, word, hold) {
 			const tag = tok.slice(1).toLowerCase()
 			if (!BREATH_TAGS.has(tag))
 				err(
-					`No mark called ${tok} (use :vib, :novib or :flutter on flute, :palm on eguitar, :picado, :thumb, :down, :up or :mute on guitar, :down, :up or :mute on cleanguitar)`,
+					`No mark called ${tok} (use :vib or :novib on flute and trumpet, :flutter on flute, :scoop on trumpet, :palm on eguitar, :picado, :thumb, :down, :up or :mute on guitar, :down, :up or :mute on cleanguitar)`,
 					{
 						kind: 'mark',
 						word: tok,
@@ -295,9 +296,11 @@ function parseMarks(raw, err, inst, word, hold) {
 				stroke = tag
 			} else if (tag === 'palm') palm = true
 			else if (tag === 'flutter') flutter = true
+			else if (tag === 'scoop') scoop = true
 			else vib = tag
 		}
 	}
+	if (scoop && (hold || inst !== 'trumpet')) err('Only trumpet plays :scoop, written on the note you strike', { kind: 'mark', word })
 	if (palm && (hold || inst !== 'eguitar')) err('Only eguitar plays :palm, written on the note you strike', { kind: 'mark', word })
 	if ((stroke || mute) && (hold || !STRUMMED.has(inst)))
 		err('Only guitar plays :picado, :thumb, :down, :up and :mute (cleanguitar the last three), written on the note you strike', {
@@ -310,10 +313,11 @@ function parseMarks(raw, err, inst, word, hold) {
 	if (inst !== 'flute') {
 		const unsupported = (msg) => err(msg, { kind: 'mark', word })
 		if (hold && dyn) unsupported(`On ${inst}, put ? or ! on the note you strike. Strike it again to change loudness`)
-		else if (vib || flutter) unsupported('Only flute plays :vib, :novib and :flutter. Remove the tag or switch to flute')
+		else if (flutter || (vib && inst !== 'trumpet'))
+			unsupported('Only flute plays :flutter, and only flute and trumpet :vib and :novib. Remove the tag or switch sound')
 		else if (shape && !SHAPED.has(inst)) unsupported(`${inst} can't swell or fade mid-note. Use ? or ! on the note instead`)
 	}
-	return { dyn, shape, vib, flutter, palm, stroke, mute, hasBreath: !!(shape || vib || flutter) }
+	return { dyn, shape, vib, flutter, scoop, palm, stroke, mute, hasBreath: !!(shape || vib || flutter) }
 }
 
 /* ------------------------------------------------------------------ parse */
@@ -785,7 +789,18 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 				const len = 1 + m[4].length
 				const vel = velFrom(marks.dyn)
 				const previous = last
-				last = { step: pos, len, notes, vel, glide: m[1] === '~', palm: marks.palm, stroke: marks.stroke, mute: marks.mute }
+				last = {
+					step: pos,
+					len,
+					notes,
+					vel,
+					glide: m[1] === '~',
+					palm: marks.palm,
+					scoop: marks.scoop,
+					stroke: marks.stroke,
+					mute: marks.mute,
+				}
+				if (last.glide && last.scoop) err('~ and :scoop both slide into the note. Keep one', { kind: 'mark', word: tok })
 				// After a stroke, ~ is the left hand's: the string rings on at the new length.
 				if (last.glide && !marks.stroke && previous?.struck) {
 					const { struck, then } = previous
@@ -1250,6 +1265,7 @@ function compile(text, only) {
 							if (p.bend && e.len > 1) ev.carried = true
 							if (e.glide && prev != null) ev.g = prev
 							if (e.palm) ev.palm = true
+							if (e.scoop) ev.scoop = true
 							if (e.stroke) ev.stroke = e.stroke
 							if (e.mute) ev.mute = true
 							prev = ev.m[ev.m.length - 1]
