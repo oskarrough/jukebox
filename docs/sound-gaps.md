@@ -66,6 +66,7 @@ Improved twice in December 2026: a soft note is dark now, and a hard one gets lo
 - No growl was added. The alto's `ff` has no more power between its partials than its `mf`; a real growl is the player humming into the horn.
 - Still off: our ordinary note is already brighter than the recorded hard one, most of all from D4 to F♯4 (−8 to −9 dB). A wave with fronts that sharp has little left to gain, so notes from C4 up brighten by only 1–2 dB. More would mean a duller ordinary note.
 - Soft D4 to F♯4 is not too dark: ours are −26 to −28 dB, the tenor's −17 to −38. The step up to an ordinary note is large (18–19 dB, against 5–13 on the tenor and 15–26 from `pp` to `mf` on the alto) because the ordinary note is so bright there.
+- Soft notes from D♯5 up start as readily as D5 now. The light lip's loss rises with frequency, so up there it ate the note's own pitch: at velocity 0.25, E5 spoke 60 ms after D5 and G5 never did. The lip's corner now rises just far enough on those notes; every note that started well is unchanged to the sample. Nobody has judged it by ear yet.
 - Don't lower a hard note's pressure below 0.78 of closing to brighten it: at 0.72, high notes with slow attacks slip into the octave.
 
 ### Vibraphone, low notes

@@ -166,6 +166,13 @@ const SAX_LIGHTEST: f64 = 0.25
 const SAX_LIGHT_PRESSURE: f64 = 0.48
 const SAX_LIP_CUT: f64 = 1000.0
 const SAX_LIP_CURVE: f64 = 1.8
+/// The lip's loss rises with frequency, so on high notes it ate the fundamental the reed needs to
+/// start: at velocity 0.25, E5 took 140 ms to speak and G5 never did. So the lip may take only so
+/// much of a note's own power: what the lightest one takes from D5, the last to start like its
+/// neighbours, and more as the pressure comes up and the reed has more to spare. Past that its
+/// corner rises just far enough. Both numbers are tuned to leave alone every note that started well.
+const SAX_LIP_TOP: f64 = 587.4
+const SAX_LIP_SPARE: f64 = 1.34
 const SAX_LIGHT_READY: f64 = 0.55
 /// Tuned: how much of the level the lip takes is given back, so a soft note still carries.
 const SAX_LIGHT_LIFT: f64 = 0.60
@@ -305,7 +312,12 @@ priv fn render_sax_breath(
     // How far a crest runs ahead on its way out, in samples per unit of pressure.
     let ahead = 0.857 * SAX_CLOSING_PA / 101300.0 * (SAX_TIP_M / 343.0) * (343.0 / (2.0 * f_target * SAX_TIP_M)).ln().max(0.0) * (1.0 - 1.0 / open) * fs2
     let lip = light.pow(SAX_LIP_CURVE)
-    let lip_a = 1.0 - (-std.f64.TAU * SAX_LIP_CUT / fs2).exp()
+    // The power the lip takes from a partial at f is `most * u / (1 + u)`, with u = (f / corner)^2.
+    let most = lip * (2.0 - lip)
+    let top_u = (SAX_LIP_TOP / SAX_LIP_CUT).pow(2.0)
+    let spare = top_u / (1.0 + top_u) + SAX_LIP_SPARE * (1.0 - light)
+    let lip_cut = SAX_LIP_CUT.max(f_target * ((most - spare).max(0.0) / spare).sqrt())
+    let lip_a = 1.0 - (-std.f64.TAU * lip_cut / fs2).exp()
     let lip_state: f64 = 0.0
     // The loss holds the wave back too: take that off the short tube, exactly at the pitch played.
     let lip_w = std.f64.TAU * f_target / fs2
@@ -652,6 +664,22 @@ test "a soft sax note is darker than an ordinary one, and darker still when soft
         let ordinary = sax_edge(notes[k], 0.8f32)
         assert ordinary - whisper > 9.0
         assert soft > whisper && soft < ordinary - 4.0
+    }
+}
+
+test "soft high sax notes start as readily as D5, on air" {
+    let notes: [f64; 5] = [587.33, 622.25, 659.26, 783.99, 880.0]
+    let buf: Vec<f32> = Vec.filled(40000, 0.0f32)
+    for k in 0..5u64 {
+        let _ = render_sax_into(mut buf.slice_mut(0, 40000), 44100.0f32, notes[k].to_f32(), 0.0f32, 0.07f32, 0.6f32, 0.25f32, 1.0f32, 0.042f32, 0.11f32, 7u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
+        let held = rms_slice(buf, 13230, 22050)
+        assert held > 0.05
+        // E5 used to reach a tenth of its level in the first 120 ms, and G5 never spoke.
+        assert rms_slice(buf, 0, 5292) > 0.33 * held
+        // The breath still comes first: the tone grows out of it.
+        assert rms_slice(buf, 441, 1764) < 0.1 * held
+        let (register, cents) = register_of(buf, 44100.0, 13230, 8820, notes[k])
+        assert register == 1 && cents.abs() < 12.0
     }
 }
 
