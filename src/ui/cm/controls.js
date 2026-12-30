@@ -5,10 +5,10 @@ import { paint } from '../paint.js'
 import { barAt } from '../link.js'
 import { DRUM_STEPS, HINTS, chordNotes } from '../hints.js'
 
-const NUMBER = '-?\\d+(?:\\.\\d+)?'
+const NUMBER = '[+-]?\\d+(?:\\.\\d+)?'
 const HEAD = new RegExp(`^(${SETTINGS.join('|')})(\\s+)(${NUMBER})\\s*$`, 'i')
 // Options that go below zero.
-const SIGNED = new Set(['pan', 'trans', 'oct'])
+const SIGNED = new Set(['pan', 'trans', 'oct', 'offset'])
 // Settings that count whole things, from one.
 const WHOLE = new Set(['beats', 'steps'])
 

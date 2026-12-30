@@ -31,6 +31,7 @@ const PATTERN_OPTIONS = ['tempo', 'beats', 'steps', 'swing', 'loose']
 const OPTIONS = [
 	'vol',
 	'pan',
+	'offset',
 	'rev',
 	'oct',
 	'trans',
@@ -590,6 +591,9 @@ function parse(text) {
 						0,
 						/[<>]/.test(val) ? 'one position from -1 to 1. For movement, use separate voices at different positions' : undefined,
 					)
+					break
+				case 'offset':
+					v.offset = inRange(ln, k, val, -50, 50, 0, '-50 to 50 milliseconds, negative for early and positive for late')
 					break
 				case 'rev':
 					v.rev = inRange(ln, k, val, 0, 1, 0.2)
@@ -1190,6 +1194,7 @@ function compile(text, only) {
 		return carry.len === p.bars * p.barSteps
 	}
 
+	const byTime = (a, b) => a.t - b.t || a.v - b.v
 	function timeline(refs) {
 		const events = [],
 			sections = [],
@@ -1298,13 +1303,22 @@ function compile(text, only) {
 						else evs.push(ev)
 					}
 				}
-				evs.sort((a, b) => a.t - b.t || a.v - b.v)
+				evs.sort(byTime)
 				for (const ev of evs) {
 					if (ev.m) lastMidi[ev.v] = ev.m[ev.m.length - 1]
 					events.push(ev)
 				}
 				t += dur
 			}
+		}
+		// Shift the whole voice in seconds, after swing, tempo bends and loose
+		// landings. Attacks can overtake a neighbour across a pattern boundary.
+		if (voices.some((v) => v.offset)) {
+			for (const ev of events) {
+				const ms = voices[ev.v].offset
+				if (ms) ev.t += ms / 1000
+			}
+			events.sort(byTime)
 		}
 		return { events, sections, dur: t, patterns, ringing }
 	}

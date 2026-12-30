@@ -2,6 +2,7 @@
 // See docs/sounds.md for adding a sound.
 import { quant, riseAndFall } from './physical-note.js'
 import { trumpet } from './trumpet.js'
+import { sequence, upcoming } from './sequence.js'
 import { RingingDrum } from './hat.js'
 import { addUp, dropKey, dropsOf, hitKey, hitOf } from './roof.js'
 import { shapes } from './amp.js'
@@ -1226,7 +1227,7 @@ function windowEntries(song, cue, start, fromTime, untilTime) {
 	let idx = cue.i
 	let offset = cue.offset ?? (list === 'loop' ? song.intro.dur : 0)
 	for (let guard = 0; guard < 4000; guard++) {
-		const events = song[list].events
+		const events = sequence(song, list, offset)
 		if (idx >= events.length) {
 			if (!song.loop.dur) break
 			const next = list === 'intro' ? song.intro.dur : offset + song.loop.dur
@@ -1237,8 +1238,8 @@ function windowEntries(song, cue, start, fromTime, untilTime) {
 			offset = next
 			continue
 		}
-		const ev = events[idx++]
-		const abs = offset + ev.t
+		const { ev, t: at } = events[idx++]
+		const abs = offset + at
 		const t = start != null ? start + abs : null
 		if ((t ?? abs) > untilTime) break
 		if ((t ?? abs) >= fromTime) entries.push({ ev, t })
@@ -1480,13 +1481,13 @@ export function prepareBatch(S, notes, timeoutMs = 2000) {
 }
 
 export function openingNotes(S, song, mtof) {
-	const events = (song.intro.dur ? song.intro : song.loop).events
+	const events = sequence(song, song.intro.dur ? 'intro' : 'loop', 0)
 	let end = 0
 	while (events[end]?.t === 0) end++
 	const { missing } = collectNotes(
 		S,
 		song,
-		events.slice(0, end).map((ev) => ({ ev, t: null })),
+		events.slice(0, end).map(({ ev }) => ({ ev, t: null })),
 		mtof,
 	)
 	if (missing.length) {
@@ -1499,20 +1500,16 @@ export function openingNotes(S, song, mtof) {
 export function warmDsp(S, song, cue, mtof, budgetMs = 12, start = null) {
 	warmRingingDrums(S.ctx, song)
 	if (typeof S.ctx.startRendering === 'function') {
-		const rest = song[cue.list].events.slice(cue.i)
 		const { missing } = collectNotes(
 			S,
 			song,
-			rest.concat(song.loop.events).map((ev) => ({ ev, t: null })),
+			upcoming(song, cue).map((ev) => ({ ev, t: null })),
 			mtof,
 		)
 		runMainSliced(S, missing, budgetMs)
 		return
 	}
-	const base =
-		start != null
-			? start + (cue.offset ?? 0) + (song[cue.list].events[cue.i]?.t ?? 0)
-			: (cue.offset ?? 0) + (song[cue.list].events[cue.i]?.t ?? 0)
+	const base = (start ?? 0) + (cue.offset ?? 0) + (sequence(song, cue.list, cue.offset)[cue.i]?.t ?? 0)
 	const entries = windowEntries(song, cue, start, base - 0.05, base + LOOKAHEAD_SEC)
 	const { missing } = collectNotes(S, song, entries, mtof)
 	enqueueWork(S, missing, null, budgetMs)

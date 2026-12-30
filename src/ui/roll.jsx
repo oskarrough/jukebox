@@ -170,13 +170,11 @@ export function Roll() {
 	function placeOf(song, hit) {
 		const e = hit.event
 		const tl = song.intro.sections.includes(hit.section) ? 'intro' : 'loop'
-		let off = 0
-		if (tl === 'loop') {
-			off = song.intro.dur + Math.floor((hit.t - song.intro.dur) / song.loop.dur) * song.loop.dur
-			if (off + e.t > hit.t + 0.05) off -= song.loop.dur
-		}
-		return { tl, i: e.s, off, b: e.b, st: e.st }
+		return { tl, i: e.s, off: hit.off, b: e.b, st: e.st }
 	}
+	// The pointer is over the performance. Write on the grid underneath it.
+	const gridTime = (t, v) => Math.max(0, t - (v.offset ?? 0) / 1000)
+	const attack = (cur, place, v) => Math.max(0, timeAt(cur.text, cur.song, place) + (v.offset ?? 0) / 1000)
 	// The pitch to write for `m` on screen, and back: the voice's and the
 	// section's transposition between them.
 	const shift = (song, place, v) => v.trans + sectionOf(song, place).trans
@@ -199,17 +197,18 @@ export function Roll() {
 	// A note about to be added at `hit` by voice `v`: the edit and its
 	// outline. Drawn from `from`, it reaches as far as the pointer.
 	function adding(cur, hit, v, from = null) {
-		const place = from ?? placeAt(cur.text, cur.song, hit.t)
+		const t = gridTime(hit.t, v)
+		const place = from ?? placeAt(cur.text, cur.song, t)
 		if (!place || hit.m == null) return null
 		const sec = sectionOf(cur.song, place)
 		const n = sec.beats * sec.steps
-		const len = from ? reach(cur, from, hit.t) : length || sec.steps
+		const len = from ? reach(cur, from, t) : length || sec.steps
 		const m = snap(cur.song, place, hit.m - shift(cur.song, place, v), jb.key())
 		const out = addNote(cur.text, cur.song, place, v.name, m, Math.min(len, n - place.st), jb.key())
 		if (!out) return { place, blocked: blocked(cur.text, cur.song, place, v.name) ?? 'broken' }
 		const show = m + shift(cur.song, place, v)
 		const i = cur.song.voices.indexOf(v)
-		return { place, out, m, ghost: { t: timeAt(cur.text, cur.song, place), d: span(cur, place, out.len), v: i, m: show } }
+		return { place, out, m, ghost: { t: attack(cur, place, v), d: span(cur, place, out.len), v: i, m: show } }
 	}
 
 	// Pointing: the cursor, the tooltip and the outline say what a click does.
@@ -231,11 +230,11 @@ export function Roll() {
 			return hit.end ? say('ew-resize', TIPS.end) : say('grab', TIPS.note)
 		}
 		if (hit.lane != null) {
-			const place = placeAt(cur.text, cur.song, hit.t)
 			const v = cur.song.voices[hit.lane]
+			const place = placeAt(cur.text, cur.song, gridTime(hit.t, v))
 			const can = place && (setHit(cur.text, cur.song, place, v.name, true) ?? setHit(cur.text, cur.song, place, v.name, false))
 			if (!can) return refuse(cur, place, v)
-			ghost = { t: timeAt(cur.text, cur.song, place), d: span(cur, place), v: hit.lane }
+			ghost = { t: attack(cur, place, v), d: span(cur, place), v: hit.lane }
 			return say('pointer', TIPS.hit)
 		}
 		const v = voiceFor(cur.song)
@@ -301,7 +300,7 @@ export function Roll() {
 		if (ownEvent(cur.song, hit)) {
 			const v = cur.song.voices[hit.event.v]
 			const place = placeOf(cur.song, hit)
-			if (v.drum) drag = { ...start, kind: 'hits', v }
+			if (v.drum) drag = { ...start, kind: 'hits', v, from: place }
 			else {
 				const note = noteAt(cur.text, cur.song, place, v.name)
 				if (!note) return jump(hit)
@@ -363,7 +362,8 @@ export function Roll() {
 			length = add.out.len
 			token = nameOf(d.text, add.m + sectionOf(d.song, d.from).trans, key)
 		} else if (d.kind === 'stretch') {
-			const len = reach(d, { ...d.from, st: d.note.st }, hit.t - halfStep(d, hit.t))
+			const t = gridTime(hit.t, d.v)
+			const len = reach(d, { ...d.from, st: d.note.st }, t - halfStep(d, t))
 			id = `${len}`
 			next = stretchNote(d.text, d.song, d.from, d.v.name, len) ?? { text: d.text, unchanged: true }
 			length = len
@@ -381,7 +381,7 @@ export function Roll() {
 		} else {
 			// a drum lane: each step crossed switches the way the first did
 			const cur = d.cur ?? d
-			const place = placeAt(cur.text, cur.song, hit.t)
+			const place = !d.moved && d.from ? d.from : placeAt(cur.text, cur.song, gridTime(hit.t, d.v))
 			if (!place) return
 			id = `${place.tl}${place.i}:${place.b}:${place.st}`
 			if ((d.seen ??= new Set()).has(id)) return

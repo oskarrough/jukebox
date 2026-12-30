@@ -9,6 +9,7 @@ export const DRUM_STEPS = 'x a hit, X an accent, o a soft hit, . a rest; x? soft
 export const START = {
 	vol: '0.8',
 	pan: '0.0',
+	offset: '0',
 	rev: '0.2',
 	oct: '0',
 	trans: '0',
@@ -38,6 +39,7 @@ export const HINTS = {
 	// voice options
 	vol: 'How loud',
 	pan: 'Left to right',
+	offset: 'Milliseconds early (negative) or late (positive)',
 	rev: 'How much room',
 	oct: 'Octaves up or down',
 	trans: 'Notes up or down',

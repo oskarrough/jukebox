@@ -3,6 +3,7 @@
 // Ours now: change it to whatever the game needs.
 
 import { trumpet } from './trumpet.js'
+import { upcoming } from './sequence.js'
 import { crush, push } from './crush.js'
 import { amp, cleanAmp } from './amp.js'
 import { handNotes } from './guitar-hand.js'
@@ -2008,8 +2009,7 @@ function createSynth(ctx, dest, opts = {}) {
 			warmDsp(S, song, cue, mtof, budgetMs, start)
 			const todo = []
 			const seen = new Set()
-			const rest = song[cue.list].events.slice(cue.i)
-			for (const e of rest.concat(song.loop.events)) {
+			for (const e of upcoming(song, cue)) {
 				const { inst } = song.voices[e.v]
 				const cfg = PLUCK[inst]
 				if (!cfg) continue

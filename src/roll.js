@@ -49,7 +49,7 @@ function range(song) {
 		for (const tl of [song.intro, song.loop])
 			for (const e of tl.events) {
 				if (e.d > maxDur) maxDur = e.d
-				if (e.carried) over = Math.max(over, e.t + e.d - tl.dur)
+				if (e.carried || song.voices[e.v]?.offset > 0) over = Math.max(over, e.t + e.d - tl.dur)
 				if (e.m) for (const m of e.m) [lo, hi] = [Math.min(lo, m), Math.max(hi, m)]
 			}
 		// a melodic voice with nothing written yet still gets room for notes
@@ -148,7 +148,8 @@ function layout(song, at, W, H, frame = song) {
 	if (a < song.intro.dur + over) windows.push([song.intro, 0])
 	if (song.loop.dur) {
 		const k0 = Math.max(0, Math.floor((a - over - song.intro.dur) / song.loop.dur))
-		const k1 = Math.floor((z - song.intro.dur) / song.loop.dur)
+		const early = Math.min(0, song.loop.events[0]?.t ?? 0)
+		const k1 = Math.floor((z - early - song.intro.dur) / song.loop.dur)
 		for (let k = k0; k <= k1 && k < k0 + 4 + Math.ceil(over / song.loop.dur); k++)
 			windows.push([song.loop, song.intro.dur + k * song.loop.dur])
 	}
@@ -223,14 +224,16 @@ export function hitRoll(canvas, song, at, x, y, frame, take) {
 		if (tape) continue
 		for (const e of tl.events) {
 			const v = song.voices[e.v]
-			const hit = under(e, v, off + e.t)
+			const start = Math.max(0, off + e.t)
+			const hit = under(e, v, start)
 			if (hit)
 				return {
 					...place,
 					event: e,
+					off,
 					section: tl.sections[e.s],
 					pitch: hit.pitch,
-					end: !v.drum && hit.w > 14 && x > L.xOf(off + e.t) + hit.w - 6,
+					end: !v.drum && hit.w > 14 && x > L.xOf(start) + hit.w - 6,
 				}
 		}
 	}
@@ -329,7 +332,7 @@ export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next, tak
 		const start = firstAt(evs, a - off - maxDur)
 		for (let i = start; i < evs.length; i++) {
 			const e = evs[i]
-			const t = off + e.t
+			const t = Math.max(0, off + e.t)
 			if (t > z) break
 			note(e, song.voices[e.v], t)
 		}

@@ -2,6 +2,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { OfflineAudioContext } from 'node-web-audio-api'
+import { sequence } from '../src/sequence.js'
 import { compile } from '../src/score.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { barTime } from '../src/tempo.js'
@@ -21,9 +22,9 @@ export async function render(song, seconds, voice = null, from = 0, progress = n
 		const hat = song.voices.findIndex((v) => isHat(v.inst))
 		if (hat >= 0 && (voice == null || voice === hat)) shareOfflineHat(session.ch[hat].input, hatTake)
 	}
-	function schedule(timeline, offset) {
-		for (const event of timeline.events) {
-			const time = offset + event.t - from
+	function schedule(list, offset) {
+		for (const { ev: event, t, timeline = song[list] } of sequence(song, list, offset)) {
+			const time = offset + t - from
 			if (time >= seconds) break
 			if (voice != null && event.v !== voice) continue
 			if (time >= 0) {
@@ -36,8 +37,8 @@ export async function render(song, seconds, voice = null, from = 0, progress = n
 		}
 	}
 	// A pattern start is a fresh start, without earlier notes or reverb tails, except a note held into it.
-	schedule(song.intro, 0)
-	if (song.loop.dur > 0) for (let offset = song.intro.dur; offset < from + seconds; offset += song.loop.dur) schedule(song.loop, offset)
+	schedule('intro', 0)
+	if (song.loop.dur > 0) for (let offset = song.intro.dur; offset < from + seconds; offset += song.loop.dur) schedule('loop', offset)
 	const timer = progress && setInterval(() => progress(Math.min(100, (100 * context.currentTime) / seconds)), 2000)
 	try {
 		const buffer = await context.startRendering()

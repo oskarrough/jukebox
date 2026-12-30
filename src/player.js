@@ -3,6 +3,7 @@
 // and duller the further away it is, picked up wherever it has got to.
 // Started as the playback half of NK GTA's src/music.js; the game-only parts
 // (where sources are on the map, which plays where) stayed in the game.
+import { sequence } from './sequence.js'
 import { createSynth } from './synth.js'
 import { KINDS } from './effects.js'
 
@@ -22,7 +23,7 @@ export function cueAt(song, elapsed) {
 		list = 'loop'
 		offset = song.intro.dur + Math.floor((elapsed - song.intro.dur) / song.loop.dur) * song.loop.dur
 	}
-	const events = song[list].events
+	const events = sequence(song, list, offset)
 	let i = events.findIndex((e) => offset + e.t >= elapsed)
 	if (i < 0) i = events.length
 	return { list, i, offset }
@@ -32,11 +33,15 @@ export function cueAt(song, elapsed) {
 // Picked up in the middle, a song would otherwise open on a hole where the score says a note rings on.
 export function ringingAt(song, elapsed) {
 	const { list, offset } = cueAt(song, elapsed)
-	const from = [[song[list].events, offset]]
+	const from = [[sequence(song, list, offset), offset]]
 	// What the turn before, or the intro, left ringing over the start of this one.
-	if (list === 'loop') from.push(offset > song.intro.dur + 1e-6 ? [song.loop.events, offset - song.loop.dur] : [song.intro.events, 0])
+	if (list === 'loop') {
+		const prev = offset > song.intro.dur + 1e-6 ? 'loop' : 'intro'
+		const at = prev === 'loop' ? offset - song.loop.dur : 0
+		from.push([sequence(song, prev, at), at])
+	}
 	return from.flatMap(([events, off]) =>
-		events.filter((e) => e.carried && off + e.t < elapsed && off + e.t + e.d > elapsed).map((ev) => ({ ev, at: off + ev.t })),
+		events.filter(({ ev, t }) => ev.carried && off + t < elapsed && off + t + ev.d > elapsed).map(({ ev, t }) => ({ ev, at: off + t })),
 	)
 }
 
@@ -52,7 +57,7 @@ export function feed(p, horizon, now) {
 	const song = p.song
 	p.session.prepare?.(song, p.start, p.cue, now)
 	for (let guard = 0; guard < 5000; guard++) {
-		const events = song[p.cue.list].events
+		const events = sequence(song, p.cue.list, p.cue.offset)
 		if (p.cue.i >= events.length) {
 			if (!song.loop.dur) return
 			const next = p.cue.list === 'intro' ? song.intro.dur : p.cue.offset + song.loop.dur
@@ -60,8 +65,8 @@ export function feed(p, horizon, now) {
 			p.cue = { list: 'loop', i: 0, offset: next }
 			continue
 		}
-		const ev = events[p.cue.i]
-		const t = p.start + p.cue.offset + ev.t
+		const { ev, t: at } = events[p.cue.i]
+		const t = p.start + p.cue.offset + at
 		if (t > horizon) return
 		if (t >= now - 0.03) p.session.play(ev, Math.max(t, now + 0.005))
 		p.cue.i++

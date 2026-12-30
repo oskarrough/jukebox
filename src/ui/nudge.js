@@ -55,7 +55,7 @@ export function nudge(text, pos, dir, big, drums, key) {
 	const note = /=([A-Ga-g](?:##|bb|#|b|q)?[0-8])$/.exec(word)
 	if (note) return at(end - note[1].length, end, transposeNoteName(note[1], dir * (big ? 12 : 1), flats))
 	// A number: tempo 112, vol=0.5, pan=-0.2, lead@2.
-	for (const m of word.matchAll(/(?:(?<=^|=)-)?\d+(?:\.\d+)?/g)) {
+	for (const m of word.matchAll(/(?:(?<=^|=)[+-])?\d+(?:\.\d+)?/g)) {
 		const a = start + m.index
 		const z = a + m[0].length
 		if (col < a || col > z) continue

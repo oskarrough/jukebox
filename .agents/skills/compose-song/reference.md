@@ -14,7 +14,7 @@ One setting a line, before the first pattern.
 - `key G`, `key Dm`: the key. The page's key switch transposes from it, and loop bricks land in it.
 - `tempo 120`: beats a minute, 20 to 400.
 - `beats 4`: beats to a bar, 1 to 16. `steps 4`: steps to a beat, 1 to 12. A bar is beats × steps steps (16 by default; `beats 3` `steps 2` is 6).
-- `swing 0.1`: 0 to 0.75, delays every other step. Only with an even `steps`.
+- `swing 0.1`: 0 to 0.75, delays every other step. Only with an even `steps`. To move just one voice, use `offset=` on its line.
 - `reverb 0.3`: how loud the shared room is, 0 to 1.
 - `tags nkgta wip`: any words, to find the song by in the list. The first names its folder.
 - `game ekko`: which game it's for; none means NK GTA. A four-bar solo for the `demo` folder takes `game demo`, which keeps it off NK GTA's radios, with `tags demo`, or `tags demo physical` for a physical model.
@@ -30,6 +30,7 @@ In `voice bass upright part=root` the voice is `bass`, its sound is `upright` an
 | -------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `vol`    | 0 to 2, 0.8      | volume                                                                                                                            |
 | `pan`    | -1 to 1, 0       | left to right                                                                                                                     |
+| `offset` | -50 to 50 ms, 0  | moves the whole voice earlier (negative) or later (positive), after swing and tempo changes                                       |
 | `rev`    | 0 to 1           | send to the shared room; each sound has its own default (808 0.04, pipe 0.55)                                                     |
 | `oct`    | -4 to 4          | shifts whole octaves                                                                                                              |
 | `trans`  | -48 to 48        | shifts semitones; `trans=-0.5` lowers the whole part a quarter tone, on top of any `oct` shift                                    |
@@ -49,6 +50,8 @@ In `voice bass upright part=root` the voice is `bass`, its sound is `upright` an
 | `near`   | 0.2 to 3, 0.65   | `eguitar` only: metres between guitar and amp once `<` has leaned in; it decides which note howls                                 |
 | `action` | `low`            | `guitar` only: a flamenco guitar, dry, with strings low enough to slap the frets when struck hard                                 |
 | `part`   | a word, `chord`  | chord role, what x steps play: `chord`, `root`, `rootless`, `top` or `up`                                                         |
+
+Try `voice back clap offset=14` against a kick on the beat, or `voice tick hat offset=-8` to push the hat. The gap stays the same in milliseconds through a tempo bend. An early downbeat plays just before the loop comes round, even in the intro. Only at the very start of the song does it wait for zero.
 
 Drum sounds (the Drums group) take drum lanes; every other sound takes notes.
 

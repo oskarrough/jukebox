@@ -165,6 +165,11 @@ export function Guide() {
 				<code>motor=4</code> gives <code>vibes</code> one motor, so every bar pulses together, 0 (off) to 12 pulses a second.{' '}
 				<code>near=0.65</code> is how many metres from its amp a <code>&lt;</code> brings an <code>eguitar</code>, 0.2 to 3.
 			</p>
+			<p>
+				<code>voice back clap offset=14</code> puts the clap 14 milliseconds behind the beat. <code>voice tick hat offset=-8</code> puts the
+				hat 8 milliseconds ahead. Any voice can move up to 50 milliseconds either way. The gap stays the same through swing and tempo
+				changes. An early downbeat plays just before the loop comes round. Only at the very start of the song does it wait for zero.
+			</p>
 			<h3>Patterns and the loop</h3>
 			<p>
 				<code>pattern A</code> starts a pattern; its music lines follow, <code>name | bar | bar |</code>. A pattern lasts as long as its
