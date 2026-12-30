@@ -1,7 +1,7 @@
 // Unified host bridge for Blood-compiled physical instruments (src/dsp-wasm.js).
 // Adding a new physical instrument: add its WASM export in dsp/exports.blood,
 // register it in PHYSICAL (melodic) or PHYSICAL_DRUMS below, and wire it into
-// src/synth.js, src/score.js, and src/instruments.js.
+// src/synth.js and src/instruments.js.
 import { RingingDrum, bufferedHat } from './hat.js'
 import { DSP_WASM_B64 } from './dsp-wasm.js'
 import { addUp, dropKey, dropsOf, hitKey, hitOf } from './roof.js'

@@ -4,10 +4,10 @@ For adding an instrument or making one more playable or believable. Which ones a
 
 ## Where a sound lives
 
-- A new instrument: its sound in `src/synth.js`, its name in `src/score.js` (`MELODIC` or `DRUMS`), and its group and one line on how it sounds in `src/instruments.js`, which the Guide, the instrument picker and the song reference read. Keep the line under 50 characters: it ends the picker's tooltip.
+- A new instrument: its sound in `src/synth.js`, and its name, group and one line on how it sounds in `src/instruments.js`, which the score, the Guide, the instrument picker and the song reference read. Keep the line under 50 characters: it ends the picker's tooltip.
 - Physical instruments live in `dsp/` in [Blood](https://github.com/anomalyco/blood) (install from that repo; needs `clang` 16+ and `wasm-ld`). Read Blood's agent skill first: the copy matching the installed compiler is `$(dirname "$(readlink -f ~/.blood/bin/blood)")/share/skill/SKILL.md`, with `references/` beside it; upstream it is [skills/blood/SKILL.md](https://github.com/anomalyco/blood/blob/dev/skills/blood/SKILL.md).
 - Verify with `cd dsp && PATH="$HOME/.blood/bin:$PATH" sh -c 'blood test && blood check && blood lint'` (the installer doesn't put `blood` on `PATH`), then run `bun run build:dsp` to embed the WASM in `src/dsp-wasm.js`.
-- Blood 0.0.26 keeps every `@export("dsp_*")` by itself. A plain function can't call one (`service_wiring`); only `dsp_root`, a test or `main` can. Wire a new one into `src/dsp.js` (`PHYSICAL` or `PHYSICAL_DRUMS`) plus `synth.js`, `score.js` and `instruments.js`.
+- Blood 0.0.26 keeps every `@export("dsp_*")` by itself. A plain function can't call one (`service_wiring`); only `dsp_root`, a test or `main` can. Wire a new one into `src/dsp.js` (`PHYSICAL` or `PHYSICAL_DRUMS`) plus `synth.js` and `instruments.js`.
 - Keep WASM loading lazy in `src/dsp.js`, so non-physical songs pay nothing at startup. Refresh `Float32Array(e.memory.buffer, ...)` after every WASM call. Check pitch across the register in `blood test`.
 
 ### Private builds

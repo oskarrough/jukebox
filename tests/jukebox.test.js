@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync, readdirSync } from 'node:fs'
-import { compile, noteToMidi, parseKey, MELODIC, DRUMS } from '../src/score.js'
+import { compile, noteToMidi, parseKey } from '../src/score.js'
 import { mtof } from '../src/synth.js'
 import { HEAR, cueAt, join, shape, runChain, effectState, EFFECTS } from '../src/player.js'
 import { BRICKS, addBrick, brickInto, brickVoice, growRepeats } from '../src/bricks.js'
@@ -339,17 +339,6 @@ describe('patching bars with from', () => {
 	})
 	test('patched lines transpose with the key', () => {
 		expect(transposeScore('a@3 | C4--- |', 2, parseKey('D'))).toMatch(/^a@3 \| D4---/)
-	})
-})
-
-describe('the instruments', () => {
-	test('each has a group and a line, drums in Drums', () => {
-		const listed = INSTRUMENTS.map((i) => i.name)
-		expect(listed.toSorted()).toEqual([...MELODIC, ...DRUMS].toSorted())
-		for (const i of INSTRUMENTS) {
-			expect(i.sound).toBeTruthy()
-			expect(i.drum).toBe(DRUMS.includes(i.name))
-		}
 	})
 })
 
