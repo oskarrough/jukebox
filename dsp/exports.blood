@@ -136,30 +136,6 @@ pub fn dsp_clean_guitar_note(mut out: [f32], sr: f32, freq: f32, from_freq: f32,
     render_clean_guitar_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, open, mute, seed)
 }
 
-/// Physical lip-reed trumpet (`trumpet`).
-@export("dsp_trumpet_note")
-pub fn dsp_trumpet_note(
-    mut out: [f32],
-    sr: f32,
-    freq: f32,
-    from_freq: f32,
-    glide: f32,
-    dur: f32,
-    vel: f32,
-    bright: f32,
-    att: f32,
-    rel: f32,
-    seed: u32,
-    rise_from: f32,
-    rise_to: f32,
-    fall_from: f32,
-    fall_to: f32,
-    scoop: f32,
-    vibs: [f32],
-) -> u32 {
-    render_trumpet_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed, rise_from, rise_to, fall_from, fall_to, scoop, vibs)
-}
-
 /// Physical single-reed saxophone (`sax`).
 @export("dsp_sax_note")
 pub fn dsp_sax_note(

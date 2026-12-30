@@ -2,6 +2,7 @@
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
 
+import { trumpet } from './trumpet.js'
 import { crush, push } from './crush.js'
 import { amp, cleanAmp } from './amp.js'
 import { handNotes } from './guitar-hand.js'
@@ -484,11 +485,7 @@ const INST = {
 			vibrato(S, t, end, os, { rate: 5.2, depth: 6, delay: 0.35, rise: 0.3 })
 		},
 	},
-	trumpet: {
-		rev: 0.25,
-		level: 1.15,
-		play: physicalVoice('trumpet'),
-	},
+	trumpet: { ...trumpet.mix, play: physicalVoice('trumpet') },
 	bassclarinet: {
 		rev: 0.21,
 		level: 1.65,

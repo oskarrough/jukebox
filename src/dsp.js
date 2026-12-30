@@ -1,7 +1,7 @@
 // Unified host bridge for Blood-compiled physical instruments (src/dsp.wasm).
-// Adding a new physical instrument: add its WASM export in dsp/exports.blood,
-// register it in PHYSICAL (melodic) or PHYSICAL_DRUMS below, and wire it into
-// src/synth.js and src/instruments.js.
+// See docs/sounds.md for adding a sound.
+import { quant, riseAndFall } from './physical-note.js'
+import { trumpet } from './trumpet.js'
 import { RingingDrum } from './hat.js'
 import { addUp, dropKey, dropsOf, hitKey, hitOf } from './roof.js'
 import { shapes } from './amp.js'
@@ -120,39 +120,6 @@ function getWasm() {
 	return initExports(new WebAssembly.Instance(mod, {}))
 }
 
-const quant = (x, step) => Math.round(x / step)
-
-// A breath on trumpet, sax or bass clarinet (or a bow stroke on cello), as one rise
-// and one fall in seconds into the sounding note: [riseFrom, riseTo, fallFrom, fallTo],
-// or null for a note with no < or >. The first < is the rise and the first > after
-// it the fall; <> peaks halfway through its span.
-function trumpetBreath(breath, d) {
-	let rise = null
-	let fall = null
-	for (const s of breath || []) {
-		if (s.at >= d || fall) break
-		const end = Math.min(s.at + s.d, d)
-		const mid = s.shape === '<>' ? (s.at + end) / 2 : null
-		if (s.shape?.startsWith('<') && !rise) rise = [s.at, mid ?? end]
-		if (s.shape?.endsWith('>')) fall = [mid ?? s.at, end]
-	}
-	return rise || fall ? [...(rise || [0, 0]), ...(fall || [0, 0])] : null
-}
-
-// When a trumpet's vibrato changes: [seconds into the note, 0 its usual faint one, 1 none, 2 singing], end to end.
-// Empty for a note with no :vib or :novib.
-function trumpetVibrato(breath, d) {
-	const turns = []
-	let now = 0
-	for (const s of breath || []) {
-		const next = s.vib === 'vib' ? 2 : s.vib === 'novib' ? 1 : 0
-		if (s.at >= d || next === now) continue
-		turns.push(s.at, next)
-		now = next
-	}
-	return turns
-}
-
 function singleReed(name) {
 	return {
 		key(sr, f, d, v, p) {
@@ -168,7 +135,7 @@ function singleReed(name) {
 				quant(p.bright || 1, 0.05),
 				quant(p.att || 0.042, 0.01),
 				quant(p.rel || 0.11, 0.02),
-				...(trumpetBreath(p.breath, d) || []).map((x) => quant(x, 0.02)),
+				...(riseAndFall(p.breath, d) || []).map((x) => quant(x, 0.02)),
 			].join(':')
 		},
 		tail(f, p) {
@@ -190,7 +157,7 @@ function singleReed(name) {
 					p.rel || 0.11,
 					seed,
 					// a negative rise start is a note with no < or >, tongued as it always was
-					...(trumpetBreath(p.breath, dur) || [-1, 0, 0, 0]),
+					...(riseAndFall(p.breath, dur) || [-1, 0, 0, 0]),
 				) >>> 0
 			)
 		},
@@ -215,7 +182,7 @@ const PHYSICAL = {
 				quant(p.bright || 1, 0.05),
 				quant(p.att || 0.065, 0.01),
 				quant(p.rel || 0.22, 0.02),
-				...(trumpetBreath(p.breath, d) || []).map((x) => quant(x, 0.02)),
+				...(riseAndFall(p.breath, d) || []).map((x) => quant(x, 0.02)),
 			].join(':')
 		},
 		tail(f, p) {
@@ -223,7 +190,7 @@ const PHYSICAL = {
 		},
 		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
 			// a negative rise start is a note with no < or >, bowed as it always was
-			const [riseFrom, riseTo, fallFrom, fallTo] = trumpetBreath(p.breath, dur) || [-1, 0, 0, 0]
+			const [riseFrom, riseTo, fallFrom, fallTo] = riseAndFall(p.breath, dur) || [-1, 0, 0, 0]
 			return (
 				e.dsp_cello_note(
 					ptr,
@@ -493,65 +460,7 @@ const PHYSICAL = {
 			)
 		},
 	},
-	trumpet: {
-		key(sr, f, d, v, p) {
-			const from = p.from || 0
-			const vibrato = trumpetVibrato(p.breath, d)
-			return [
-				'trumpet',
-				Math.round(sr),
-				quant(f, 0.25),
-				from ? quant(from, 0.5) : 0,
-				from ? quant(p.glide || 0.07, 0.01) : 0,
-				quant(d, 0.02),
-				quant(v, 0.05),
-				quant(p.bright || 1, 0.05),
-				quant(p.att || 0.028, 0.01),
-				quant(p.rel || 0.1, 0.02),
-				...(trumpetBreath(p.breath, d) || []).map((x) => quant(x, 0.02)),
-				...(p.scoop ? ['scoop'] : []),
-				...(vibrato.length ? ['vib', ...vibrato.map((x) => quant(x, 0.02))] : []),
-			].join(':')
-		},
-		tail(f, p) {
-			return Math.min(1.5, Math.max(0.14, (p.rel || 0.1) * 2.2))
-		},
-		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
-			// a negative rise start is a note with no breath marks, played as it always was
-			const [riseFrom, riseTo, fallFrom, fallTo] = trumpetBreath(p.breath, dur) || [-1, 0, 0, 0]
-			const vibrato = trumpetVibrato(p.breath, dur)
-			const list = vibrato.length ? e.blood_alloc(vibrato.length * 4, 16) >>> 0 : ptr
-			if (!list) throw new Error('trumpet wasm allocation failed')
-			if (vibrato.length) new Float32Array(e.memory.buffer, list, vibrato.length).set(vibrato)
-			try {
-				return (
-					e.dsp_trumpet_note(
-						ptr,
-						maxFrames,
-						sr,
-						f,
-						p.from || 0,
-						p.glide || 0.07,
-						dur,
-						v,
-						p.bright || 1,
-						p.att || 0.028,
-						p.rel || 0.1,
-						seed,
-						riseFrom,
-						riseTo,
-						fallFrom,
-						fallTo,
-						p.scoop ? 1 : 0,
-						list,
-						vibrato.length,
-					) >>> 0
-				)
-			} finally {
-				if (vibrato.length) e.blood_free(list, vibrato.length * 4)
-			}
-		},
-	},
+	trumpet,
 	drip: {
 		key(sr, f, d, v) {
 			return ['drip', Math.round(sr), quant(f, 0.25), quant(v, 0.05)].join(':')
@@ -1045,7 +954,7 @@ function* howl(sr, freqs, dur, vel, { near, drive, bright, rel, glide, from, pal
 			const slid = i === freqs.length - 1 ? from : 0
 			e.dsp_howl_pluck(rig, i, i * 0.004, f, slid, glide, dur, vel, bright, rel, palm ? 1 : 0, finger(0))
 		})
-		const [riseFrom, riseTo, fallFrom, fallTo] = trumpetBreath(breath, dur)
+		const [riseFrom, riseTo, fallFrom, fallTo] = riseAndFall(breath, dur)
 		const part = (t, a, b) => Math.min(1, Math.max(0, (t - a) / Math.max(0.001, b - a)))
 		for (let at = 0, n = 0; at < out.length; at += HOWL_BLOCK, n++) {
 			const t = at / sr

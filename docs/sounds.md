@@ -4,10 +4,11 @@ For adding an instrument or making one more playable or believable. Which ones a
 
 ## Where a sound lives
 
-- A new instrument: its sound in `src/synth.js`, and its name, group and one line on how it sounds in `src/instruments.js`, which the score, the Guide, the instrument picker and the song reference read. Keep the line under 50 characters: it ends the picker's tooltip.
+- Give a new instrument its name, group and one line on how it sounds in `src/instruments.js`, which the score, the Guide, the instrument picker and the song reference read. Keep the line under 50 characters: it ends the picker's tooltip. Web Audio voices live in `src/synth.js`.
 - Physical instruments live in `dsp/` in [Blood](https://github.com/anomalyco/blood) (install from that repo; needs `clang` 16+ and `wasm-ld`). Read Blood's agent skill first: the copy matching the installed compiler is `$(dirname "$(readlink -f ~/.blood/bin/blood)")/share/skill/SKILL.md`, with `references/` beside it; upstream it is [skills/blood/SKILL.md](https://github.com/anomalyco/blood/blob/dev/skills/blood/SKILL.md).
 - Verify with `cd dsp && PATH="$HOME/.blood/bin:$PATH" sh -c 'blood test && blood check && blood lint'` (the installer doesn't put `blood` on `PATH`), then run `bun run build:dsp` to build `src/dsp.wasm`.
-- Blood 0.0.26 keeps every `@export("dsp_*")` by itself. A plain function can't call one (`service_wiring`); only `dsp_root`, a test or `main` can. Wire a new one into `src/dsp.js` (`PHYSICAL` or `PHYSICAL_DRUMS`) plus `synth.js` and `instruments.js`.
+- For a physical voice, follow `dsp/trumpet.blood` (model, tests and export) and `src/trumpet.js` (mix, cache key, tail and render). That keeps tuning changes out of the shared files. Add the voice to `PHYSICAL` in `src/dsp.js` and its mix and `physicalVoice` to `INST` in `src/synth.js`. Drums use `PHYSICAL_DRUMS` and `DRUM`.
+- Blood 0.0.26 keeps every `@export("dsp_*")` by itself. Don't add a wrapper or a call in `dsp/exports.blood`. A plain function can't call an export (`service_wiring`); only `dsp_root`, a test or `main` can. If changing an existing signature, check for an old call in `dsp_root`.
 - Keep WASM loading lazy in `src/dsp.js`, so non-physical songs pay nothing at startup. Refresh `Float32Array(e.memory.buffer, ...)` after every WASM call. Check pitch across the register in `blood test`.
 
 ### Private builds
