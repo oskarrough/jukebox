@@ -986,8 +986,16 @@ input[type='range']::-moz-range-thumb {
 	font: 650 0.8rem var(--sans);
 	margin: 1rem 0 0.2rem;
 }
-.guide a {
+.guide :not(.k) > a {
 	color: var(--blue);
+}
+.guide .new-here {
+	margin-top: 0.7rem;
+	font-size: 0.95rem;
+	--face: 2.3rem;
+}
+.guide .new-here a {
+	padding: 0 1.1em;
 }
 code,
 kbd {

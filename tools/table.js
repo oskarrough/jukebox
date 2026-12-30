@@ -90,7 +90,7 @@ export function mountTable(stage, host) {
 	const holds = (i) => !!mine[i] && mine[i] === held()
 	const view = createView(canvas, engine, {
 		stage,
-		margins: { strip: 0, bottom: 24 },
+		margins: { strip: 0, bottom: 24, ...host.margins },
 		tone: false,
 		occupant(i) {
 			if (!mine[i]) return { name: '', label: '' }
@@ -101,7 +101,11 @@ export function mountTable(stage, host) {
 		canReach: (i) => !!mine[i],
 		onReach: (i) => focus(mine[i]),
 		onSit(i) {
-			if (holds(i)) return view.setFocus(view.focus.on ? -1 : i)
+			if (holds(i)) {
+				// A host that already shows the track flat has no use for a second sheet.
+				if (host.sheet !== false) view.setFocus(view.focus.on ? -1 : i)
+				return
+			}
 			if (mine[i]) return focus(mine[i])
 			// The next free ring, whichever empty badge you press. As in Jam, a bare one opens to be drawn on.
 			host.addTrack()

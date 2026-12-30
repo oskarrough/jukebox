@@ -1,4 +1,5 @@
-// The song format guide, opened from the top bar's "?" or by an address ending in ?guide. Its words
+// The way to /about for someone new, then the song format guide, opened from the top bar's "?" or by an address
+// ending in ?guide. Its words
 // for agents are in .agents/skills/compose-song/reference.md: change both together.
 import { For, createEffect } from 'solid-js'
 import { GROUPS } from '../instruments.js'
@@ -15,9 +16,15 @@ export function Guide() {
 	)
 	return (
 		<div id="guide" class="pop guide" popover ref={pop} onToggle={(e) => jb.setGuide(e.newState === 'open')}>
+			<div class="k wobbly new-here">
+				{/* Its own tab, so nothing you've drawn or typed here is put away. The song stops where it is. */}
+				<a href="/about" target="_blank" rel="opener" onClick={() => jb.live() && jb.toggle()}>
+					New here? See what this is →
+				</a>
+			</div>
 			<p>
-				The format started as Simon Willison's <a href="https://tools.simonwillison.net/scrimshaw-jukebox">Scrimshaw</a>. A song is a head,
-				some tracks, some patterns and a <code>loop</code> line. Anything after <code>#</code> is a comment.
+				The song format started as Simon Willison's <a href="https://tools.simonwillison.net/scrimshaw-jukebox">Scrimshaw</a>. A song is a
+				head, some tracks, some patterns and a <code>loop</code> line. Anything after <code>#</code> is a comment.
 			</p>
 			<h3>Writing</h3>
 			<p>

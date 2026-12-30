@@ -178,7 +178,7 @@ export function TopBar(props) {
 					</a>
 				</span>
 				<span class="k wobbly guide-toggle">
-					<button type="button" popovertarget="guide" aria-label="Open the song format guide">
+					<button type="button" popovertarget="guide" aria-label="What this is, and how to write a song">
 						<GuideIcon />
 					</button>
 				</span>

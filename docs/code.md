@@ -19,6 +19,8 @@ What the parts are and how to run them. The words for what's on the page are in 
 
 The page depends on `solid-js` and `@solidjs/web`; what games import (`score`, `synth`, `player`, `roll`, `songs`) depends on nothing. Vite, oxlint, oxfmt and the offline audio renderer are dev tools.
 
+- `src/ui/about.jsx` and `about-song.js`: the playable diagram at `/about`. Keep it lazy and outside `Session` so the home page needn’t load the table and trying the example can’t replace the listener’s last song. `node scripts/paint-about.js` paints its pictures with Jam’s landscape brush.
+
 ## Songs on disk
 
 A `.song` file put in `music/` shows up on its own. On the dev server, Save in the page writes it there; the built site downloads the file instead. `bun run render` also takes a path to a `.song` file elsewhere, and stops at ten minutes; its options are in the [compose-song skill](../.agents/skills/compose-song/SKILL.md#check-it).

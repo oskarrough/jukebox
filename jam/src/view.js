@@ -173,7 +173,7 @@ export function createView(
 		canvas.width = W * DPR
 		canvas.height = H * DPR
 		const narrow = W < 640,
-			top = narrow ? 44 : 24,
+			top = margins.top ?? (narrow ? 44 : 24),
 			bottom = margins.bottom ?? (narrow ? 96 : 84),
 			STRIP = margins.strip ?? (narrow ? 122 : 74) // glyphs with their names under them; two rows on a phone
 		S0 = Math.max(240, Math.min(W - 24, H - top - bottom))
