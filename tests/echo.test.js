@@ -3,17 +3,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { OPTIONS, compile, parse } from '../src/score.js'
+import { compile, parse } from '../src/score.js'
 import { suggest } from '../src/ui/complete.js'
-import { HINTS } from '../src/ui/hints.js'
 
 const song = (opts) => `voice rim rim ${opts}\npattern A\nrim | x... .... .... .... |\nloop A`
 
 test('echo and tail parse as options, off by default', () => {
-	expect(OPTIONS).toContain('echo')
-	expect(OPTIONS).toContain('tail')
-	expect(HINTS.echo).toBeTruthy()
-	expect(HINTS.tail).toBeTruthy()
 	const plain = parse(song('')).song.voiceMap.rim
 	expect([plain.echo, plain.tail]).toEqual([0, 0.5])
 	const { song: s, errors } = parse(song('echo=3 tail=0.4'))

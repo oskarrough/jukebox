@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { OPTIONS, compile, parse } from '../src/score.js'
+import { compile, parse } from '../src/score.js'
 import { render } from '../scripts/render.js'
 import { renderPhysical } from '../src/dsp.js'
-import { HINTS } from '../src/ui/hints.js'
 
 const SR = 44100
 const fixture = readFileSync(new URL('./fixtures/vibes-motor.song', import.meta.url), 'utf8')
@@ -23,9 +22,7 @@ function swing(samples, from, to, pulse) {
 	return most
 }
 
-test('motor is a vibes option, off unless asked for, and explained', () => {
-	expect(OPTIONS).toContain('motor')
-	expect(HINTS.motor).toBeTruthy()
+test('motor is a vibes option, off unless asked for', () => {
 	const head = 'tempo 120\nvoice v vibes'
 	expect(parse(`${head}\npattern A\nv | C4 |\nloop A`).song.voiceMap.v.motor).toBeNull()
 	expect(parse(`${head} motor=0\npattern A\nv | C4 |\nloop A`).song.voiceMap.v.motor).toBe(0)

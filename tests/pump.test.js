@@ -1,15 +1,12 @@
 import { expect, test } from 'bun:test'
-import { OPTIONS, compile, parse } from '../src/score.js'
+import { compile, parse } from '../src/score.js'
 import { render } from '../scripts/render.js'
 import { suggest } from '../src/ui/complete.js'
-import { HINTS } from '../src/ui/hints.js'
 
 const song = (opts, kick = 'voice kick kick vol=0.01') =>
 	`tempo 120\nreverb 0\nvoice pad sine vol=0.5 rev=0 ${opts}\n${kick}\npattern A\npad | C4--------------- |\nkick | x... .... .... .... |\nloop A`
 
-test('pump parses as an option, off by default, and is suggested and explained', () => {
-	expect(OPTIONS).toContain('pump')
-	expect(HINTS.pump).toBeTruthy()
+test('pump parses as an option, off by default, and is suggested', () => {
 	expect(parse(song('')).song.voiceMap.pad.pump).toBe(0)
 	const { song: s, errors } = parse(song('pump=0.6'))
 	expect(errors).toEqual([])

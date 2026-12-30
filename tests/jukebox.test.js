@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync, readdirSync } from 'node:fs'
-import { compile, noteToMidi, parseKey } from '../src/score.js'
+import { OPTIONS, PATTERN_OPTIONS, compile, noteToMidi, parseKey } from '../src/score.js'
 import { mtof } from '../src/synth.js'
 import { HEAR, cueAt, join, shape, runChain, effectState, EFFECTS } from '../src/player.js'
 import { BRICKS, addBrick, brickInto, brickVoice, growRepeats } from '../src/bricks.js'
@@ -446,6 +446,9 @@ mute ki`
 		expect(suggest(text, text.indexOf('tempo') + 3)).toBeNull()
 	})
 
+	test('every option says what it does', () => {
+		for (const o of [...OPTIONS, ...PATTERN_OPTIONS]) expect(HINTS[o], o).toBeTruthy()
+	})
 	test('every line start, and a ghost of what comes next', () => {
 		const next = (t) => suggest(t, t.length, parseKey('C'))
 		expect(next('tempo 100\nt').items.map((i) => i.word)).toEqual(['title', 'tags'])

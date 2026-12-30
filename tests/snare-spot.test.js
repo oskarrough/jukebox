@@ -1,10 +1,9 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { OPTIONS, compile, parse } from '../src/score.js'
+import { compile, parse } from '../src/score.js'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { openingNotes, physicalDrum, renderPhysical, storePhysical } from '../src/dsp.js'
 import { createSynth, mtof } from '../src/synth.js'
-import { HINTS } from '../src/ui/hints.js'
 
 const SR = 44100
 const rms = (x, a, b) => Math.hypot(...x.subarray(Math.round(a * SR), Math.round(b * SR))) / Math.sqrt((b - a) * SR)
@@ -27,9 +26,7 @@ function line(x, a, b, f) {
 	return best
 }
 
-test('spot is a snare and tom option, off unless asked for, and explained', () => {
-	expect(OPTIONS).toContain('spot')
-	expect(HINTS.spot).toBeTruthy()
+test('spot is a snare and tom option, off unless asked for', () => {
 	const song = (voice) => parse(`tempo 120\nvoice s ${voice}\npattern A\ns | x... |\nloop A`)
 	expect(song('asnare').song.voiceMap.s.spot).toBeNull()
 	expect(song('asnare spot=0').song.voiceMap.s.spot).toBe(0)
