@@ -97,6 +97,12 @@ try {
 	await b.page.waitForFunction(() => window.jukeboxLoopjam?.status().welcomed && window.jukeboxLoopjam?.mySeat() === 1)
 	await b.page.waitForFunction(() => window.jukeboxLoopjam?.status().peers === 2)
 	await a.page.waitForFunction(() => window.jukeboxLoopjam?.status().peers === 2)
+	await b.page.locator('.loopjam-people').getByText('Player 1, You').waitFor()
+	const bar = b.page.locator('.top')
+	assert.ok(
+		await bar.evaluate((el) => el.clientHeight === el.querySelector('.lcd').offsetHeight && el.scrollWidth <= el.clientWidth),
+		'the room fits one row at 1280px',
+	)
 
 	const backing = (page) => page.evaluate(async () => (await import('/src/ui/state.js')).jb.loopjamBacking())
 	const shared = await backing(a.page)
@@ -131,7 +137,13 @@ try {
 	await b.page.mouse.click(...ringB.on(1, 0.55, 0.4))
 	await a.page.waitForFunction(() => (window.jukeboxLoopjam?.transport.seatAt('seat2')?.state?.s?.filter(Boolean).length ?? 0) >= 2)
 
-	// Tab A leaves: Tab B keeps playing, ring 0 drawing stays, and ring 0 becomes free for Tab B.
+	// New room moves only Tab A. The original loop, its players and drawings stay put.
+	await a.page.locator('.more-toggle button').click()
+	await a.page.getByRole('button', { name: 'New room', exact: true }).click()
+	await a.page.waitForURL((url) => url.href !== roomUrl && url.pathname.startsWith('/room/'))
+	await a.page.waitForFunction(() => window.jukeboxLoopjam?.status().welcomed)
+	assert.equal(await backing(a.page), null)
+	assert.equal(await seatHits(a.page, 0), 0)
 	await a.ctx.close()
 	await b.page.waitForFunction(() => window.jukeboxLoopjam?.status().peers === 1)
 	assert.equal(
@@ -149,10 +161,14 @@ try {
 	assert.deepEqual(soloKeys, [], 'loopjam must not write solo surface drafts to localStorage')
 
 	// A broken connection must not silently open a room that only this browser can see.
+	const table = b.page.locator('#table')
+	const beforeDisconnect = await table.boundingBox()
 	await b.ctx.routeWebSocket('**/sync/ws?*', (socket) => socket.close())
 	await b.page.reload()
 	await b.page.getByText('Can’t connect to the loopjam.', { exact: false }).waitFor()
 	assert.equal(await b.page.evaluate(() => window.jukeboxLoopjam.status().welcomed), false)
+	await b.page.locator('html[data-ready]').waitFor()
+	assert.deepEqual(await table.boundingBox(), beforeDisconnect, 'a connection notice must not move or resize the table')
 	await b.page.getByRole('button', { name: 'Leave loopjam' }).click()
 	await b.page.locator('.loopjam-notice').waitFor({ state: 'detached' })
 	await b.page.locator('.play button').click()

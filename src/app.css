@@ -105,7 +105,6 @@ svg {
 	grid-area: editor;
 }
 
-/* Connection notices get a row below the machine. */
 .loopjam-notice,
 .needs-https {
 	grid-column: 1 / -1;
@@ -114,6 +113,19 @@ svg {
 	border: var(--rim);
 	border-radius: var(--corners);
 	background: var(--c-naples-yellow);
+}
+
+/* Share the surface's fixed grid cell, just below the faceplate. A connection
+   change must never resize a ring or intercept the stroke in progress. */
+.loopjam-notice {
+	grid-area: editor;
+	place-self: start center;
+	margin: calc(var(--face) + var(--lift) + 1.5rem) 0.5rem 0;
+	z-index: 2;
+	pointer-events: none;
+	box-shadow: var(--ink-cast);
+	text-align: center;
+	font-weight: 600;
 }
 
 /* top bar */
@@ -149,7 +161,8 @@ svg {
 	min-width: 2.2rem;
 }
 .top .loopjam-name {
-	width: 6.5rem;
+	min-width: 0;
+	flex: 1;
 	height: var(--face);
 	padding: 0 0.5rem;
 	border: var(--rim);
@@ -158,6 +171,61 @@ svg {
 	color: var(--ink);
 	font: inherit;
 	font-size: 0.8rem;
+}
+/* A loopjam has one pattern. Show the people in place of the arrangement. */
+.in-room .lcd {
+	grid-template-columns: fit-content(36%) minmax(0, 1fr) auto;
+	gap: 1rem;
+}
+.in-room .lcd strong,
+.loopjam-people span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--c-white);
+	font: 0.85rem var(--sans);
+}
+.in-room .lcd strong {
+	font-weight: 700;
+}
+.loopjam-people {
+	display: flex;
+	min-height: 1.15rem;
+	align-items: center;
+	white-space: nowrap;
+	gap: 0.6rem;
+}
+/* Invite and Link copied share the same space. */
+.in-room .loopjam-toggle button {
+	width: 6.5rem;
+	white-space: nowrap;
+}
+.top.in-room > .more-toggle {
+	display: inline-flex;
+}
+.in-room .more:not(:popover-open) {
+	display: none;
+}
+.in-room .more:popover-open {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.6rem;
+	width: min(20rem, 100vw - 1.5rem);
+}
+.in-room .more label {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	width: 100%;
+}
+.in-room .more p {
+	order: 1;
+	margin: 0;
+	line-height: 1.4;
+}
+.in-room .more .hello-toggle {
+	margin-left: auto;
 }
 /* the volume dial: a key's face with a hand that turns, black while its fader is open */
 .volume > div {
@@ -1096,12 +1164,19 @@ kbd {
 	.top {
 		flex-wrap: wrap;
 	}
-	.top .lcd {
+	.top:not(.in-room) .lcd {
 		order: 9;
 		flex: 1 1 100%;
 	}
 	.key-root {
 		margin-left: auto;
+	}
+}
+
+@media (max-width: 1024px) {
+	.in-room .lcd {
+		order: -1;
+		flex: 1 1 100%;
 	}
 }
 
@@ -1217,7 +1292,8 @@ kbd {
 		grid-area: add;
 		place-self: center end;
 	}
-	.editor {
+	.editor,
+	.loopjam-notice {
 		grid-area: main;
 	}
 	.view-switch {
@@ -1233,6 +1309,38 @@ kbd {
 			'view view view view view'
 			'screen screen screen screen screen'
 			'main main main main main';
+	}
+	.app:has(.in-room) {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto auto minmax(0, 1fr);
+		grid-template-areas: 'top' 'screen' 'main';
+	}
+	.top.in-room {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 0.18rem;
+		justify-content: space-between;
+	}
+	.in-room .lcd {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas: 'title time' 'strip strip';
+		gap: 0.25rem;
+	}
+	.in-room .loopjam-people {
+		grid-area: strip;
+	}
+	.in-room :is(.loopjam-tempo, .loopjam-toggle, .loopjam-leave) {
+		order: 1;
+	}
+	.in-room .loopjam-toggle button {
+		width: 5.5rem;
+		padding: 0 0.25rem;
+	}
+	.in-room .loopjam-toggle svg {
+		display: none;
+	}
+	.in-room .loopjam-name {
+		font-size: 1rem;
 	}
 	.view-surface :is(.pad-toggle, .bricks-toggle, .chord-pad, #bricks) {
 		display: none;

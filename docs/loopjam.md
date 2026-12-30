@@ -17,7 +17,7 @@ A **song** is the whole piece. A **loopjam** goes round one part of it, or a fre
 
 Alone, it's still a loopjam: the other seats are empty, and you can move between them yourself. Alone, you can also let the whole song go round instead of one part. What friends share is always one loop, never a whole song.
 
-Press Loopjam to share a pattern. Everyone at the link gets the score and plays the same pattern. Press Fresh for a table without a backing. The room keeps the drawings when you leave; your solo drawings stay in your browser.
+Press Loopjam to share a pattern. Everyone at the link gets the score and plays the same pattern. Press Invite to copy the link again. The display shows who’s here, including listeners. Press ⋯ to set your name or choose New room. New room takes just you to an empty table and copies its link. The people and drawings in the old room stay there. Your solo drawings stay in your browser.
 
 ## Keeping something
 

@@ -1,6 +1,6 @@
 # Shared music model
 
-The jukebox lets you play over a song on Surface and write it on Score. Press Loopjam to play one part with friends. Send them the link it copies, or press Fresh for an empty table.
+The jukebox lets you play over a song on Surface and write it on Score. Press Loopjam to play one part with friends. Send them the link it copies. For an empty table, press ⋯ and choose New room.
 
 The program explains itself, after Emacs and Bret Victor: ask any part of the running program what it is, change it from inside, and hear and see at once what that does. No separate manual.
 

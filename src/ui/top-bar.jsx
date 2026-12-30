@@ -1,9 +1,9 @@
-// The top bar: songs toggle, play, volume, Listen, Surface or Score, loop one pattern, show the roll or the table, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
-// the key, download and help. On a phone the display is on top and the
-// controls just under it, the key, download, help and feedback behind ⋯.
+// Solo, the display is the song arrangement. In a room there's just one loop:
+// use that space for who's here and trade the writing tools for room controls.
 import { For, Show, createSignal, flush } from 'solid-js'
 import { KEY_ROOTS } from '../key.js'
 import { jb } from './state.js'
+import { OPEN_ROOM, SEATS } from './together.js'
 import { Sections } from './sections.jsx'
 import { Listen } from './listen.jsx'
 import { Play, Volume } from './transport.jsx'
@@ -54,8 +54,13 @@ export function TopBar(props) {
 	const [why, setWhy] = createSignal('')
 	let copiedTimer
 	let whyTimer
-	function copy(url) {
-		navigator.clipboard?.writeText(url).catch(() => {})
+	async function copy(url) {
+		try {
+			await navigator.clipboard.writeText(url)
+		} catch {
+			window.prompt('Copy this link to invite someone:', url)
+			return
+		}
 		setCopied(true)
 		clearTimeout(copiedTimer)
 		copiedTimer = setTimeout(() => setCopied(false), 2000)
@@ -65,15 +70,14 @@ export function TopBar(props) {
 		clearTimeout(whyTimer)
 		whyTimer = setTimeout(() => setWhy(''), 5000)
 	}
-	function startOrCopy(fresh = false) {
+	function startRoom(fresh = false) {
 		setWhy('')
-		if (!fresh && jb.loopjamId()) return copy(window.location.href)
 		const res = jb.startLoopjam({ fresh })
 		if (!res?.ok) return showWhy(res?.why || 'Can’t start a loopjam from this part.')
 		copy(new URL(res.path, window.location.origin).href)
 	}
 	return (
-		<header class="top">
+		<header class={{ top: true, 'in-room': !!jb.loopjamId() }}>
 			<span class="k wobbly songs-toggle">
 				<button
 					type="button"
@@ -89,25 +93,30 @@ export function TopBar(props) {
 			<Play />
 			<Volume />
 			<Listen />
-			<span class="seg moulded view-switch" role="group" aria-label="View">
-				<For each={VIEWS}>
-					{([id, name, does]) => (
-						<button type="button" aria-pressed={String(jb.view() === id)} aria-description={does} onClick={() => show(id)}>
-							{name}
-						</button>
-					)}
-				</For>
-			</span>
-			<span class="k wobbly loop-toggle">
-				<button
-					type="button"
-					aria-pressed={String(jb.looping())}
-					aria-label={jb.looping() ? 'Play the whole song again' : 'Loop the pattern you’re writing'}
-					onClick={jb.toggleLoop}
-				>
-					<LoopIcon />
-				</button>
-			</span>
+			{/* The inspector can still open the score. Keep the way back. */}
+			<Show when={!jb.loopjamId() || jb.view() === 'score'}>
+				<span class="seg moulded view-switch" role="group" aria-label="View">
+					<For each={VIEWS}>
+						{([id, name, does]) => (
+							<button type="button" aria-pressed={String(jb.view() === id)} aria-description={does} onClick={() => show(id)}>
+								{name}
+							</button>
+						)}
+					</For>
+				</span>
+			</Show>
+			<Show when={!jb.loopjamId()}>
+				<span class="k wobbly loop-toggle">
+					<button
+						type="button"
+						aria-pressed={String(jb.looping())}
+						aria-label={jb.looping() ? 'Play the whole song again' : 'Loop the pattern you’re writing'}
+						onClick={jb.toggleLoop}
+					>
+						<LoopIcon />
+					</button>
+				</span>
+			</Show>
 			<Show when={jb.view() === 'surface'}>
 				<span class="k wobbly roll-toggle">
 					<button
@@ -133,26 +142,13 @@ export function TopBar(props) {
 					</button>
 				</span>
 			</Show>
-			<span class="k wobbly loopjam-toggle">
-				<button
-					type="button"
-					aria-pressed={String(Boolean(jb.loopjamId()))}
-					aria-label={jb.loopjamId() ? 'Copy loopjam link' : 'Start a loopjam on this part'}
-					onClick={() => startOrCopy(false)}
-				>
-					<TogetherIcon />
-					<span>
-						{copied()
-							? 'Link copied'
-							: jb.loopjamId()
-								? jb.loopjamPeers() > 1
-									? `Loopjam (${jb.loopjamPeers()})`
-									: 'Copy link'
-								: 'Loopjam'}
-					</span>
-				</button>
-			</span>
 			<Show when={!jb.loopjamId()}>
+				<span class="k wobbly loopjam-toggle">
+					<button type="button" aria-label="Start a loopjam on this part" onClick={() => startRoom()}>
+						<TogetherIcon />
+						<span>Loopjam</span>
+					</button>
+				</span>
 				<span class="k wobbly open-room-toggle">
 					<button
 						type="button"
@@ -170,11 +166,43 @@ export function TopBar(props) {
 						<span>{jb.openRoomPeers() > 0 ? `Open room · ${jb.openRoomPeers()}` : 'Open room'}</span>
 					</button>
 				</span>
-			</Show>
-			<Show when={why()}>
-				<output class="loopjam-why" role="status">
-					{why()}
-				</output>
+				<Show when={why()}>
+					<output class="loopjam-why" role="status">
+						{why()}
+					</output>
+				</Show>
+				<span class="k wobbly piano-toggle">
+					<button
+						type="button"
+						aria-pressed={String(jb.piano())}
+						aria-controls="piano"
+						aria-expanded={String(jb.piano())}
+						aria-label={jb.piano() ? 'Hide the piano' : 'Play and write notes on the piano'}
+						onClick={jb.togglePiano}
+					>
+						<PianoIcon />
+					</button>
+				</span>
+				<span class="k wobbly pad-toggle">
+					<button
+						type="button"
+						aria-pressed={String(jb.padOpen())}
+						aria-label={jb.padOpen() ? 'Hide the chord pad' : 'Tap chords into the pattern you’re in'}
+						onClick={jb.togglePad}
+					>
+						<ChordIcon />
+					</button>
+				</span>
+				<span class="k wobbly bricks-toggle">
+					<button
+						type="button"
+						aria-pressed={String(jb.bricksOpen())}
+						aria-label={jb.bricksOpen() ? 'Hide the loop bricks' : 'Drop loop bricks into the song'}
+						onClick={jb.toggleBricks}
+					>
+						<BricksIcon />
+					</button>
+				</span>
 			</Show>
 			<Show when={jb.loopjamId()}>
 				<span class="seg moulded loopjam-tempo" role="group" aria-label="Loopjam tempo">
@@ -188,21 +216,15 @@ export function TopBar(props) {
 						+
 					</button>
 				</span>
-				<input
-					class="loopjam-name"
-					type="text"
-					maxlength="24"
-					aria-label="Your name at the table"
-					placeholder="Your name"
-					value={jb.playerName()}
-					onKeyDown={(e) => {
-						if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
-					}}
-					onBlur={(e) => jb.setPlayerName(e.currentTarget.value)}
-				/>
-				<span class="k wobbly loopjam-fresh">
-					<button type="button" aria-label="Start a fresh empty loopjam" onClick={() => startOrCopy(true)}>
-						Fresh
+			</Show>
+			<Display />
+			<Show when={jb.loopjamId()}>
+				<span class="k wobbly loopjam-toggle">
+					<button type="button" aria-description="Copy the link to this room" onClick={() => copy(window.location.href)}>
+						<Show when={!copied()}>
+							<TogetherIcon />
+						</Show>
+						<span aria-live="polite">{copied() ? 'Link copied' : 'Invite'}</span>
 					</button>
 				</span>
 				<span class="k wobbly loopjam-leave">
@@ -211,56 +233,58 @@ export function TopBar(props) {
 					</button>
 				</span>
 			</Show>
-			<span class="k wobbly piano-toggle">
-				<button
-					type="button"
-					aria-pressed={String(jb.piano())}
-					aria-controls="piano"
-					aria-expanded={String(jb.piano())}
-					aria-label={jb.piano() ? 'Hide the piano' : 'Play and write notes on the piano'}
-					onClick={jb.togglePiano}
-				>
-					<PianoIcon />
-				</button>
-			</span>
-			<span class="k wobbly pad-toggle">
-				<button
-					type="button"
-					aria-pressed={String(jb.padOpen())}
-					aria-label={jb.padOpen() ? 'Hide the chord pad' : 'Tap chords into the pattern you’re in'}
-					onClick={jb.togglePad}
-				>
-					<ChordIcon />
-				</button>
-			</span>
-			<span class="k wobbly bricks-toggle">
-				<button
-					type="button"
-					aria-pressed={String(jb.bricksOpen())}
-					aria-label={jb.bricksOpen() ? 'Hide the loop bricks' : 'Drop loop bricks into the song'}
-					onClick={jb.toggleBricks}
-				>
-					<BricksIcon />
-				</button>
-			</span>
-			<Display />
 			<span class="k wobbly more-toggle">
-				<button type="button" popovertarget="more" aria-label="Open key, download, help and feedback">
+				<button
+					type="button"
+					popovertarget="more"
+					aria-label={jb.loopjamId() ? 'Your name, new room, help and feedback' : 'Open key, download, help and feedback'}
+				>
 					<MoreIcon />
 				</button>
 			</span>
 			<div id="more" class="more pop" popover>
-				<KeyPicker />
-				<span class="k wobbly">
-					<button
-						class={{ unsaved: jb.unsaved(jb.name()) }}
-						type="button"
-						aria-label={jb.canSave ? 'Save to music/' : 'Download as a .song file'}
-						onClick={jb.save}
-					>
-						<DownloadIcon />
-					</button>
-				</span>
+				<Show when={jb.loopjamId()}>
+					<label>
+						Your name{' '}
+						<input
+							class="loopjam-name"
+							type="text"
+							maxlength="24"
+							aria-label="Your name at the table"
+							placeholder="Optional"
+							value={jb.playerName()}
+							onKeyDown={(e) => {
+								if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
+							}}
+							onBlur={(e) => jb.setPlayerName(e.currentTarget.value)}
+						/>
+					</label>
+					<span class="k wobbly">
+						<button
+							type="button"
+							popovertarget="more"
+							popovertargetaction="hide"
+							aria-describedby="new-room-help"
+							onClick={() => startRoom(true)}
+						>
+							New room
+						</button>
+					</span>
+					<p id="new-room-help">New room takes you to an empty table and copies its link. Everyone else keeps playing here.</p>
+				</Show>
+				<Show when={!jb.loopjamId()}>
+					<KeyPicker />
+					<span class="k wobbly">
+						<button
+							class={{ unsaved: jb.unsaved(jb.name()) }}
+							type="button"
+							aria-label={jb.canSave ? 'Save to music/' : 'Download as a .song file'}
+							onClick={jb.save}
+						>
+							<DownloadIcon />
+						</button>
+					</span>
+				</Show>
 				<span class="k wobbly hello-toggle">
 					<button type="button" popovertarget="hello" aria-label="Help with what’s in front of you">
 						<HelloIcon />
@@ -276,13 +300,20 @@ export function TopBar(props) {
 	)
 }
 
-// The black display: the song's title, its sections as they play, and how
-// long it is.
 function Display() {
 	return (
 		<div class="lcd">
-			<Title />
-			<Sections />
+			<Show
+				when={jb.loopjamId()}
+				fallback={
+					<>
+						<Title />
+						<Sections />
+					</>
+				}
+			>
+				<RoomDisplay />
+			</Show>
 			<span id="time">
 				{clock(jb.pos())} / {clock(jb.length(jb.song()))}
 			</span>
@@ -290,33 +321,53 @@ function Display() {
 	)
 }
 
+function RoomDisplay() {
+	const title = () => {
+		const b = jb.loopjamBacking()
+		if (b) return `${b.title} · ${b.pattern}`
+		return jb.loopjamId() === OPEN_ROOM ? 'Open room' : 'Loopjam'
+	}
+	const names = () =>
+		jb
+			.loopjamPeers()
+			.map((peer) => {
+				if (peer.id === jb.loopjam()?.transport.id) return peer.name ? `${peer.name} (you)` : 'You'
+				const seat = SEATS.indexOf(peer.seat)
+				return peer.name || (seat < 0 ? 'Listener' : `Player ${seat + 1}`)
+			})
+			.join(', ')
+	return (
+		<>
+			<strong aria-description={title()}>{title()}</strong>
+			<span class="loopjam-people" role="status">
+				<Show when={jb.loopjamPeers().length > 0}>
+					{jb.loopjamPeers().length} here
+					<span aria-description={names()}>{names()}</span>
+				</Show>
+			</span>
+		</>
+	)
+}
+
 // The song's title, written in place: click, type, Enter or click away to keep
 // it, Esc to leave it as it was.
 function Title() {
-	const shown = () => {
-		const b = jb.loopjamBacking()
-		if (b) return `${b.title} · ${b.pattern}`
-		if (jb.loopjamId() === 'open') return 'Open room'
-		return jb.parsed().title
-	}
 	return (
 		<input
 			class="title"
 			aria-label="Title"
 			data-inspect="Song"
-			aria-description={jb.loopjamId() ? 'Loopjam' : 'Rename the song'}
-			readOnly={Boolean(jb.loopjamId())}
+			aria-description="Rename the song"
 			spellcheck="false"
-			value={shown()}
+			value={jb.parsed().title}
 			onKeyDown={(e) => {
-				if (e.key === 'Escape') e.currentTarget.value = shown()
+				if (e.key === 'Escape') e.currentTarget.value = jb.parsed().title
 				if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
 			}}
 			onBlur={(e) => {
-				if (jb.loopjamId()) return
 				jb.rename(e.currentTarget.value)
 				flush()
-				e.currentTarget.value = shown()
+				e.currentTarget.value = jb.parsed().title
 			}}
 		/>
 	)

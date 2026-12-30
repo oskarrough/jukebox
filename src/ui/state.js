@@ -57,7 +57,7 @@ export const jb = createRoot(() => {
 	const [loopjamId, setLoopjamId] = createSignal(null)
 	const [loopjam, setLoopjam] = createSignal(null)
 	const [loopjamNotice, setLoopjamNotice] = createSignal('')
-	const [loopjamPeers, setLoopjamPeers] = createSignal(0)
+	const [loopjamPeers, setLoopjamPeers] = createSignal([])
 	const [openRoomPeers, setOpenRoomPeers] = createSignal(0)
 	const [loopjamScore, setLoopjamScore] = createSignal(loopScore())
 	const [loopjamBacking, setLoopjamBacking] = createSignal(null)
@@ -468,7 +468,7 @@ export const jb = createRoot(() => {
 		setLoopjam(null)
 		setLoopjamId(null)
 		setLoopjamNotice('')
-		setLoopjamPeers(0)
+		setLoopjamPeers([])
 		setLoopjamBacking(null)
 		setLoopjamBpm(96)
 		delete window.jukeboxLoopjam
@@ -483,6 +483,7 @@ export const jb = createRoot(() => {
 		setLoopjamNotice('Connecting to the loopjam…')
 		setOnly(null)
 		setPair(null)
+		setTool(null)
 		setView('surface')
 		const session = await joinLoopjam(id, {
 			name: untrack(playerName),
@@ -494,7 +495,7 @@ export const jb = createRoot(() => {
 			},
 			onBacking: (b) => setLoopjamBacking(b),
 			onPeers: (p) => {
-				setLoopjamPeers(p.length)
+				setLoopjamPeers(p)
 				if (id === OPEN_ROOM) setOpenRoomPeers(p.length)
 			},
 			onNotice: setLoopjamNotice,
