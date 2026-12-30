@@ -1,17 +1,23 @@
-# Scores and loopjams
+# Songs and loopjams
 
-The plan for how the parts of the jukebox fit together, so that every page and game can run the same song. What works today is marked; the rest is planned. How each part plays now is in [music.md](music.md).
+The plan for how the parts of the jukebox fit together, so that every page and game can share them. What works today is marked; the rest is planned. How each part plays now is in [music.md](music.md).
 
-A **score** is written. A **loopjam** is played. You can turn one into the other when you want to.
+A **song** is the whole piece. A **loopjam** goes round one part of it, or a fresh empty loop, and you play on it, alone or with friends. You can turn one into the other when you want to.
 
 ## The words
 
-- **Score**: the song, written, as a file you can take anywhere. Nothing you draw changes it.
-- **Loopjam**: the song plus everyone's drawings over it. It's what you start, join and come back to.
+- **Song**: the whole piece, from its first part to its last.
+- **Score**: a song, written, as a file you can take anywhere. Nothing you draw changes it.
+- **Loop**: one part of a song going round, or a fresh empty one.
+- **Loopjam**: one loop going round, with one or more players on it. It's what you start, join and come back to.
+- **Table**: the circle you see a loopjam on. Each ring is a seat, and a player can sit down at any free one.
 - **Instrument**: a surface + a sound.
-- **Table**: the circle you see a loopjam on. It shows the four bars a drawing lasts, even when the song's loop is longer.
+- **Voice**: what one sound plays, typed in the score.
+- **Track**: what one instrument plays, drawn on a surface.
 
-A **voice** is a part typed in the score, and a **track** is one you draw. Proposed, not settled: a **ring** is a track seen on the table.
+Alone, it's still a loopjam: the other seats are empty, and you can move between them yourself. Alone, you can also let the whole song go round instead of one part. What friends share is always one loop, never a whole song.
+
+Today you can loop one pattern of a song and draw over it alone. With friends, you start a fresh loop in [Jam](https://jam.0sk.ar). Taking a loop from a song to play on with friends is planned.
 
 ## Keeping something
 
@@ -27,13 +33,15 @@ So a score doesn't have to express every gesture.
 
 ## What each part owns
 
-Today most of this is tangled together in `tools/play.js` and `src/ui/state.js`, and `src/ui/about-song.js` rebuilds a small piece of it. The plan is one loopjam that pages show and never keep time for.
+Today most of this is tangled together in `tools/play.js` and `src/ui/state.js`, and `src/ui/about-song.js` rebuilds a small piece of it. The plan is one **live song**: a score while it's open, playing whole or going round one loop. Pages show it and never keep time themselves. A loopjam is a live song with players; with friends, it stays on one loop.
 
 ```mermaid
 flowchart TD
   P[Player] -->|draws on| T[Track]
-  S[Score] -->|key, chords, tempo, meter| L[Loopjam]
+  P -->|sits down in| J
+  S[Score] -->|key, chords, tempo, meter| L[Live song]
   L -->|time and chords| T
+  J[Loopjam] -->|one loop, and who sits where| L
   T -->|notes| E[Sound engine]
   V[Flat surface, table, piano roll] -.->|show| L
   L -.->|if you choose| S
@@ -43,7 +51,8 @@ flowchart TD
 | Part                      | Owns                                                                                                                         |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Score                     | the written notes, chords, key, tempo and meter                                                                              |
-| Loopjam                   | the open score, the clock, play and stop, the tracks, the players, and the take: what was heard                              |
+| Live song                 | the open score, the clock, play and stop, the tracks, and the take: what was heard                                           |
+| Loopjam                   | which loop goes round, the players, and who sits where                                                                       |
 | Clock                     | where we are, the grid, which steps are due                                                                                  |
 | Track                     | its instrument, its drawings (one per surface), level, mute, and every sound it has started                                  |
 | Surface                   | the drawing, and turning it into gestures. It knows how its sound behaves (struck, held or breathed), never which one it is. |
@@ -59,7 +68,7 @@ Each step moves code out of the Jukebox's own Surface, with a second page using 
 1. The clock. Both pages share the grid (`drawingTime`, `stepDrawing`) but each works out for itself which steps are due.
 2. A track's plain notes, then held notes and breaths, then kept loops.
 3. Play and stop.
-4. Players, and joining a loopjam with a friend. Today that's only in [Jam](https://jam.0sk.ar), without a score.
+4. Players, and joining a loopjam with a friend: first on a fresh loop, then on one taken from a song.
 
 ## Where the code says something else
 
@@ -67,4 +76,6 @@ Each step moves code out of the Jukebox's own Surface, with a second page using 
 - **track**: `tools/play.js` and the inspector use it for the score's voices too.
 - **player**: `src/player.js` is the playback engine, not a person.
 - **dial**: Jam's own code and docs keep this word for the table.
-- One at a time: the key belongs to the audio context (`kit(audio).key`) and the take to the whole page (`tools/take.js`), so two loopjams can't share a page yet.
+- One at a time: the key belongs to the audio context (`kit(audio).key`) and the take to the whole page (`tools/take.js`), so two live songs can't share a page yet.
+- **loop**: in a score, the `loop` line is the order of the patterns that repeat, often the whole song, not one part going round.
+- **table**: it shows the four bars a drawing lasts, even when what's playing is longer.

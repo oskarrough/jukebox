@@ -158,7 +158,7 @@ export default function About() {
 					<div id="table" ref={stage} />
 					<h2>Loopjam</h2>
 					<figcaption>
-						The song, with your tune going round on top. Draw here or on the surface and both change. To play with friends, open{' '}
+						One loop going round, with your tune on top. Draw here or on the surface and both change. To play with friends, open{' '}
 						<a href="https://jam.0sk.ar/">Jam</a> and start a new loop. You all sit round one table, and everyone gets their own ring.
 					</figcaption>
 				</figure>

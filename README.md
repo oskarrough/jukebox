@@ -28,7 +28,7 @@ bun run render drip --seconds 10     # a song or sound as a WAV, in music/render
 
 - [music/](music/): the songs, one text file each. How to write one is in the [compose-song skill](.agents/skills/compose-song/SKILL.md), and everything a score can say in the [format reference](.agents/skills/compose-song/reference.md).
 - [docs/music.md](docs/music.md): what the words mean, how each surface plays, and what's unfinished.
-- [docs/loopjam.md](docs/loopjam.md): how scores, loopjams, tracks and the table fit together, and what's still planned.
+- [docs/loopjam.md](docs/loopjam.md): how songs, loopjams, tracks and the table fit together, and what's still planned.
 - [docs/sounds.md](docs/sounds.md): adding or improving a sound.
 - [docs/use-in-a-game.md](docs/use-in-a-game.md): playing the songs in your own game.
 - [docs/code.md](docs/code.md): where the code lives, browser tests, and opening the dev server on your phone.

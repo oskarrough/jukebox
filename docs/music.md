@@ -1,12 +1,12 @@
 # Shared music model
 
-The jukebox lets you play over a song on Surface and write it on Score. The longer aim is to share a song with [Jam](https://jam.0sk.ar), where people play together.
+The jukebox lets you play over a song on Surface and write it on Score. The longer aim is a loopjam: take one loop from a song, or a fresh one, and play on it with friends, as people do in [Jam](https://jam.0sk.ar) today.
 
 The program explains itself, after Emacs and Bret Victor: ask any part of the running program what it is, change it from inside, and hear and see at once what that does. No separate manual.
 
 ## Working words
 
-Score, loopjam and table, and where they're heading, are in [loopjam.md](loopjam.md).
+Song, score, loop, loopjam and table, and where they're heading, are in [loopjam.md](loopjam.md).
 
 - **Player**: a human or robot who makes gestures.
 - **Gesture**: one action on a playing surface.
@@ -14,8 +14,8 @@ Score, loopjam and table, and where they're heading, are in [loopjam.md](loopjam
 - **Instrument**: surface + sound.
 - **Interpretation**: how an instrument reads a gesture. The surface holds the drawing; the sound decides how it's read. Part of the instrument, never a third picker.
 - **Sound**: what you hear, such as the Blood vibraphone.
-- **Voice**: a part typed in the score, on a `voice` line.
-- **Track**: a part you draw on a surface. It's editable, whoever plays it.
+- **Voice**: what one sound plays, typed in the score and named on a `voice` line.
+- **Track**: what one instrument plays, drawn on a surface. It's editable, whoever plays it.
 - **Pattern**: a named passage that can span voices, as in `.song`.
 - **Arrangement**: order and repeats.
 - **Clock**: shared musical time.
@@ -149,7 +149,7 @@ Musical moments a player can't have yet, most wanted first. Placeholders so noth
 - [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today a kept loop lasts as long as the tab, and its copy is a separate song.
 - [ ] Give the other rhythm drawings the song’s meter.
 - [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.
-- [ ] Share one song and one table with other players, humans and robots, by sending gestures rather than sound. Today the sites keep separate clocks. The one exception is an experiment on the dev server: a score in a `test-…` Jam room follows that room's bar lines and sets its chords, between tabs of one browser, and nothing else travels.
+- [ ] Share a loopjam, one loop and one table, with other players, humans and robots, by sending gestures rather than sound. Today the sites keep separate clocks. The one exception is an experiment on the dev server: a score in a `test-…` Jam room follows that room's bar lines and sets its chords, between tabs of one browser, and nothing else travels.
 - [ ] Record everyday sounds and play them as a sound. An idea only.
 
 Ekko Sound stays as it is.
