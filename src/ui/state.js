@@ -3,6 +3,7 @@
 // the audio playing it. Components read the signals and call the actions.
 import { createEffect, createMemo, createRoot, createSignal, createStore, flush, untrack } from 'solid-js'
 import { BRICKS, addBrick, brickBar, brickInto, brickVoice, growRepeats, tonic } from '../bricks.js'
+import { ensureModule, isPhysical, isRingingDrum } from '../dsp.js'
 import { EFFECTS, SOURCES, effectState, runChain } from '../effects.js'
 import { prepareOpening } from '../opening.js'
 import { inferKey, newTitle, setSongKey } from '../key.js'
@@ -1034,6 +1035,15 @@ export const jb = createRoot(() => {
 		context ??= new AudioContext()
 		if (context.state === 'running') play(false)
 	}
+
+	// Compile the physical-instrument WASM in the background once a song that uses it
+	// is open, so Play doesn't wait on the network. Native-only songs still fetch nothing.
+	createEffect(
+		() => (booted() ? song() : null),
+		(s) => {
+			if (s?.voices.some((v) => isPhysical(v.inst) || isRingingDrum(v.inst))) ensureModule().catch(() => {})
+		},
+	)
 
 	// Starts the session at the address the page opened on: plays what it asks for, and keeps
 	// the audio fed. Returns the cleanup.
