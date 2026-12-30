@@ -3,6 +3,7 @@
 See README.md for what the jukebox is and where the code lives.
 
 - Oskar values speed over certainty: verify once and stop.
+- Before building around a limit, find out who controls it and try the direct way once. If it's ours (the chat, the dev server, another of our repos), fix it there or ask. If a workaround has to stay, write down why beside it.
 - `bun run check` lints and checks formatting; `bun run format` fixes it. `bun test` checks every song.
 - When several workers share this checkout, format and test only your own paths while iterating; one owner runs the full `bun test` and `bun run check` on the combined changes.
 - jj and git both work here (jj is colocated); bb worktrees are plain git. Commit messages say what changed for whoever plays or composes, not how.
