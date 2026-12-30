@@ -88,6 +88,16 @@ export function Guide() {
 				.
 			</p>
 			<p>
+				On a <code>guitar</code> track, a mark says how the right hand strikes: <code>:picado</code> for runs, index and middle in turn,{' '}
+				<code>:thumb</code>, <code>:down</code> and <code>:up</code> for the nails across the strings, and <code>:mute</code> with any of
+				them for a dry chuck. Marked notes stop where they end, so <code>[A]?:up- [A]:down- [A]!:down-----</code> is a rasgueado. Give the
+				knock on the wood a <code>golpe</code> track, <code>x</code> the nail and <code>o</code> the fingertip, as in{' '}
+				<a href="?song=faltan-palmas" link>
+					Faltan Palmas
+				</a>
+				.
+			</p>
+			<p>
 				Alone in a bar, <code>%</code> repeats the previous bar, <code>_</code> leaves it silent and <code>=</code> holds the last note
 				through it. Two lines for the same track in one pattern run on: the second line's bars follow the first's.
 			</p>

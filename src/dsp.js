@@ -6,6 +6,7 @@ import { RingingDrum } from './hat.js'
 import { DSP_WASM_B64 } from './dsp-wasm.js'
 import { addUp, dropKey, dropsOf, hitKey, hitOf } from './roof.js'
 import { shapes } from './amp.js'
+import { STROKES } from './guitar-hand.js'
 
 const MAX_CACHE = 240
 // Landings of one snare stroke. They share its wire collisions, and a hand takes the next each time.
@@ -261,6 +262,22 @@ const PHYSICAL = {
 	},
 	guitar: {
 		key(sr, f, d, v, p) {
+			// A string under a flamenco hand, from guitar-hand.js.
+			if (p.hand) {
+				const { open, stroke, mute, take } = p.hand
+				return [
+					'hand',
+					Math.round(sr),
+					quant(f, 0.25),
+					quant(d, 0.02),
+					quant(v, 0.05),
+					quant(p.bright || 1, 0.05),
+					open,
+					stroke,
+					mute,
+					take,
+				].join(':')
+			}
 			const from = p.from || 0
 			return [
 				'guitar',
@@ -275,9 +292,14 @@ const PHYSICAL = {
 			].join(':')
 		},
 		tail(f, p) {
-			return Math.min(2.4, Math.max(0.24, (p.rel || 0.24) * 2.5))
+			return p.hand ? 0.18 : Math.min(2.4, Math.max(0.24, (p.rel || 0.24) * 2.5))
 		},
 		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
+			if (p.hand) {
+				const { open, stroke, mute, take } = p.hand
+				const args = [sr, f, dur, v, p.bright || 1, finger(take), 440 * 2 ** ((open - 69) / 12), STROKES.indexOf(stroke), mute ? 1 : 0]
+				return e.dsp_guitar_stroke(ptr, maxFrames, ...args) >>> 0
+			}
 			return e.dsp_guitar_note(ptr, maxFrames, sr, f, p.from || 0, p.glide || 0.07, dur, v, p.bright || 1, p.rel || 0.24, seed) >>> 0
 		},
 	},
@@ -417,6 +439,13 @@ const PHYSICAL_DRUMS = {
 		},
 	},
 	akick: { kind: 0, dur: 0.58 },
+	golpe: {
+		taps: 5,
+		dur: 0.42,
+		render(e, ptr, maxFrames, sr, d, v, seed) {
+			return e.dsp_golpe(ptr, maxFrames, sr, v, seed) >>> 0
+		},
+	},
 	asnare: { kind: 1, dur: 0.45 },
 	atom: { kind: 2, dur: 0.72 },
 }
@@ -580,10 +609,18 @@ export const isPhysical = (name) =>
 
 function cachePut(S, key, buf) {
 	if (!S.dsp) S.dsp = new Map()
-	S.dsp.delete(key)
+	drop(key)
 	S.dsp.set(key, buf)
-	if (S.dsp.size > MAX_CACHE) S.dsp.delete(S.dsp.keys().next().value)
+	S.dspRoom = (S.dspRoom || 0) + room(buf)
+	while (S.dspRoom > MAX_CACHE) drop(S.dsp.keys().next().value)
+	function drop(old) {
+		if (!S.dsp.has(old)) return
+		S.dspRoom -= room(S.dsp.get(old))
+		S.dsp.delete(old)
+	}
 }
+// A strum is six short notes: four of those take the place of one long one, or a page of flamenco would push out its own notes.
+const room = (buf) => (buf.duration < 0.6 ? 0.25 : 1)
 
 // One note as bare samples, with no AudioContext: a worker can call this off the main thread.
 // Blocks while it renders (tens of ms for a long guitar note).
@@ -919,6 +956,14 @@ function warmList(S, song, events, mtof) {
 		}
 		const spec = PHYSICAL[voice.inst]
 		if (!spec) continue
+		if (ev.hand) {
+			for (const { m, d, vel, hand } of ev.hand) {
+				const p = { bright: voice.bright, hand }
+				const key = spec.key(sr, mtof(m), duration(d), vel, p)
+				if (!todo.has(key)) todo.set(key, [voice.inst, sr, mtof(m), duration(d), vel, p, 0])
+			}
+			continue
+		}
 		const n = ev.m.length
 		const vs = ev.vel / (voice.inst === 'eguitar' ? 1 : Math.sqrt(n))
 		ev.m.forEach((m, i) => {

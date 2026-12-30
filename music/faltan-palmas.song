@@ -1,0 +1,43 @@
+title    Faltan Palmas
+about    Bulería for one guitar and no one clapping: it stops dead on beat 10 and leaves the rest to your hands.
+key      Dm
+tempo    225
+beats    12
+steps    6
+reverb   0.22
+tags     physical
+
+# A bar is one compás and starts on its beat 12. The accents fall on 12, 3, 6, 8 and 10: clap those, and 11 where it goes quiet.
+
+voice hand  guitar vol=0.6
+voice golpe golpe  vol=0.42
+
+# Rasgueado, 12 3 6 8 10
+pattern compas
+hand  | [A]!:down-----  [A]?:down-- [A]?:up--  [A]?:up- [A]!?:down- [A]:down-  Bb2+F3+Bb3+D4+E4!:down-----  Bb2+F3+Bb3+D4+E4?:down-- Bb2+F3+Bb3+D4+E4?:up--  Bb2+F3+Bb3+D4+E4?:up- Bb2+F3+Bb3+D4+E4!?:down- Bb2+F3+Bb3+D4+E4:down-  Bb2+F3+Bb3+D4+E4!:down-----  Bb2+F3+Bb3+D4+E4?:up- Bb2+F3+Bb3+D4+E4!?:down- Bb2+F3+Bb3+D4+E4:down-  Bb2+F3+Bb3+D4+E4!:down-- Bb2+F3+Bb3+D4+E4?:up--  Bb2+F3+Bb3+D4+E4!?:up- Bb2+F3+Bb3+D4+E4??:down Bb2+F3+Bb3+D4+E4?:down Bb2+F3+Bb3+D4+E4?:down Bb2+F3+Bb3+D4+E4!?:down  [A]!!:down--- ..  ...... |
+hand  | [A]:down-- [A]?:up--  [A]?:up- [A]!?:down- [A]:down-  [A]?:down-- [A]?:up--  Bb2+F3+Bb3+D4+E4!:down-----  Bb2+F3+Bb3+D4+E4?:up- Bb2+F3+Bb3+D4+E4!?:down- Bb2+F3+Bb3+D4+E4:down-  Bb2+F3+Bb3+D4+E4?:down-- Bb2+F3+Bb3+D4+E4?:up--  [C]!:down-----  [C]?:up- [C]!?:down- [C]:down-  Bb2+F3+Bb3+D4+E4!:down-- Bb2+F3+Bb3+D4+E4?:up--  Bb2+F3+Bb3+D4+E4!?:up- Bb2+F3+Bb3+D4+E4??:down Bb2+F3+Bb3+D4+E4?:down Bb2+F3+Bb3+D4+E4?:down Bb2+F3+Bb3+D4+E4!?:down  [A]!!:down--- ..  ...... |
+golpe | x..... ...... ...o.. x..... ...... ...... x..... ...... x..... ...... X..... ...... |
+golpe | x..... ...... ...... x..... ...... ...o.. x..... ...... x..... ...... X..... ...... |
+
+# Alzapúa: the thumb strikes a bass string, sweeps the chord and comes back on its nail
+pattern alzapua
+hand  | A2!:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  C#3:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  E3:thumb-- F3:thumb--  F3!:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  E3:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  D3:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  C#3!:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  Bb2:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  A2!:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  G2:thumb-- G#2:thumb--  A2!!:thumb--- ..  ...... |
+hand  | D3!:thumb- A3+D4!?:thumb- A3+D4!?:up-  F3:thumb- A3+D4!?:thumb- A3+D4!?:up-  E3:thumb- A3+D4!?:thumb- A3+D4!?:up-  C3!:thumb- G3+C4!?:thumb- G3+C4!?:up-  E3:thumb- G3+C4!?:thumb- G3+C4!?:up-  D3:thumb- G3+C4!?:thumb- G3+C4!?:up-  Bb2!:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  D3:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  Bb2!:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  A2:thumb- Bb2:thumb- C#3!:thumb-  [A]!!:down--- ..  ...... |
+golpe | x..... ...... ...x.. x..... ...... ...... x..... ...... x..... ...x.. X..... ...... |
+golpe | x..... ...... ...... x..... ...... ...... x..... ...... x..... ...... X..... ...... |
+
+# Picado: index and middle in turn, held notes first, then one run up and down
+pattern picado
+hand  | A4!:picado-----  G4!?:picado- A4!?:picado- Bb4!?:picado-  A4!?:picado- G4!?:picado- F4!?:picado-  G4!:picado-----  F4!?:picado- G4!?:picado- A4!?:picado-  G4!?:picado- F4!?:picado- E4!?:picado-  F4!:picado-----  E4!?:picado- F4!?:picado- G4!?:picado-  F4!:picado- E4!?:picado- D4!?:picado-  E4!?:picado- D4!?:picado- C#4!?:picado-  E4!!:picado--- ..  ...... |
+hand  | A3!:picado- Bb3:picado- C#4:picado-  D4:picado- E4:picado- F4:picado-  G4:picado- A4:picado- Bb4:picado-  C#5!:picado- D5:picado- E5:picado-  F5:picado- E5:picado- D5:picado-  C#5:picado- D5:picado- Bb4:picado-  A4!:picado- Bb4:picado- G4:picado-  A4:picado- F4:picado- G4:picado-  E4!:picado- F4:picado- D4:picado-  E4:picado- C#4:picado- Bb3:picado-  [A]!!:down--- ..  ...... |
+golpe | x..o.. ...... ...... x..o.. ...... ...... x..o.. ...... ...... ...... X..... ...... |
+golpe | ...... ...... ...... x..... ...... ...... x..... ...... x..... ...... X..... ...... |
+
+# Damped strums, then Dm C Bb A home
+pattern cierre
+hand  | [A]:down:mute-- [A]?:up:mute--  [A]:down:mute-- [A]?:up:mute--  Bb2+F3+Bb3+D4+E4?:up- Bb2+F3+Bb3+D4+E4!?:down- Bb2+F3+Bb3+D4+E4:down-  Bb2+F3+Bb3+D4+E4!:down-----  Bb2+F3+Bb3+D4+E4:down:mute-- Bb2+F3+Bb3+D4+E4?:up:mute--  [C]?:up- [C]!?:down- [C]:down-  [C]!:down-----  [C]?:up- [C]!?:down- [C]:down-  Bb2+F3+Bb3+D4+E4!:down-- Bb2+F3+Bb3+D4+E4?:up--  Bb2+F3+Bb3+D4+E4!?:up- Bb2+F3+Bb3+D4+E4??:down Bb2+F3+Bb3+D4+E4?:down Bb2+F3+Bb3+D4+E4?:down Bb2+F3+Bb3+D4+E4!?:down  [A]!!:down-- [A]?:up--  [Dm]?:up- [Dm]!?:down- [Dm]:down- |
+hand  | [Dm]!:down-----  [Dm]?:up- [Dm]!?:down- [Dm]:down-  [Dm]?:up- [Dm]!?:down- [Dm]:down-  [C]!:down-----  [C]?:up- [C]!?:down- [C]:down-  [C]?:up- [C]!?:down- [C]:down-  Bb2+F3+Bb3+D4+E4!:down-----  Bb2+F3+Bb3+D4+E4?:up- Bb2+F3+Bb3+D4+E4!?:down- Bb2+F3+Bb3+D4+E4:down-  Bb2+F3+Bb3+D4+E4!:down-- Bb2+F3+Bb3+D4+E4:up--  [A]!?:up- [A]??:down [A]?:down [A]?:down [A]!?:down  [A]!!:down--- ..  ...... |
+golpe | x..... x..... ...o.. x..... ...x.. ...... x..... ...... x..... ...... x..... ...... |
+golpe | x..... ...... ...... x..... ...... ...... x..... ...... x..... ...... X..... ...... |
+
+loop compas alzapua picado cierre

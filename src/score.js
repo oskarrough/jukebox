@@ -3,6 +3,7 @@
 // Ours now: change it to whatever the game needs.
 import { INSTRUMENTS } from './instruments.js'
 import { HANDS, dice, near } from './roof.js'
+import { STROKES, grip as handGrip, playHands, stringsFor } from './guitar-hand.js'
 
 const names = (drum) => INSTRUMENTS.filter((i) => i.drum === drum).map((i) => i.name)
 const MELODIC = names(false)
@@ -207,8 +208,8 @@ function voicing(c, center, prev) {
 }
 
 const SHAPED = new Set(['flute', 'trumpet', 'sax', 'bassclarinet', 'cello', 'eguitar'])
-const BREATH_TAGS = new Set(['vib', 'novib', 'flutter', 'palm'])
-const VALID_MARK_SRC = '(?:[!?<>]|:(?:novib|vib|flutter|palm)(?![A-Za-z]))'
+const BREATH_TAGS = new Set(['vib', 'novib', 'flutter', 'palm', 'mute', ...STROKES])
+const VALID_MARK_SRC = '(?:[!?<>]|:(?:novib|vib|flutter|palm|mute|picado|thumb|down|up)(?![A-Za-z]))'
 const MARK_SRC = '(?:[!?<>]|:[A-Za-z]+)'
 const T_HOLD = new RegExp(`^(${MARK_SRC}*)(-+)(${MARK_SRC}*)$`)
 const T_REST = /^(\.+)(-*)$/
@@ -266,6 +267,8 @@ function parseMarks(raw, err, inst, word, hold) {
 	let vib = null
 	let flutter = false
 	let palm = false
+	let stroke = null
+	let mute = false
 	for (const m of raw.matchAll(/[!?<>]|:[A-Za-z]+/g)) {
 		const tok = m[0]
 		if (tok === '!' || tok === '?') dyn += tok
@@ -274,20 +277,33 @@ function parseMarks(raw, err, inst, word, hold) {
 		} else {
 			const tag = tok.slice(1).toLowerCase()
 			if (!BREATH_TAGS.has(tag))
-				err(`No mark called ${tok} (use :vib, :novib or :flutter on flute, :palm on eguitar)`, { kind: 'mark', word: tok })
-			else if (tag === 'palm') palm = true
+				err(
+					`No mark called ${tok} (use :vib, :novib or :flutter on flute, :palm on eguitar, :picado, :thumb, :down, :up or :mute on guitar)`,
+					{
+						kind: 'mark',
+						word: tok,
+					},
+				)
+			else if (tag === 'mute') mute = true
+			else if (STROKES.includes(tag)) {
+				if (stroke) err('One stroke for each note', { kind: 'mark', word })
+				stroke = tag
+			} else if (tag === 'palm') palm = true
 			else if (tag === 'flutter') flutter = true
 			else vib = tag
 		}
 	}
 	if (palm && (hold || inst !== 'eguitar')) err('Only eguitar plays :palm, written on the note you strike', { kind: 'mark', word })
+	if ((stroke || mute) && (hold || inst !== 'guitar'))
+		err('Only guitar plays :picado, :thumb, :down, :up and :mute, written on the note you strike', { kind: 'mark', word })
+	else if (mute && !stroke) err(':mute goes with a stroke, like :down:mute', { kind: 'mark', word })
 	if (inst !== 'flute') {
 		const unsupported = (msg) => err(msg, { kind: 'mark', word })
 		if (hold && dyn) unsupported(`On ${inst}, put ? or ! on the note you strike. Strike it again to change loudness`)
 		else if (vib || flutter) unsupported('Only flute plays :vib, :novib and :flutter. Remove the tag or switch to flute')
 		else if (shape && !SHAPED.has(inst)) unsupported(`${inst} can't swell or fade mid-note. Use ? or ! on the note instead`)
 	}
-	return { dyn, shape, vib, flutter, palm, hasBreath: !!(shape || vib || flutter) }
+	return { dyn, shape, vib, flutter, palm, stroke, mute, hasBreath: !!(shape || vib || flutter) }
 }
 
 /* ------------------------------------------------------------------ parse */
@@ -731,9 +747,17 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 					notes = head.split('+').map(noteToMidi)
 				}
 				const marks = parseMarks(m[3] + m[5], err, voice.inst, tok, false)
+				if (marks.stroke && notes.length) {
+					const c = head[0] === '[' && parseChord(head.slice(1, -1))
+					if (c) notes = handGrip(c)
+					notes = [...new Set(notes)].sort((x, y) => x - y)
+					if (marks.stroke === 'picado' && notes.length > 1)
+						err(':picado is one note at a time. Use :down, :up or :thumb for a chord', { kind: 'mark', word: tok })
+					else if (!stringsFor(notes)) err('No hand can hold that on six strings, E2 to B5', { kind: 'mark', word: tok })
+				}
 				const len = 1 + m[4].length
 				const vel = velFrom(marks.dyn)
-				last = { step: pos, len, notes, vel, glide: m[1] === '~', palm: marks.palm }
+				last = { step: pos, len, notes, vel, glide: m[1] === '~', palm: marks.palm, stroke: marks.stroke, mute: marks.mute }
 				if (marks.hasBreath) last.spans = [{ off: 0, len, shape: marks.shape, vib: marks.vib, flutter: marks.flutter, vel }]
 				if (notes.length) events.push(last)
 				pos += len
@@ -882,6 +906,7 @@ function excerpt(entries, a, b) {
 		.map(([e, t]) => {
 			const d = Math.min(e.d, b - t)
 			const copy = { ...e, t: t - a, d }
+			if (e.hand) copy.hand = e.hand.map((h) => ({ ...h, d: Math.max(0.02, Math.min(h.d, d - h.at)) }))
 			if (e.breath) copy.breath = e.breath.filter((s) => s.at < d).map((s) => ({ ...s, d: Math.min(s.d, d - s.at) }))
 			if (e.slur) {
 				if (!runs.has(e.slur.run)) runs.set(e.slur.run, [])
@@ -1122,6 +1147,8 @@ function compile(text, only) {
 							ev.d = Math.max(0.02, d * voice.gate)
 							if (e.glide && prev != null) ev.g = prev
 							if (e.palm) ev.palm = true
+							if (e.stroke) ev.stroke = e.stroke
+							if (e.mute) ev.mute = true
 							prev = ev.m[ev.m.length - 1]
 							// Breath marks on winds, or one continuous bow stroke on cello.
 							if (e.spans && SHAPED.has(voice.inst)) {
@@ -1159,6 +1186,12 @@ function compile(text, only) {
 				t += total * stepDur
 			}
 		}
+		// A string rings until a finger comes back to it, across patterns too.
+		voices.forEach((v, i) => {
+			if (v.inst !== 'guitar') return
+			const mine = events.filter((e) => e.v === i)
+			if (mine.some((e) => e.stroke)) playHands(mine, (e) => v.trans + sections[e.s].trans)
+		})
 		return { events, sections, dur: t }
 	}
 

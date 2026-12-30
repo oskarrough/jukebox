@@ -28,6 +28,13 @@ Improved since and measured again the same way, so it no longer leads the list. 
 - Tuned: the slip time, how much quicker a pick is, how hard a note must be to reach the frets (a plain note mostly stays clear, `!` doesn't), and how completely a fret reflects.
 - Still off: a whisper is brighter than the recorded one on the low strings. With `bright` at 1.7 the string almost never reaches the frets, though real picks do so often. Only two frets are modelled, as points without metal noise. Old wound strings, which lose their treble much sooner, aren't modelled, and stiffness wasn't checked against the measured strings.
 
+The flamenco strokes (`:picado`, `:thumb`, `:down`, `:up`, `golpe`) were checked against one solo, and nobody has compared them by ear.
+
+- Against El Amir's alegrías in [ToqueFlamenco](https://zenodo.org/records/804050) (CC BY 4.0), a produced recording: strokes come about 80 ms apart there and fall a median 7.4 dB before the next; `faltan-palmas` has 86–90 ms and 6.5–9.2 dB. The edge of its attacks is −22 dB (−30 to −12 for the middle 80%), ours −18.
+- Measured, and used: the body, since the first modes of a 1964 Conde are within 4 Hz of ours (Mores 2021, Table I); 5 to 12.5 ms between the strings of a strum (Freire et al. 2018), of which fingers take the quick end.
+- Assumed or tuned: where each finger plays, its angle, how fast a nail lets go, how quickly a fingertip stops a string, and most of the golpe above 408 Hz, which is a plain spruce panel with textbook stiffness, without struts.
+- Still off: no ligados; every rasgueado finger is the same nail, so the little finger differs only by its mark; a nail crossing a wound string is a short burst of noise, not a modelled scrape; the golpe doesn't shake the strings; the low, buzzing action of a flamenco guitar isn't modelled, only our guitar's.
+
 ### Tenor sax
 
 Improved in December 2026: a soft note is dark now. An ordinary note and anything harder is unchanged to the sample, because that tone was chosen by ear.

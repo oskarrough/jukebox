@@ -4,7 +4,7 @@
 import { HOLD_TOKEN, NOTE_TOKEN, SETTINGS } from '../score.js'
 
 const HEAD = new RegExp(`^(${SETTINGS.join('|')})\\b`, 'i')
-const BREATH_PART = /(<|>|:(?:novib|vib|flutter|palm)(?![A-Za-z]))|([^<>:]+|:)/g
+const BREATH_PART = /(<|>|:(?:novib|vib|flutter|palm|mute|picado|thumb|down|up)(?![A-Za-z]))|([^<>:]+|:)/g
 
 function paintMarks(text, base, voice, push) {
 	for (const p of text.matchAll(BREATH_PART)) {

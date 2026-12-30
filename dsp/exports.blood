@@ -89,6 +89,18 @@ pub fn dsp_guitar_note(
     render_guitar_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, seed)
 }
 
+/// One nylon string under a flamenco hand: stroke 0 picado, 1 thumb, 2 down, 3 up (`guitar`).
+@export("dsp_guitar_stroke")
+pub fn dsp_guitar_stroke(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32, open: f32, stroke: u32, mute: u32) -> u32 {
+    render_guitar_stroke_into(mut out, sr, freq, dur, vel, bright, seed, open, stroke, mute)
+}
+
+/// Knuckle, nail or fingertip on the guitar's top (`golpe`).
+@export("dsp_golpe")
+pub fn dsp_golpe(mut out: [f32], sr: f32, vel: f32, seed: u32) -> u32 {
+    render_golpe_into(mut out, sr, vel, seed)
+}
+
 /// Electric guitar string at its pickup (`eguitar`), for the amp.
 @export("dsp_eguitar_note")
 pub fn dsp_eguitar_note(mut out: [f32], sr: f32, freq: f32, from_freq: f32, glide: f32, dur: f32, vel: f32, bright: f32, rel: f32, palm: f32, seed: u32) -> u32 {
@@ -373,6 +385,8 @@ pub fn root(flag: u32) -> u32 {
         let _ = dsp_rhodes_note(mut mut_one, 44100.0f32, 440.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.12f32)
         let _ = dsp_upright_note(mut mut_one, 44100.0f32, 73.42f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32, -1.0f32)
         let _ = dsp_guitar_note(mut mut_one, 44100.0f32, 146.83f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.1f32, 1u32)
+        let _ = dsp_guitar_stroke(mut mut_one, 44100.0f32, 146.83f32, 0.05f32, 0.8f32, 1.0f32, 1u32, 146.83f32, 0u32, 0u32)
+        let _ = dsp_golpe(mut mut_one, 44100.0f32, 0.8f32, 1u32)
         let _ = dsp_trumpet_note(mut mut_one, 44100.0f32, 293.66f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.02f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
         let _ = dsp_sax_note(mut mut_one, 44100.0f32, 220.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.03f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
         let _ = dsp_bassclarinet_note(mut mut_one, 44100.0f32, 220.0f32, 0.0f32, 0.07f32, 0.05f32, 0.8f32, 1.0f32, 0.03f32, 0.1f32, 1u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)

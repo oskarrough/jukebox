@@ -97,6 +97,7 @@ low  | E2--------------- |
 | Folk, acoustic                     | `altamesa`, `buschkrugallee`                  |
 | Rock                               | `grenzallee`, `a100`                          |
 | Desert rock, a riff through an amp | `one-beat-short`                              |
+| Flamenco, one guitar alone         | `faltan-palmas`                               |
 
 Write for what the player does while a note rings, not only which notes ([sounds.md](../../../docs/sounds.md) has the principle for instrument work; the marks are in the reference). `the-fourth-tumbler` leaves the flute exposed and sets two gestures side by side, so a listener can tell them apart:
 

@@ -1378,6 +1378,11 @@ const DRUM = {
 		level: 2.45,
 		hit: physicalDrum('brush'),
 	},
+	golpe: {
+		rev: 0.25,
+		level: 0.9,
+		hit: physicalDrum('golpe'),
+	},
 	asnare: {
 		rev: 0.26,
 		level: 2.12,
@@ -2066,6 +2071,10 @@ function createSynth(ctx, dest, opts = {}) {
 							return
 						}
 						if (leans(c.v, ev)) return playHowl(S, to, t, c.v, ev, mtof)
+						if (ev.hand) {
+							for (const { m, at, d, vel, hand } of ev.hand) c.def.play(S, to, t + at, d, mtof(m), vel, { bright: c.v.bright, hand })
+							return
+						}
 						let d = ev.d
 						const n = ev.m.length,
 							vs = ev.vel / (c.def.amp ? 1 : Math.sqrt(n))
