@@ -30,12 +30,12 @@ test('one crash carries a quiet stroke into an accent, in live blocks, the score
 	}
 	const buffer = await audio.startRendering()
 	const score = buffer.getChannelData(0).slice()
-	const jam = buffer.getChannelData(1).slice()
+	const played = buffer.getChannelData(1).slice()
 	const blocks = new Float32Array(score.length)
 	for (let i = 0; i < blocks.length; i += 128) plate.read(blocks.subarray(i, i + 128), i)
 	plate.free()
 	expect(score.some((x) => Math.abs(x) > 0.1)).toBe(true)
-	expect(score.every((v, i) => v === jam[i] && Math.abs(v - blocks[i] * 0.61) < 1e-6)).toBe(true)
+	expect(score.every((v, i) => v === played[i] && Math.abs(v - blocks[i] * 0.61) < 1e-6)).toBe(true)
 })
 
 test('a crash after the full decay starts as it would on a fresh track', () => {

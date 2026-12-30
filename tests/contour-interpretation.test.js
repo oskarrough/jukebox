@@ -41,7 +41,7 @@ function setup({ as = 'breath', steps = 64, range = 12 } = {}) {
 	const rub = (...slots) => {
 		for (const s of slots) drag([[s, 0.5]], true)
 	}
-	// steps from..to, counted from the start of the jam
+	// steps from..to, counted from the start of play
 	const play = (from, to) => {
 		told.length = 0
 		for (let i = from; i < to; i++) surface.step(i % steps, START + i * stepDur, stepDur)

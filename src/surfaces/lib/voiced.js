@@ -1,4 +1,4 @@
-// Jam saved an ink number with each stroke. Keep the order and shapes for those drawings;
+// Saved strokes carry an ink number. Keep the order and shapes for those drawings;
 // the track, not the ink, chooses the sound.
 // a head's path, centred on x, y, about r across
 const MARKS = {

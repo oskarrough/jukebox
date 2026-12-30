@@ -118,10 +118,10 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 	let myName = String(name || '')
 		.trim()
 		.slice(0, 24)
-	const { createTransport } = await import('./client.js')
-	const transport = createTransport({ url, room, name: myName, seat: 'out' })
+	const { createClient } = await import('./client.js')
+	const client = createClient({ url, room, name: myName, seat: 'out' })
 
-	const { clock } = transport
+	const { clock } = client
 	let welcomed = false
 	let connected = false
 	let mySeat = -1
@@ -138,11 +138,11 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 	const seatIndex = (id) => SEATS.indexOf(id)
 	const otherAt = (i) => {
 		const id = SEATS[i]
-		return transport.peers.find((p) => p.seat === id && p.id !== transport.id) ?? null
+		return client.peers.find((p) => p.seat === id && p.id !== client.id) ?? null
 	}
 	const holderAt = (i) => {
 		const id = SEATS[i]
-		return transport.peers.find((p) => p.seat === id) ?? null
+		return client.peers.find((p) => p.seat === id) ?? null
 	}
 	// A robot sits where nobody does. It gives up its seat to anyone, but a newcomer gets a bare one first.
 	const robotAt = (i) => !holderAt(i) && Boolean(latestSeats.get(i)?.robot)
@@ -162,7 +162,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		if (mySeat === i) return true
 		mySeat = i
 		dirtySnapshot = null
-		transport.setMe({ seat: SEATS[i] })
+		client.setMe({ seat: SEATS[i] })
 		notify('onSeat', i)
 		seatNotice()
 		return true
@@ -172,7 +172,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		if (closed || mySeat < 0) return
 		mySeat = -1
 		dirtySnapshot = null
-		transport.setMe({ seat: 'out' })
+		client.setMe({ seat: 'out' })
 		notify('onSeat', -1)
 		seatNotice()
 	}
@@ -205,14 +205,14 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 			return
 		}
 		dirtySnapshot = null
-		transport.edit(SEATS[i], data)
+		client.edit(SEATS[i], data)
 	}
 
 	// Asks a robot to a seat nobody's in, gives it a new motif or sends it away: `data.robot` says which.
 	// Like any drawing it lands on the next bar, for you too.
 	function publishRobot(i, data) {
 		if (closed || !connected || i === mySeat || otherAt(i)) return false
-		transport.edit(SEATS[i], data)
+		client.edit(SEATS[i], data)
 		return true
 	}
 
@@ -221,54 +221,54 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 			.trim()
 			.slice(0, 24)
 		if (closed) return myName
-		transport.setMe({ name: myName })
-		notify('onPeers', transport.peers)
+		client.setMe({ name: myName })
+		notify('onPeers', client.peers)
 		return myName
 	}
 
 	function cursor(i, x, y, down) {
 		if (closed || i !== mySeat) return
-		transport.cursor(x, y, down, SEATS[i], myName)
+		client.cursor(x, y, down, SEATS[i], myName)
 	}
 
 	function occupant(i) {
 		const p = holderAt(i)
 		if (robotAt(i)) return { name: 'robot', label: 'robot', me: false }
 		if (!p) return { name: '', label: 'sit', me: false }
-		const me = p.id === transport.id
+		const me = p.id === client.id
 		const label = p.name || (me ? 'you' : `player ${i + 1}`)
 		return { name: label, label, me }
 	}
 
 	function audience() {
-		const all = transport.peers
+		const all = client.peers
 		if (all.length < 2) return []
 		return all.map((p) => ({
 			id: p.id,
-			name: p.name || (p.id === transport.id ? 'you' : 'friend'),
+			name: p.name || (p.id === client.id ? 'you' : 'friend'),
 			color: hue(p.id),
 			seat: seatIndex(p.seat),
 			near: -1,
 			place: -1,
-			me: p.id === transport.id,
+			me: p.id === client.id,
 		}))
 	}
 
 	// A socket isn't a seat. Wait for welcome before sending any changes, including on reconnect.
 	let needsReload = false
-	transport.on('reload', () => {
+	client.on('reload', () => {
 		needsReload = true
 		connected = false
 		if (!closed) onNotice?.('Reload the page to join this loopjam.')
 	})
-	transport.on('status', (s) => {
+	client.on('status', (s) => {
 		if (closed || s.connected || needsReload) return
 		connected = false
 		onPeers?.([])
 		onNotice?.('Can’t connect to the loopjam. Trying again… Leave to play on your own.')
 	})
 
-	transport.on('welcome', ({ loop, seats }) => {
+	client.on('welcome', ({ loop, seats }) => {
 		if (closed) return
 		welcomed = true
 		connected = true
@@ -279,8 +279,8 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 			onBacking?.(existingBacking)
 		} else if (initial?.backing && !seeded) {
 			seeded = true
-			if (initial.loop) transport.setLoop(initial.loop)
-			transport.edit('backing', initial.backing)
+			if (initial.loop) client.setLoop(initial.loop)
+			client.edit('backing', initial.backing)
 			onBacking?.(initial.backing)
 		}
 		onLoop?.(initial?.loop && !existingBacking ? { ...loop, ...initial.loop } : loop)
@@ -294,35 +294,35 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		}
 		// Sit down at our previous seat if still free, else take the first free ring.
 		if (mySeat >= 0 && !otherAt(mySeat)) {
-			transport.setMe({ seat: SEATS[mySeat] })
+			client.setMe({ seat: SEATS[mySeat] })
 			if (dirtySnapshot && dirtySnapshot.seat === mySeat) {
 				const pending = dirtySnapshot
 				dirtySnapshot = null
-				transport.edit(SEATS[pending.seat], pending.data)
+				client.edit(SEATS[pending.seat], pending.data)
 			}
 		} else {
 			const free = firstFree()
 			mySeat = free
 			dirtySnapshot = null
-			transport.setMe({ seat: free >= 0 ? SEATS[free] : 'out' })
+			client.setMe({ seat: free >= 0 ? SEATS[free] : 'out' })
 			notify('onSeat', mySeat)
 		}
 		seatNotice()
-		onPeers?.(transport.peers)
-		notify('onPeers', transport.peers)
+		onPeers?.(client.peers)
+		notify('onPeers', client.peers)
 		resync?.()
 	})
 
-	transport.on('peers', (peers) => {
+	client.on('peers', (peers) => {
 		if (closed) return
 		// If someone else's seat collided with ours on a race, the earlier arrival keeps it.
 		if (mySeat >= 0) {
-			const me = peers.find((p) => p.id === transport.id)
-			const rival = peers.find((p) => p.seat === SEATS[mySeat] && p.id !== transport.id)
+			const me = peers.find((p) => p.id === client.id)
+			const rival = peers.find((p) => p.seat === SEATS[mySeat] && p.id !== client.id)
 			if (rival && me && (rival.joinedAt < me.joinedAt || (rival.joinedAt === me.joinedAt && rival.id < me.id))) {
 				const free = firstFree()
 				mySeat = free
-				transport.setMe({ seat: free >= 0 ? SEATS[free] : 'out' })
+				client.setMe({ seat: free >= 0 ? SEATS[free] : 'out' })
 				notify('onSeat', mySeat)
 				seatNotice()
 			}
@@ -331,7 +331,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		notify('onPeers', peers)
 	})
 
-	transport.on('apply', ({ seat, data, local }) => {
+	client.on('apply', ({ seat, data, local }) => {
 		if (seat === 'backing' && data?.text && data?.pattern) {
 			seeded = true
 			onBacking?.(data)
@@ -344,13 +344,13 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		notify('onApply', { seat: i, data })
 	})
 
-	transport.on('cursor', (c) => {
+	client.on('cursor', (c) => {
 		const i = seatIndex(c.seat)
 		if (i < 0) return
 		notify('onCursor', { ...c, seat: i })
 	})
 
-	transport.on('loop', () => {
+	client.on('loop', () => {
 		onLoop?.(clock.latestLoop())
 		resync?.()
 	})
@@ -358,14 +358,14 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 	function setTempo(bpm) {
 		if (closed) return
 		const next = Math.max(50, Math.min(180, Math.round(bpm)))
-		transport.setLoop({ bpm: next })
+		client.setLoop({ bpm: next })
 		return next
 	}
 
 	return {
 		id: roomId,
 		relay: url,
-		transport,
+		client,
 		sit,
 		stand,
 		setName,
@@ -378,18 +378,18 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		publish,
 		publishRobot,
 		cursor,
-		peers: () => transport.peers,
+		peers: () => client.peers,
 		connected: () => connected,
 		subscribe(handlers) {
 			subs.add(handlers)
 			// Catch a late subscriber up on what's already in the room.
 			if (welcomed) {
 				for (let i = 0; i < SEATS.length; i++) {
-					const data = latestSeats.get(i) ?? transport.seatAt(SEATS[i])
+					const data = latestSeats.get(i) ?? client.seatAt(SEATS[i])
 					if (data) handlers.onApply?.({ seat: i, data })
 				}
 				handlers.onSeat?.(mySeat)
-				handlers.onPeers?.(transport.peers)
+				handlers.onPeers?.(client.peers)
 			}
 			return () => subs.delete(handlers)
 		},
@@ -398,14 +398,14 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 			welcomed,
 			connected,
 			seat: mySeat,
-			peers: transport.peers.length,
+			peers: client.peers.length,
 			relay: url,
 			loop: clock.loopAt(),
 		}),
 		close() {
 			closed = true
 			subs.clear()
-			transport.close()
+			client.close()
 		},
 	}
 }

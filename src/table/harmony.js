@@ -33,8 +33,8 @@ const keyAt = (h, l) => ({
 	scale: MOODS[h.mood].scale,
 })
 
-export function createHarmony({ canvas, view, transport, heart, engine, readOnly = false }) {
-	const { clock } = transport
+export function createHarmony({ canvas, view, client, heart, engine, readOnly = false }) {
+	const { clock } = client
 	const box = document.createElement('div')
 	box.setAttribute('aria-hidden', 'true')
 	Object.assign(box.style, {
@@ -195,7 +195,7 @@ export function createHarmony({ canvas, view, transport, heart, engine, readOnly
 	// key and chords always travel together: a patch lands on the playing loop, so sending one alone
 	// would drop the other if it was changed this bar and hasn't landed yet
 	const commit = (l, patch) =>
-		transport.setLoop({
+		client.setLoop({
 			root: l.root ?? 'A',
 			scale: l.scale,
 			...(l.chords ? { chords: l.chords } : {}),

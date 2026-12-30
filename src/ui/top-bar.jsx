@@ -331,7 +331,7 @@ function RoomDisplay() {
 		jb
 			.loopjamPeers()
 			.map((peer) => {
-				if (peer.id === jb.loopjam()?.transport.id) return peer.name ? `${peer.name} (you)` : 'You'
+				if (peer.id === jb.loopjam()?.client.id) return peer.name ? `${peer.name} (you)` : 'You'
 				const seat = SEATS.indexOf(peer.seat)
 				return peer.name || (seat < 0 ? 'Listener' : `Player ${seat + 1}`)
 			})

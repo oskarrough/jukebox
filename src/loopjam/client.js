@@ -1,10 +1,10 @@
-// Loopjam sync client.
-//   const t = createTransport({ url: 'ws://host:8787', room: 'open', name: 'oskar', seat: 'bass' })
-//   t.on('apply', ({ seat, data, at }) => ...)   // fires LOOKAHEAD ms before `at` (server ms)
-//   const at = t.edit('bass', state)             // quantized to next bar, returns server ms
-//   t.seatAt('bass', serverMs)                   // what an audio scheduler should play at that time
-//   t.clock.now() / toLocal() / pos() / nextBar()
-//   t.debug()                                    // {connected, peers, rtt, offset, drift, jitter, ...}
+// The loopjam’s client for the relay (worker.js).
+//   const client = createClient({ url: 'ws://host:8787', room: 'open', name: 'oskar', seat: 'bass' })
+//   client.on('apply', ({ seat, data, at }) => ...)   // fires LOOKAHEAD ms before `at` (server ms)
+//   const at = client.edit('bass', state)             // quantized to next bar, returns server ms
+//   client.seatAt('bass', serverMs)                   // what an audio scheduler should play at that time
+//   client.clock.now() / toLocal() / pos() / nextBar()
+//   client.debug()                                    // {connected, peers, rtt, offset, drift, jitter, ...}
 // Every timestamp on the wire is server ms. Local time is performance.timeOrigin + performance.now(),
 // which is monotonic, unlike Date.now().
 
@@ -179,7 +179,7 @@ export function seatHistory(clock, isLocal) {
 	}
 }
 
-export function createTransport({ url, room = 'open', name = '', seat = null, color = null } = {}) {
+export function createClient({ url, room = 'open', name = '', seat = null, color = null } = {}) {
 	const clock = createClock()
 	const pending = new Map()
 	let ws = null,

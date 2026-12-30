@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test'
 import { inOrder, start } from './relay.js'
 import { PROTOCOL, SCHEDULED, createRoom, reach } from '../src/loopjam/protocol.js'
-import { createTransport } from '../src/loopjam/client.js'
+import { createClient } from '../src/loopjam/client.js'
 
 // A room with peers at the given round trips (ms; null hasn't said), on a clock the test turns.
 function roomWith(rtts, loop) {
@@ -108,11 +108,11 @@ test('a late chord change skips exactly one bar for both players, with time to s
 	const players = []
 	function join(name) {
 		const url = `ws://127.0.0.1:${relay.port}/sync/ws`
-		// The browser transport resolves its URL against location.href on connect.
+		// The browser client resolves its URL against location.href on connect.
 		const needsLocation = !('location' in globalThis)
 		if (needsLocation) globalThis.location = { href: url }
 		try {
-			const player = createTransport({ name, room, url })
+			const player = createClient({ name, room, url })
 			players.push(player)
 			return player
 		} finally {

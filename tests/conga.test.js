@@ -29,14 +29,14 @@ test('soft and open tones and slaps share one conga in the score and in a seat',
 	}
 	playSound(audio, neighbour, 'conga', { midi: 60, t: 1, d: 0.1, vel: 1.05 })
 	const rendered = await audio.startRendering()
-	const [score, jam, other] = [0, 1, 2].map((i) => rendered.getChannelData(i).slice())
+	const [score, played, other] = [0, 1, 2].map((i) => rendered.getChannelData(i).slice())
 	const live = new Float32Array(score.length)
 	for (let i = 0; i < live.length; i += 128) drum.read(live.subarray(i, i + 128), i)
 	drum.free()
 	expect(other.slice(0, rate).every((v) => v === 0)).toBe(true)
 	expect(other.slice(rate).some((v) => Math.abs(v) > 0.1)).toBe(true)
 	expect(score.some((v) => Math.abs(v) > 0.1)).toBe(true)
-	expect(score.every((v, i) => v === jam[i] && Math.abs(v - live[i] * 1.24) < 1e-6)).toBe(true)
+	expect(score.every((v, i) => v === played[i] && Math.abs(v - live[i] * 1.24) < 1e-6)).toBe(true)
 })
 
 test('the conga demo plays all three strengths on the one head', () => {

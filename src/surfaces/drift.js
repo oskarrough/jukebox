@@ -51,13 +51,13 @@ export default {
 		const hitStep = (s) => Math.min(clock.steps - 1, Math.round(s.x * clock.steps))
 		// how far into the loop stone k of n's breath is fullest, in steps
 		const crest = (s, k, n) => (interpretation() === 'hits' ? hitStep(s) : clock.steps * ((1.5 - k / n) % 1))
-		// how full it is, 0..1, at a step counted from the start of the jam
+		// how full it is, 0..1, at a step counted from the start of play
 		const breathAt = (abs, k, n) => {
 			const ph = interpretation() === 'hits' ? (abs - hitStep(state.stones[k])) / clock.steps + 0.5 : abs / clock.steps + k / n
 			return 1 - params.breathe * 0.5 * (1 + Math.cos(TAU * ph))
 		}
 
-		const struck = new WeakMap() // when each stone was last struck, in steps since the start of the jam
+		const struck = new WeakMap() // when each stone was last struck, in steps since the start of play
 		function strikeOf(s, time, step, stepDur) {
 			const as = interpretation()
 			const note = {

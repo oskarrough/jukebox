@@ -19,8 +19,8 @@ async function rings(page) {
 }
 
 const seatSteps = (page, i) =>
-	page.evaluate((idx) => window.jukeboxLoopjam?.transport.seatAt(`seat${idx + 1}`)?.state?.s?.filter(Boolean).length ?? 0, i)
-const seatHits = (page, i) => page.evaluate((idx) => window.jukeboxLoopjam?.transport.seatAt(`seat${idx + 1}`)?.state?.hits?.length ?? 0, i)
+	page.evaluate((idx) => window.jukeboxLoopjam?.client.seatAt(`seat${idx + 1}`)?.state?.s?.filter(Boolean).length ?? 0, i)
+const seatHits = (page, i) => page.evaluate((idx) => window.jukeboxLoopjam?.client.seatAt(`seat${idx + 1}`)?.state?.hits?.length ?? 0, i)
 
 const relay = await start()
 const relayUrl = `ws://127.0.0.1:${relay.port}`
@@ -78,14 +78,14 @@ try {
 	await a.page.mouse.down()
 	await a.page.mouse.move(...ringA.on(0, 0.25, 0.95), { steps: 6 })
 	await a.page.mouse.up()
-	await a.page.waitForFunction(() => (window.jukeboxLoopjam?.transport.seatAt('seat1')?.state?.hits?.length ?? 0) >= 3)
+	await a.page.waitForFunction(() => (window.jukeboxLoopjam?.client.seatAt('seat1')?.state?.hits?.length ?? 0) >= 3)
 
 	// Alone: move to ring 1 (Steps), draw a step, and verify ring 0 stays intact; then move back to ring 0.
 	await a.page.locator('[data-track="1"]').click()
 	await a.page.waitForFunction(() => window.jukeboxLoopjam?.mySeat() === 1)
 	ringA = await rings(a.page)
 	await a.page.mouse.click(...ringA.on(1, 0.26, 0.7))
-	await a.page.waitForFunction(() => (window.jukeboxLoopjam?.transport.seatAt('seat2')?.state?.s?.filter(Boolean).length ?? 0) >= 1)
+	await a.page.waitForFunction(() => (window.jukeboxLoopjam?.client.seatAt('seat2')?.state?.s?.filter(Boolean).length ?? 0) >= 1)
 	assert.ok((await seatHits(a.page, 0)) >= 3, 'ring 0 drawing stays after moving to ring 1')
 	await a.page.locator('[data-track="0"]').click()
 	await a.page.waitForFunction(() => window.jukeboxLoopjam?.mySeat() === 0)
@@ -117,8 +117,8 @@ try {
 	// Tab B presses Play and syncs clock with Tab A.
 	await b.page.locator('.play button').click()
 	await b.page.waitForFunction(async () => (await import('/src/ui/state.js')).jb.live())
-	await a.page.waitForFunction(() => window.jukeboxLoopjam?.transport.clock.stats().locked)
-	await b.page.waitForFunction(() => window.jukeboxLoopjam?.transport.clock.stats().locked)
+	await a.page.waitForFunction(() => window.jukeboxLoopjam?.client.clock.stats().locked)
+	await b.page.waitForFunction(() => window.jukeboxLoopjam?.client.clock.stats().locked)
 	await delay(200)
 	const wallOrigin = async (page) =>
 		page.evaluate(async () => {
@@ -135,7 +135,7 @@ try {
 	// Tab B draws a second step on ring 1 -> Tab A receives it on the next bar.
 	const ringB = await rings(b.page)
 	await b.page.mouse.click(...ringB.on(1, 0.55, 0.4))
-	await a.page.waitForFunction(() => (window.jukeboxLoopjam?.transport.seatAt('seat2')?.state?.s?.filter(Boolean).length ?? 0) >= 2)
+	await a.page.waitForFunction(() => (window.jukeboxLoopjam?.client.seatAt('seat2')?.state?.s?.filter(Boolean).length ?? 0) >= 2)
 
 	// New room moves only Tab A. The original loop, its players and drawings stay put.
 	await a.page.locator('.more-toggle button').click()

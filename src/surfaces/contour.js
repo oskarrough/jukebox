@@ -39,7 +39,7 @@ export default {
 		const toMidi = (y) => engine.degree(toDeg(y), params.octave)
 		let lastSlot = null
 
-		// what the line means to its sound, and what it was last given, in slots since the jam began
+		// what the line means to its sound, and what it was last given, in slots since play began
 		const VELOCITY = 0.6
 		const interpretation = () => ctx.interpretation?.() ?? 'notes'
 		const parts = (as) => interpret(state.ys, as, toMidi)

@@ -28,9 +28,9 @@ const example = async (page) => {
 	await page.locator('#example').click()
 	await page.keyboard.press('Escape')
 }
-const seat = (page, i) => page.evaluate((i) => window.jukeboxLoopjam.transport.seatAt(`seat${i + 1}`), i)
+const seat = (page, i) => page.evaluate((i) => window.jukeboxLoopjam.client.seatAt(`seat${i + 1}`), i)
 const robotAt = (page, i, there) =>
-	page.waitForFunction(([i, there]) => Boolean(window.jukeboxLoopjam?.transport.seatAt(`seat${i + 1}`)?.robot) === there, [i, there])
+	page.waitForFunction(([i, there]) => Boolean(window.jukeboxLoopjam?.client.seatAt(`seat${i + 1}`)?.robot) === there, [i, there])
 
 try {
 	server = await createServer({

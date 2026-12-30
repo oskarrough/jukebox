@@ -157,7 +157,7 @@ export function mountTable(stage, host) {
 		? createHarmony({
 				canvas,
 				view,
-				transport: loopjam.transport,
+				client: loopjam.client,
 				heart,
 				engine,
 				readOnly: Boolean(host.hasBacking?.()),
