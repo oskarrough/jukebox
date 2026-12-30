@@ -21,6 +21,7 @@ bun install
 bun run dev      # http://localhost:5173/ to resume, /?view=score for Score, /jam for Jam
 bun run build    # lint + format check, then a static build in dist/client/
 bun test         # every song compiles and loops, plus the format and playback rules
+node tests/hand.browser.js   # tests/*.browser.js need a browser, so `bun test` leaves them out; each says at its top how to run it
 bun run render konvoi --seconds 20  # offline WAV and levels, no audio device needed
 ```
 
@@ -44,9 +45,7 @@ The format is Simon Willison's [Scrimshaw](https://tools.simonwillison.net/scrim
 
 To add a song, press + in Songs, switch to Score, write it, then use Download on the built site (downloads the current song as a `.song` file, the same format `music/` and `bun test` already use), and put it in `music/`. It shows up on its own, and `bun test` checks it compiles and loops.
 
-`bun run render <song> [--from pattern] [--seconds 20] [--voices]` accepts a name from `music/` or a `.song` path. It uses Node 22+ and the dev dependency `node-web-audio-api` to run the same synth offline, writing a stereo PCM16 WAV into `renders/` beside the song (gitignored). Without `--seconds`, it renders the intro and one whole loop; with it, it starts at the intro and repeats the loop to fill that duration. `--from drop` starts at the first played occurrence of `drop`, without earlier notes or reverb tails, and continues in play order to the end of the first loop, or for `--seconds` if given. The cutoff is exact, including any unfinished note or reverb tail. Renders are limited to ten minutes. Progress prints as it goes; the mix levels come first, and only `--voices` adds the slower solo renders.
-
-The readout gives peak and RMS in dBFS, sample clipping, the intro's RMS against the rendered loop, each pattern's RMS in play order, and one loudness character per bar, respecting pattern tempo and meter. Higher characters mean louder bars; `_` means silence. With `--voices`, voice levels include their volume and reverb, measured solo through the synth's existing rough K-weighting path before shared compression. Their energy shares estimate which voices dominate; they aren't percentages of the compressed waveform or LUFS. The overall levels and strip measure the finished mix written to the WAV, without normalization. Lower `vol=` on a dominant voice or when it clips, and render again. A short render labels an incomplete loop comparison or pattern; a later pattern start skips the intro comparison. Synth noise varies slightly between runs; these measurements guide balance without claiming how the music feels.
+`bun run render <song>` runs the same synth offline and writes a WAV into `renders/` beside the song (gitignored), with the levels to balance by. `<song>` is a name from `music/` or a `.song` path. It uses the dev dependency `node-web-audio-api` and Node 22+, and stops at ten minutes. Its options and how to read the levels are in the [compose-song skill](.agents/skills/compose-song/SKILL.md#check-it).
 
 The first tag in a song’s head (`tags nkgta wip`) names its folder in the song list. The head can also say which game the song is for, `game ekko` (no `game` means NK GTA), and where it belongs in that game: `street Sonnenallee`, `at doener cafe`, `at feld`, `at autoradio`.
 
@@ -59,7 +58,7 @@ For a four-bar solo in the `demo` folder, use `tags demo` or `tags demo physical
 - `dsp/`, `src/dsp.js`, `src/dsp.wasm`: physical sounds (`bun scripts/physical-sounds.js` lists the score names) written in [Blood](https://github.com/anomalyco/blood) and compiled into one zero-import WebAssembly module (`bun run build:dsp`).
 - `src/player.js`: plays a compiled song as a source of some kind at some distance, picked up wherever it has got to: `begin`, `feed`, `tune`, `shape`, `end`, `synthFor`.
 - `src/effects.js`: the Ableton-style device chain (Source, Distance, Inferno). `runChain(state)` is what `shape()` uses; add a device by appending to `EFFECTS`.
-- `src/key.js`: song key, transposing a score, and writing a new song or brick in that key.
+- `src/key.js`: song key, transposing a score, and naming a new song.
 - `src/roll.js`: draws the score and the live take together. `src/ui/roll.jsx` sends clicks on your take to the inspector and score edits to the editor.
 - `src/bricks.js`: the loop bricks, and `addBrick(text, brick)`, which adds one to a song's text in the song's key.
 - `jam/`: [Jam](jam/README.md), a site of its own at https://jam.0sk.ar, with its own pnpm packages, checks and deploy. Jam uses the jukebox synth; the jukebox imports playing surfaces from `jam/src/instruments/`.
@@ -98,18 +97,6 @@ function frame() {
 ```
 
 `jukebox/songs` needs Vite (it uses `import.meta.glob`). Without Vite, fetch or read the files from `jukebox/music/*.song` and `compile` the text yourself. Distances are in the game's tiles; `HEAR` and `KINDS` in `src/player.js` say how far each kind of source carries and how it sounds.
-
-## How nkgta could switch to this repo
-
-nkgta still has its own copy, untouched: `src/jukebox/` (score, synth, roll, page), `src/music.js`, `jukebox.html`, `public/music/*.song` and `tests/music.test.js`. To switch:
-
-1. `bun add github:oskarrough/jukebox` in nkgta.
-2. In `src/music.js`, import `compile` from `jukebox/score` and `cueAt`, `join`, `feed`, `synthFor`, `shape`, `begin`, `tune`, `end`, `HEAR`, `KINDS` from `jukebox/player` instead of defining them, keeping the game-only parts there: placing sources on the map, `pickScore`, the open field, the car radio station, the convoy.
-3. Load songs with `SONGS` from `jukebox/songs` instead of fetching `/music/*.song`, and drop `public/music/` and the hardcoded `SCORES` list (it becomes `Object.keys(SONGS)`; the wedding convoy's song is still `konvoi`).
-4. Replace `jukebox.html` and `src/jukebox/` with a link to wherever this jukebox is hosted, or keep a thin `jukebox.html` that loads `jukebox`'s page code.
-5. Move the score and playback tests out of `tests/music.test.js` (they live here now in `tests/jukebox.test.js`) and keep the game ones.
-
-Then composing happens here, and nkgta picks up new songs with `bun update jukebox`.
 
 ## Licence and credits
 

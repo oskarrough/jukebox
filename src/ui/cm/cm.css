@@ -72,9 +72,7 @@
 	cursor: all-scroll !important;
 	user-select: none;
 }
-.cm .inst {
-	cursor: pointer;
-}
+.cm .inst,
 .cm .chord {
 	cursor: pointer;
 }

@@ -538,10 +538,6 @@ input[type='range']::-moz-range-thumb {
 	color: var(--dim);
 	font-weight: 500;
 }
-.list .song span {
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
 .list .entry:has(.drop) .song:hover,
 .list .entry:has(.drop):is(:hover, :focus-within) .song {
 	padding-right: 2rem;
@@ -804,7 +800,8 @@ input[type='range']::-moz-range-thumb {
 .line {
 	color: var(--ink);
 }
-.line .word {
+.line .word,
+.line .opt {
 	color: var(--dim);
 }
 .line .part {
@@ -820,24 +817,17 @@ input[type='range']::-moz-range-thumb {
 	border-radius: 3px;
 	font-weight: 700;
 }
-.line .inst {
+.line .inst,
+.line .chord {
 	font-weight: 700;
 }
-.line .opt {
-	color: var(--dim);
-}
-.line .bar {
-	color: var(--faint);
-}
+.line .bar,
 .line .rest,
 .line .space {
 	color: var(--faint);
 }
 .line .same {
 	color: var(--blue);
-}
-.line .chord {
-	font-weight: 700;
 }
 /* the beat ruler in the bar being written */
 .line .tick {
@@ -1049,16 +1039,6 @@ kbd {
 @media (min-width: 721px) and (max-width: 1340px) {
 	.app {
 		--side: 12rem;
-		grid-template-columns: var(--side) minmax(0, 1fr);
-		grid-template-rows: auto auto minmax(0, 1fr);
-		grid-template-areas:
-			'top top'
-			'songs screen'
-			'songs editor';
-	}
-	.app:not(.songs-open) {
-		grid-template-columns: minmax(0, 1fr);
-		grid-template-areas: 'top' 'screen' 'editor';
 	}
 	.top {
 		flex-wrap: wrap;
@@ -1203,12 +1183,6 @@ kbd {
 	}
 	.view-surface :is(.pad-toggle, .bricks-toggle, .chord-pad, #bricks) {
 		display: none;
-	}
-	.app:not(.songs-open) .songs {
-		display: none;
-	}
-	.app.songs-open .songs {
-		display: flex;
 	}
 	.songs {
 		position: fixed;

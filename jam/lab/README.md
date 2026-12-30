@@ -25,29 +25,7 @@ mostly well under 1 KB.
 
 The "intended feel" column is design intent from building them, not a listening test.
 
-## interface
-
-```js
-export default {
-  id, name, how,                       // how: one-line gesture hint
-  params: { key: { value, min, max, step } | { value, options } | { value: bool } },
-  create(ctx) -> instance,             // ctx = { audio, out, clock, params, color? }
-}
-
-instance = {
-  state,                               // JSON, the thing to sync
-  pointer({ type: 'down'|'move'|'up', x, y, id, px?, py?, w?, h?, pressed?, alt? }),
-  step(i, time, dur),                  // i = step in loop, time in AudioContext seconds
-  frame(g, w, h, clock),               // draw into a w×h rectangle
-  setState(s), clear(), randomize(), dispose(),
-}
-
-clock = { bpm, steps, stepDur, startTime, now(), pos(), playing?, abs()? }
-```
-
-Shared sound comes from `kit(audio)` in `src/instruments/lib/kit.js`: sounds (bell, pluck, marimba,
-kick, snare, hat, noise), the key (`degree(n, oct)`), and a four-chord progression
-that advances once per loop (`chord(absStep, steps)`).
+The interface every instrument implements is in the [instrument contract](../src/instruments/README.md).
 
 All ten implement `generate(steps, params)` and `sample(steps)`, so bots can redraw them.
 Seats wider than 2.5× their height (the dial's rings, the strips view) get an unrolled

@@ -4,9 +4,8 @@ Standalone contour art: a warped noise field, cut into bands and painted as SVG.
 
 ## Use it
 
-With the jukebox dev server running, open [the controls](http://localhost:5199/@fs/home/osk/sites/jukebox/tools/vein.html).
+With the jukebox dev server running, open <http://localhost:5173/tools/vein.html>.
 Drag the dials, pick a palette or pencil ink, then download the SVG.
-Solid currently intercepts `/tools/vein.html`; the link uses Vite's `/@fs/<absolute-checkout>/tools/vein.html` route.
 
 ```sh
 bun tools/vein/render.js --palette vallotton --seed 12 --out cover.svg

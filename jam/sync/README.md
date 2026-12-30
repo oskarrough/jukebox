@@ -26,7 +26,7 @@ Other devices on the LAN: `http://<your-ip>:8787/?ws=ws://<your-ip>:8787`.
 
 ## Why a tiny WebSocket server
 
-We send control data (patterns, cursors), never audio, and edits are quantized to the next bar anyway, so a 20–40 ms saving from peer-to-peer buys nothing audible. What we do need is one time authority and one source of truth for late joiners. A ~100-line relay gives both, works behind any NAT without TURN, and has no vendor. Yjs/y-webrtc solves concurrent editing of the same document, which single-owner seats avoid. Trystero/WebRTC stays an option for a serverless mode later: the client only depends on `send`/`onmessage`. The research thread reached the same v0 conclusion independently.
+We send control data (patterns, cursors), never audio, and edits are quantized to the next bar anyway, so a 20–40 ms saving from peer-to-peer buys nothing audible. What we do need is one time authority and one source of truth for late joiners. A ~100-line relay gives both, works behind any NAT without TURN, and has no vendor. Yjs/y-webrtc solves concurrent editing of the same document, which single-owner seats avoid. Trystero/WebRTC stays an option for a serverless mode later: the client only depends on `send`/`onmessage`.
 
 ## Model
 
@@ -49,7 +49,6 @@ We send control data (patterns, cursors), never audio, and edits are quantized t
     t.setMe({ name, seat, color })
     t.peers                     // current peers
     t.clock.now() toLocal() toAudio(ctx, ms) pos() nextBar() nextLoop() loopAt()
-    t.clock.instrumentClock(16)  -> { bpm, steps, startTime, pos() } for the instruments thread
     t.debug()                    -> { connected, peers, rtt, jitter, offset, drift, locked, pending, lateMs, ... }
 
 Offline it still works solo: edits schedule locally against the local clock, and it reconnects with backoff.

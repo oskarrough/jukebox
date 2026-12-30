@@ -2,8 +2,6 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 6px;
-	padding: 6px 8px;
-	background: var(--panel);
 }
 .brush-voices:not(:has(.brush-voice:not([hidden]))) {
 	display: none;
@@ -15,9 +13,6 @@
 	padding: 4px 8px 10px;
 	background: var(--panel);
 	border-top: 1px solid var(--line);
-}
-.piano-panel .brush-voices {
-	padding: 0;
 }
 .piano-controls {
 	display: flex;
