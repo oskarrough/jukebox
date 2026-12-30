@@ -8,16 +8,7 @@ This is a list of where to look, not a listening test. The recordings have diffe
 
 ## In order
 
-### 1. Vibraphone, low notes
-
-Sure of the difference in the attack; less sure how general it is, or why.
-
-- In the first 40 ms the loudest frequency of real F3, A3 and C4 bars is 1.91, 2.36 and 2.72 kHz: a metal knock before the pitch. Ours start on the fundamental, 175, 220 and 262 Hz. Centroids are 1933, 2352 and 2090 Hz against 248, 273 and 297.
-- From G4 to D5 the gap is much smaller.
-- `dsp/vibes.blood` already has the high mode and a yarn mallet. Test whether the mallet stays on the bar too long, and whether that mode radiates too weakly beside the tube-amplified fundamental.
-- The recording's mallet and strike point are unknown. It says nothing about the motor or the decay.
-
-### 2. Tenor sax
+### 1. Tenor sax
 
 Sure of the gap on B♭3 and C4; less sure of the cause. The current tenor is approved, so this is about its response to touch, not its character.
 
@@ -46,6 +37,17 @@ Improved since and measured again the same way, so it no longer leads the list. 
 - Tuned: the slip time, how much quicker a pick is, how hard a note must be to reach the frets (a plain note mostly stays clear, `!` doesn't), and how completely a fret reflects.
 - Still off: a whisper is brighter than the recorded one on the low strings. With `bright` at 1.7 the string almost never reaches the frets, though real picks do so often. Only two frets are modelled, as points without metal noise. Old wound strings, which lose their treble much sooner, aren't modelled, and stiffness wasn't checked against the measured strings.
 
+### Vibraphone, low notes
+
+Improved in December 2026; the knock is there now, still quieter than recorded when struck hard.
+
+- The knock is the bar's third bending mode, about 10 times the pitch. It is on two instruments: VCSL's and the University of Iowa's. On Iowa's, extrapolated back to the attack and set against the fundamental's peak, it is 12, 20 and 18 dB below at F3, A3 and C4 when played mf, and between 4 below and 5 above at ff. It falls 60 dB in about 0.7–1.6 s at F3, 0.7 s at A3 and 0.35 s at C4.
+- Ours was 35, 45 and 51 dB below at velocity 0.93, and is now 9, 15 and 20. At 0.25 it is still 35–39 below.
+- The mallet did not stay on too long: it already leaves after 1.2–1.7 ms. Four times the stiffness raised the knock by 10–16 dB but also the second mode, which is already louder than most of the recorded notes. No paper found measures contact time for a yarn mallet on a vibraphone.
+- The third mode radiated too weakly. Soares et al. (Applied Acoustics, 2022) describe the bar's fundamental as a poor radiator that needs the tube; Moore (1970) says the second mode sounds stronger than the fundamental with the tube covered. Neither gives a level, so ours is tuned to the recordings.
+- Still off: struck hard, the knock is about 7–21 dB weaker than Iowa's ff. The recorded fundamental also builds more slowly: at 20 ms it is 4–9 dB below its peak, ours 2–4. Slowing ours means weakening the bar's direct sound, which would also deepen the `motor=` swing.
+- G4 and up are unchanged, though the recordings keep a little knock there on hard strokes.
+
 ## Not ranked
 
 - Conga: ours gains 4.9 dB of edge in the attack, then soft and hard are nearly identical by 40–140 ms. Four real pairs changed by −7 to +8 dB with no pattern, on drums tuned to 161 and 215 Hz against our 340. No reason to change its response to force yet. Open tones only; slaps weren't measured.
@@ -66,6 +68,7 @@ Nothing here supports one touch fix for every instrument.
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Guitar                                                      | [Meta Steel Guitar](https://github.com/facebookincubator/Meta-open-sound/tree/a35af6ccc89efbb119778d41d12db03ecafb3889/systems/instruments/meta-steel-guitar), CC0; the same string and fret, `Vel01` to `Vel03`                |
 | Vibes, tenor, conga, marimba, piano, closed hat, snare, tom | [VCSL](https://github.com/sgossner/VCSL/tree/7f9e4b50cf48d03092cbcb8091c77bc67cd81409): Soft Mallets `v2`; Brett non-vibrato `vl2` to `vl3`; `HitN` `v1` to `v3`; Outrigger; Steinway B `NoSus`; Hi-Hat Cymbal; Modern 1; Tom 2 |
+| Vibes, second instrument                                    | [University of Iowa](https://theremin.music.uiowa.edu/MISVibraphone.html): `sustain` at `pp`, `mf` and `ff`, `C3B3` and `C4B4`                                                                                                  |
 | Trumpet, upright                                            | [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2), CC0: unmuted sustains `v1` to `v3`; solo contrabass pizzicato                                                                 |
 | Crash, ride, open hat, kick                                 | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc), overhead microphones                                                                                      |
 | Bass clarinet                                               | Freesound 714009 to 714012, CC0                                                                                                                                                                                                 |

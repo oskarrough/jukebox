@@ -79,6 +79,31 @@ priv fn bar_mode_tick(mut m: BarMode, force: f64, damp_blend: f64, r_mod: f64) -
     (nu, nv)
 }
 
+// The knock that starts a low note: the bar's third bending mode, near 2 kHz, heard before the tube has
+// brought up the pitch. Below G4 it radiates more strongly and dies sooner than the tuned upper bars' does.
+// Evidence: the bar alone is a poor radiator at its fundamental, a dipole that short-circuits around its own
+//   edges, and the tube is what breaks that (Soares et al., Applied Acoustics 2022, section 1, citing Bork).
+//   Moore's 1970 thesis p.22: cover the tube and the second mode sounds stronger than the fundamental
+//   (stated, no level given). So the fast modes should not start as far under the pitch as they did.
+// Measured on recordings: the University of Iowa vibraphone, mf, has this mode 12, 20 and 18 dB under the
+//   fundamental's peak at F3, A3 and C4, and at ff between 4 under and 5 over. It falls 60 dB in about 0.7-1.6 s
+//   at F3, 0.7 s at A3 and 0.35 s at C4. A second instrument (VCSL, soft mallets) has it stronger still.
+// Tuned: KNOCK_RAD, so a firm note (0.93) lands near the mf recording; no paper found gives the level.
+// Assumed: level rises with frequency squared, as a dipole's does while the bar is small beside the wave.
+//   It is taken from the mode's acceleration, not its displacement, so the mallet's slow push isn't heard as a thump.
+//   The fade between C4 and G4, where the recordings lose the knock too, keeps G4 and up as they were.
+priv const KNOCK_RAD: f64 = 20.0
+
+/// 1 up to C4, falling to 0 just under G4.
+priv fn low_bar(f0: f64) -> f64 {
+    ((391.0 / f0).ln() / (391.0f64 / 261.63).ln()).clamp(0.0, 1.0)
+}
+
+/// 60 dB decay time in seconds of a low bar's third mode: a curve through the measured times above.
+priv fn knock_t60(f0: f64) -> f64 {
+    (1.1 * (174.61 / f0).pow(2.7)).min(1.8)
+}
+
 /// Fastest tremolo the motor gives, in pulses per second: a limit chosen between the makers' 5 and Moore's 18.
 priv const MOTOR_MAX: f64 = 12.0
 
@@ -119,7 +144,12 @@ pub fn render_vibes_into(
     let damp_tau = (rel_t * 0.30).max(0.035)
     let mut_m0 = bar_mode_new(sr64, f0, tau0, damp_tau, 1.00, 1.00)
     let mut_m1 = bar_mode_new(sr64, f0 * (3.985 + 0.015 * reg), tau0 * 0.34, damp_tau * 0.45, 0.48, 0.56 * br.pow(0.35))
-    let mut_m2 = bar_mode_new(sr64, f0 * (9.95 + 0.35 * reg), tau0 * 0.11, damp_tau * 0.25, 0.65, 0.30 * br.pow(0.65))
+    let low = low_bar(f0)
+    let tau2 = if low > 0.0 { 1.0 / ((1.0 - low) / (tau0 * 0.11) + low * 1000.0f64.ln() / knock_t60(f0)) } else { tau0 * 0.11 }
+    let mut_m2 = bar_mode_new(sr64, f0 * (9.95 + 0.35 * reg), tau2, damp_tau * 0.25, 0.65, 0.30 * br.pow(0.65))
+    // A mode too high for the sample rate is switched off, with no frequency to divide by.
+    let knock_rad = if low > 0.0 && mut_m2.w_ms > 0.0 { low * mut_m2.rad * KNOCK_RAD * (f0 / 174.61).pow(2.0) / (mut_m2.w_ms * dt_ms) } else { 0.0 }
+    let mut_v2_last = 0.0
     let mut_m3 = bar_mode_new(sr64, f0 * 17.85, tau0 * 0.04, damp_tau * 0.15, 0.30, 0.16 * br.pow(0.80))
     let mut_m4 = bar_mode_new(sr64, f0 * 28.0, tau0 * 0.018, damp_tau * 0.10, 0.38, 0.09 * br.pow(0.90))
 
@@ -244,9 +274,11 @@ pub fn render_vibes_into(
             fund_out
             + mut_m1.rad * u1
             + mut_m2.rad * u2
+            + knock_rad * (v2 - mut_v2_last)
             + mut_m3.rad * u3
             + mut_m4.rad * u4
             + mut_knock
+        mut_v2_last = v2
         let rem = (frames - 1 - i).to_f64() * dt
         let end_fade = (rem / 0.015).clamp(0.0, 1.0)
         out[i] = ((raw * 0.96).tanh() * end_fade).to_f32()
@@ -341,4 +373,56 @@ test "vibes with the motor off ring without a tremolo, louder parked open than p
         assert rms_slice(shut, k * 2205, (k + 1) * 2205) < rms_slice(shut, (k - 1) * 2205, k * 2205)
     }
     assert rms_slice(shut, 4410, 22050) < 0.8 * rms_slice(open, 4410, 22050)
+}
+
+/// Level in dB of one frequency in `buf[from..to]`, with a Hann window.
+priv fn tone_db(buf: Vec<f32>, freq: f64, from: u64, to: u64) -> f64 {
+    let mut_re = 0.0
+    let mut_im = 0.0
+    let n = (to - from).to_f64()
+    for i in from..to {
+        let k = (i - from).to_f64()
+        let x = buf[i].to_f64() * (0.5 - 0.5 * (std.f64.TAU * k / n).cos())
+        let a = std.f64.TAU * freq * k / 44100.0
+        mut_re += x * a.cos()
+        mut_im += x * a.sin()
+    }
+    20.0 * ((mut_re * mut_re + mut_im * mut_im).sqrt() * 4.0 / n + 1.0e-12).log10()
+}
+
+/// How far the third mode sits above (+) or below (-) the fundamental in the 40 ms starting at `from`.
+priv fn knock_db(freq: f64, vel: f32, from: u64) -> f64 {
+    let buf: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let _ = render_vibes_into(mut buf.slice_mut(0, 44100), 44100.0f32, freq.to_f32(), 0.9f32, vel, 1.0f32, 0.25f32, 7u32, 0.0f32, 0.0f32)
+    let reg = ((freq.ln() - 5.16) / 2.08).clamp(0.0, 1.0)
+    tone_db(buf, freq * (9.95 + 0.35 * reg), from, from + 1764) - tone_db(buf, freq, from, from + 1764)
+}
+
+test "vibes a firm low note starts with a metal knock that the pitch outlasts, and a soft one stays soft" {
+    let lows: [f64; 3] = [174.61, 220.0, 261.63]
+    for k in 0..3u64 {
+        let firm = knock_db(lows[k], 0.93f32, 0)
+        assert firm > -23.0
+        assert firm < 0.0
+        // Gone well before the note is: down another 10 dB on the pitch 300 ms later.
+        assert knock_db(lows[k], 0.93f32, 13230) < firm - 10.0
+        // The mallet's own softness, not a level: a quiet stroke loses far more knock than pitch.
+        assert knock_db(lows[k], 0.25f32, 0) < firm - 15.0
+    }
+    // From G4 up the tuned balance is unchanged, with the knock out of hearing.
+    assert knock_db(392.0, 0.93f32, 0) < -45.0
+}
+
+test "vibes stay finite where the third mode is above what the sample rate can hold" {
+    let rates: [f32; 3] = [8000.0f32, 22050.0f32, 44100.0f32]
+    let notes: [f32; 4] = [220.0f32, 370.0f32, 1244.5f32, 2093.0f32]
+    for r in 0..3u64 {
+        for k in 0..4u64 {
+            let buf: Vec<f32> = Vec.filled(4000, 0.0f32)
+            let n = render_vibes_into(mut buf.slice_mut(0, 4000), rates[r], notes[k], 0.3f32, 0.8f32, 1.0f32, 0.2f32, 7u32, 0.0f32, 0.0f32)
+            for i in 0..n.to_u64() {
+                assert buf[i].is_finite()
+            }
+        }
+    }
 }
