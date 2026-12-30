@@ -42,6 +42,24 @@ ElevenLabs terms checked 30 December 2026:
 - For multiple copies of a paper, fetch in parallel with a short timeout (`curl -fsSL --max-time 8`). Use the first valid PDF of the right paper; cancel the other downloads and don't retry a stalled copy.
 - If `pdftotext` is missing, check `~/.bun/install/cache/unpdf@3.*/dist/index.mjs` before installing anything. In Node, import `extractText` from that absolute path; `(await extractText(new Uint8Array(readFileSync(file)))).text` gives one string per PDF page, starting at index 0.
 
+## A clip from one idea
+
+For a loose idea ("what if the bars were glass?") that should become ten seconds worth hearing, not a new instrument. Nothing here touches the shared build, the live instruments or a song.
+
+1. `bun run clip <name>` makes a private copy of the last commit in `~/.cache/jukebox-clips/<name>` and prints where. It already plays.
+2. Write the phrase and the parts in its `clip.js`; the comments there explain the four helpers. A phrase is [score text](../.agents/skills/compose-song/reference.md), for our instruments and your own model alike.
+3. If the idea needs something the score can't change, edit the copy's `dsp/`. Read only the model you need. Copy its function into a new `.blood` file, turn the inner number into a parameter, and put an `@export("dsp_…")` beside it. Slices and numbers go in and out; `dsp_root` is handled for you. For a property that moves while the sound rings, keep the model in a handle, as `dsp_conga_*` does in `exports.blood`, and pass the property with each block.
+4. `bun run clip <name>` again builds what changed, renders the parts side by side, writes `music/renders/<name>.wav`, prints levels at your timestamps and checks that the link plays this take. Try a slow model on a short `seconds` first.
+
+What makes it worth hearing:
+
+- Music first: one phrase with a groove that someone would play anyway, at most one or two instruments under it, and the surprise at a moment the phrase sets up. For a comparison, repeat the same phrase exactly.
+- Change the physical cause (length, tension, density, damping) and let pitch, tone and loudness follow. First check that the model has that cause: `asnare`'s wires are fitted noise bands, so there was no tension to turn. If it's missing, model it; don't imitate the result with an EQ, a crossfade or a volume curve.
+- One gain for the whole clip, which the command applies. Balance the parts with `add`'s gain and leave the differences between sections alone: they are part of the answer.
+- Say which numbers are measured, derived or assumed, what you retuned, and that nobody has listened yet. Hand over the link and the timestamps.
+
+Blood wants a type on a float that starts a sum: `let x: f64 = 0.0`.
+
 ## Songs that already use it
 
 A changed sound shifts the balance of every song that uses it, and not evenly. When the acoustic snare was replaced, quiet rim hits came up while centre backbeats went down, by up to 7 dB between them in one song.
