@@ -24,11 +24,10 @@ The cello's bow, conga, guitar, electric guitar with its amp, upright, marimba a
 
 ## Briefs
 
-A few lines: the outcome, why it matters, what must not change, and what to hand back. Leave the method to the worker.
+One or two sentences: the wish in the person's own words and what's special this time (size, constraints, a preview instead of landing). Leave the method to the worker. [AGENTS.md](../AGENTS.md) covers checks, pushing, who deploys and what to hand back.
 
-- A song brief says what size it's after, from a 4-second loop to a 3-minute epic. If nobody said, start small and extend only when the music earns it.
-- Name the feeling, the place or the meeting of styles, not the notes. Pass on the person's own words; a paraphrase loses the useful part.
-- Ask back for a link, the second to listen at, one question for the listener, and what the composer couldn't express.
+- Feedback on a song means polish that song. Keep what the listener liked; write a new song only when asked.
+- Name the feeling, the place or the meeting of styles, not the notes. If nobody said how long, start small and extend only when the music earns it.
 - Give each new task a fresh agent. It stumbles over what the docs leave out, which an old hand no longer notices. Go back to the same agent only for corrections to its own work.
 
 ## Several at once
@@ -40,7 +39,7 @@ A few lines: the outcome, why it matters, what must not change, and what to hand
 ## Rounds
 
 1. Have one or two songs written, not six. Parallel composers can't learn from each other.
-2. Ask each composer what they wanted to play and couldn't.
+2. Collect what each composer wanted to play and couldn't. Ask about friction if their report leaves it out.
 3. Fix one real limit, preferably one that two composers met. The known ones are at the end of the [format reference](../.agents/skills/compose-song/reference.md#what-it-cant-do-yet).
 4. Give the fix to fresh composers on new songs, and see whether they find it and use it without being told.
 

@@ -24,10 +24,10 @@ For NK GTA, Ekko or anything a game plays, read [games.md](games.md) too: its le
 
 At most four short lines, no tour of the sections:
 
-- a link that opens on their device: `<address>/song/<name>`, with the address `node scripts/address.js` prints. Give the https one: on plain http, hi-hats, ride, crash and conga are silent. If it prints localhost, see “Other devices” in [code.md](../../../docs/code.md#other-devices). The dev server is normally running already; start one only if nothing answers.
-- the size you made, and the second to listen at, with what happens there
-- what's missing, if anything
-- that you can't hear it, so it's theirs to judge
+- hash and `https://jukebox.0sk.ar/song/<name>` (say it's for after deploy; no preview server for finished songs)
+- duration and one second to listen at, with a specific question for the listener
+- what you wanted to play but couldn't write, if anything
+- measured levels and clipping, not a verdict by ear
 
 ## The score
 
@@ -120,7 +120,15 @@ Hand over the timestamps with the song: count from the top with the intro. At a 
 
 ## Balance
 
-For levels only, run `bun run render <name> --voices --no-wav`. You get the same mix levels, energy shares and solo RMS without creating or replacing an audition WAV.
+While editing, check a short stretch of the **finished mix** first:
+
+```sh
+bun run render subsidence --from B --seconds 8 --no-wav
+```
+
+Start one pattern earlier if the lead-in matters: `--from` starts at the first occurrence, with held notes but no earlier reverb tails. `--seconds` cuts off mid-note if needed and repeats the loop if you ask for more. `--no-wav` leaves any audition WAV alone.
+
+Add `--voices` only to isolate a problem. It renders every voice again, and a solo misses interactions: in a shared `crush` channel a harder kick can swallow the snare. Check the change in the mix.
 
 Finished mixes sit around −14 to −18 dBFS RMS with no clipping. A deliberately quiet piece can sit lower.
 
@@ -129,15 +137,12 @@ When one instrument takes over another's note in unison, put `trans=0.06` on one
 ## Check it
 
 - `bun test`: every song compiles without errors and loops; a failure names its song file.
-- `bun run render <name>`: render the intro and one loop to `music/renders/<name>.wav` (gitignored), and read the levels as they arrive. Use `--seconds 20` for a short check; it repeats the loop as needed. Add `--from drop` to start at the first played `drop`, without earlier notes or reverb tails, except a note held into it; it continues in play order, and combines with `--seconds`. The WAV stops exactly there, unfinished notes and reverb included. Add `--voices` for the slower per-voice solo measurements; otherwise only the mix is rendered. Node 22+ is required; no audio device is needed.
-- Check the overall peak/RMS and clipping, each pattern's RMS in play order, intro vs loop RMS, and the loudness strip (one character per bar). With `--voices`, also check each voice's peak/RMS and energy share. The solo RMS table (weighted dBFS) has one row per played pattern occurrence and one column per voice. `*` marks a partial pattern, `.` silence or a level below −120 dBFS. A resting voice may still show its reverb tail. Voice measurements are solo, roughly K-weighted and before shared compression; overall measurements are the finished mix. Shares estimate balance, not exact contributions to the compressed mix. Lower `vol=` for a voice that dominates or clips; render again. A short check labels partial patterns and may not reach the loop or may cover only part of it; `--from` skips the intro comparison when starting later. Use the default render for the full comparison.
-- In the page, errors show under the score, their line numbers in red. Stop a dev server you started yourself.
-- Watch the piano roll: it shows the shape of the hook, voices crowding one register, a bar left empty by mistake.
+- Once at the end, `bun run render <name>` renders the intro and one loop to `music/renders/<name>.wav` (gitignored; Node 22+, no audio device). Check peak, RMS, clipping, intro vs loop and levels by pattern and bar.
+- `--voices` adds solo peak, RMS and energy share. The table shows roughly K-weighted dBFS per pattern before shared compression, including tails. `*` means partial, `.` silent or below −120 dBFS. Shares aren't exact contributions to the mix.
+- A score change needs no browser. If checking the page itself, errors show under the score; the roll shows voices crowding one register or a bar left empty by mistake.
 
 ## You can't hear it
 
 Render it and use the numbers to check levels between voices. Describe the song from the score and measurements, honestly: which sounds, rhythms and harmony are there, not that it "slaps" or "sits well in the mix". RMS isn't a listening judgment: tone, masking and musical feel still need ears.
-
-To look at it in the page, use `agent-browser --session <your-name>`: the default session is shared with other agents. The page waits for a click on Play before it makes a sound.
 
 The commit message is the song's title and one line of what it is, as in `git log`. Landing is in AGENTS.md.

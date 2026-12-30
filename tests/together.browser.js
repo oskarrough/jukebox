@@ -1,4 +1,4 @@
-// node tests/together.browser.js: two muted tabs play a loopjam together over Jam's real WebSocket relay.
+// node tests/together.browser.js: two muted browsers play a loopjam together over Jam's real WebSocket relay.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -56,7 +56,8 @@ const relayPort = await freePort()
 const relay = await startRelay(relayPort)
 const relayUrl = `ws://127.0.0.1:${relayPort}`
 const cacheDir = await mkdtemp(join(tmpdir(), 'jukebox-together-vite-'))
-let server, browser
+let server
+const browsers = []
 
 try {
 	process.env.VITE_JAM_TEST_RELAY = relayUrl
@@ -68,12 +69,13 @@ try {
 	await server.listen()
 	const base = `http://127.0.0.1:${server.httpServer.address().port}`
 
-	browser = await launch()
 	const errors = []
 	const makePage = async () => {
+		const browser = await launch()
+		browsers.push(browser)
 		const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' })
 		const page = await ctx.newPage()
-		page.setDefaultTimeout(10000)
+		page.setDefaultTimeout(20000)
 		page.on('pageerror', (e) => errors.push(e))
 		return { ctx, page }
 	}
@@ -121,6 +123,11 @@ try {
 	await b.page.waitForFunction(() => window.jukeboxLoopjam?.status().peers === 2)
 	await a.page.waitForFunction(() => window.jukeboxLoopjam?.status().peers === 2)
 
+	const backing = (page) => page.evaluate(async () => (await import('/src/ui/state.js')).jb.loopjamBacking())
+	const shared = await backing(a.page)
+	assert.ok(shared?.text && shared.pattern, 'the room started with a song part')
+	assert.deepEqual(await backing(b.page), shared, 'the guest got the same score and pattern')
+
 	// Tab B received Tab A's drawings on ring 0 and ring 1, and cannot take Tab A's occupied ring 0.
 	assert.ok((await seatHits(b.page, 0)) >= 3, 'Tab B received ring 0 Strum drawing')
 	assert.ok((await seatSteps(b.page, 1)) >= 1, 'Tab B received ring 1 Steps drawing')
@@ -138,7 +145,8 @@ try {
 			return (performance.timeOrigin + performance.now()) / 1000 - jb.elapsed()
 		})
 	const [originA, originB] = await Promise.all([wallOrigin(a.page), wallOrigin(b.page)])
-	const loopDur = (4 * 4 * 60) / 96
+	const { bars, beatsPerBar, bpm } = await a.page.evaluate(() => window.jukeboxLoopjam.status().loop)
+	const loopDur = (bars * beatsPerBar * 60) / bpm
 	const phaseDiff = Math.abs((((originA - originB) % loopDur) + loopDur) % loopDur)
 	const wrappedDiff = Math.min(phaseDiff, loopDur - phaseDiff)
 	assert.ok(wrappedDiff < 0.05, `expected synced loop phase within 50ms, got ${Math.round(wrappedDiff * 1000)}ms`)
@@ -167,9 +175,9 @@ try {
 
 	await b.ctx.close()
 	if (errors.length) throw errors[0]
-	console.log(`ok: two-tab loopjam synced over ${relayUrl} (phase diff ${Math.round(wrappedDiff * 1000)}ms)`)
+	console.log(`ok: two-browser loopjam synced over ${relayUrl} (phase diff ${Math.round(wrappedDiff * 1000)}ms)`)
 } finally {
-	await browser?.close()
+	await Promise.all(browsers.map((browser) => browser.close()))
 	await server?.close()
 	relay.kill()
 	await rm(cacheDir, { recursive: true, force: true })

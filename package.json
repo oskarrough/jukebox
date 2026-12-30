@@ -21,6 +21,7 @@
 	},
 	"scripts": {
 		"render": "node scripts/render.js",
+		"compare-sound": "node scripts/compare-sound.js",
 		"clip": "node scripts/clip.js",
 		"build:dsp": "node scripts/build-dsp.js",
 		"dev": "vite",

@@ -28,7 +28,11 @@ A `.song` file put in `music/` shows up on its own. On the dev server, Save in t
 
 ## Browser tests
 
-`tests/*.browser.js` need a browser, so `bun test` leaves them out. Each says at its top how to run it, for example `node tests/hand.browser.js`.
+`bun test` skips `tests/*.browser.js`. In a fresh checkout, `pnpm --dir jam install --frozen-lockfile` supplies Playwright; for the local relay also run `pnpm --dir jam/sync install --frozen-lockfile`. Run one short muted check at a time:
+
+- `node tests/hand.browser.js` for the hand; each file gives its command at the top.
+- `node tests/together.browser.js` for a loopjam. It starts its own Vite server, local WebSocket relay and two separate muted browsers. Extend this test for sharing, seat changes, drawings or timing. To test the Cloudflare Worker itself instead, `bun run build` then `npx cf dev -- --ip 127.0.0.1 --port <free-port>`; plain Wrangler misses `cloudflare.config.ts`.
+- For the separate Jam site, see [its checks](../jam/AGENTS.md#landing). Give `pnpm two-tabs` a few minutes, not 50 seconds. If a browser check times out under load, retry once when idle, then compare with unchanged main before blaming the edit.
 
 ## Other devices
 

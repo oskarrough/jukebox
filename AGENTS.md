@@ -4,9 +4,8 @@ See README.md for what the jukebox is and docs/code.md for where the code lives.
 
 - Oskar values speed over certainty: verify once and stop.
 - Before building around a limit, find out who controls it and try the direct way once. If it's ours (the chat, the dev server, another of our repos), fix it there or ask. If a workaround has to stay, write down why beside it.
-- `bun run check` lints and checks formatting; `bun run format` fixes it. `bun test` checks every song.
-- When several workers share this checkout, format and test only your own paths while iterating; one owner runs the full `bun test` and `bun run check` on the combined changes.
-- jj and git both work here (jj is colocated); bb worktrees are plain git. Commit messages say what changed for whoever plays or composes, not how.
+- Fresh checkout: `bun install --frozen-lockfile`. `bun test` checks every score. When sharing a checkout, format and test only your files; one owner checks and lands the combined change.
+- jj or git. Commit messages say what changed for whoever plays or composes, not how.
 - The page is Solid 2, not React and not Solid 1: read `node_modules/solid-js/CHEATSHEET.md` before changing `src/app.jsx` or `src/ui/`. In dev, the browser console names any reactivity mistake; fix it, don't silence it.
 - Solid 2 signals read stale until flush, so a pointer handler that ends a drag keeps its drag state in a plain variable, not a signal.
 - File names are lowercase-with-hyphens (`sound-picker.jsx`, `surface-draft.js`), except names a tool or convention fixes (`AGENTS.md`, `SKILL.md`, `README.md`, `LICENSE`).
@@ -14,14 +13,15 @@ See README.md for what the jukebox is and docs/code.md for where the code lives.
 - A song's file name is the slug of its title (`src/ui/slug.js`), checked by `bun run check`. Games that load `music/<name>.song` by name need the new name when one is renamed.
 - To see a roll change on a drums-only or 8-drum song, drop a scratch `.song` into `music/` while the dev server runs and delete it before committing.
 - `src/songs.js` uses Vite's `import.meta.glob`, so scripts and tests run by bun can't import it; keep shared pieces in their own file.
-- Writing a song: see `.agents/skills/compose-song/SKILL.md`.
-- Adding or improving a sound: read `docs/sounds.md` first. One agent at a time changes sounds, and a changed sound means rebalancing the songs that use it.
-- Handing music work to others, or asking someone to judge it: see `docs/leading.md`, which also lists the approved songs and sounds to leave alone unless asked.
-- You can't hear. Never call a song or a sound good on measurements alone: say what you measured, and let a person decide by ear.
+- Songs: `.agents/skills/compose-song/SKILL.md`. Leave sound code alone unless asked. Iterate on the mix with `bun run render <song> --from <pattern> --seconds 8 --no-wav`.
+- Sounds: read `docs/sounds.md` first. One agent changes sounds at a time; `bun run compare-sound <sound> [base]` compares only its parts.
+- Leading or judging music: `docs/leading.md` lists approved songs and sounds to leave alone unless asked.
+- Render offline. You can't hear: report measurements, not praise. Send the song link or comparison WAV with times, one listening question and what's still off or impossible to write.
 - What you learn that the next agent needs goes in these docs in the same change, as a rule and its reason: here only if most tasks need it. Correct or cut an outdated line rather than adding beside it. The repo is public: no private paths, thread numbers or quotes.
-- Looking at a page: use `agent-browser`, no script needed, with a `--session <name>` of your own on every command (the default one is shared) and `--args "--mute-audio"` on the first. `open` it, `wait 'html[data-ready]'` (the page sets that once everything on it has drawn), then `screenshot --full`. Before you hand it over, use it for a minute as a stranger would: press things, try the keys, `set viewport 320 700`, read `errors`, then `close`.
-- A part of the page that loads late calls `starting` and `drawn` in `src/ui/ready.js`, or `data-ready` comes too early.
-- Automated audio tests run offline, or in your own isolated browser launched with `--mute-audio` from the very first load, production previews included (`agent-browser --session <name> --args "--mute-audio" open <url>`). Never mute the whole system. If the browser can't take that flag, or could join a shared session, skip the browser audio test. Close your own sessions as soon as you're done, and only yours.
+- One short browser run at a time, previews included. Use only a private browser muted from launch; skip if that's impossible. Never mute the system. Close only your own sessions, promptly.
+- `agent-browser --session <name> --args "--mute-audio" open <url>`; repeat `--session <name>` on every command. `wait 'html[data-ready]'`, `screenshot --full`, try the controls and keys, `set viewport 320 700`, read `errors`, then `close`.
+- Late content calls `starting` and `drawn` in `src/ui/ready.js`, or `data-ready` comes too early.
+- Loopjam: `node tests/together.browser.js` runs two muted browsers locally. Setup and timeouts: `docs/code.md#browser-tests`.
 - Port 8444 on Oskar's tailnet (https, at the page's own path) is only for work that isn't on main yet and that he needs to try. Finished songs and changes go to main, and he gets the jukebox.0sk.ar link after the deploy.
 - There's one 8444, so before replacing what's there, ask the thread that put it up, and bring its unfinished work along if he's still looking at it. `ss -ltnp | grep :5376` gives the server's pid, and `readlink /proc/<pid>/cwd` its checkout, which is named after the thread.
 - To serve there: stop the old server (`systemctl --user stop jukebox-preview`, if it was started like this), `bun run build`, then `systemd-run --user --collect --unit=jukebox-preview --working-directory="$PWD" "$(node -p process.execPath)" node_modules/.bin/vite preview --host 127.0.0.1 --port 5376 --strictPort`. Tailscale already sends 8444 to 5376, so no new address and no sudo. Leave 5173 and 8443, the dev server, alone.
@@ -35,10 +35,8 @@ See README.md for what the jukebox is and docs/code.md for where the code lives.
 
 ## Landing on main
 
-1. `git fetch && git rebase origin/main`.
-2. `bun test` and `bun run check` pass; `bun run format` fixes formatting.
-3. `git push origin HEAD:main`. No PR unless asked.
-4. Deploys are manual (Jam's are in `jam/AGENTS.md`): run `bun run build` then `bun run deploy` after pushing to main (`deploy` alone fails in a fresh worktree: no `dist/client` yet).
-5. Stop any dev server you started.
+1. `git fetch && git rebase origin/main`. Allow a few minutes for `bun test && bun run check` (lint, formatting, names); `bun run format` fixes formatting.
+2. Unless asked to hold, `git push origin HEAD:main` when green. No PR unless asked. Send the hash and what changed; flag any friction the next person would hit. Stop your servers.
+3. Don't deploy unless asked. For a Jukebox deploy, note the rollback version, then `bun run build && bun run deploy` from main. Check `/` and the changed page load; report the live hash. Jam deploys separately (see `jam/AGENTS.md`).
 
 Feedback: `autobot.toml`, read by arbe-inkast-to-issues and arbe-autobot. Checks: `bun test` and `bun run check`. Base: main.
