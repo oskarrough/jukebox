@@ -89,7 +89,8 @@ class LiveGuitar extends AudioWorkletProcessor {
 					if (event.type === 'pluck') {
 						// Read the hand at the attack, not when the stroke was queued.
 						e.dsp_live_guitar_set(v.handle, this.damping, v.damping)
-						e.dsp_live_guitar_pluck(v.handle, event.vel, event.pos, event.hard)
+						if (event.stroke == null) e.dsp_live_guitar_pluck(v.handle, event.vel, event.pos, event.hard)
+						else e.dsp_live_guitar_stroke(v.handle, event.vel, event.hard, event.stroke, event.open, event.along)
 						v.active = true
 						v.end = event.end // the previous stroke's release no longer applies
 					}

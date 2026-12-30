@@ -85,7 +85,7 @@ export default {
 		}
 		const hosted = ctx.playNote || ctx.previewNote
 		// one string for the host: `at` is the step (fractions count) it sounds on, `slot` where it's written
-		function hand(send, j, vel, time, at, slot, steel) {
+		function hand(send, j, vel, time, at, slot, steel, how) {
 			const tuned = ctx.strings
 				? ctx.strings(Math.floor(at))
 				: {
@@ -104,6 +104,7 @@ export default {
 				slot,
 				step: Math.floor((slot * clock.steps) / slots),
 				steel,
+				...how,
 			})
 			ring[j] = { t: time, v: vel }
 		}
@@ -204,6 +205,11 @@ export default {
 			},
 			set ink(v) {
 				ink = v
+			},
+			// a host's own gesture on string j, at `x` on the sheet: heard and seen like one under your hand, never written
+			strike(j, vel, x, time, how) {
+				const at = clock.playing === false ? x * clock.steps : absNow(clock)
+				hand(ctx.previewNote, j, vel, time, at, slotAt(x), ink === 'steel', how)
 			},
 			pointer: withPointer(size, (e) => {
 				if (e.alt) {

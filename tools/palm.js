@@ -56,6 +56,15 @@ export function createPalm(canvas, enabled, touch) {
 		white = paint('snow-white')
 	return {
 		release,
+		// The whole hand, wherever it is on the strings (hand.js). It stays until it lifts.
+		get laid() {
+			return contacts.has('hand')
+		},
+		lay(down) {
+			if (down) contacts.set('hand', 1)
+			else contacts.delete('hand')
+			update()
+		},
 		dispose: () => listeners.abort(),
 		reapply() {
 			if (depth != null) touch(depth)

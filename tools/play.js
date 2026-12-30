@@ -14,6 +14,7 @@ import { recover } from './recovery.js'
 import { onGrid } from './steps.js'
 import { createStepInHand } from './step-in-hand.js'
 import { createPalm } from './palm.js'
+import { createHand } from './hand.js'
 import { lowestOf, strumStrings } from './strum.js'
 import { lengthName } from './string-length.js'
 import { createStrumSound } from './strum-sound.js'
@@ -132,6 +133,35 @@ export function mountSurface(root, jb, onReady, store) {
 	let { editing } = setup
 	const hasPalm = () => editing.active.id === 'strum' && editing.instrument.sound().inst === 'guitar'
 	const palm = createPalm(canvas, hasPalm, (depth) => editing.strings.damp(depth))
+	// `press` is the one swipe the surface itself follows; the hand takes the other fingers, and the wheel.
+	let press = null
+	const hand = createHand(canvas, palm, {
+		enabled: hasPalm,
+		press: () => press,
+		begin,
+		end,
+		takeOver,
+		now: () => audio.currentTime,
+		strike({ string, force, time, stroke, along }, x) {
+			// Rolling a wheel doesn't count as a press, so sound may still be waiting for one. Don't pile strokes up for it.
+			if (audio.state === 'running') editing.active.surface.strike(string, force, x, time, { stroke, along })
+		},
+		knock(spot) {
+			if (silent(editing)) return
+			editing.strings.knock(yours(editing).ch[channelOf(editing.instrument.sound())].input, spot)
+		},
+	})
+	const colors = getComputedStyle(document.documentElement)
+	const woodTheme = Object.fromEntries(
+		Object.entries({
+			wood: 'yellow-ochre',
+			grain: 'burnt-sienna',
+			ink: 'burnt-umber',
+			nail: 'vermilion',
+			hand: 'cobalt-blue',
+			paper: 'snow-white',
+		}).map(([part, name]) => [part, colors.getPropertyValue(`--c-${name}`).trim()]),
+	)
 	// Key these snapshots by id. Reads follow the current track immediately; a selection, a
 	// control edit or a drag on the sheet tells Solid to read again. Audition is opt-in.
 	const [revision, revise] = createSignal(0)
@@ -202,7 +232,7 @@ export function mountSurface(root, jb, onReady, store) {
 	function focus(track, added = false) {
 		if (track === editing || !mine.includes(track)) return
 		letGo()
-		palm.release()
+		hand.release()
 		// A setting still on its way belongs to the track you're leaving.
 		if (resting) rememberHere()
 		editing = track
@@ -237,7 +267,7 @@ export function mountSurface(root, jb, onReady, store) {
 		}
 		tune()
 		// An edit can keep the transport but change the duration of a drawing.
-		palm.release()
+		hand.release()
 		const retimed = resized || clock.tickDur !== was.time.tickDur
 		if (retimed) {
 			next = 0
@@ -390,7 +420,7 @@ export function mountSurface(root, jb, onReady, store) {
 		stopHand(track)
 	}
 	function stopStrings(track) {
-		if (track === editing) palm.release()
+		if (track === editing) hand.release()
 		track.strings.stop()
 		// A stroke can still be waiting here, not yet in the worklet's queue.
 		if (track.instrument.sound('strum').inst !== 'guitar') return
@@ -420,6 +450,7 @@ export function mountSurface(root, jb, onReady, store) {
 		} else if (note.surface === 'strum' && note.inst === 'guitar') {
 			note.length = track.length
 			note.low = lowestOf(note)
+			track.struck = note
 			track.strings.pluck(session.ch[note.event.v].input, note, at)
 		} else session.play(note.event, at, note.through)
 		// Keep the coordinates, not the live Web Audio graph, in the inspector and take.
@@ -446,7 +477,8 @@ export function mountSurface(root, jb, onReady, store) {
 		if (track.active.cutOnChange && (on.why || silent(track))) return
 		if (track.muted || !track.level || !clock.fits(gesture.surface) || (on.why && gesture.surface === 'embers')) return
 		const note = track.note(gesture, on.song.key)
-		play(track, note, clock.now() + 0.005)
+		// A nail reaches each string a little after the last.
+		play(track, note, (gesture.stroke ? Math.max(clock.now(), gesture.time) : clock.now()) + 0.005)
 	}
 	function audition(sound) {
 		if (editing.active.id === 'scribble') return // after the new source is ready, in warm()
@@ -520,7 +552,7 @@ export function mountSurface(root, jb, onReady, store) {
 		band = now
 		clock.playing = !!now
 		if (!now) {
-			palm.release()
+			hand.release()
 			keptPlayer.stop()
 			crossings(clock.now())
 			for (const track of mine) {
@@ -686,14 +718,15 @@ export function mountSurface(root, jb, onReady, store) {
 		const { active, instrument } = editing
 		const full = canvas.clientWidth,
 			w = palm.span(full) ?? full,
-			h = canvas.clientHeight,
+			tall = canvas.clientHeight,
+			h = hand.height(tall),
 			r = devicePixelRatio
-		if (canvas.width !== Math.round(full * r) || canvas.height !== Math.round(h * r)) {
+		if (canvas.width !== Math.round(full * r) || canvas.height !== Math.round(tall * r)) {
 			canvas.width = Math.round(full * r)
-			canvas.height = Math.round(h * r)
+			canvas.height = Math.round(tall * r)
 			g.setTransform(r, 0, 0, r, 0, 0)
 		}
-		g.clearRect(0, 0, full, h)
+		g.clearRect(0, 0, full, tall)
 		g.save()
 		// On Scribble, x is where the grain comes from in the clip.
 		if (active.id === 'scribble' && instrument.sample) {
@@ -708,6 +741,7 @@ export function mountSurface(root, jb, onReady, store) {
 		const fits = clock.fits(active.id)
 		active.surface.frame(g, w, h, fits ? clock : { ...clock, playing: false, pos: () => 0 }, 'sheet')
 		if (w < full) palm.draw(g, w, full, h)
+		if (h < tall) hand.draw(g, w, full, tall, woodTheme)
 		g.restore()
 		if (!fits) return
 		if (active.playhead !== false && active.id !== 'drums' && active.id !== 'strum') {
@@ -804,7 +838,7 @@ export function mountSurface(root, jb, onReady, store) {
 			active.id === 'steps' && instrument.sound().drum && instrument.sound().inst !== 'brush'
 				? 'Tap or drag to draw hits. Hold for loudness. Each step triggers one hit.'
 				: hasPalm()
-					? `${active.help} Hold D or touch the blue strip to damp all six strings, lightly on the left, firmly on the right.`
+					? `${active.help} Roll the wheel, or use several fingers, for a rasgueado. Hold still between the strings, or hold the right button, to stop them. Knock on the wood below. Hold D or touch the blue strip to damp all six strings, lightly on the left, firmly on the right.`
 					: active.help
 		const what = on.passage === WHOLE ? 'song' : 'pattern'
 		const fog = active.id === 'steps' && active.surface.ink === 'fog'
@@ -975,19 +1009,19 @@ export function mountSurface(root, jb, onReady, store) {
 			inspector.gesture('Cut a wire', `W${1 + before.wires.findIndex((line) => !after.wires.includes(line))}`)
 		else if (before.wires.at(-1) !== after.wires.at(-1)) inspector.gesture('Drew a wire', `W${after.wires.length}`)
 	}
-	let press = null
 	function point(e, type) {
 		const { active } = editing
 		const box = canvas.getBoundingClientRect()
 		const w = palm.span(box.width) ?? box.width
+		const h = hand.height(box.height)
 		const swing = active.params.swing
 		active.surface.pointer({
 			type,
 			x: clamp((e.clientX - box.left) / w, 0, 1),
-			y: clamp((e.clientY - box.top) / box.height, 0, 1),
+			y: clamp((e.clientY - box.top) / h, 0, 1),
 			shape: 'sheet',
 			w,
-			h: box.height,
+			h,
 			alt: press.alt,
 		})
 		if (['embers', 'sweep', 'scribble'].includes(active.id) && press.alt && !active.count()) pauseDrawing(editing)
@@ -995,18 +1029,45 @@ export function mountSurface(root, jb, onReady, store) {
 		if (active.params.swing !== swing) controlsChanged()
 	}
 	canvas.onpointerdown = (e) => {
-		if (e.button !== 0 || palm.start(e) || press) return
+		if (hand.down(e) || e.button !== 0 || palm.start(e) || press) return
+		begin(e)
+	}
+	function begin(e) {
 		const { active, erase } = editing
-		press = { id: e.pointerId, alt: e.shiftKey || (erase && (active.id === 'steps' || active.id === 'strum')), before: drawing() }
+		const { struck } = editing
+		press = {
+			id: e.pointerId,
+			x: e.clientX,
+			y: e.clientY,
+			alt: e.shiftKey || (erase && (active.id === 'steps' || active.id === 'strum')),
+			before: drawing(),
+			hits: active.id === 'strum' && active.surface.state.hits.slice(),
+		}
 		canvas.setPointerCapture(e.pointerId)
 		point(e, 'down')
+		hand.began(editing.struck !== struck)
+	}
+	// The finger under way turned out to be a hand at rest: whatever it plucked as it landed isn't kept.
+	function takeOver() {
+		const { id, x, y, hits } = press
+		press = null
+		const box = canvas.getBoundingClientRect()
+		const { surface } = editing.active
+		surface.pointer({ type: 'up' })
+		surface.state.hits = hits
+		const [px, py] = [x - box.left, y - box.top]
+		return { id, px, py, x: px / palm.span(box.width), y: py / hand.height(box.height) }
 	}
 	// Else a fast swipe counts as a fling, and the browser swallows the next tap, such as one on Play.
 	canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false })
 	canvas.onpointermove = (e) => {
-		if (press?.id === e.pointerId) point(e, 'move')
+		if (!hand.move(e) && press?.id === e.pointerId) point(e, 'move')
 	}
 	canvas.onpointerup = (e) => {
+		if (hand.up(e)) audio.resume()
+		end(e)
+	}
+	function end(e) {
 		if (press?.id !== e.pointerId) return
 		// A finger only lets sound start once it lifts, so a first swipe is heard then.
 		audio.resume()
@@ -1032,6 +1093,7 @@ export function mountSurface(root, jb, onReady, store) {
 		report(before)
 	}
 	canvas.onlostpointercapture = (e) => {
+		hand.up(e)
 		if (press?.id === e.pointerId) letGo()
 	}
 	$('clear').onclick = () => {
@@ -1080,6 +1142,7 @@ export function mountSurface(root, jb, onReady, store) {
 	return () => {
 		gone = true
 		leave()
+		hand.dispose()
 		palm.dispose()
 		window.removeEventListener('pagehide', leave)
 		offPlay()

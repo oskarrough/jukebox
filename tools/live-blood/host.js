@@ -66,7 +66,11 @@ export async function createLiveGuitar(ctx, { seed = 1, strings = 1 } = {}) {
 				controls: controls(values),
 			})
 		},
-		pluck(hz, strength = 0.7, { pos = 0.175, hard = 1, string = 0, time = ctx.currentTime ?? 0, duration, low, values } = {}) {
+		pluck(
+			hz,
+			strength = 0.7,
+			{ pos = 0.175, hard = 1, string = 0, time = ctx.currentTime ?? 0, duration, low, values, stroke, open, along = 0 } = {},
+		) {
 			const velocity = clamp(strength, 0, 1) * MAX_VELOCITY
 			if (!velocity) return
 			// One message: pitch lands before the attack at the same sample.
@@ -80,6 +84,10 @@ export async function createLiveGuitar(ctx, { seed = 1, strings = 1 } = {}) {
 				vel: Math.max(velocity, 0.05),
 				pos: clamp(pos, 0.03, 0.5),
 				hard: clamp(hard, 0.25, 3),
+				// A flamenco finger instead of a plain one: which (src/guitar-hand.js), the string's open pitch and how far along it.
+				stroke,
+				open,
+				along,
 			})
 		},
 		// OfflineAudioContext can render the entire song before pending messages

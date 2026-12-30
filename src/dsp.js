@@ -670,6 +670,23 @@ export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
 	}
 }
 
+// A finger on the guitar's top, where it landed: `x` along the grain, `y` across it, as shares of the top. Quick enough
+// (about a millisecond) to render under the finger, so no two knocks are the same.
+export const warmKnock = ensureReady
+export function renderKnock(sr, { x, y, force }) {
+	const e = getWasm()
+	const n = Math.ceil(PHYSICAL_DRUMS.golpe.dur * sr)
+	const ptr = e.blood_alloc(n * 4, 16) >>> 0
+	if (!ptr) throw new Error('golpe wasm allocation failed')
+	try {
+		const seed = (seedCounter++ * 2654435761) >>> 0 || 1
+		const written = e.dsp_golpe_at(ptr, n, sr, force, seed, x, y) >>> 0
+		return new Float32Array(e.memory.buffer, ptr, Math.max(1, written)).slice()
+	} finally {
+		e.blood_free(ptr, n * 4)
+	}
+}
+
 // One raindrop on the roof, both ears in a row. The roof adds these up into hits.
 function renderDrop(sr, { mm, sheet, x, y, s }) {
 	const e = getWasm()

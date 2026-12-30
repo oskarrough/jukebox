@@ -54,6 +54,7 @@ export function stepPages(create, ctx, count) {
 			for (const { surface } of extra.values()) surface.ink = ink
 		},
 		pointer: (e) => active().pointer(e),
+		strike: (...hit) => active().strike(...hit),
 		clear: () => active().clear(),
 		mark(step) {
 			four.mark(null)

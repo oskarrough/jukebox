@@ -1,4 +1,5 @@
 import { mtof } from '../../jam/src/instruments/lib/kit.js'
+import { STROKES } from '../../src/guitar-hand.js'
 import { reachOf } from '../string-length.js'
 import { INK } from '../strum.js'
 import { createLiveGuitar, MAX_VELOCITY } from './host.js'
@@ -51,7 +52,7 @@ export function createLiveStrum(audio, out, { seed = 1 } = {}) {
 			midi.forEach((m, string) => guitar.retune({ freq: mtof(m) }, { string, time, duration, low: mtof(midi[0]) }))
 		},
 		flush: () => guitar?.flush(),
-		pluck({ string, midi, time, duration, velocity, steel, pos, hard, low }) {
+		pluck({ string, midi, time, duration, velocity, steel, pos, hard, low, stroke, along }) {
 			if (!guitar) {
 				warm()
 				return false
@@ -67,6 +68,8 @@ export function createLiveStrum(audio, out, { seed = 1 } = {}) {
 				pos: pos ?? 0.175 / Math.sqrt(bright),
 				hard: hard ?? bright,
 				values: { bright },
+				// Strum's strings are tuned to the chord, so each one is open.
+				...(stroke && { stroke: STROKES.indexOf(stroke), open: mtof(midi), along }),
 			})
 			return true
 		},

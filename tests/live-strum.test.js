@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { renderPhysical } from '../src/dsp.js'
 import { createLiveStrum } from '../tools/live-blood/strum.js'
 import { stringsFor } from '../tools/strum.js'
 
@@ -213,4 +214,36 @@ test('a new chord retunes only the strings that are out, and coming home rings i
 		return Math.hypot(...[Math.cos, Math.sin].map((f) => x.reduce((sum, v, i) => sum + v * f(w * i), 0)))
 	}
 	expect(tone(chord[2] + 12)).toBeGreaterThan(3 * tone(chord[2]))
+})
+
+test('one live nail is the one a score plays with :down', async () => {
+	const g = await strum()
+	g.pluck({ ...hit(2, 0, 2), stroke: 'down', along: 0 })
+	const live = g.render(9600)
+	g.dispose()
+	const f = 440 * 2 ** ((chord[2] - 69) / 12)
+	const written = renderPhysical('guitar', rate, f, 1, 0.53, { hand: { open: chord[2], stroke: 'down', mute: false, take: 0 } }).slice(
+		0,
+		9600,
+	)
+	expect(Math.abs(20 * Math.log10(rms(live) / rms(written)))).toBeLessThan(1)
+})
+
+test('a hand that lands stops a rasgueado dead, and only from there', async () => {
+	const play = async (hand) => {
+		const g = await strum()
+		for (let n = 0; n < 4; n++)
+			for (let string = 0; string < 6; string++) g.pluck({ ...hit(string, n * 2600 + string * 260), stroke: 'down', along: 0 })
+		if (hand) g.damp(1, 0.3)
+		const samples = g.render(24000)
+		g.dispose()
+		return samples
+	}
+	const [free, stopped] = [await play(), await play(true)]
+	const at = 0.3 * rate
+	expect(stopped.slice(0, at)).toEqual(free.slice(0, at))
+	const left = (seconds) =>
+		20 * Math.log10(rms(stopped.slice(at + seconds * rate, at + seconds * rate + 1200)) / rms(stopped.slice(at - 2400, at)))
+	if (process.env.SHOW) console.log([0.03, 0.05, 0.1, 0.15].map(left), Math.max(...free))
+	expect(left(0.1)).toBeLessThan(-20)
 })

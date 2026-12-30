@@ -33,14 +33,18 @@ priv fn golpe_mode(mut sum: Vec<f64>, push: Vec<f64>, fs: f64, f: f64, loss: f64
 }
 
 pub fn render_golpe_into(mut out: [f32], sr: f32, vel: f32, seed: u32) -> u32 {
+    render_golpe_at(mut out, sr, vel, seed, 0.36, 0.31)
+}
+
+pub fn render_golpe_at(mut out: [f32], sr: f32, vel: f32, seed: u32, at_x: f64, at_y: f64) -> u32 {
     let fs = sr.to_f64().clamp(8000.0, 192000.0)
     let v = vel.to_f64().clamp(0.05, 1.4)
     let frames = std.num.min(out.len(), (0.42 * fs).to_u64())
     if frames == 0 { return 0u32 }
     let rng = if seed == 0 { 0x5eed_601eu32 } else { seed }
     // a finger never lands twice in the same place
-    let x = 0.36 + 0.03 * next_noise(mut rng)
-    let y = 0.31 + 0.03 * next_noise(mut rng)
+    let x = at_x + 0.03 * next_noise(mut rng)
+    let y = at_y + 0.03 * next_noise(mut rng)
 
     // The softer the tap, the more of the tip gets there with the nail.
     let nail = ((v - 0.25) / 0.40).clamp(0.0, 1.0)

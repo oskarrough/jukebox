@@ -8,7 +8,7 @@ const OPEN = [40, 45, 50, 55, 59, 64]
 
 // Seconds between one string and the next, at a plain stroke. Measured at 5 to 12.5 ms for a pick on a nylon guitar at
 // moderate tempo (Freire et al., Sound and Music Computing 2018, Table 6). Fingers flung out are assumed to be at the quick end.
-const SWEEP = { thumb: 0.009, down: 0.0055, up: 0.005 }
+export const SWEEP = { thumb: 0.009, down: 0.0055, up: 0.005 }
 // How long a finger rests on a string before it lets go: assumed.
 const TOUCH = { picado: 0.012, thumb: 0.012, down: 0.002, up: 0.002 }
 // How hard each string is hit in a sweep, against a single note: tuned. The nail on its way back is lighter.

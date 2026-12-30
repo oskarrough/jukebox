@@ -29,7 +29,7 @@
 /// - Pluck on a moving string: the pluck shape is added to the waves. Pluta et al. (2022,
 ///   Appl. Sci. 12(3) 1659) find that a plectrum touching before release also damps and bends the
 ///   pitch; that contact is not modelled here. The host can play it as `touch` at the pluck point
-///   before `pluck`.
+///   before `pluck`. A nail stroke (`live_guitar_stroke`) does stop most of what was ringing: `LIVE_CATCH`.
 /// - Sustain (`ring`): multiplies the string's decay time. 1 is the `guitar` note model's own
 ///   tuned decay (T60 about 2.7 s vertical, 4.7 s horizontal on A2), which is short for an open
 ///   steel string; no measured open-string decay backs either that or the 0.25-4 range.
@@ -55,6 +55,10 @@ pub const LIVE_TOUCH_POS: u32 = 3u32
 pub const LIVE_BRIGHT: u32 = 4u32
 pub const LIVE_RING: u32 = 5u32
 pub const LIVE_STRETCH: u32 = 6u32
+
+/// What a crossing nail leaves of the motion it meets. Tuned: resting `GUITAR_PLANT` would empty the string, a brush of 2 ms
+/// would leave most of it, and a nail that pulls the string aside is somewhere in between.
+const LIVE_CATCH: f64 = 0.25
 
 const LONG_LEN: u64 = 131072
 const LONG_MASK: u64 = 131071
@@ -340,17 +344,51 @@ pub fn live_guitar_set(mut st: LiveGuitar, id: u32, value: f32) {
 /// Pluck the string as it is: the pluck shape of `render_guitar_into` is added to both moving
 /// polarizations. `pos` is the pluck point as a fraction of the string from the bridge.
 pub fn live_guitar_pluck(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32) {
+    live_guitar_let_go(mut st, vel, pos, hard, guitar_plain())
+}
+
+/// One finger of a flamenco hand (`guitar_hand`) crossing the string: the nail stops most of what was ringing and pulls it
+/// afresh. `open` is the string's open pitch, `along` how many metres further from the bridge than usual this finger plays.
+pub fn live_guitar_stroke(mut st: LiveGuitar, vel: f32, hard: f32, stroke: u32, open: f32, along: f32) {
+    if !open.is_finite() || !along.is_finite() || stroke > 3u32 { return }
+    let hand = guitar_hand(stroke, open.to_f64().clamp(60.0, 700.0), false)
+    hand.spot += along.to_f64().clamp(-0.05, 0.05)
+    live_guitar_let_go(mut st, vel, 0.175f32, hard, hand)
+}
+
+/// Leave `LIVE_CATCH` of the string's motion. Everything up to the bridge is scaled alike, so the body feels no step.
+priv fn live_guitar_catch(mut st: LiveGuitar) {
+    for i in 0..DELAY_LEN {
+        st.wave_h[i] = st.wave_h[i] * LIVE_CATCH
+        st.wave_v[i] = st.wave_v[i] * LIVE_CATCH
+    }
+    st.lph *= LIVE_CATCH
+    st.lpv *= LIVE_CATCH
+    st.disp_h.x1 *= LIVE_CATCH
+    st.disp_h.y1 *= LIVE_CATCH
+    st.disp_v.x1 *= LIVE_CATCH
+    st.disp_v.y1 *= LIVE_CATCH
+    st.aa_prev *= LIVE_CATCH
+    st.dc_x *= LIVE_CATCH
+    st.env_e *= LIVE_CATCH * LIVE_CATCH
+    st.frets.on = false
+}
+
+priv fn live_guitar_let_go(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32, hand: GuitarHand) {
     if !vel.is_finite() || !pos.is_finite() || !hard.is_finite() { return }
     if !st.active { live_guitar_snap(mut st) }
     if st.long {
         if st.stretch_t > 1.0 || st.stretch > 1.0005 || (st.trip - live_long_goal(st)).abs() > 1.0 {
-            live_long_pluck(mut st, vel, pos, hard)
+            // Let out, the string is all echo: a nail is only a harder pull.
+            live_long_pluck(mut st, vel, pos, if hand.on { hard * 1.6f32 } else { hard })
             return
         }
         live_long_leave(mut st)
     }
+    if hand.on { live_guitar_catch(mut st) }
     let v_in = vel.to_f64().clamp(0.05, 1.5)
-    let beta = pos.to_f64().clamp(0.03, 0.5)
+    let shorter = if hand.on { (st.freq / hand.open).max(1.0) } else { 1.0 }
+    let beta = if hand.on { (hand.spot / GUITAR_SCALE * shorter).clamp(0.05, 0.5) } else { pos.to_f64().clamp(0.03, 0.5) }
     let br = hard.to_f64().clamp(0.25, 3.0)
 
     let w0 = std.f64.TAU * st.freq / st.fs2
@@ -359,16 +397,17 @@ pub fn live_guitar_pluck(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32) {
     let n = ((st.fs2 / st.freq) - filter_delay).round().clamp(12.0, top).to_u64()
 
     // Pluck angle: finger (~50 deg) has strong V+H; a hard pick (~28 deg) leans H.
-    let alpha_p = (0.88 - 0.36 * (br - 0.8).clamp(0.0, 1.0) + 0.05 * next_noise(mut st.rng)).clamp(0.38, 1.05)
+    let stray = 0.05 * next_noise(mut st.rng)
+    let alpha_p = if hand.on { hand.angle + stray } else { (0.88 - 0.36 * (br - 0.8).clamp(0.0, 1.0) + stray).clamp(0.38, 1.05) }
     let amp = 0.82 * v_in * (0.78 + 0.32 * v_in)
     let vh_gain = alpha_p.cos()
     let vv_gain = alpha_p.sin()
-    let width = guitar_release(amp, br) * st.fs2
+    let width = guitar_release(amp, br) * hand.slip * st.fs2
     let was = st.frets.on
     let last_y = st.frets.last_y
     let near_y = st.frets.near_y
     let hits = st.frets.hits
-    st.frets = guitar_frets_new(st.fs2, st.freq)
+    st.frets = if hand.on { guitar_frets_at(st.fs2, shorter) } else { guitar_frets_new(st.fs2, st.freq) }
     st.frets.hits = hits
 
     // Sideways, then toward the fretboard. The same pull is added to the held state at the bridge,
@@ -405,7 +444,7 @@ pub fn live_guitar_pluck(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32) {
     }
     st.pick_age = 0
     st.phase = 0.0
-    st.pick_amp = 0.065 * v_in * br.sqrt()
+    st.pick_amp = 0.065 * v_in * br.sqrt() * hand.scratch
     st.quiet = 0
     st.active = true
 }
@@ -956,12 +995,12 @@ test "live guitar damping reaches a ringing string, and lifting the hand leaves 
     assert rms_slice(b, 39000, 44100) > 0.0005
 
     // The hand landing is no click: the output never steps harder than the pluck itself did.
-    let before = 0.0
+    let before: f64 = 0.0
     for i in 1..13230u64 {
         let d = (b[i].to_f64() - b[i - 1].to_f64()).abs()
         if d > before { before = d }
     }
-    let after = 0.0
+    let after: f64 = 0.0
     for i in 13230..14000u64 {
         let d = (b[i].to_f64() - b[i - 1].to_f64()).abs()
         if d > after { after = d }
@@ -1017,6 +1056,40 @@ test "live guitar second pluck adds to the moving string instead of restarting i
     let old = rms_slice(z, cut + 2000, n)
     assert carried > old * 0.6 && carried < old * 1.6
     assert rms_slice(miss, cut + 2000, n) < old * 0.6
+}
+
+test "a live nail stroke stays in tune, is brighter than the plain finger, and stops most of what rang" {
+    let open: [f32; 3] = [82.41f32, 146.83f32, 329.63f32]
+    for k in 0..3u64 {
+        let st = live_guitar_new(44100.0f32, 7u32)
+        let f = open[k] * 1.122462f32
+        live_guitar_set(mut st, LIVE_FREQ, f)
+        let buf: Vec<f32> = Vec.filled(22050, 0.0f32)
+        live_guitar_stroke(mut st, 0.5f32, 1.0f32, 2u32, open[k], 0.0f32)
+        let _ = live_run(mut st, mut buf, 0, 22050)
+        let lag = (44100.0 / f.to_f64()).round().to_u64()
+        let est = estimate_freq(buf, 44100.0, 8000, 2200, (lag * 8) / 10, (lag * 12) / 10)
+        assert (est - f.to_f64()).abs() / f.to_f64() < 0.006
+    }
+    let nail = live_guitar_new(44100.0f32, 5u32)
+    let plain = live_guitar_new(44100.0f32, 5u32)
+    live_guitar_stroke(mut nail, 0.5f32, 1.0f32, 2u32, 146.83f32, 0.0f32)
+    live_guitar_pluck(mut plain, 0.5f32, 0.175f32, 1.0f32)
+    let a: Vec<f32> = Vec.filled(22050, 0.0f32)
+    let b: Vec<f32> = Vec.filled(22050, 0.0f32)
+    let _ = live_run(mut nail, mut a, 0, 11025)
+    let _ = live_run(mut plain, mut b, 0, 11025)
+    assert guitar_edge(a, 0) > guitar_edge(b, 0) + 1.0
+    // A bare touch on the string: hardly a new note, and the old one is mostly gone.
+    live_guitar_stroke(mut nail, 0.05f32, 1.0f32, 2u32, 146.83f32, 0.0f32)
+    let _ = live_run(mut nail, mut a, 11025, 22050)
+    assert rms_slice(a, 13000, 16000) < 0.5 * rms_slice(a, 8000, 11000)
+    // The nail landing is no click.
+    let before: f64 = 0.0
+    for i in 1..11000u64 { before = before.max((a[i].to_f64() - a[i - 1].to_f64()).abs()) }
+    let after: f64 = 0.0
+    for i in 11025..11100u64 { after = after.max((a[i].to_f64() - a[i - 1].to_f64()).abs()) }
+    assert after < before
 }
 
 test "live guitar bends the ringing string to a new pitch" {
