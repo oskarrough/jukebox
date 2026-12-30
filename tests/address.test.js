@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test'
 import { FIRST, read, write } from '../src/ui/address.js'
 
 // What the session would write back for an address, as the page does once it has opened it.
-const canon = (pathname, search, deep = true) => {
+const canon = (pathname, search) => {
 	const a = read(pathname, search)
-	return write({ ...a, kind: a.kind ?? 'radio', d: a.d ?? 4 }, deep)
+	return write({ ...a, kind: a.kind ?? 'radio', d: a.d ?? 4 })
 }
 
 test('a song has its own address', () => {
@@ -22,11 +22,6 @@ test('old ?song= links open the same song and become its address', () => {
 	expect(canon('/', '?song=konvoi&kind=convoy&d=20&car=1')).toBe('/song/konvoi?kind=convoy&d=20&car=1')
 	// The guide's links are relative, so on a song's address they land on top of it: the query wins.
 	expect(canon('/song/konvoi', '?song=the-fourth-tumbler')).toBe('/song/the-fourth-tumbler')
-})
-
-test('a host that only serves / keeps the song in the query', () => {
-	expect(canon('/', '?song=konvoi&kind=convoy&d=20&car=1', false)).toBe('/?song=konvoi&kind=convoy&d=20&car=1')
-	expect(canon('/song/konvoi', '', false)).toBe('/?song=konvoi')
 })
 
 test('/jukebox is the whole page on the first song, not a place of its own', () => {
@@ -60,7 +55,7 @@ test('/?tracks=4 identifies the old four-track setup, on the dev server only', (
 	expect(read('/', '?tracks=4')).toMatchObject({ resume: false, tracks: false })
 })
 
-test('/play/contour/flute opens with that pairing, on the dev server only', () => {
+test('/play/contour/flute opens with that pairing', () => {
 	expect(read('/play/contour/flute', '', true)).toMatchObject({
 		resume: true,
 		tracks: false,
@@ -72,15 +67,12 @@ test('/play/contour/flute opens with that pairing, on the dev server only', () =
 	expect(read('/play/contour', '', true)).toMatchObject({ resume: false, pair: null })
 	// A song link wins, as everywhere.
 	expect(read('/play/contour/flute', '?song=konvoi', true)).toMatchObject({ resume: false, pair: null, song: 'konvoi' })
-	expect(read('/play/contour/flute', '')).toMatchObject({ resume: false, pair: null })
+	expect(read('/play/contour/flute', '')).toMatchObject({ resume: true, pair: { surface: 'contour', sound: 'flute' } })
 })
 
 test("the inspector's page rides along on the surface", () => {
 	expect(read('/song/midnight-octet', '?view=surface&panel=notes')).toMatchObject({ view: 'surface', panel: 'notes' })
 	expect(canon('/song/midnight-octet', '?view=surface&panel=notes')).toBe('/song/midnight-octet?view=surface&panel=notes')
-	expect(canon('/', '?song=midnight-octet&view=surface&panel=clock-beat', false)).toBe(
-		'/?song=midnight-octet&view=surface&panel=clock-beat',
-	)
 	// The score has no inspector to show.
 	expect(canon('/song/midnight-octet', '?panel=notes')).toBe('/song/midnight-octet')
 	expect(read('/song/midnight-octet', '?view=surface').panel).toBe(null)
@@ -93,5 +85,4 @@ test('?guide has the guide open over the song, and nothing else changes', () => 
 	expect(canon('/song/konvoi', '?guide')).toBe('/song/konvoi?guide')
 	expect(canon('/song/konvoi', '?guide=')).toBe('/song/konvoi?guide')
 	expect(canon('/song/konvoi', '?guide&view=surface&panel=notes')).toBe('/song/konvoi?view=surface&panel=notes&guide')
-	expect(canon('/', '?song=konvoi&guide', false)).toBe('/?song=konvoi&guide')
 })

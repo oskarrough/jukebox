@@ -23,7 +23,7 @@ export function read(pathname, search, dev = false) {
 	const legacy = dev && pathname === '/' && q.size === 1 && q.has('tracks')
 	// /play/contour/flute shows a surface and a sound on the current song. The names are
 	// as written; the faceplate knows which exist.
-	const play = dev && !q.size ? /^\/play\/([a-z]+)\/([a-z0-9_]+)\/?$/.exec(pathname) : null
+	const play = !q.size ? /^\/play\/([a-z]+)\/([a-z0-9_]+)\/?$/.exec(pathname) : null
 	return {
 		resume: legacy || !!play || (pathname === '/' && !q.size),
 		tracks: legacy && (q.get('tracks') === '4' ? 4 : 2),
@@ -44,13 +44,10 @@ export function read(pathname, search, dev = false) {
 	}
 }
 
-// The address for what's playing. `deep` gives the song its own path; without it the song stays in
-// the query, for a host that only serves the page at /.
-export function write(now, deep = true) {
-	if (deep && now.pair && now.view === 'surface' && !now.panel && !now.game && !now.guide)
-		return `/play/${now.pair.surface}/${now.pair.sound}`
+// The address for what's playing.
+export function write(now) {
+	if (now.pair && now.view === 'surface' && !now.panel && !now.game && !now.guide) return `/play/${now.pair.surface}/${now.pair.sound}`
 	const q = new URLSearchParams()
-	if (!deep) q.set('song', now.song)
 	if (now.view === 'surface') q.set('view', now.view)
 	if (now.view === 'surface' && now.panel) q.set('panel', now.panel)
 	if (now.room) q.set('room', now.room)
@@ -59,7 +56,7 @@ export function write(now, deep = true) {
 		if (String(now.d) !== '4') q.set('d', String(now.d))
 		if (now.car) q.set('car', '1')
 	}
-	const path = deep ? `/song/${encodeURIComponent(now.song)}` : '/'
+	const path = `/song/${encodeURIComponent(now.song)}`
 	// A bare word at the end, not guide=.
 	const asked = [...(q.size ? [q] : []), ...(now.guide ? ['guide'] : [])].join('&')
 	return asked ? `${path}?${asked}` : path

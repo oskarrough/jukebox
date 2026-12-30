@@ -46,7 +46,7 @@ The Guide and the editor's hints use the words above. `.song` files and saved Ja
 
 `/` reopens the last song and view, stopped. On your first visit, or when you press + in Songs, Surface opens with four bars of chords for your drawing to follow and no backing notes. Even an older draft with only a title, key and tempo plays: the strings follow the home chord for four bars until you write a pattern. Saving that draft adds the four silent bars to the file. Press Songs for the list or the staggered bars for the piano roll. Switch to Score to edit the song while it plays. Saving writes the score, not the drawing.
 
-A song link opens on Score unless it asks for Surface. On the dev server `/jukebox` opens Midnight Octet in Score. Both views share the clock and mix. Unsaved score edits are heard too. Muting a track in one view mutes it in the other; the faders in Mix don’t write to the score.
+A song link opens on Score unless it asks for Surface. `/jukebox` opens Midnight Octet in Score. Both views share the clock and mix. Unsaved score edits are heard too. Muting a track in one view mutes it in the other; the faders in Mix don’t write to the score.
 
 Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, one meter, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay with the song you drew them on.
 

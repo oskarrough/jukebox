@@ -25,10 +25,6 @@ import './app.css'
 import './ui/kit.css'
 import './ui/corners.css'
 
-// A song's own address, /song/konvoi, needs a host that serves the page at every path. The dev server
-// does; the production host answers 404 there, so until it's told otherwise the song stays in ?song=.
-const DEEP = import.meta.env.DEV
-
 // A /play link names only a pairing. Back should also know which song it was on.
 function useAsked() {
 	const location = useLocation()
@@ -99,7 +95,7 @@ function Session(props) {
 		() => jb.link(),
 		(now, before) => {
 			if (!now) return
-			const to = write(now, DEEP)
+			const to = write(now)
 			// Against the last one written if it's still on its way, else the one in the address bar.
 			const state = now.pair ? { song: now.song } : undefined
 			if (to === (latest ?? window.location.pathname + window.location.search)) {
