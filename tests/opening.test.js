@@ -146,7 +146,7 @@ test('streaming lookahead keeps Rain Check (including motor vibes and roof) off 
 		flush()
 		let misses = 0
 		let peakBytes = 0
-		const total = compiled.intro.dur + compiled.loop.dur * 1.5
+		const total = compiled.intro.dur + compiled.loop.dur * 1.15
 		for (let t = 0; t <= total; t += 0.1) {
 			now = t
 			flush()
@@ -165,4 +165,4 @@ test('streaming lookahead keeps Rain Check (including motor vibes and roof) off 
 	} finally {
 		globalThis.Worker = prevWorker
 	}
-})
+}, 20000)

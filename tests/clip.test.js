@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { appendFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as notation from '../src/score.js'
@@ -19,8 +19,7 @@ test.skipIf(!blood)(
 			writeFileSync(join(folder, 'dsp', 'ping.blood'), `namespace jukebox.dsp\n\n${model('ping')}`)
 			appendFileSync(join(folder, 'dsp', 'cello.blood'), `\n${model('pong')}`)
 			build(folder)
-			const { DSP_WASM_B64 } = await import(join(folder, 'src', 'dsp-wasm.js'))
-			const { exports } = new WebAssembly.Instance(new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64')))
+			const { exports } = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(join(folder, 'src', 'dsp.wasm'))))
 			for (const name of ['dsp_ping', 'dsp_pong']) {
 				const at = exports.blood_alloc(16, 16) >>> 0
 				expect(exports[name](at, 4, 0.5)).toBe(1)

@@ -33,7 +33,7 @@ A few lines: the outcome, why it matters, what must not change, and what to hand
 
 ## Several at once
 
-- One agent at a time changes sounds. They all rebuild the same `src/dsp-wasm.js`, and two changes in one listening test can't be told apart.
+- One agent at a time changes sounds. They all rebuild the same `src/dsp.wasm`, and two changes in one listening test can't be told apart.
 - Anyone experimenting works in a private copy made from a commit, not from a checkout others are editing: `git archive <commit> | tar x -C <empty folder>`. Blood needs its own store there, as in [sounds.md](sounds.md#private-builds).
 - In the shared checkout, give each agent its own files and let it commit only those.
 

@@ -5,7 +5,6 @@ import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { strikeHat } from '../src/dsp.js'
 import { RingingDrum } from '../src/hat.js'
-import { DSP_WASM_B64 } from '../src/dsp-wasm.js'
 import { ready } from '../jam/src/instruments/lib/sounds.js'
 import drums from '../jam/src/instruments/drums.js'
 import gears from '../jam/src/instruments/gears.js'
@@ -68,7 +67,7 @@ test('the live 128-frame stream matches the score across a late hand strike and 
 	const audio = new OfflineAudioContext(1, 2.4 * rate, rate)
 	const session = createSynth(audio, audio.createGain(), { strict: true }).session(song)
 	session.ch[0].input.connect(audio.destination)
-	const hat = new RingingDrum(new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64')), rate, 981273)
+	const hat = new RingingDrum(new WebAssembly.Module(readFileSync('src/dsp.wasm')), rate, 981273)
 	for (const ev of song.loop.events.filter((e) => e.t < 2.4).reverse()) {
 		session.play(ev, ev.t)
 		hat.queue({ frame: Math.round(ev.t * rate), hat: ev.hat, vel: ev.vel, pressure: 1, tail: rate })

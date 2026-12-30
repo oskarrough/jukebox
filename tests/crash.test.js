@@ -4,13 +4,12 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { isPhysical } from '../src/dsp.js'
-import { DSP_WASM_B64 } from '../src/dsp-wasm.js'
 import { RingingDrum } from '../src/hat.js'
 import { ready, sound } from '../jam/src/instruments/lib/sounds.js'
 
 const rate = 44100
 function crash() {
-	return new RingingDrum(new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64')), rate, 27119, 'crash')
+	return new RingingDrum(new WebAssembly.Module(readFileSync('src/dsp.wasm')), rate, 27119, 'crash')
 }
 
 test('one crash carries a quiet stroke into an accent, in live blocks, the score and a Jam seat', async () => {

@@ -4,7 +4,6 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { isPhysical } from '../src/dsp.js'
-import { DSP_WASM_B64 } from '../src/dsp-wasm.js'
 import { RingingDrum } from '../src/hat.js'
 import { ready, sound } from '../jam/src/instruments/lib/sounds.js'
 
@@ -24,7 +23,7 @@ test('soft and open tones and slaps share one conga in the score and in a Jam se
 	neighbour.connect(merger, 0, 2)
 	const session = createSynth(audio, audio.createGain(), { strict: true }).session(song)
 	session.ch[0].input.connect(merger, 0, 0)
-	const drum = new RingingDrum(new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64')), rate, 78871, 'conga')
+	const drum = new RingingDrum(new WebAssembly.Module(readFileSync('src/dsp.wasm')), rate, 78871, 'conga')
 	const hit = sound('conga')
 	for (const ev of song.loop.events.toReversed()) {
 		session.play(ev, ev.t)

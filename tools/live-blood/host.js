@@ -1,4 +1,4 @@
-import { DSP_WASM_B64 } from '../../src/dsp-wasm.js'
+import { ensureModule } from '../../src/dsp.js'
 
 // IDs belong to this model's Blood ABI. Gestures can change any subset together;
 // the pluck point and pick hardness belong to an attack, not the ringing string.
@@ -28,13 +28,11 @@ function controls(values) {
 }
 
 export const MAX_VELOCITY = 1.2 // Blood velocity at a full-strength pluck
-let compiled
 
 // One context can run many independent strings. Suspending pauses them;
 // reset before suspending to silence the string instead of pausing it.
 export async function createLiveGuitar(ctx, { seed = 1, strings = 1 } = {}) {
-	compiled ??= WebAssembly.compile(Uint8Array.fromBase64(DSP_WASM_B64))
-	const [module] = await Promise.all([compiled, ctx.audioWorklet.addModule(new URL('./guitar.worklet.js', import.meta.url))])
+	const [module] = await Promise.all([ensureModule(), ctx.audioWorklet.addModule(new URL('./guitar.worklet.js', import.meta.url))])
 	const node = new AudioWorkletNode(ctx, 'live-guitar', {
 		numberOfInputs: 0,
 		outputChannelCount: [1],
@@ -112,6 +110,3 @@ export async function createLiveGuitar(ctx, { seed = 1, strings = 1 } = {}) {
 		},
 	})
 }
-
-// A rebuilt sound waits for a manual reload, so it never cuts off whoever is playing.
-import.meta.hot?.accept('../../src/dsp-wasm.js', () => {})

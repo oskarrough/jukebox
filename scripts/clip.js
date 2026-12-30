@@ -184,10 +184,10 @@ class ScoreError extends Error {}
 
 async function renderPart({ folder, part, seconds }) {
 	const load = (file) => import(pathToFileURL(join(folder, file)))
-	const [{ parts }, { DSP_WASM_B64 }, score, { render }, lint] = await Promise.all(
-		['clip.js', 'src/dsp-wasm.js', 'src/score.js', 'scripts/render.js', 'src/ui/lint.js'].map(load),
+	const [{ parts }, score, { render }, lint] = await Promise.all(
+		['clip.js', 'src/score.js', 'scripts/render.js', 'src/ui/lint.js'].map(load),
 	)
-	const { exports: e } = new WebAssembly.Instance(new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64')))
+	const { exports: e } = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(join(folder, 'src', 'dsp.wasm'))))
 	e.__wasm_call_ctors?.()
 	const frames = Math.round(seconds * RATE)
 	// What song() played is already at the score's levels. Everything else is the part's own.
@@ -291,7 +291,8 @@ export function create(folder) {
 
 export function build(folder) {
 	const dsp = join(folder, 'dsp')
-	const built = statSync(join(folder, 'src', 'dsp-wasm.js')).mtimeMs
+	const wasm = join(folder, 'src', 'dsp.wasm')
+	const built = existsSync(wasm) ? statSync(wasm).mtimeMs : 0
 	if (readdirSync(dsp).every((name) => statSync(join(dsp, name)).mtimeMs <= built)) return
 	const env = { ...process.env, TMPDIR: join(folder, 'tmp'), BLOOD_DB: join(folder, 'tmp', 'blood') }
 	run('node', [join(folder, 'scripts', 'build-dsp.js')], 150, { env, stdio: ['ignore', 'inherit', 'inherit'] })

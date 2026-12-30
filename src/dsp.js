@@ -1,12 +1,13 @@
-// Unified host bridge for Blood-compiled physical instruments (src/dsp-wasm.js).
+// Unified host bridge for Blood-compiled physical instruments (src/dsp.wasm).
 // Adding a new physical instrument: add its WASM export in dsp/exports.blood,
 // register it in PHYSICAL (melodic) or PHYSICAL_DRUMS below, and wire it into
 // src/synth.js and src/instruments.js.
 import { RingingDrum } from './hat.js'
-import { DSP_WASM_B64 } from './dsp-wasm.js'
 import { addUp, dropKey, dropsOf, hitKey, hitOf } from './roof.js'
 import { shapes } from './amp.js'
 import { STROKES, handNotes } from './guitar-hand.js'
+
+export const DSP_WASM_URL = new URL('./dsp.wasm', import.meta.url)
 
 // Byte cap for cached physical AudioBuffers so long songs don't exhaust memory on phones.
 const MAX_CACHE_BYTES = 48 * 1024 * 1024
@@ -19,21 +20,38 @@ const SNARE_TAKES = 7
 const MAX_NOTE_SEC = 18
 const MOTOR_STEPS = 12
 
-function decodeBase64(b64) {
-	const bin = atob(b64)
-	const out = new Uint8Array(bin.length)
-	for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
-	return out
-}
-
 let wasmBytes = null
 let wasmExports = null
 let wasmReady = null
 let seedCounter = 1
 
+function readLocalWasm() {
+	const fs = typeof process !== 'undefined' ? process.getBuiltinModule?.('node:fs') : null
+	if (!fs) return null
+	return new Uint8Array(fs.readFileSync(DSP_WASM_URL))
+}
+
 function getBytes() {
-	if (!wasmBytes) wasmBytes = decodeBase64(DSP_WASM_B64)
-	return wasmBytes
+	if (wasmBytes) return wasmBytes
+	const local = readLocalWasm()
+	if (local) return (wasmBytes = local)
+	// Synchronous fallback for workers that call renderPhysical() without awaiting ensureDspReady(),
+	// or a cold synchronous note played before ensureReady() settles.
+	const xhr = new XMLHttpRequest()
+	xhr.open('GET', DSP_WASM_URL, false)
+	if (typeof document === 'undefined') {
+		xhr.responseType = 'arraybuffer'
+		xhr.send()
+		if (xhr.status && (xhr.status < 200 || xhr.status >= 300)) throw new Error(`Failed to load DSP WASM (${xhr.status})`)
+		return (wasmBytes = new Uint8Array(xhr.response))
+	}
+	xhr.overrideMimeType('text/plain; charset=x-user-defined')
+	xhr.send()
+	if (xhr.status && (xhr.status < 200 || xhr.status >= 300)) throw new Error(`Failed to load DSP WASM (${xhr.status})`)
+	const text = xhr.responseText
+	const out = new Uint8Array(text.length)
+	for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 0xff
+	return (wasmBytes = out)
 }
 
 function initExports(instance) {
@@ -44,29 +62,58 @@ function initExports(instance) {
 	return e
 }
 
+async function loadWasm() {
+	if (drumModule) {
+		const instance = await WebAssembly.instantiate(drumModule, {})
+		return { module: drumModule, instance }
+	}
+	if (wasmBytes) return WebAssembly.instantiate(wasmBytes, {})
+	const local = readLocalWasm()
+	if (local) {
+		wasmBytes = local
+		return WebAssembly.instantiate(local, {})
+	}
+	const res = await fetch(DSP_WASM_URL)
+	if (!res.ok) throw new Error(`Failed to load DSP WASM (${res.status})`)
+	if (WebAssembly.instantiateStreaming && res.headers.get('content-type')?.includes('wasm')) {
+		try {
+			return await WebAssembly.instantiateStreaming(res.clone(), {})
+		} catch {
+			// Fall back to arrayBuffer instantiation when streaming fails (e.g. proxy headers).
+		}
+	}
+	wasmBytes = new Uint8Array(await res.arrayBuffer())
+	return WebAssembly.instantiate(wasmBytes, {})
+}
+
 // Lazily start async compilation when a physical instrument is first warmed or used,
 // avoiding any startup cost for songs that only use native Web Audio voices.
 function ensureReady() {
 	if (wasmExports) return Promise.resolve(wasmExports)
 	if (!wasmReady) {
-		wasmReady = WebAssembly.instantiate(getBytes(), {})
+		wasmReady = loadWasm()
 			.then(({ module, instance }) => {
 				drumModule ??= module
 				return initExports(instance)
 			})
-			.catch(() => null)
+			.catch(() => {
+				wasmReady = null
+				return null
+			})
 	}
 	return wasmReady
 }
 
-function ensureModule() {
+export const ensureDspReady = ensureReady
+
+export function ensureModule() {
 	if (drumModule) return Promise.resolve(drumModule)
 	return ensureReady().then(() => (drumModule ??= new WebAssembly.Module(getBytes())))
 }
 
 function getWasm() {
 	if (wasmExports) return wasmExports
-	const mod = new WebAssembly.Module(getBytes())
+	const mod = (drumModule ??= new WebAssembly.Module(getBytes()))
 	return initExports(new WebAssembly.Instance(mod, {}))
 }
 
@@ -1180,6 +1227,18 @@ function pumpWorker(S) {
 		work.queued.delete(item.key)
 		if (S.dsp?.has(item.key)) continue
 		if (!work.worker) {
+			if (!drumModule) {
+				if (!work.loading) {
+					work.loading = true
+					work.queue.unshift(item)
+					work.queued.add(item.key)
+					ensureModule().then(() => {
+						work.loading = false
+						pumpWorker(S)
+					})
+				}
+				return
+			}
 			try {
 				work.worker = new Worker(new URL('./opening.worker.js', import.meta.url), { type: 'module' })
 				work.worker.onmessage = ({ data }) => {
@@ -1310,18 +1369,18 @@ export function stopPrepare(S, owner) {
 	}
 }
 
-// On the dev server only: a rebuilt sound waits for a manual reload, so it never cuts off whoever is
-// playing. A worker started after the rebuild would load the new one, so the page hands it its own.
+// Hand an already-compiled module to a newly spawned worker so it instantiates without
+// re-fetching or re-compiling, and stays on the page's sound build across dev rebuilds.
 export function sameSounds(worker) {
-	if (import.meta.hot) worker.postMessage({ pageDsp: getBytes() })
+	if (drumModule) worker.postMessage({ pageDsp: drumModule })
+	else if (import.meta.hot && wasmBytes) worker.postMessage({ pageDsp: wasmBytes })
 }
-if (import.meta.hot) {
-	import.meta.hot.accept('./dsp-wasm.js', () => {})
-	if (typeof self !== 'undefined' && typeof document === 'undefined')
-		self.addEventListener('message', (e) => {
-			if (!e.data.pageDsp) return
-			wasmBytes = e.data.pageDsp
-			// Not one of the notes the worker itself waits for.
-			e.stopImmediatePropagation()
-		})
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+	self.addEventListener('message', (e) => {
+		if (!e.data?.pageDsp) return
+		if (e.data.pageDsp instanceof WebAssembly.Module) drumModule = e.data.pageDsp
+		else wasmBytes = e.data.pageDsp
+		// Not one of the notes the worker itself waits for.
+		e.stopImmediatePropagation()
+	})
 }

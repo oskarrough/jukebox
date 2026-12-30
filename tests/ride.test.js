@@ -6,7 +6,6 @@ import { nudge } from '../src/ui/nudge.js'
 import { createSynth } from '../src/synth.js'
 import { isPhysical } from '../src/dsp.js'
 import { RingingDrum } from '../src/hat.js'
-import { DSP_WASM_B64 } from '../src/dsp-wasm.js'
 import { createScribbleSound } from '../tools/scribble-sound.js'
 
 test('bell and bow share strengths but never switch a hat or a kick to ride', () => {
@@ -33,7 +32,7 @@ test('the ride under the band is one ringing plate, the same in live blocks and 
 	const audio = new OfflineAudioContext(1, rate * 5, rate)
 	const session = createSynth(audio, audio.createGain(), { strict: true }).session(song)
 	session.ch[0].input.connect(audio.destination)
-	const plate = new RingingDrum(new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64')), rate, 736871, 'ride')
+	const plate = new RingingDrum(new WebAssembly.Module(readFileSync('src/dsp.wasm')), rate, 736871, 'ride')
 	for (const ev of song.loop.events.filter((e) => e.v === 0 && e.t < 5).reverse()) {
 		session.play(ev, ev.t)
 		plate.queue({ frame: Math.round(ev.t * rate), spot: ev.ride === 'bell' ? 0.16 : 0.67, vel: ev.vel, tail: rate * 4 })
