@@ -23,8 +23,8 @@ voice under  piano        vol=0.8  bright=0.6 rel=0.12 rev=0.02
 voice growl  bassclarinet vol=0.82 bright=0.8 rev=0.05
 voice bow    cello        vol=0.6  pan=0.08  rev=0.3
 voice kick   akick        vol=0.62 rev=0.02
-voice snare  asnare       vol=0.46 spot=0.1  rev=0.16
-voice ghost  asnare       vol=0.55 spot=0.8  rev=0.08
+voice snare  asnare       vol=0.55 spot=0.1  rev=0.16
+voice ghost  asnare       vol=0.29 spot=0.8  rev=0.08
 voice hat    hat          vol=0.55 pan=0.12  rev=0.04
 voice tom    atom         vol=0.34 spot=0.2  rev=0.08
 

@@ -23,7 +23,7 @@ voice bass     upright      vol=1.68 pan=-0.06 glide=0.06 spot=0.22 rel=0.16 rev
 voice dropbass upright      vol=1.72 pan=-0.04 glide=0.09 spot=0.82 rel=0.24 rev=0.06
 voice kick     akick        vol=0.70 pan=0     rev=0.04
 voice snare    asnare       vol=0.54 pan=-0.06 spot=0.06 rev=0.14
-voice edge     asnare       vol=1.15 pan=-0.14 spot=0.92 rev=0.11
+voice edge     asnare       vol=0.72 pan=-0.14 spot=0.92 rev=0.11
 voice tom      atom         vol=0.54 pan=0.16  spot=0.10 rev=0.13
 voice tomrim   atom         vol=0.56 pan=0.24  spot=0.92 rev=0.13
 voice conga    conga        vol=0.96 pan=-0.28 rev=0.10
