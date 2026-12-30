@@ -87,9 +87,21 @@ const BREATH_FULL: f64 = 1.50
 const STEEPEN_FIXED: f64 = 11.0
 
 /// Cents the model's lip reed goes sharp per unit of mouth pressure at Eb5 (fitted to this model,
-/// growing with pitch as f^0.6). A player holds the pitch through a crescendo (Freour et al. 2022,
+/// growing with pitch as f^0.6 up to middle C, then level). A player holds the pitch through a crescendo (Freour et al. 2022,
 /// sec. 3: little pitch change), so a shaped breath aims that much lower. It moves pitch only.
 const PITCH_HOLD: f64 = 13.5
+
+/// What is left of the lips' speed after 1/88200 s pressed together, up to middle C. Tuned.
+/// Above it the loss grows with the pitch, so closed lips lose the same share of their speed in
+/// every cycle. A loss fixed in seconds let high notes rebound early and run sharp: 39 cents at A5.
+/// Assumed: lip models damp by a Q, so the loss scales with lip frequency (Freour, HAL hal-01277959,
+/// pp. 24-25, after Adachi & Sato 1996); we found no measurement of closed lips.
+const LIP_CONTACT: f64 = 0.86
+const LIP_CONTACT_FROM: f64 = 261.6256
+
+/// Extra steepening above middle C, as a power of the pitch: the firmer contact rounds the wave a
+/// little, and this gives high notes their edge back. Tuned by harmonic centroid, not measured.
+const HIGH_EDGE: f64 = 0.2
 
 @inline
 priv fn ease(x: f64) -> f64 {
@@ -199,6 +211,7 @@ priv fn render_trumpet_breath(
     let vib_delay = (att_t + 0.16).min(0.28)
     let vib_depth = 0.0042 + 0.0032 * v_in.clamp(0.2, 1.3)
 
+    let edge = (f_target / LIP_CONTACT_FROM).max(1.0).pow(HIGH_EDGE)
     let p_peak = (0.44 + 0.78 * v_in).clamp(0.36, 1.55)
     let u_flow_prev = 0.0
 
@@ -241,8 +254,11 @@ priv fn render_trumpet_breath(
         } else {
             1.0
         }
-        let f_now = f_sung * (-PITCH_HOLD * (f_target / 622.25).pow(0.6) * p_peak * (effort - 1.0) / 1200.0).exp2()
+        let f_now = f_sung * (-PITCH_HOLD * (f_target.min(LIP_CONTACT_FROM) / 622.25).pow(0.6) * p_peak * (effort - 1.0) / 1200.0).exp2()
         let f_lip = f_now * lip_ratio
+
+        // Per cycle, not per sample, so 44.1 and 48 kHz agree.
+        let lip_loss = LIP_CONTACT.pow((f_base / LIP_CONTACT_FROM).max(1.0) * 88200.0 / fs2)
 
         // Exact phase-delay compensation for 1-pole IIR bell reflection + outward lip phase lead.
         let w0 = std.f64.TAU * f_now / fs2
@@ -276,10 +292,10 @@ priv fn render_trumpet_breath(
 
         // Burgers steepening gain scales with f_now * vel * bloom (matching L / x_s ~ f0 * p_hat).
         // That counts loudness and pitch twice (the wave already carries both), so a shaped breath
-        // uses the bore's one fixed coefficient instead. This is a lumped, lossless delay
+        // uses the bore's one fixed coefficient instead (times HIGH_EDGE's lift above middle C). This is a lumped, lossless delay
         // modulation after Cooper & Abel (DAFx 2010, sec. 4.2), not a Burgers solver: no wall
         // losses along the tube, and no shock is ever formed.
-        let alpha_nl = if !shape.shaped {
+        let alpha_nl = edge * if !shape.shaped {
             (10.5 * (f_now / 440.0).clamp(0.45, 2.2) * v_in * bloom * br.sqrt()).clamp(0.0, 22.0)
         } else if shape.steepen {
             STEEPEN_FIXED
@@ -308,7 +324,7 @@ priv fn render_trumpet_breath(
             let (v1_lip, y_lip) = svf_tick(mut mut_lip, drive, f_lip, lip_q, fs2)
             // Soft lip-on-lip collision damping when lips close below 0.
             if y_lip < -0.015 {
-                mut_lip.ic1 *= 0.86
+                mut_lip.ic1 *= lip_loss
             }
 
             // 3. Exact closed-form passive quadratic Bernoulli mouthpiece scattering (zero lag!).
@@ -948,6 +964,22 @@ priv fn brass_spectrum(xs: Vec<f32>, sr: f64, at: f64, guess: f64) -> (f64, f64,
         if h >= 8 { high += a * a }
     }
     (f0, num / den, high / all)
+}
+
+test "a held trumpet stays in tune up to A5, normal and accented" {
+    let sr = 44100.0
+    let notes: [f64; 7] = [233.08, 349.23, 440.0, 523.25, 659.26, 783.99, 880.0]
+    let vels: [f32; 2] = [0.8f32, 1.0f32]
+    for k in 0..7u64 {
+        for v in 0..2u64 {
+            let buf: Vec<f32> = Vec.filled(60000, 0.0f32)
+            let _ = render_trumpet_into(mut buf.slice_mut(0, 60000), 44100.0f32, notes[k].to_f32(), 0.0f32, 0.07f32, 1.0f32, vels[v], 0.8f32, 0.07f32, 0.45f32, 7u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
+            let (register, cents) = register_of(buf, sr, 15435, 22050, notes[k])
+            assert register == 1
+            // it ran 24 to 39 cents sharp from E5 up
+            assert cents.abs() < 14.0
+        }
+    }
 }
 
 /// The Fourth Tumbler's solo `~Eb5<>-------`: 0.8 s sounding, peaking at 0.4 s.

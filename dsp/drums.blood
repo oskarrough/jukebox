@@ -1,7 +1,7 @@
 /// First-principles 2D finite-difference (FDTD) coupled two-head acoustic percussion:
 /// - `akick`: 22"x18" acoustic bass drum with 5" Helmholtz front port (~53 Hz), felt beater
-/// - `asnare`: 14"x6.5" snare drum with thin 3-mil bottom resonant head + 10 unilateral
-///   nonlinear snare-wire oscillators driven via the internal air cavity (Torin & Bilbao)
+/// - `asnare`: 14"x6.5" snare drum with thin 3-mil bottom resonant head + eight tensioned
+///   wires in distributed contact with it (after Torin, PhD §6.4)
 /// - `atom`: 12"x9" maple tom with coupled batter/resonant heads and Berger tension pitch-drop
 ///
 /// Implements Bilbao (2009/2012) stiff damped 2D membrane PDE in SI units:
@@ -12,7 +12,6 @@ namespace jukebox.dsp
 
 const GRID_N: u64 = 15
 const GRID_CELLS: u64 = 225
-const N_WIRES: u64 = 10
 
 @inline
 priv fn in_head(r: u64, c: u64) -> bool {
@@ -22,32 +21,68 @@ priv fn in_head(r: u64, c: u64) -> bool {
 }
 
 /// Where the stick lands on a snare or tom, `spot` 0 (centre) to 1 (by the rim), as a share of
-/// the radius. A negative spot keeps both the old strike and the old pickup.
+/// the radius. A negative spot uses the default landing.
 const SPOT_REACH: f64 = 0.86
 
 /// What the air takes from a head moving as a whole, in Pa per m3/s of the head's volume flow.
 /// Measured: on a 36 cm snare the (0,1) mode is damped 5.07 % and the (1,1) mode 1.10 % (Skrodzka
 ///   et al., Archives of Acoustics 31, 2006, Table 1), a 60 dB decay of 0.10 s against 0.31 s. This
 ///   model's heads lose the same to every mode, so its (0,1) rang 0.34 s and its (1,1) 0.29 s.
-/// Calibrated: this value gives (0,1) 0.11 s here and leaves (1,1) at 0.28 s, since a head rocking
-///   about a diameter moves no net air.
-const RAD_LOAD: f64 = 400.0
+/// Tuned for the short (0,1) decay with wires attached. Rocking motion moves no net air.
+const RAD_LOAD: f64 = 250.0
 
-/// The listening point of a placed hit: a microphone over the far rim from the stick, each patch of
-/// the batter head heard by one over its distance. Assumed: the place. Calibrated: the height,
-/// so the (1,1) line against the (0,1) line of a whole stroke follows what was measured as the
-/// stick moves out: about -8, -5 and 0 dB at 5.5, 11 and 16.5 cm from the centre (Wagner, KTH MSc
-/// 2006, Fig. 4.8, 14 in snare without wires; hand-played, not speed-matched) and -4.8 dB halfway,
-/// +1.6 dB near the edge (Rasmus, Aalto BSc 2026, Table 2). Here: -10, -2.5 and +1.7 dB.
-const MIC_REACH: f64 = 0.85
-const MIC_HEIGHT: f64 = 0.40
+/// The modes the ear gets from a struck snare: hertz, seconds to fall 60 dB, nodal diameters,
+/// Bessel zero, the mode shape's peak, and gain for a stroke at the shape's peak.
+/// Measured, for the pattern: Skrodzka et al. (Archives of Acoustics 31, 2006, Table 1) and isolated
+///   CC0 hits on five snares (Virtuosity Drums, VCSL Modern 1-3, laffik 667762): a coupled pair near
+///   180 and 230 Hz, then partials at uneven spacing that fade over 0.2 to 0.6 s, each at its own rate.
+/// Fitted: gains, to the average of those drums in 22 bands and 7 windows over 240 ms. No one drum.
+/// Assumed: ideal-membrane shapes, and each off-centre mode split in two by uneven tension.
+const HEARD: u64 = 26
+const HEARD_HZ: [f64; 26] = [184.0, 229.0, 301.0, 316.0, 389.0, 401.0, 486.0, 557.0, 571.0, 662.0, 688.0, 716.0, 809.0, 838.0, 902.0, 959.0, 1016.0, 1093.0, 1181.0, 1243.0, 1307.0, 1392.0, 1488.0, 1583.0, 1697.0, 1822.0]
+const HEARD_T60: [f64; 26] = [0.25, 0.195, 0.38, 0.3, 0.5, 0.34, 0.36, 0.52, 0.34, 0.27, 0.34, 0.28, 0.27, 0.46, 0.22, 0.26, 0.38, 0.36, 0.24, 0.34, 0.34, 0.2, 0.44, 0.2, 0.36, 0.18]
+const HEARD_M: [u32; 26] = [0u32, 0u32, 1u32, 1u32, 2u32, 2u32, 0u32, 3u32, 3u32, 1u32, 4u32, 4u32, 2u32, 5u32, 0u32, 3u32, 6u32, 1u32, 4u32, 2u32, 0u32, 5u32, 3u32, 1u32, 6u32, 4u32]
+const HEARD_ZERO: [f64; 26] = [2.4048256, 2.4048256, 3.831706, 3.831706, 5.1356223, 5.1356223, 5.5200781, 6.3801619, 6.3801619, 7.0155867, 7.5883424, 7.5883424, 8.4172441, 8.7714838, 8.6537279, 9.7610231, 9.9361095, 10.173468, 11.064709, 11.619841, 11.791534, 12.338604, 13.015201, 13.323692, 13.58929, 14.372537]
+const HEARD_PEAK: [f64; 26] = [1.0, 1.0, 0.581864, 0.581864, 0.486497, 0.486497, 1.0, 0.434392, 0.434392, 0.58186, 0.399647, 0.399647, 0.486496, 0.374092, 1.0, 0.43439, 0.354139, 0.581859, 0.399648, 0.486497, 1.0, 0.374078, 0.43439, 0.581861, 0.354136, 0.399636]
+const HEARD_GAIN: [f64; 26] = [0.0215065, 0.0217603, -0.0110592, 0.0137307, -0.0149097, 0.0460081, 0.0989523, -0.501088, 0.115699, -0.0464805, -0.217696, -0.27674, 0.189497, -0.472261, -0.327273, -0.0627174, -0.201, -0.0202236, -0.0868297, 0.0519207, -0.0517907, 0.0563997, 0.0114087, -0.0550184, -0.0384277, -0.00727008]
 
-/// Output gain of a placed hit. With the (0,1) ring as short as measured a hit carries less
-/// energy; this brings a plain hit at spot 0.33 within 1.5 dB of an unplaced one over the
-/// whole hit. Tuned.
-const HEARD_GAIN: f64 = 1.60
+/// The wires: band centre, seconds to fall 60 dB, gain. Real wire tails measure as plain noise with no
+/// lines in it, so each band is noise that follows how hard the wires are being thrown (the dense-mode
+/// limit). Fitted to the same drums.
+const COIL: u64 = 7
+const COIL_HZ: [f64; 7] = [1050.0, 1700.0, 2600.0, 3900.0, 5900.0, 8800.0, 12500.0]
+const COIL_T60: [f64; 7] = [0.529, 0.271, 0.336, 0.271, 0.229, 0.211, 0.272]
+const COIL_GAIN: [f64; 7] = [0.0971052, 0.197891, 0.0551142, 0.0749905, 0.0503789, 0.00222427, 0.0183371]
 
-/// Core coupled two-head 2D FDTD drum solver in SI units.
+/// The size of a Bessel function of the first kind.
+priv fn bessel(m: u32, x: f64) -> f64 {
+    let term = 1.0
+    for i in 0..m { term *= 0.5 * x / (i.to_f64() + 1.0) }
+    let sum = term
+    for i in 1..32u32 {
+        term *= -0.25 * x * x / (i.to_f64() * (i + m).to_f64())
+        sum += term
+    }
+    sum.abs()
+}
+
+/// One push of the stick, `len` seconds from `from`.
+@inline
+priv fn hump(t: f64, from: f64, len: f64, p: f64) -> f64 {
+    let u = (t - from) / len
+    if u > 0.0 && u < 1.0 { (std.f64.PI * u).sin().max(0.0).pow(p) } else { 0.0 }
+}
+
+/// Force of the stick on the head at `t` seconds, 1 at the peak of a plain hit. `hard` is the peak.
+/// Measured (Wagner, KTH MSc 2006, sec. 4.1 and 4.2.1): one push of about 3.5 ms, dented by the stick
+/// ringing at 1.0, 1.7 and 2.7 kHz and more so when hit harder, then two light touches near 4 and 6 ms as the
+/// wave comes back from the rim. Assumed: a tighter head shortens that to 2.9 ms.
+priv fn push(t: f64, hard: f64, span: f64) -> f64 {
+    let w = std.f64.TAU * t
+    let ring = (0.13 * (1010.0 * w).sin() + 0.10 * (1730.0 * w).sin() + 0.07 * (2710.0 * w).sin()) * (-138.0 * t).exp()
+    hard * (hump(t, 0.0, span, 1.2) * (1.0 + hard.pow(0.3).min(1.5) * ring) + 0.16 * hump(t, 0.0036, 0.0011, 1.5) + 0.05 * hump(t, 0.0055, 0.001, 1.5))
+}
+
 /// `kind`: 0 = akick, 1 = asnare, 2 = atom.
 pub fn render_membrane_into(mut out: [f32], sr: f32, vel: f32, kind: u32, seed: u32, spot: f32) -> u32 {
     membrane(mut out, sr, vel, kind, seed, spot, 1u64)
@@ -189,9 +224,10 @@ priv fn membrane(
 
     // Normalized spatial beater/stick footprint phi[idx] (h^2 * sum(phi) == 1).
     let footprint: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let sr_pos = 7.0 + ((strike_frac + 0.02 * j1) * 6.5) * (strike_ang + 0.15 * j2).sin()
-    let sc_pos = 7.0 + ((strike_frac + 0.02 * j1) * 6.5) * (strike_ang + 0.15 * j2).cos()
-    let sig_cells = (sig_foot / h).max(0.85)
+    let landing = strike_frac + (if kind == 1u32 { 0.005 } else { 0.02 }) * j1
+    let sr_pos = 7.0 + (landing * 6.5) * (strike_ang + 0.15 * j2).sin()
+    let sc_pos = 7.0 + (landing * 6.5) * (strike_ang + 0.15 * j2).cos()
+    let sig_cells = if kind == 1u32 { 0.58 } else { (sig_foot / h).max(0.85) }
     let inv_2s2 = 1.0 / (2.0 * sig_cells * sig_cells)
     let foot_sum = 0.0
     for r in 1..(GRID_N - 1) {
@@ -210,33 +246,6 @@ priv fn membrane(
         footprint[idx] *= foot_norm
     }
 
-    // A placed hit's listening point (MIC_REACH, MIC_HEIGHT): each cell of the batter head counts by
-    // one over its distance to the microphone, scaled to average 1, so the whole head moving together
-    // is heard as before and a head rocking about a diameter is heard too.
-    let mic: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    if placed_snare {
-        let mic_r = 7.0 - (MIC_REACH * 6.5) * (strike_ang + 0.15 * j2).sin()
-        let mic_c = 7.0 - (MIC_REACH * 6.5) * (strike_ang + 0.15 * j2).cos()
-        let mic_z = MIC_HEIGHT / h
-        let mic_sum: f64 = 0.0
-        let cells: f64 = 0.0
-        for r in 1..(GRID_N - 1) {
-            for c in 1..(GRID_N - 1) {
-                if in_head(r, c) {
-                    let dr = r.to_f64() - mic_r
-                    let dc = c.to_f64() - mic_c
-                    let w = 1.0 / (dr * dr + dc * dc + mic_z * mic_z).sqrt()
-                    mic[r * GRID_N + c] = w
-                    mic_sum += w
-                    cells += 1.0
-                }
-            }
-        }
-        for idx in 0..GRID_CELLS {
-            mic[idx] = mic[idx] * cells / mic_sum
-        }
-    }
-
     // Two coupled 15x15 membrane grids (batter head 1 & resonant head 2) + Laplacian history.
     let u1_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
     let u1_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
@@ -250,35 +259,38 @@ priv fn membrane(
     let lap2_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
     let lap2_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
 
-    // Snare-wire bed: 10 unilateral nonlinear coiled-wire oscillators coupled along row 7 of bottom head 2.
-    let wire_cell: Vec<u64> = Vec.filled(N_WIRES, 0)
-    let wire_w: Vec<f64> = Vec.filled(N_WIRES, 0.0)
-    let wire_v: Vec<f64> = Vec.filled(N_WIRES, 0.0)
-    let wire_k: Vec<f64> = Vec.filled(N_WIRES, 0.0)
-    let wire_r: Vec<f64> = Vec.filled(N_WIRES, 0.0)
-    let wire_eps: Vec<f64> = Vec.filled(N_WIRES, 0.0)
+    // Torin (PhD, §6.4.4 Fig 6.10): the first launches are coherent, then
+    // collision histories separate. Simulated, not measured. Resolve each
+    // wire along its length so different sections can land at different times.
+    // Effective mass, pitch, clearance, contact stiffness and loss are assumed.
+    // Fixed ends, eleven moving nodes per strand across the carry head. The
+    // spring frequency 2(N+1)f approximates the desired lowest string mode f.
+    let strands: u64 = 8
+    let nodes: u64 = 11
+    let sites = (nodes + 2) * strands
+    let wire_cell: Vec<u64> = Vec.filled(sites, 0)
+    let wire_w = Vec.filled(sites, 0.0f64)
+    let wire_v = Vec.filled(sites, 0.0f64)
+    let wire_k = Vec.filled(sites, 0.0f64)
+    let wire_eps = Vec.filled(sites, 0.0f64)
     let wire_force_cell: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let m_w = 0.00045
-    let k_w_contact = 2.6e5
-    let beta_w = 0.05
+    let m_w = 0.00016 / nodes.to_f64()
+    let k_w_contact = 270000.0
+    let beta_w = 0.12
     if kind == 1u32 {
-        for s in 0..N_WIRES {
-            // Span columns 2..=11 across row 7 (and slight alternation to rows 6/8 for strip width).
-            let col = 2 + s
-            let row = if (s & 1u64) == 0 { 7u64 } else if (s & 2u64) == 0 { 6u64 } else { 8u64 }
-            wire_cell[s] = row * GRID_N + col
-            let frac = s.to_f64() / (N_WIRES - 1).to_f64()
-            let r_jit = next_noise(mut mut_rng)
-            let f_w = (1550.0 + 3150.0 * frac) * (1.0 + 0.08 * r_jit)
-            let q_w = 8.0 + 5.5 * (1.0 - frac)
-            let om_w = std.f64.TAU * f_w
-            wire_k[s] = m_w * om_w * om_w
-            wire_r[s] = m_w * om_w / q_w
-            // Staggered clearance (-0.035 mm preloaded to +0.055 mm ghost-note threshold).
-            wire_eps[s] = (-0.000035 + 0.000090 * frac) * (1.0 + 0.15 * next_noise(mut mut_rng))
+        for s in 0..strands {
+            let row = if s < 3 { 6u64 } else if s < 6 { 7u64 } else { 8u64 }
+            let f = 104.0 * (1.0 + 0.24 * next_noise(mut mut_rng))
+            let stiffness = (2.0 * (nodes.to_f64() + 1.0) * f).pow(2.0) * m_w
+            let eps = 0.00001 * next_noise(mut mut_rng)
+            for i in 1..(nodes + 1) {
+                let a = s * (nodes + 2) + i
+                wire_cell[a] = row * GRID_N + 1 + i
+                wire_k[a] = stiffness
+                wire_eps[a] = eps + 0.000012 * next_noise(mut mut_rng)
+            }
         }
     }
-
     // Hunt-Crossley beater/stick state (z_b <= 0 penetrates downward into batter head).
     let z_b = 0.0
     // Tune the stick speeds to the range across isolated hits, not to measured velocities.
@@ -299,14 +311,49 @@ priv fn membrane(
     let v1_prev = 0.0
     let v2_prev = 0.0
 
-    // Metallic snare-coil radiation resonators + beater transient filter + DC HPF.
-    let m1 = Vec.filled(takes, biquad_bandpass(sr64, 2150.0, 1.4, 1.0))
-    let m2 = Vec.filled(takes, biquad_bandpass(sr64, 4650.0, 1.6, 0.85))
-    let m3 = Vec.filled(takes, biquad_bandpass(sr64, 7800.0, 1.8, 0.52))
-    let hp = Vec.filled(takes, biquad_highpass(sr64, 980.0, 0.707))
-    let dc = Vec.filled(takes, biquad_highpass(sr64, 28.0, 0.707))
+    // What is heard of the snare: each take lands a little apart, as a hand does, so the partials change
+    // balance and the wires never repeat. Assumed spread: 3 % of the radius, a sixth of a turn, 0.5 dB.
+    let heard = if kind == 1u32 { HEARD } else { 0u64 }
+    let coils = if kind == 1u32 { COIL } else { 0u64 }
+    let body = Vec.filled(takes * HEARD, biquad_bandpass(sr64, 900.0, 40.0, 1.0))
+    let coil = Vec.filled(takes * COIL, biquad_bandpass(sr64, 900.0, 1.6, 1.0))
+    let thrown = Vec.filled(COIL, 0.0f64)
+    let fade = Vec.filled(COIL, 0.0f64)
     let scatter = Vec.filled(takes, 0u32)
-    for j in 1..takes { scatter[j] = 93337u32 + 28282727u32.wrapping_mul(j.to_u32()) }
+    let hard = (v_in / 0.8).pow(2.03)
+    let span = 0.0029 * (v_in / 0.8).pow(-0.12)
+    // Never quite nothing where a mode stands still. A hit the score places leaves less there, and loses
+    // more towards the rim, so moving the stick is heard: tuned to the 6 dB centre to rim of the old voice.
+    let floor = if placed_snare { 0.02 } else { 0.1 }
+    let edge = if placed_snare { 0.8 } else { 0.38 }
+    for j in 0..takes {
+        scatter[j] = if j == 0 { mut_rng ^ 0x5bd1e995u32 } else { 93337u32 + 28282727u32.wrapping_mul(j.to_u32()) }
+        let mut_s = scatter[j]
+        let _ = next_noise(mut mut_s)
+        let first = if j == 0 { 0.0 } else { 1.0 }
+        let r = (landing + first * 0.03 * next_noise(mut mut_s)).abs()
+        let a = strike_ang + 0.15 * j2 + first * 0.5 * next_noise(mut mut_s)
+        let touch = 1.0 + first * 0.06 * next_noise(mut mut_s)
+        scatter[j] = mut_s
+        for l in 0..heard {
+            let m = HEARD_M[l]
+            let turn = m.to_f64() * a
+            let dir = if m == 0u32 { 1.0 } else if (l & 1u64) == 1u64 { turn.cos().abs() } else { turn.sin().abs() }
+            let shape = floor + (1.0 - floor) * dir * bessel(m, HEARD_ZERO[l] * r) / HEARD_PEAK[l]
+            let q = std.f64.PI * HEARD_HZ[l] * HEARD_T60[l] / 6.9078
+            let g = touch * (1.0 - edge * r * r) * shape * HEARD_GAIN[l] * 48000.0 * q / (std.f64.TAU * HEARD_HZ[l])
+            body[j * HEARD + l] = biquad_bandpass(sr64, HEARD_HZ[l], q, g)
+        }
+        for l in 0..coils {
+            coil[j * COIL + l] = biquad_bandpass(sr64, COIL_HZ[l], 1.6, COIL_GAIN[l] * (sr64 / 48000.0).sqrt())
+        }
+    }
+    for l in 0..COIL { fade[l] = (-13.8155 * k / COIL_T60[l]).exp() }
+    let air = Vec.filled(takes, biquad_lowpass(sr64, 10500.0, 0.707))
+    let tip = biquad_bandpass(sr64, 3700.0, 0.9, 0.300000)
+    let tip_last = 0.0
+    let loud = Vec.filled(COIL, 0.0f64)
+    let dc = Vec.filled(takes, biquad_highpass(sr64, 28.0, 0.707))
     let mut_click_bp = biquad_bandpass(sr64, if kind == 0u32 { 1650.0 } else { 3600.0 }, 0.9, 1.0)
 
     // Pickup tap indices (center + off-center nodes to capture (0,1), (1,1), (2,1) modes).
@@ -323,7 +370,8 @@ priv fn membrane(
     let tap_tom = 8 * GRID_N + 10
 
     let k_sub = k * 0.25
-    let rad_load = if placed_snare { RAD_LOAD } else { 0.0 }
+    let wire_loss = (-10.0 * k).exp()
+    let rad_load = if kind == 1u32 { RAD_LOAD } else { 0.0 }
 
     for i in 0..frames {
         // 1. Volume displacements V1, V2, Berger gradient energies G1, G2, and Laplacians.
@@ -410,47 +458,26 @@ priv fn membrane(
         // 4. Unilateral nonlinear snare-wire bed coupled to bottom resonant head 2 (asnare only).
         let wire_sig_raw = 0.0
         if kind == 1u32 {
-            for s in 0..N_WIRES {
-                let cell = wire_cell[s]
-                wire_force_cell[cell] = 0.0
-            }
-            let inv_mw = 1.0 / m_w
-            for s in 0..N_WIRES {
-                let cell = wire_cell[s]
-                let u2_p = u2_prev[cell]
-                let u2_c = u2_curr[cell]
-                let v2_c = (u2_c - u2_p) * sr64
-                let ws = wire_w[s]
-                let vs = wire_v[s]
-                let ks = wire_k[s]
-                let rs = wire_r[s]
-                let eps = wire_eps[s]
-                let f_sum = 0.0
-                let w_inv_damp = 1.0 / (1.0 + rs * inv_mw * k_sub)
-                for sub in 0..4u64 {
-                    let frac = (sub.to_f64() + 0.5) * 0.25
-                    let u2_sub = u2_p + frac * (u2_c - u2_p)
-                    let eta = u2_sub - ws - eps
-                    let mut_fw = 0.0
-                    if eta > 0.0 {
-                        let eta_dot = v2_c - vs
-                        let df = (1.0 + beta_w * eta_dot).clamp(0.0, 3.0)
-                        mut_fw = (k_w_contact * eta * eta.sqrt() * df).min(120.0)
-                    }
-                    vs = (vs + (mut_fw - ks * ws) * inv_mw * k_sub) * w_inv_damp
-                    ws += vs * k_sub
-                    f_sum += mut_fw
+            let inv = k / m_w
+            for idx in 0..GRID_CELLS { wire_force_cell[idx] = 0.0 }
+            for s in 0..strands {
+                let first = s * (nodes + 2)
+                for ix in 1..(nodes + 1) {
+                    let a = first + ix
+                    let cell = wire_cell[a]
+                    let u = u2_curr[cell]
+                    let v = (u - u2_prev[cell]) * sr64
+                    let d = u - wire_w[a] - wire_eps[a]
+                    let rel = v - wire_v[a]
+                    let force = if d > 0.0 { (k_w_contact * d * d.sqrt() * (1.0 + beta_w * rel).clamp(0.0, 2.0)).min(10.0) } else { 0.0 }
+                    let bend = wire_w[a - 1] + wire_w[a + 1] - 2.0 * wire_w[a]
+                    wire_v[a] = (wire_v[a] + (wire_k[a] * bend + force) * inv) * wire_loss
+                    wire_force_cell[cell] += force * inv_h2
+                    wire_sig_raw += force
                 }
-                wire_w[s] = ws
-                wire_v[s] = vs
-                let f_avg = f_sum * 0.25
-                wire_force_cell[cell] += f_avg * inv_h2
-                // Physical snare wire radiation: unilateral collision impulses + coil velocity.
-                let coil_n = 1.0 + 0.35 * next_noise(mut mut_rng)
-                wire_sig_raw += (0.55 * f_avg + 0.045 * vs.abs() * (if f_avg > 1.0e-5 { 1.0 } else { 0.35 })) * coil_n
             }
+            for a in 0..sites { wire_w[a] += wire_v[a] * k }
         }
-
         // 5. Explicit 2D stiff damped FDTD step for both batter head 1 and resonant head 2.
         for r in 1..(GRID_N - 1) {
             let row = r * GRID_N
@@ -485,14 +512,7 @@ priv fn membrane(
         }
 
         // 6. Physical acoustic radiation pickup (monopole breathing/port + dipole + off-center head velocities).
-        let mut_mic: f64 = 0.0
-        if placed_snare {
-            for idx in 0..GRID_CELLS {
-                mut_mic += mic[idx] * (u1_next[idx] - u1_curr[idx])
-            }
-            mut_mic = mut_mic * h2 * sr64
-        }
-        let y_mono = (if placed_snare { mut_mic } else { v1_dot }) + v2_dot + qp_dot
+        let y_mono = v1_dot + v2_dot + qp_dot
         let y_dip = v1_dot - v2_dot
         let u1_vel_tap = if placed_tom {
             2.67 * (u1_next[tap_tom] - u1_curr[tap_tom]) * sr64
@@ -531,17 +551,32 @@ priv fn membrane(
 
         let rem = (frames - 1 - i).to_f64() * k
         let end_fade = (rem / 0.018).clamp(0.0, 1.0)
+        // Drive of the wires' noise: contact force, levelling off as the bed bottoms out, plus what is
+        // still ringing from earlier contacts. The direct share is tuned so 2-11 kHz pulses with the head
+        // as much as on the measured drums (11 to 19 dB, more on a quiet stroke), not on and off.
+        let f_push = 0.0
+        let slap = 0.0
+        if kind == 1u32 {
+            let t = i.to_f64() * k
+            if t < 0.007 { f_push = push(t, hard, span) }
+            let now = if t < 0.00016 { hard * (std.f64.PI * t / 0.00016).sin() } else { 0.0 }
+            slap = biquad_tick(mut tip, (now - tip_last) * sr64 / 48000.0)
+            tip_last = now
+            let w = wire_sig_raw / (1.0 + wire_sig_raw / 5.0)
+            for l in 0..COIL {
+                thrown[l] = thrown[l] * fade[l] + w * w * 1000.0 * k
+                loud[l] = (thrown[l] + 32.0 * w * w).sqrt()
+            }
+        }
         for j in 0..takes {
-            // Snare metallic coil radiation (100% triggered by bottom-head contact, zero fake noise gates).
-            let mut_wires = 0.0
+            let snare = 0.0
             if kind == 1u32 {
-                let draw = if j == 0 { next_noise(mut mut_rng) } else { next_noise(mut scatter[j]) }
-                let w_exc = wire_sig_raw * (1.0 + 0.55 * draw)
-                let w_modes =
-                    biquad_tick(mut m1[j], w_exc)
-                    + biquad_tick(mut m2[j], w_exc)
-                    + biquad_tick(mut m3[j], w_exc)
-                mut_wires = biquad_tick(mut hp[j], w_modes)
+                // The rattling wires go on shaking the head, so its low end never fades quite smoothly.
+                let shake = f_push + 0.05000 * loud[1] * next_noise(mut scatter[j])
+                for l in 0..HEARD { snare += biquad_tick(mut body[j * HEARD + l], if l < 6u64 { shake } else { f_push }) }
+                let hiss = 0.0
+                for l in 0..COIL { hiss += biquad_tick(mut coil[j * COIL + l], loud[l] * next_noise(mut scatter[j]) * 1.7320508) }
+                snare += biquad_tick(mut air[j], hiss) + slap
             }
 
             let raw = if kind == 0u32 {
@@ -549,7 +584,7 @@ priv fn membrane(
                 14.5 * y_mono + 2.4 * y_dip + 0.32 * y_head + 0.85 * y_click
             } else if kind == 1u32 {
                 // Snare: crisp batter/reso head crack + physically rattling coiled snare wires + stick transient.
-                8.0 * y_mono + 3.2 * y_dip + 0.24 * y_head + 0.92 * mut_wires + 0.42 * y_click
+                1.0500 * snare
             } else {
                 // Tom: let the stick contact through. The real low tom has about -24 to -17 dB
                 // above 2 kHz in its first 12 ms, relative to the whole band (same overheads).
@@ -557,7 +592,7 @@ priv fn membrane(
                 12.0 * y_mono + 4.2 * y_dip + 0.34 * y_head + 5.3 * y_click
             }
 
-            let y = biquad_tick(mut dc[j], if placed_snare { raw * HEARD_GAIN } else { raw })
+            let y = biquad_tick(mut dc[j], raw)
             out[j * frames + i] = ((y * trim).tanh() * end_fade).to_f32()
         }
     }
@@ -615,30 +650,30 @@ priv fn line_level(xs: Vec<f32>, from: u64, len: u64, freq: f64) -> f64 {
     best
 }
 
-test "a snare struck off-centre rings on its (1,1) mode, struck in the centre it does not" {
-    let centre = snare_at(0.0f32)
-    let half = snare_at(0.5f32)
-    let rim = snare_at(1.0f32)
-    // whole stroke, 0-0.4 s: the 285 Hz (1,1) line against the 205 Hz (0,1) line
-    let c = line_level(centre, 0, 17640, 285.0) / line_level(centre, 0, 17640, 205.0)
-    let h = line_level(half, 0, 17640, 285.0) / line_level(half, 0, 17640, 205.0)
-    let r = line_level(rim, 0, 17640, 285.0) / line_level(rim, 0, 17640, 205.0)
-    assert c < 0.03 // more than 30 dB under: the centre is a node of (1,1)
-    assert h > 0.25 && h < 0.9 // measured -5 dB halfway (Wagner, Rasmus); here about -7
-    assert r > 0.8 && r < 2.0 // measured 0 to +1.6 dB by the rim; here about +2
-    // the same stick speed is quieter by the rim than in the centre
-    assert rms_slice(rim, 0, 17640) < 0.75 * rms_slice(centre, 0, 17640)
+/// The louder of a pair of partials, each 0.3 s long from the start.
+priv fn pair_level(xs: Vec<f32>, low: f64, high: f64) -> f64 {
+    line_level(xs, 0, 13230, low).max(line_level(xs, 0, 13230, high))
 }
 
-test "a placed snare's (0,1) mode dies in about the measured 0.1 s; an unplaced hit is as it was" {
+test "a snare struck off-centre rings on its rocking modes, struck in the centre it barely does" {
+    // rocking pair near 301 and 316 Hz against the breathing pair near 184 and 229 Hz
+    let rock: [f64; 3] = [0.0, 0.0, 0.0]
+    let spots: [f32; 3] = [0.0f32, 0.5f32, 1.0f32]
+    let level: [f64; 3] = [0.0, 0.0, 0.0]
+    for i in 0..3u64 {
+        let hit = snare_at(spots[i])
+        level[i] = rms_slice(hit, 0, 5292)
+        rock[i] = pair_level(hit, 301.0, 316.0) / pair_level(hit, 184.0, 229.0)
+    }
+    assert rock[0] < 0.1 // more than 20 dB under: the centre is a node
+    assert rock[1] > 0.5 && rock[2] > rock[1]
+    // the same stick speed is about 6 dB quieter by the rim than in the centre
+    assert level[2] < 0.63 * level[0] && level[2] > 0.35 * level[0]
+}
+
+test "a snare placed where a plain hit lands is that hit, near enough" {
     let placed = snare_at(0.33f32)
-    // 40-90 ms against 90-140 ms: a 0.10 s decay loses 30 dB in 50 ms, the old 0.34 s lost 9
-    let fall = line_level(placed, 1764, 2205, 205.0) / line_level(placed, 3969, 2205, 205.0)
-    assert fall > 14.0 && fall < 60.0
     let plain = snare_at(-1.0f32)
-    let old = line_level(plain, 1764, 2205, 205.0) / line_level(plain, 3969, 2205, 205.0)
-    assert old < 4.0
-    // level-matched: a placed hit where unplaced ones land is within 1.5 dB of one
     let ratio = rms_slice(placed, 0, 17640) / rms_slice(plain, 0, 17640)
     assert ratio > 0.84 && ratio < 1.19
 }
@@ -697,4 +732,28 @@ test "a snare roll keeps its first stroke and changes the wire rattle on repeats
         }
     }
     assert difference > 0.1
+}
+
+
+test "rattling wires fill the gaps between drum cycles" {
+    // Processed reference: 1 ms treble levels vary ~6 dB (p90–p10) across
+    // a stroke, versus ~27 dB in the old roll. Proxy for one dry stroke:
+    // count windows below -20 dB relative to their combined RMS.
+    let x = snare_at(-1.0f32)
+    let low = biquad_highpass(44100.0, 2000.0, 0.707)
+    let high = biquad_lowpass(44100.0, 11000.0, 0.707)
+    let energy = Vec.filled(50, 0.0f64)
+    let total: f64 = 0.0
+    for i in 0..2288u64 {
+        let y = biquad_tick(mut high, biquad_tick(mut low, x[i].to_f64()))
+        if i >= 88 {
+            energy[i / 44 - 2] += y * y
+            total += y * y
+        }
+    }
+    let gaps: u64 = 0
+    for i in 0..50u64 {
+        if energy[i] < total * 0.0002 { gaps += 1 }
+    }
+    assert total > 0.01 && gaps < 4
 }

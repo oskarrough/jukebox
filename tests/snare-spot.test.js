@@ -38,7 +38,7 @@ test('spot is a snare and tom option, off unless asked for, and explained', () =
 	expect(song('akick spot=0.5').errors[0].msg).toContain('only asnare')
 })
 
-test('placed hits are their own renders; a hit with no spot is the one it always was', () => {
+test('placed hits are their own renders; an unplaced snare lands between centre and rim', () => {
 	const made = []
 	const ctx = {
 		sampleRate: SR,
@@ -58,10 +58,13 @@ test('placed hits are their own renders; a hit with no spot is the one it always
 	hit(S, null, 0, 0.8, { spot: 0.99 })
 	expect(S.dsp.size).toBe(3)
 	const [plain, centre, rim] = made
-	// by the rim the head rings on its second mode, about as loud as its first; in the centre it cannot
-	expect(dB(line(rim, 0, 0.4, 285) / line(rim, 0, 0.4, 205))).toBeGreaterThan(-3)
-	expect(dB(line(centre, 0, 0.4, 285) / line(centre, 0, 0.4, 205))).toBeLessThan(-30)
-	expect(dB(line(plain, 0, 0.4, 285) / line(plain, 0, 0.4, 205))).toBeLessThan(-30)
+	// the breathing pair near 184 and 229 Hz, and the rocking pair near 301 and 316 that a centre hit leaves alone
+	const both = (hit, low, high) => Math.max(line(hit, 0, 0.3, low), line(hit, 0, 0.3, high))
+	const rock = (hit) => dB(both(hit, 301, 316) / both(hit, 184, 229))
+	expect(rock(rim)).toBeGreaterThan(-3)
+	expect(rock(centre)).toBeLessThan(-20)
+	expect(rock(plain)).toBeLessThan(rock(rim))
+	expect(rock(plain)).toBeGreaterThan(rock(centre) + 10)
 	// the same stroke is quieter by the rim
 	expect(dB(rms(centre, 0, 0.4) / rms(rim, 0, 0.4))).toBeGreaterThan(2)
 	// A tom uses the same cache rule but keeps its long ring.
@@ -100,11 +103,13 @@ test('the snare fixture keeps a halfway hit within 2.5 dB of an unplaced one', a
 	const bar = (n) => rms(left, n * 2.5, n * 2.5 + 2.5)
 	expect(Math.abs(dB(bar(2) / bar(0)))).toBeLessThan(2.5)
 	expect(dB(bar(1) / bar(3))).toBeGreaterThan(2)
-	expect(dB(line(left, 7.5, 7.9, 285) / line(left, 7.5, 7.9, 205))).toBeGreaterThan(-3)
-	expect(dB(line(left, 2.5, 2.9, 285) / line(left, 2.5, 2.9, 205))).toBeLessThan(-30)
+	const both = (from, low, high) => Math.max(line(left, from, from + 0.3, low), line(left, from, from + 0.3, high))
+	const rock = (from) => dB(both(from, 301, 316) / both(from, 184, 229))
+	expect(rock(7.5)).toBeGreaterThan(-3)
+	expect(rock(2.5)).toBeLessThan(-18)
 })
 
-test('a snare roll only turns the wires on close strokes of the same hand', () => {
+test('the same hand never lands the same snare stroke twice running, however far apart', () => {
 	const audio = new OfflineAudioContext(1, 1, SR)
 	const S = { ctx: audio }
 	const make = audio.createBufferSource.bind(audio)
@@ -124,7 +129,8 @@ test('a snare roll only turns the wires on close strokes of the same hand', () =
 	const two = stroke(0.1)
 	expect(two).not.toBe(one)
 	expect(stroke(0.2)).not.toBe(two)
-	expect(stroke(0.5)).toBe(one)
-	expect(stroke(0.6)).toBe(two)
+	const late = stroke(0.9)
+	expect(late).not.toBe(one)
+	expect(stroke(5)).not.toBe(late)
 	expect(S.dsp.size).toBe(1)
 })

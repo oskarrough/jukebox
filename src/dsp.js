@@ -6,9 +6,8 @@ import { RingingDrum, bufferedHat } from './hat.js'
 import { DSP_WASM_B64 } from './dsp-wasm.js'
 
 const MAX_CACHE = 240
-// Single strikes use take zero. The other six share its wire collisions and both heads.
+// Landings of one snare stroke. They share its wire collisions, and a hand takes the next each time.
 const SNARE_TAKES = 7
-const ROLL_GAP = 0.225
 const MAX_NOTE_SEC = 18
 const MOTOR_STEPS = 12
 
@@ -620,8 +619,7 @@ const drumKey = (name, sr, v, spot, sweep) =>
 		? `brush:${sr}:${v}:${Math.round(sweep * sr)}`
 		: `drum:${name}:${Math.round(sr)}:${quant(v, 0.05)}${spot < 0 ? '' : `:${spot}`}`
 
-// Do not rotate on an isolated hit. A hand turns only during a run of notes
-// close enough that the last hit is still rattling. Keep records the actual
+// A hand never lands twice in the same place, so every stroke takes the next landing. Keep records the actual
 // landing and take, so joining midway or with a different neighbour is exact.
 function rollKey(S, sr, v, at, event) {
 	const spot = spotOf('asnare', at)
@@ -641,9 +639,9 @@ function snareBuffer(S, hand, t, v, at, event) {
 	)
 	S.snareHands ??= new WeakMap()
 	const prev = hand && S.snareHands.get(hand)
-	const rolling = prev && t > prev.t && t - prev.t <= ROLL_GAP
+	const again = prev && t > prev.t
 	const saved = event?.snareSlot
-	const slot = Number.isInteger(saved) && saved >= 0 && saved < SNARE_TAKES ? saved : rolling ? (prev.slot + 1) % SNARE_TAKES : 0
+	const slot = Number.isInteger(saved) && saved >= 0 && saved < SNARE_TAKES ? saved : again ? (prev.slot + 1) % SNARE_TAKES : 0
 	if (hand) S.snareHands.set(hand, { t, slot })
 	if (saved === null) {
 		event.snareSlot = slot
