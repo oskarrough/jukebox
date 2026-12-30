@@ -1219,63 +1219,82 @@ function runMainSliced(S, todo, budgetMs = 12) {
 	})
 }
 
+function ensureWorker(S, work) {
+	if (work.worker) return true
+	if (!drumModule) {
+		if (!work.loading) {
+			work.loading = true
+			ensureModule()
+				.then(() => {
+					work.loading = false
+					pumpWorker(S)
+				})
+				.catch(() => {
+					work.loading = false
+					work.noWorker = true
+					failWorker(S, work)
+				})
+		}
+		return false
+	}
+	try {
+		work.worker = new Worker(new URL('./opening.worker.js', import.meta.url), { type: 'module' })
+		work.worker.onmessage = ({ data }) => {
+			if (!data || work.active?.job !== data.job) return
+			const done = work.active
+			work.active = null
+			storePhysical(S, data.key, data.samples)
+			done.wait?.(true)
+			pumpWorker(S)
+		}
+		work.worker.onerror = work.worker.onmessageerror = () => failWorker(S, work)
+		sameSounds(work.worker)
+		return true
+	} catch {
+		work.noWorker = true
+		failWorker(S, work)
+		return false
+	}
+}
+
+function failWorker(S, work) {
+	const rest = []
+	if (work.active) {
+		work.active.wait?.(false)
+		rest.push([work.active.key, work.active.args])
+	}
+	while (work.queue.length) {
+		const q = work.queue.shift()
+		q.wait?.(false)
+		rest.push([q.key, q.args])
+	}
+	work.queued.clear()
+	work.active = null
+	work.worker?.terminate()
+	work.worker = null
+	runMainSliced(S, rest)
+}
+
 function pumpWorker(S) {
 	const work = S.dspWork
 	if (!work || work.active || work.noWorker) return
 	while (work.queue.length) {
-		const item = work.queue.shift()
-		work.queued.delete(item.key)
-		if (S.dsp?.has(item.key)) continue
-		if (!work.worker) {
-			if (!drumModule) {
-				if (!work.loading) {
-					work.loading = true
-					work.queue.unshift(item)
-					work.queued.add(item.key)
-					ensureModule().then(() => {
-						work.loading = false
-						pumpWorker(S)
-					})
-				}
-				return
-			}
-			try {
-				work.worker = new Worker(new URL('./opening.worker.js', import.meta.url), { type: 'module' })
-				work.worker.onmessage = ({ data }) => {
-					if (!data || work.active?.job !== data.job) return
-					work.active = null
-					storePhysical(S, data.key, data.samples)
-					pumpWorker(S)
-				}
-				work.worker.onerror = work.worker.onmessageerror = () => {
-					const rest = work.active ? [[work.active.key, work.active.args]] : []
-					while (work.queue.length) {
-						const q = work.queue.shift()
-						rest.push([q.key, q.args])
-					}
-					work.queued.clear()
-					work.active = null
-					work.worker?.terminate()
-					work.worker = null
-					work.noWorker = true
-					runMainSliced(S, rest)
-				}
-				sameSounds(work.worker)
-			} catch {
-				work.noWorker = true
-				const rest = [[item.key, item.args], ...work.queue.map((q) => [q.key, q.args])]
-				work.queue.length = 0
-				work.queued.clear()
-				runMainSliced(S, rest)
-				return
-			}
+		const item = work.queue[0]
+		if (S.dsp?.has(item.key)) {
+			work.queue.shift()
+			work.queued.delete(item.key)
+			item.wait?.(true)
+			continue
 		}
+		if (!ensureWorker(S, work)) return
+		work.queue.shift()
+		work.queued.delete(item.key)
 		if (work.idleTimer) {
 			clearTimeout(work.idleTimer)
 			work.idleTimer = null
 		}
 		const job = ++work.job
-		work.active = { job, key: item.key, args: item.args, owner: item.owner }
+		work.active = { job, key: item.key, args: item.args, owner: item.owner, wait: item.wait }
 		work.worker.postMessage({ job, key: item.key, args: item.args })
 		return
 	}
@@ -1290,18 +1309,91 @@ function pumpWorker(S) {
 	}
 }
 
+function getWork(S) {
+	return (S.dspWork ??= {
+		worker: null,
+		queue: [],
+		queued: new Set(),
+		active: null,
+		job: 0,
+		idleTimer: null,
+		loading: false,
+		noWorker: false,
+	})
+}
+
 function enqueueWork(S, notes, owner, budgetMs = 12) {
 	if (!notes.length) return
 	if (typeof S.ctx.startRendering === 'function' || typeof Worker !== 'function' || S.dspWork?.noWorker) {
 		return runMainSliced(S, notes, budgetMs)
 	}
-	const work = (S.dspWork ??= { worker: null, queue: [], queued: new Set(), active: null, job: 0, idleTimer: null, noWorker: false })
+	const work = getWork(S)
 	for (const [key, args] of notes) {
 		if (S.dsp?.has(key) || work.queued.has(key) || work.active?.key === key) continue
 		work.queued.add(key)
 		work.queue.push({ key, args, owner })
 	}
 	pumpWorker(S)
+}
+
+// Prepares an urgent opening batch at the front of the shared persistent worker so the
+// warm worker (and its roof drop cache) carries straight into lookahead warming on play.
+export function prepareBatch(S, notes, timeoutMs = 2000) {
+	if (!notes.length) return null
+	if (typeof Worker !== 'function' || S.dspWork?.noWorker) return null
+	const work = getWork(S)
+	const owner = {}
+	let left = notes.length
+	let done = false
+	let timer, cancel
+	const ready = new Promise((resolve) => {
+		const finish = (ok) => {
+			if (done) return
+			done = true
+			clearTimeout(timer)
+			if (!ok) stopPrepare(S, owner)
+			resolve(ok)
+		}
+		cancel = () => finish(false)
+		timer = setTimeout(cancel, timeoutMs)
+		const wait = (ok) => {
+			if (!ok) return finish(false)
+			if (--left <= 0) finish(true)
+		}
+		const urgent = []
+		for (const [key, args] of notes) {
+			if (S.dsp?.has(key)) {
+				wait(true)
+				continue
+			}
+			if (work.active?.key === key) {
+				const prev = work.active.wait
+				work.active.wait = (ok) => {
+					prev?.(ok)
+					wait(ok)
+				}
+				continue
+			}
+			if (work.queued.has(key)) {
+				const existing = work.queue.find((q) => q.key === key)
+				if (existing) {
+					const prev = existing.wait
+					existing.wait = (ok) => {
+						prev?.(ok)
+						wait(ok)
+					}
+					continue
+				}
+			}
+			work.queued.add(key)
+			urgent.push({ key, args, owner, wait })
+		}
+		if (urgent.length) {
+			work.queue.unshift(...urgent)
+			pumpWorker(S)
+		}
+	})
+	return { ready, cancel }
 }
 
 export function openingNotes(S, song, mtof) {

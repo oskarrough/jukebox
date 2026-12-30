@@ -15,41 +15,52 @@ priv struct Mode {
 
 priv fn silent() -> Mode { Mode { c: 0.0, s: 0.0, loss: 1.0e9, push: 0.0, l: 0.0, r: 0.0 } }
 
-/// Four modes at a time: one alone spends most of its time waiting for its own last sample.
-priv fn ring(four: [Mode; 4], push: Vec<f64>, end: u64, mut left: Vec<f64>, mut right: Vec<f64>) {
+/// Four modes at a time as two f64x2 SIMD pairs: keeps the recurrence in registers
+/// and splits the short impact pulse out of the free-ringing loop.
+priv fn ring(four: [Mode; 4], push: [f64], end: u64, mut left: Vec<f64>, mut right: Vec<f64>) {
     let a = four[0]
     let b = four[1]
     let c = four[2]
     let d = four[3]
-    let ax: f64 = 0.0
-    let ay: f64 = 0.0
-    let bx: f64 = 0.0
-    let by: f64 = 0.0
-    let cx: f64 = 0.0
-    let cy: f64 = 0.0
-    let dx: f64 = 0.0
-    let dy: f64 = 0.0
-    for i in 0..end {
-        let at = a.c * ax - a.s * ay
-        let bt = b.c * bx - b.s * by
-        let ct = c.c * cx - c.s * cy
-        let dt = d.c * dx - d.s * dy
-        ay = a.s * ax + a.c * ay
-        by = b.s * bx + b.c * by
-        cy = c.s * cx + c.c * cy
-        dy = d.s * dx + d.c * dy
+    let ac = std.simd.f64x2.from_array([a.c, b.c])
+    let as_ = std.simd.f64x2.from_array([a.s, b.s])
+    let ap = std.simd.f64x2.from_array([a.push, b.push])
+    let al = std.simd.f64x2.from_array([a.l, b.l])
+    let ar = std.simd.f64x2.from_array([a.r, b.r])
+    let cc = std.simd.f64x2.from_array([c.c, d.c])
+    let cs = std.simd.f64x2.from_array([c.s, d.s])
+    let cp = std.simd.f64x2.from_array([c.push, d.push])
+    let cl = std.simd.f64x2.from_array([c.l, d.l])
+    let cr = std.simd.f64x2.from_array([c.r, d.r])
+    let ax = std.simd.f64x2.splat(0.0)
+    let ay = std.simd.f64x2.splat(0.0)
+    let cx = std.simd.f64x2.splat(0.0)
+    let cy = std.simd.f64x2.splat(0.0)
+    let push_end = if push.len() < end { push.len() } else { end }
+    for i in 0..push_end {
+        let p = std.simd.f64x2.splat(push[i])
+        let at = ac.mul(ax).sub(as_.mul(ay)).add(ap.mul(p))
+        ay = as_.mul(ax).add(ac.mul(ay))
         ax = at
-        bx = bt
+        let ct = cc.mul(cx).sub(cs.mul(cy)).add(cp.mul(p))
+        cy = cs.mul(cx).add(cc.mul(cy))
         cx = ct
-        dx = dt
-        if i < push.len() {
-            ax += a.push * push[i]
-            bx += b.push * push[i]
-            cx += c.push * push[i]
-            dx += d.push * push[i]
-        }
-        left[i] += a.l * ax + b.l * bx + c.l * cx + d.l * dx
-        right[i] += a.r * ax + b.r * bx + c.r * cx + d.r * dx
+        let lv = al.mul(ax).add(cl.mul(cx))
+        let rv = ar.mul(ax).add(cr.mul(cx))
+        left[i] += lv.lane(0) + lv.lane(1)
+        right[i] += rv.lane(0) + rv.lane(1)
+    }
+    for i in push_end..end {
+        let at = ac.mul(ax).sub(as_.mul(ay))
+        ay = as_.mul(ax).add(ac.mul(ay))
+        ax = at
+        let ct = cc.mul(cx).sub(cs.mul(cy))
+        cy = cs.mul(cx).add(cc.mul(cy))
+        cx = ct
+        let lv = al.mul(ax).add(cl.mul(cx))
+        let rv = ar.mul(ax).add(cr.mul(cx))
+        left[i] += lv.lane(0) + lv.lane(1)
+        right[i] += rv.lane(0) + rv.lane(1)
     }
 }
 
@@ -85,9 +96,12 @@ pub fn render_roof_into(mut out: [f32], sr: f32, mm: f32, sheet: u32, x: f32, y:
     let four: [Mode; 4] = [silent(), silent(), silent(), silent()]
     let held: u64 = 0
     for m in 1..16u64 {
+        let am = m.to_f64() / long
+        let a = am * am
+        let sin_mx = (std.f64.PI * m.to_f64() * x.to_f64()).sin()
         for n in 1..90u64 {
-            let a = (m.to_f64() / long).pow(2.0)
-            let b = (n.to_f64() / wide).pow(2.0)
+            let bn = n.to_f64() / wide
+            let b = bn * bn
             let bent = 1.0 + 0.02 * (next_noise(mut steel) + next_noise(mut steel) + next_noise(mut steel)) / 3.0
             let turn = std.f64.PI * next_noise(mut steel)
             let f = 0.5 * std.f64.PI * ((3612.0 * a * a + 90.0 * a * b + 2.29 * b * b) / 3.9).sqrt() * bent
@@ -97,7 +111,7 @@ pub fn render_roof_into(mut out: [f32], sr: f32, mm: f32, sheet: u32, x: f32, y:
                 let q = (-loss / fs).exp()
                 // Highs leave a thin plate more easily than lows. Tuned, like the loss above.
                 let loud = (f / 1500.0).pow(0.6).min(2.0)
-                let shape = (std.f64.PI * m.to_f64() * x.to_f64()).sin() * (std.f64.PI * n.to_f64() * y.to_f64()).sin()
+                let shape = sin_mx * (std.f64.PI * n.to_f64() * y.to_f64()).sin()
                 four[held] = Mode {
                     c: q * w.cos(), s: q * w.sin(), loss: loss, push: force * shape,
                     l: pan_l * loud * turn.cos(), r: pan_r * loud * (turn + 1.1).cos(),

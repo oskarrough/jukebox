@@ -1,6 +1,6 @@
 // Compiles dsp/ (Blood physical instruments) to freestanding wasm32 at src/dsp.wasm.
 import { execFileSync } from 'node:child_process'
-import { existsSync, renameSync, rmSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,7 +20,7 @@ try {
 		timeout: 120000,
 	})
 	const size = statSync(tmpWasm).size
-	renameSync(tmpWasm, outWasm)
+	copyFileSync(tmpWasm, outWasm)
 	console.log(`wrote src/dsp.wasm (${size} bytes)`)
 } finally {
 	rmSync(tmpWasm, { force: true })
