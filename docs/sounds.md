@@ -49,7 +49,7 @@ For a loose idea ("what if the bars were glass?") that should become ten seconds
 1. `bun run clip <name>` makes a private copy of the last commit in `~/.cache/jukebox-clips/<name>` and prints where. It already plays.
 2. Write the phrase and the parts in its `clip.js`; the comments there explain the four helpers. A phrase is [score text](../.agents/skills/compose-song/reference.md), for our instruments and your own model alike.
 3. If the idea needs something the score can't change, edit the copy's `dsp/`. Read only the model you need. Copy its function into a new `.blood` file, turn the inner number into a parameter, and put an `@export("dsp_…")` beside it. Slices and numbers go in and out, and nothing else needs to list it. For a property that moves while the sound rings, keep the model in a handle, as `dsp_conga_*` does in `exports.blood`, and pass the property with each block.
-4. `bun run clip <name>` again builds what changed, renders the parts side by side, writes `music/renders/<name>.wav`, prints levels at your timestamps and checks that the link plays this take. Try a slow model on a short `seconds` first.
+4. `bun run clip <name>` again first checks every score in `clip.js` and lists all its mistakes with their fixes, then builds what changed, renders the parts side by side, writes `music/renders/<name>.wav`, prints levels at your timestamps and checks that the link plays this take. Try a slow model on a short `seconds` first. If a model has several pieces (a case, a lid, keys), give each its own `mut` slice and `add` it by name: the levels then show which one is too loud, and `add`'s gain balances it without a rebuild.
 
 What makes it worth hearing:
 

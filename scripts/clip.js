@@ -1,5 +1,6 @@
 // A short clip from one sound idea, in a private copy of the models. See docs/sounds.md, “A clip from one idea”.
 import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -20,7 +21,7 @@ const score = \`tempo 100
 voice lead marimba
 pattern A
 lead | C4--- E4--- G4--- C5--- |
-loop A\`
+loop A\` // "loop A" repeats until the clip ends, "play A" plays it once
 
 export const parts = {
 	// song(score, voice?) plays a score through the jukebox: every instrument, with its room, uncompressed.
@@ -29,7 +30,8 @@ export const parts = {
 	},
 	// notes(score, voice?) is the same score as [{ t, d, f, vel, voice }], to play on a model of your own.
 	// call(name, ...args) runs any @export in dsp/. An array goes in as a slice and comes back filled.
-	// add(samples, at, gain = 1, pan = 0) places mono samples or [left, right].
+	// add(samples, at, gain = 1, pan = 0, piece) places mono samples or [left, right]. Name the piece ('lid', 'keys')
+	// and its level is listed on its own inside the part.
 	// lead({ notes, call, add, rate }) {
 	// 	for (const { t, f, vel } of notes(score, 'lead')) {
 	// 		const out = new Float32Array(rate * 2)
@@ -51,10 +53,85 @@ function run(command, args, seconds, options) {
 	}
 }
 
+const NOTE = /^[A-G](##|bb|#|b|q)?[0-8]$/
+
+// Every mistake in a score, each with where it is in clip.js and what to write instead.
+// The checks and most of the fixes are the score editor's own.
+export function explain(score, source, { compile, chordToMidis, mistakes }) {
+	const list = []
+	const lines = source.split('\n')
+	function say(text, ln, start, end, msg, fix) {
+		const line = text.split('\n')[ln - 1]
+		const written = score.split('\n')[ln - 1].trim()
+		const found = lines.flatMap((l, i) => (written && l.includes(written) ? [i + 1] : []))
+		const track = line.match(/^\s*([\w@]+)\s*\|/)?.[1]
+		const bar = track && line.slice(0, start).split('|').length - 1
+		const at = [found.length === 1 ? `clip.js:${found[0]}` : `score line ${ln}`, track, bar && `bar ${bar}`].filter(Boolean).join(', ')
+		const entry = `${at}: ${msg}\n    ${line.slice(start, end).trim()}${fix ? `\n    ${fix}` : ''}`
+		if (!list.includes(entry)) list.push(entry)
+	}
+	// Notes in brackets first, put right in passing: read as words they'd also miscount the whole bar.
+	const text = score
+		.split('\n')
+		.map((line, i) =>
+			!line.includes('|')
+				? line
+				: line.replace(/\[([^\]|]*)\]/g, (all, inner, at) => {
+						const notes = inner.split(/[\s,+]+/).filter(Boolean)
+						if (!notes.length || !notes.every((n) => NOTE.test(n)) || (notes.length === 1 && chordToMidis(inner, 60))) return all
+						const to = notes.join('+')
+						say(score, i + 1, at, at + all.length, 'brackets take the name of a chord, like [Dm7]', `Write the notes as: ${to}`)
+						return to
+					}),
+		)
+		.join('\n')
+	const { errors } = compile(text)
+	const starts = [0]
+	for (const line of text.split('\n')) starts.push(starts.at(-1) + line.length + 1)
+	const found = mistakes(text, errors)
+	for (const [ln, each] of found)
+		for (const { start, end, msg, fix } of each) {
+			// The fix as the word or bar to end up with, or as a line to add.
+			const to = fix && (fix.label.startsWith('+ ') ? `add the line: ${fix.label.slice(2)}` : fix.label.trim())
+			say(text, ln, start, end, msg, to && `${fix.tip?.startsWith('Replace') ? 'Write' : (fix.tip ?? 'Write')}: ${to}`)
+		}
+	if (!found.size) for (const { line, msg } of errors) say(text, line, 0, undefined, msg)
+	return list
+}
+
+// The clip as it stands, read before anything is built: a copy that also hands over what it keeps to itself.
+export async function open(folder) {
+	const source = readFileSync(join(folder, 'clip.js'), 'utf8')
+	const names = [...source.matchAll(/^(?:export )?(?:const|let|var) (\w+)/gm)].map(
+		([, name]) => `typeof ${name} === 'undefined' ? null : ${name}`,
+	)
+	const copy = join(folder, `clip-check-${randomUUID()}.js`)
+	writeFileSync(copy, `${source}\nexport const clipValues = [${names.join(', ')}]\n`)
+	try {
+		const [clip, score, lint] = await Promise.all(
+			[copy, join(folder, 'src/score.js'), join(folder, 'src/ui/lint.js')].map((f) => import(pathToFileURL(f))),
+		)
+		const texts = clip.clipValues.flatMap((value) =>
+			value && typeof value === 'object' && !ArrayBuffer.isView(value) ? Object.values(value) : [value],
+		)
+		const scores = new Set(texts.filter((text) => typeof text === 'string' && /^\s*voice\s/m.test(text)))
+		const wrong = [...new Set([...scores].flatMap((text) => explain(text, source, { ...score, ...lint })))]
+		if (wrong.length) throw new Error(`${wrong.length} to fix in the score; nothing was built.\n${wrong.join('\n')}`)
+		return clip
+	} finally {
+		rmSync(copy, { force: true })
+	}
+}
+
+function sum(parts, frames) {
+	const all = [new Float32Array(frames), new Float32Array(frames)]
+	for (const part of parts) for (const c of [0, 1]) for (let i = 0; i < frames; i++) all[c][i] += part[c][i]
+	return all
+}
+
 // One gain for the whole clip, so a part or a section is never quietly levelled against another.
 export function mixdown(parts, frames) {
-	const mix = [new Float32Array(frames), new Float32Array(frames)]
-	for (const part of parts) for (const c of [0, 1]) for (let i = 0; i < frames; i++) mix[c][i] += part[c][i]
+	const mix = sum(parts, frames)
 	const { peak } = measure(mix)
 	if (!peak) throw new Error('The clip is silent')
 	const gain = 10 ** (-1 / 20) / peak
@@ -63,15 +140,17 @@ export function mixdown(parts, frames) {
 	return { mix, gain }
 }
 
+class ScoreError extends Error {}
+
 async function renderPart({ folder, part, seconds }) {
 	const load = (file) => import(pathToFileURL(join(folder, file)))
-	const [{ parts }, { DSP_WASM_B64 }, { compile }, { render }] = await Promise.all(
-		['clip.js', 'src/dsp-wasm.js', 'src/score.js', 'scripts/render.js'].map(load),
+	const [{ parts }, { DSP_WASM_B64 }, score, { render }, lint] = await Promise.all(
+		['clip.js', 'src/dsp-wasm.js', 'src/score.js', 'scripts/render.js', 'src/ui/lint.js'].map(load),
 	)
 	const { exports: e } = new WebAssembly.Instance(new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64')))
 	e.__wasm_call_ctors?.()
 	const frames = Math.round(seconds * RATE)
-	const out = [new Float32Array(frames), new Float32Array(frames)]
+	const pieces = new Map()
 
 	function call(name, ...args) {
 		if (!e[name]) throw new Error(`No export called ${name}`)
@@ -94,11 +173,12 @@ async function renderPart({ folder, part, seconds }) {
 		}
 		return result
 	}
-	function read(score, voice) {
-		const song = compile(score)
-		if (song.errors.length) throw new Error(song.errors.map(({ line, msg }) => `Score line ${line}: ${msg}`).join('\n'))
+	function read(text, voice) {
+		const song = score.compile(text)
+		if (song.errors.length)
+			throw new ScoreError(explain(text, readFileSync(join(folder, 'clip.js'), 'utf8'), { ...score, ...lint }).join('\n'))
 		const index = voice == null ? null : song.voices.findIndex(({ name }) => name === voice)
-		if (index === -1) throw new Error(`No voice called ${voice}`)
+		if (index === -1) throw new ScoreError(`No voice called ${voice}: the score has ${song.voices.map(({ name }) => name).join(', ')}`)
 		return { song, index }
 	}
 	function notes(score, voice) {
@@ -123,7 +203,9 @@ async function renderPart({ folder, part, seconds }) {
 		const channels = await render({ ...song, voices, intro: only(song.intro), loop: only(song.loop) }, seconds)
 		return channels.map((channel) => channel.map((x) => x / QUIET))
 	}
-	function add(samples, at = 0, gain = 1, pan = 0) {
+	function add(samples, at = 0, gain = 1, pan = 0, piece = '') {
+		if (!pieces.has(piece)) pieces.set(piece, [new Float32Array(frames), new Float32Array(frames)])
+		const out = pieces.get(piece)
 		const stereo = Array.isArray(samples) && samples.length === 2 && ArrayBuffer.isView(samples[0])
 		const angle = ((pan + 1) * Math.PI) / 4
 		const start = Math.round(at * RATE)
@@ -134,7 +216,7 @@ async function renderPart({ folder, part, seconds }) {
 		}
 	}
 	await parts[part]({ call, notes, song, add, rate: RATE, seconds })
-	return out
+	return pieces
 }
 
 export function create(folder) {
@@ -174,20 +256,24 @@ async function main([name, ...rest]) {
 		console.log(`Made ${folder}: write clip.js, change or add models in dsp/, then run this again.`)
 		return
 	}
+	const { seconds, marks = [[0, name]], parts } = await open(folder)
 	build(folder)
-	const { seconds, marks = [[0, name]], parts } = await import(pathToFileURL(join(folder, 'clip.js')))
 	const names = Object.keys(parts)
-	const stems = await Promise.all(
+	const rendered = await Promise.all(
 		names.map(
 			(part) =>
-				new Promise((done, fail) => {
+				new Promise((done) => {
 					const worker = new Worker(new URL(import.meta.url), { workerData: { clip: { folder, part, seconds } } })
 					worker.once('message', done)
-					worker.once('error', (error) => fail(new Error(`${part}: ${error.stack}`)))
+					worker.once('error', (error) => done({ failed: `${part}: ${error.stack}` }))
 				}),
 		),
 	)
-	const { mix, gain } = mixdown(stems, Math.round(seconds * RATE))
+	const failed = new Set(rendered.flatMap(({ failed }) => failed ?? []))
+	if (failed.size) throw new Error([...failed].join('\n'))
+	const frames = Math.round(seconds * RATE)
+	const stems = rendered.map((pieces) => sum([...pieces.values()], frames))
+	const { mix, gain } = mixdown(stems, frames)
 	const file = `${name}.wav`
 	const bytes = wav(mix)
 	mkdirSync(join(root, 'music', 'renders'), { recursive: true })
@@ -198,7 +284,11 @@ async function main([name, ...rest]) {
 	marks.forEach(([at, label], i) => {
 		const span = [at * RATE, (marks[i + 1]?.[0] ?? seconds) * RATE]
 		const whole = measure(mix, ...span)
-		const each = names.map((part, p) => `${part} ${db(gain * measure(stems[p], ...span).rms)}`)
+		const level = (channels) => db(gain * measure(channels, ...span).rms)
+		const each = names.map((part, p) => {
+			const inside = [...rendered[p]].filter(([piece]) => piece).map(([piece, channels]) => `${piece} ${level(channels)}`)
+			return `${part} ${level(stems[p])}${inside.length ? ` (${inside.join(', ')})` : ''}`
+		})
 		console.log(`  0:${at.toFixed(1).padStart(4, '0')} ${label}: ${db(whole.peak)} / ${db(whole.rms)}; ${each.join(', ')}`)
 	})
 	const link = `${address()}/music/renders/${file}`
@@ -213,12 +303,18 @@ async function main([name, ...rest]) {
 }
 
 if (!isMainThread && workerData?.clip) {
-	const out = await renderPart(workerData.clip)
-	parentPort.postMessage(
-		out,
-		out.map((channel) => channel.buffer),
-	)
+	try {
+		const pieces = await renderPart(workerData.clip)
+		parentPort.postMessage(
+			pieces,
+			[...pieces.values()].flat().map((channel) => channel.buffer),
+		)
+	} catch (error) {
+		parentPort.postMessage({ failed: error instanceof ScoreError ? error.message : `${workerData.clip.part}: ${error.stack}` })
+	}
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+	// Piped into head, it still finishes the clip.
+	process.stdout.on('error', () => {})
 	main(process.argv.slice(2)).catch((error) => {
 		console.error(error.message)
 		process.exitCode = 1
