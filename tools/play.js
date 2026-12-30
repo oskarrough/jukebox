@@ -137,6 +137,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			previewNote: (note) => preview(track, note),
 		})
 		track.color = color
+		track.bars = null
 		// What this track sounds like by itself, for its ring to show. Goes nowhere else.
 		track.tap = audio.createGain()
 		track.grains = createScribbleSound(audio)
@@ -256,6 +257,15 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		}
 	}
 	window.addEventListener('keydown', onUndoKey)
+	function setBars(track, bars) {
+		if (!track || (bars !== null && ![1, 2, 4, 8].includes(bars))) return
+		if (loopjam && mine.indexOf(track) !== loopjam.mySeat()) return
+		history.remember(track)
+		track.bars = bars === 4 ? null : bars
+		rememberHere()
+		table?.follow()
+		controlsChanged()
+	}
 	function publishSeat(track) {
 		if (!loopjam) return
 		const i = mine.indexOf(track)
@@ -693,7 +703,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 				if (track.length && active.id === 'strum') retune(track, next)
 				const sparks = active.id === 'embers' && active.count()
 				if (track.change && clock.startTime + clock.tickTime(next) >= track.soundsUntil - 1e-6) onset(track)
-				stepDrawing(clock, next, active)
+				stepDrawing(clock, next, active, track.bars ?? 4)
 				// Embers is the only drawing that erases itself. Keep recovery and the readout in step.
 				if (sparks && (next % clock.steps === 0 || sparks !== active.count())) {
 					keepUp()
@@ -1214,6 +1224,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			focus,
 			addTrack,
 			adjust,
+			setBars: loopjam ? setBars : null,
 			clear: () => $('clear').onclick(),
 			// The gestures are Jam's, and what they do to a drawing is the same as on the sheet.
 			draw(track, { type, alt, ...at }) {
@@ -1303,6 +1314,11 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			}))
 		},
 		focus: (i) => focus(mine[i]),
+		bars() {
+			revision()
+			return editing.bars ?? (editing.active.id === 'steps' ? 1 : 4)
+		},
+		setBars: (n) => setBars(editing, n),
 		undo,
 		redo,
 		showTable,

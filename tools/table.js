@@ -16,11 +16,15 @@ const BARS = 4 // a drawing's length, and one turn of the hand
 
 const empty = registry.get('empty')
 const nothing = openSurface(empty, { theme: INK_THEME }).surface
-// Jam's sheet without what only Jam plays: the inks under it and the bracket that sets a loop's length.
+// Jam's sheet without what only Jam plays: the inks under it (and the length bracket when the host doesn't handle onBars).
 const modules = new Map()
-function moduleOf(id) {
-	if (!modules.has(id)) modules.set(id, { ...registry.get(id), inks: null, ownLength: true })
-	return modules.get(id)
+function moduleOf(id, withBars = false) {
+	const key = `${id}:${withBars ? 'bars' : 'fixed'}`
+	if (!modules.has(key)) {
+		const mod = registry.get(id)
+		modules.set(key, withBars ? { ...mod, inks: null } : { ...mod, inks: null, ownLength: true })
+	}
+	return modules.get(key)
 }
 
 export function mountTable(stage, host) {
@@ -49,7 +53,7 @@ export function mountTable(stage, host) {
 				return track()?.color ?? SEAT_COLORS[index]
 			},
 			get module() {
-				return track() ? moduleOf(track().active.id) : empty
+				return track() ? moduleOf(track().active.id, Boolean(host.setBars)) : empty
 			},
 			get instance() {
 				return track()?.active.surface ?? nothing
@@ -70,9 +74,19 @@ export function mountTable(stage, host) {
 		seats,
 		solo: -1,
 		loop,
-		// Steps draws one bar, whatever the ring goes round.
-		steps: (seat) => (seat?.module.id === 'steps' ? 1 : BARS) * clock.beats * 4,
-		ringMap: () => ({ rep: 1, off: 0 }),
+		// Steps draws one bar by default; other seats default to four bars and can pick 1, 2, 4 or 8.
+		steps: (seat) => {
+			const track = mine[seat?.index]
+			const bars = track?.bars ?? (seat?.module.id === 'steps' ? 1 : BARS)
+			return bars * clock.beats * 4
+		},
+		ringMap(seat) {
+			const G = BARS * clock.beats * 4
+			const S = engine.steps(seat)
+			if (S === G) return { rep: 1, off: 0 }
+			const turns = Math.floor(clock.elapsed() / (clock.stepDur * clock.steps))
+			return { rep: G / S, off: ((((turns * G) % S) + S) % S) / S }
+		},
 		heard: (i) => !mine[i] || heard(mine[i]),
 		seatLevel(i) {
 			seats[i].meter.getFloatTimeDomainData(samples)
@@ -135,6 +149,7 @@ export function mountTable(stage, host) {
 		onWipe: host.clear,
 		onMute: (i) => host.adjust(mine[i], { muted: !mine[i].muted }),
 		onMix: (i, { level }) => host.adjust(mine[i], { level: Math.min(1, level / TOP) }),
+		onBars: host.setBars ? (i, n) => host.setBars(mine[i], n) : undefined,
 		onPointer(i, { type, x, y, alt, button }) {
 			const seat = seats[i]
 			const shape = view.focus.on && view.focus.seat === i ? 'sheet' : 'ring'

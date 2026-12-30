@@ -102,6 +102,22 @@ export function Faceplate(props) {
 					</Show>
 				</div>
 			</Show>
+			<Show when={props.loopjam}>
+				<div class="seg moulded seat-bars" role="group" aria-label="Seat loop length">
+					<For each={[1, 2, 4, 8]}>
+						{(n) => (
+							<button
+								type="button"
+								aria-pressed={String(props.hands.bars() === n)}
+								aria-label={`${n} ${n === 1 ? 'bar' : 'bars'}`}
+								onClick={() => props.hands.setBars(n)}
+							>
+								{n}b
+							</button>
+						)}
+					</For>
+				</div>
+			</Show>
 			<div class="group">
 				<SurfacePicker surface={instrument().surface} select={select} inspect={props.hands.inspect} />
 				<InstrumentControls controls={owned('surface')} set={set} />

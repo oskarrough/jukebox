@@ -67,6 +67,7 @@ export function seatSnapshot(track) {
 		rows: rows.map((v) => v.inst),
 		level: track.level,
 		muted: track.muted,
+		bars: track.bars ?? null,
 		tones: track.tones,
 		state: id === 'scribble' ? { pts: pack(inst.state.pts) } : (inst.snapshot?.() ?? inst.state),
 		params: { ...params },
@@ -220,6 +221,7 @@ export function applySeatSnapshot(track, data) {
 	track.instrument = createInstrument(surface, row, rows.map(sound), chosen)
 	track.level = level
 	track.muted = muted
+	track.bars = [1, 2, 4, 8].includes(data.bars) ? data.bars : null
 	track.restoreTones(data.tones)
 	return true
 }

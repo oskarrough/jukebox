@@ -49,10 +49,18 @@ export function drawingTime(section, { sections = [section], loopAt = 0 } = {}) 
 	}
 }
 
-export function stepDrawing(clock, tick, { id, surface }) {
+export function stepDrawing(clock, tick, { id, surface }, bars = 4) {
 	const grid = onGrid(id)
 	const steps = grid ? clock.gridSteps : clock.steps
 	const stride = clock.ticks / steps
+	if (bars === 8) {
+		const slow = stride * 2
+		if (tick % slow) return
+		const step = tick / slow
+		const dur = (grid ? clock.gridDur : clock.stepDur) * 2
+		surface.step(step % steps, clock.startTime + step * dur, dur)
+		return
+	}
 	if (tick % stride) return
 	const step = tick / stride
 	if (clock.map) {
@@ -61,7 +69,8 @@ export function stepDrawing(clock, tick, { id, surface }) {
 		return
 	}
 	const dur = grid ? clock.gridDur : clock.stepDur
-	surface.step(step % steps, clock.startTime + step * dur, dur)
+	const loopSteps = bars === 1 || bars === 2 ? Math.max(1, Math.round((steps * bars) / 4)) : steps
+	surface.step(step % loopSteps, clock.startTime + step * dur, dur)
 }
 
 function songProblem(song) {
