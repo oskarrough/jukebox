@@ -12,16 +12,6 @@ const BARS = 4 // a drawing's length, and one turn of the hand
 
 const empty = registry.get('empty')
 const nothing = openSurface(empty, { theme: INK_THEME }).surface
-// Each track has one sound, not a strip of inks. Only show the length bracket when the host handles onBars.
-const modules = new Map()
-function moduleOf(id, withBars = false) {
-	const key = `${id}:${withBars ? 'bars' : 'fixed'}`
-	if (!modules.has(key)) {
-		const mod = registry.get(id)
-		modules.set(key, withBars ? { ...mod, inks: null } : { ...mod, inks: null, ownLength: true })
-	}
-	return modules.get(key)
-}
 
 export function mountTable(stage, host) {
 	const { audio, clock, mine, most, held, fits, heard, focus, loopjam } = host
@@ -49,7 +39,7 @@ export function mountTable(stage, host) {
 				return track()?.color ?? SEAT_COLORS[index]
 			},
 			get module() {
-				return track() ? moduleOf(track().active.id, Boolean(host.setBars)) : empty
+				return track() ? registry.get(track().active.id) : empty
 			},
 			get instance() {
 				return track()?.active.surface ?? nothing
