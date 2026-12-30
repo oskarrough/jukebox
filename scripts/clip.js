@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { weigh } from './compare.js'
+import { address } from './address.js'
 import { measure, wav } from './render.js'
 
 const RATE = 44100
@@ -294,15 +295,6 @@ export function build(folder) {
 	if (readdirSync(dsp).every((name) => statSync(join(dsp, name)).mtimeMs <= built)) return
 	const env = { ...process.env, TMPDIR: join(folder, 'tmp'), BLOOD_DB: join(folder, 'tmp', 'blood') }
 	run('node', [join(folder, 'scripts', 'build-dsp.js')], 150, { env, stdio: ['ignore', 'inherit', 'inherit'] })
-}
-
-function address() {
-	if (process.env.JUKEBOX_URL) return process.env.JUKEBOX_URL
-	try {
-		const { Self } = JSON.parse(run('tailscale', ['status', '--json'], 5, { stdio: ['ignore', 'pipe', 'ignore'] }))
-		if (Self.DNSName) return `http://${Self.DNSName.replace(/\.$/, '')}:5173`
-	} catch {}
-	return 'http://localhost:5173'
 }
 
 async function main([name, ...rest]) {

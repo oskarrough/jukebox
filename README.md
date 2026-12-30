@@ -28,6 +28,16 @@ bun run render konvoi --seconds 20  # offline WAV and levels, no audio device ne
 
 A song link like `/?song=konvoi` opens Score; add `&view=surface` to open Surface instead. The address bar keeps the song, view and game placement, for example `/?song=konvoi&kind=convoy&d=20&car=1`. Song links play straight away if the browser allows it, except in development.
 
+### Other devices
+
+Open the dev server over https. On a plain http address, browsers switch off low-latency audio, and Strum falls back to a pre-rendered guitar. On a Tailscale network with HTTPS certificates on, run this once:
+
+```sh
+sudo tailscale serve --bg --https=8443 http://127.0.0.1:5173
+```
+
+`node scripts/address.js` then prints the address. Browser drafts belong to the address they were made at, so ones from an http address stay there.
+
 ## Writing songs
 
 The format is Simon Willison's [Scrimshaw](https://tools.simonwillison.net/scrimshaw-jukebox), with some additions: quarter tones (`Eq4`), many more sounds, `drive=` dirt on an 808, a log drum or a guitar, and `lead@3 | … |` in a `from` pattern to patch one bar. The page's "Guide" lists every sound and option; the same in plain text is [`.agents/skills/compose-song/reference.md`](.agents/skills/compose-song/reference.md), with every sound described in `src/instruments.js`. A `key G` or `key Dm` line in the head sets the song's key; the key switch transposes what you wrote, and loop bricks land in that key.
