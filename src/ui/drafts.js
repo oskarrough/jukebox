@@ -31,6 +31,8 @@ chords | Dm9 | Gm9 | C13 | Fmaj9 A7b9 |
 loop A
 `
 
+// Everything here that imports (migrate, legacyDrawing, legacySurface, importDrawing, ?tracks links in address.js,
+// `older` in tools/keep-store.js) can go at the end of January 2027: it rescues drafts and loops from before 30 December 2026.
 // The old Home score and its drawing lived apart. Keep both originals as backups. A
 // marker survives deleting or saving the copy, so neither action brings it back.
 export function draftsFor(files, tracks = false) {
