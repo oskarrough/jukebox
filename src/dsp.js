@@ -781,3 +781,19 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 		if (ready) step()
 	})
 }
+
+// On the dev server only: a rebuilt sound waits for a manual reload, so it never cuts off whoever is
+// playing. A worker started after the rebuild would load the new one, so the page hands it its own.
+export function sameSounds(worker) {
+	if (import.meta.hot) worker.postMessage({ pageDsp: getBytes() })
+}
+if (import.meta.hot) {
+	import.meta.hot.accept('./dsp-wasm.js', () => {})
+	if (typeof self !== 'undefined' && typeof document === 'undefined')
+		self.addEventListener('message', (e) => {
+			if (!e.data.pageDsp) return
+			wasmBytes = e.data.pageDsp
+			// Not one of the notes the worker itself waits for.
+			e.stopImmediatePropagation()
+		})
+}

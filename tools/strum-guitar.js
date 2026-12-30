@@ -1,6 +1,8 @@
 // Strum's physical guitar: the jukebox's `guitar`, rendered in a worker so a swipe never waits for it.
 // Each string rings from a fixed-length note; a new pluck on a string cuts its old ring, and `duration`
 // (the chord's end) damps it. A pluck whose note isn't rendered yet stays silent and says so.
+import { sameSounds } from '../src/dsp.js'
+
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12)
 
 // Rendered loudness: a pluck plays the nearest, scaled to its own. Strum sends about 0.24 to 0.6.
@@ -57,6 +59,7 @@ export function createStrumGuitar(
 		if (!worker) {
 			worker = createWorker()
 			worker.onmessage = receive
+			sameSounds(worker)
 		}
 		const id = nextId++
 		waiting.set(key, id)

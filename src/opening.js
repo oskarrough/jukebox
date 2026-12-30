@@ -1,5 +1,5 @@
 // Only the sounds struck at time zero. After that the regular lookahead takes over.
-import { openingNotes, storePhysical } from './dsp.js'
+import { openingNotes, sameSounds, storePhysical } from './dsp.js'
 import { mtof } from './synth.js'
 
 export function prepareOpening(S, song) {
@@ -22,6 +22,7 @@ export function prepareOpening(S, song) {
 			}
 			worker.onerror = worker.onmessageerror = cancel
 			timer = setTimeout(cancel, 2000)
+			sameSounds(worker)
 			worker.postMessage(notes)
 		} catch {
 			cancel()
