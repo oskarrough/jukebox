@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { registry } from '../jam/src/instruments/index.js'
+import { registry } from '../src/surfaces/index.js'
 import { createSynth } from '../src/synth.js'
 import { drawing } from '../src/ui/surface-draft.js'
 import { drawingTime, loadBacking, stepDrawing, WHOLE } from '../tools/backings.js'
@@ -100,7 +100,7 @@ test('turning, clearing and recovering a meter page keeps the other one, even wh
 	expect(cleared.active.count()).toBe(0)
 })
 
-test('Jam still starts with 16 steps; a host can explicitly request bars of 12', () => {
+test('Steps starts with 16 steps; a host can explicitly request bars of 12', () => {
 	const { audio, clock } = setup()
 	for (const barSteps of [undefined, 12]) {
 		const surface = registry.get('steps').create({ audio, clock, barSteps, params: {} })

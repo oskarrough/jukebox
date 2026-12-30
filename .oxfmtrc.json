@@ -3,6 +3,5 @@
 	"semi": false,
 	"singleQuote": true,
 	"useTabs": true,
-	"printWidth": 140,
-	"ignorePatterns": ["jam"]
+	"printWidth": 140
 }

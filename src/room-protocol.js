@@ -1,4 +1,4 @@
-// The relay's whole protocol, transport-agnostic. server.js (Node + ws) and worker.js (Durable Object) both wrap it.
+// The relay's whole protocol, transport-agnostic. tests/relay.js and src/sync/worker.js both wrap it.
 // The server is the time authority: every timestamp on the wire is server ms from `now()`.
 
 // Only clients that know a song import must clear inactive drawings may edit.
@@ -156,7 +156,6 @@ export function createRoom(io, state = {}) {
 					beatsPerBar: clamp(Number(m.beatsPerBar) || s.loop.beatsPerBar, 1, 16),
 					bars: clamp(Number(m.bars) || s.loop.bars, 1, 64),
 					...harmony(m, s.loop),
-					robots: typeof m.robots === 'boolean' ? m.robots : !!s.loop.robots,
 				},
 				// The first bar no tab has started scheduling by the time this reaches it, the furthest one
 				// included. Sooner, and that tab's first notes of the bar are already on their way, in the old loop.

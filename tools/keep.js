@@ -1,7 +1,7 @@
 // Keeps the last loop one track played: the notes that sounded, whatever becomes of the drawing.
 import { INK } from './strum.js'
 
-// Seconds: rounding on the clock, and the most a Jam room moves it under a running take.
+// Seconds: rounding on the clock, and the most a loopjam moves it under a running take.
 const HAIR = 1e-6
 const SLIP = 0.05
 

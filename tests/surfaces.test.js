@@ -1,7 +1,7 @@
 // Flip's playing surfaces, silently: offline contexts, and a playNote that only writes notes down.
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { registry } from '../jam/src/instruments/index.js'
+import { registry } from '../src/surfaces/index.js'
 import { createSurfaces, madeBy, stepsGesture } from '../tools/surfaces.js'
 
 const DUR = 0.15625 // a 16th at 96 bpm
@@ -185,7 +185,7 @@ test('Painting a drum row previews changes without recording notes or touching t
 	expect([play(steps), play(swarm)]).toEqual(before)
 })
 
-test('Jam keeps its kit and 808 sounds unless the host takes the hits', async () => {
+test('Drums keeps its kit and 808 sounds unless the host takes the hits', async () => {
 	const peak = async (ink, extra) => {
 		const audio = new OfflineAudioContext(1, 22050, 44100)
 		const drums = registry.get('drums').create({ audio, out: audio.destination, clock: { steps: 16 }, params: { decay: 0.045 }, ...extra })

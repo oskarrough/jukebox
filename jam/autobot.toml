@@ -1,4 +1,0 @@
-# Where arbe-inkast-to-issues files Jam's feedback. The root autobot.toml runs arbe-autobot for the whole repo.
-repo = "oskarrough/jukebox"
-inbox = { inkast = "akqewqir", key = "~/.config/inkast/jam.env", label = "player-feedback" }
-github_username = "oskbot"

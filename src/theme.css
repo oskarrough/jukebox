@@ -1,5 +1,4 @@
-/* What the jukebox and Jam share: the paints, the plum ink, the typefaces and how a button looks.
-   Each page loads the fonts itself and gives these roles of its own. */
+/* The paints, the plum ink, the typefaces and how a button looks. */
 :root {
 	--c-lemon-yellow: lab(94.2674 -9.40282 82.8094);
 	--c-permanent-yellow: lab(85.3906 10.2282 92.7778);

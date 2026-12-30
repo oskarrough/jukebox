@@ -12,13 +12,13 @@ Press Loopjam to play one part of a song with friends, then send them the link i
 
 - Draw: open [jukebox.0sk.ar](https://jukebox.0sk.ar), swipe across the strings and press Play. For a head start, press Tools, then Try an example.
 - Write: open [Midnight Octet](https://jukebox.0sk.ar/song/midnight-octet), press Play and change a note in the score.
-- Play together: open [jam.0sk.ar](https://jam.0sk.ar) with a friend.
+- Play together: join the [open room](https://jukebox.0sk.ar/room/open).
 
 To run it yourself, with [Bun](https://bun.sh):
 
 ```sh
 bun install
-bun run dev                          # http://localhost:5173, with Jam at /jam
+bun run dev                          # http://localhost:5173
 bun test                             # every song and the playback rules
 bun run check                        # lint, formatting and song names
 bun run render drip --seconds 10     # a song or sound as a WAV, in music/renders/ (needs Node 22+)
@@ -37,4 +37,4 @@ bun run render drip --seconds 10     # a song or sound as a WAV, in music/render
 
 ## Licence and credits
 
-The score format, synth and piano roll started from Simon Willison's [Scrimshaw Jukebox](https://tools.simonwillison.net/scrimshaw-jukebox), under the Apache License 2.0; the changes since are Oskar's. [LICENSE](LICENSE) is that licence, and it covers the jukebox, not `jam/`. The jukebox began inside [NK GTA](https://github.com/oskarrough/nkgta), and many of its songs were written for that game or for Ekko. Some say in their `about` line which music they're after.
+The score format, synth and piano roll started from Simon Willison's [Scrimshaw Jukebox](https://tools.simonwillison.net/scrimshaw-jukebox), under the Apache License 2.0; the changes since are Oskar's. [LICENSE](LICENSE) is that licence, and it covers the jukebox, not the code originally written for Jam. The jukebox began inside [NK GTA](https://github.com/oskarrough/nkgta), and many of its songs were written for that game or for Ekko. Some say in their `about` line which music they're after.

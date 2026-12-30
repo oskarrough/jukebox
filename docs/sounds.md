@@ -30,7 +30,7 @@ The `roof` is linear: drops rendered one at a time and added sound exactly like 
 - Ask what the player can change while the note rings, and what physical cause changes the tone, not just the gain: breath brightens a flute as it swells, and a flutter is one breath, not repeated attacks. Where the instrument has one continuous excitation, let the gesture evolve through it.
 - Base a model on the acoustics literature, not on taste. Have Sonnet agents search for primary sources and read the whole paper or PDF, then cite the measurement or figure the model rests on. Say in the Blood source which numbers are measured and which were tuned or assumed.
 - When a tone is wrong, check the model's parts against the real object's sizes before adding a filter. The trumpet's dull low notes came from a bell too simple and a missing mouthpiece; with both built to size, the filters that had been covering for them could go.
-- Turn one measured relationship at a time into a Blood → WASM control with a `blood test`, playable from a score or a surface. Jam shares the player's gestures, never rendered sound, so a control has to be something a gesture can carry.
+- Turn one measured relationship at a time into a Blood → WASM control with a `blood test`, playable from a score or a surface. A loopjam shares the player's gestures, never rendered sound, so a control has to be something a gesture can carry.
 - Old scores sound the same unless they opt in. When a better sound replaces the old one instead, rebalance the songs, as below.
 
 ### Generated sounds
@@ -81,7 +81,7 @@ A changed sound shifts the balance of every song that uses it, and not evenly. W
 1. `bun run compare-sound asnare` compares HEAD to this checkout before committing; add a base revision after the sound to go further back. It renders only matching solo voices, intro and one loop, one pair at a time. It holds the room and noise constant, compares both channels sample for sample and prints RMS/peak dBFS. Added or removed parts have no pair. Use only trusted revisions: it runs their code.
 2. For a changed balance, `bun run render <name> --voices --no-wav` gives the mix and levels by pattern. Averages hide single hits: add `--events snare` to compare soft hits and backbeats on a voice named `snare`. If shared code changed, spot-check a few other songs. Never render the whole library: it takes over half an hour and `bun test` already reads every score.
 3. Restore the old balance with that track's `vol=`: first the gap between its quiet and loud parts, then its level against the band. Leave notes, positions and other tracks alone, and leave shifts under about 2 dB.
-4. Check that nothing clips. Jam plays the same sounds, so `tests/jam-sounds.test.js` counts too.
+4. Check that nothing clips. Check `tests/surface-sounds.test.js` too.
 
 ## Proving it
 

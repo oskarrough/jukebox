@@ -1,4 +1,4 @@
-// Per-track undo/redo stack, adapted from Jam's undo.js so it works on both solo tracks and loopjam seats.
+// Per-track undo/redo stack for solo tracks and loopjam seats.
 export function createUndo({ snapshot, restore, limit = 64 }) {
 	const past = new Map()
 	const future = new Map()

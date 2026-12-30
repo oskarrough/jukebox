@@ -1,7 +1,7 @@
-import { registry } from '../jam/src/instruments/index.js'
-import { marblesOf, parseMarbles } from '../jam/src/instruments/bell.js'
-import { W } from '../jam/src/instruments/tide.js'
-import { openSurface } from '../jam/src/track.js'
+import { registry } from '../src/surfaces/index.js'
+import { marblesOf, parseMarbles } from '../src/surfaces/bell.js'
+import { W } from '../src/surfaces/tide.js'
+import { openSurface } from '../src/surfaces/track.js'
 import { HELD } from '../src/synth.js'
 import { onGrid, stepPages } from './steps.js'
 
@@ -46,8 +46,8 @@ function gridExample(id, { beats, steps }) {
 // The strums drawn, one per place written; nylon and steel on the same place stay two.
 export const strumsOf = (hits) => [...new Map(hits.map(([slot, , , steel]) => [`${slot} ${!!steel}`, { slot, steel: !!steel }])).values()]
 
-// Host choices only. Jam owns each drawing, gesture, clock step, glyph and parameter spec.
-// A track uses one sound at a time (one per row on Drums and Gears), so leave Jam's per-mark inks out.
+// Track settings only. Each surface owns each drawing, gesture, clock step, glyph and parameter spec.
+// A track uses one sound at a time (one per row on Drums and Gears), so leave per-mark inks out.
 const { hits, vel } = registry.get('drums').sample(64)
 // Kick on one, softer answers on two and three, a pickup into the next four bars.
 const waltzHits = Array.from({ length: 48 }, (_, i) => [1, 0, 4, 0, 2, 0, 4, 0, 2, 0, 4, 0][i % 12])
@@ -296,10 +296,10 @@ export function controlFits(name, sound, id) {
 	return !sound.drum || !['octave', 'range', 'decay'].includes(name)
 }
 
-export { validSetting } from '../jam/src/track.js'
+export { validSetting } from '../src/surfaces/track.js'
 
 // Step and draw only the surface in view. The others keep their drawings.
-// ctx is what Jam gives an instrument, less params; swing is the song's, so Steps leans with the backing.
+// Swing is the song's, so Steps leans with the backing.
 // Each note says which surface made it, so it still can after you switch. previewNote is for what's
 // under your hand; strings(step) tunes Strum and Tide to the backing.
 export function createSurfaces({ swing = 0, playNote, previewNote, holdNote, interpretation, ...ctx }) {
@@ -308,7 +308,7 @@ export function createSurfaces({ swing = 0, playNote, previewNote, holdNote, int
 			const { id, name, params: specs, create, sample, how, playhead } = mod
 			const start = sheets[id]
 			const settings = { ...start.params, ...(specs.swing && { swing: Math.min(swing, specs.swing.max) }) }
-			// Jam’s grains give a location and length, not an attack strength. Use the same default as a track note.
+			// Scribble’s grains give a location and length, not an attack strength. Use the same default as a track note.
 			const tag = (send) => send && ((note) => send({ ...(id === 'scribble' && { velocity: 0.6 }), ...note, surface: id }))
 			const host = {
 				...ctx,

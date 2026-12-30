@@ -1,6 +1,6 @@
 // What shapes the next note: only what the surface answers to, or only what the sound does. Either can be nothing.
 import { For, Match, Show, Switch } from 'solid-js'
-import { clamp } from '../../jam/src/instruments/lib/util.js'
+import { clamp } from '../surfaces/lib/util.js'
 import { jb } from './state.js'
 
 // What each control is called and does. How it looks follows from its kind alone, so a new one works

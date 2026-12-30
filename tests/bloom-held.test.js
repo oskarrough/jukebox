@@ -1,7 +1,7 @@
 // The real Bloom surface, with a host that can only write down the gestures. No sound device.
 import { expect, test } from 'bun:test'
-import bloom from '../jam/src/instruments/bloom.js'
-import { val } from '../jam/src/instruments/lib/util.js'
+import bloom from '../src/surfaces/bloom.js'
+import { val } from '../src/surfaces/lib/util.js'
 
 const dur = 0.125
 const slots = (...ys) => Array.from({ length: 64 }, (_, i) => ys[i] ?? null)

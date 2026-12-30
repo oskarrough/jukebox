@@ -73,7 +73,7 @@
 #table[hidden] {
 	display: none;
 }
-/* Jam's page, as big as the sheet. Containment makes the layers Jam fixes to its window sit in here instead. */
+/* Contain the table’s fixed layers within the sheet. */
 #table {
 	flex: 1;
 	min-height: 0;

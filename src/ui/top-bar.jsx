@@ -1,6 +1,6 @@
 // The top bar: songs toggle, play, volume, Listen, Surface or Score, loop one pattern, show the roll or the table, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
-// the key, download, Jam and help. On a phone the display is on top and the
-// controls just under it, the key, download, Jam, help and feedback behind ⋯.
+// the key, download and help. On a phone the display is on top and the
+// controls just under it, the key, download, help and feedback behind ⋯.
 import { For, Show, createSignal, flush } from 'solid-js'
 import { KEY_ROOTS } from '../key.js'
 import { jb } from './state.js'

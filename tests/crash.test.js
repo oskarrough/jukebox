@@ -5,15 +5,14 @@ import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { isPhysical } from '../src/dsp.js'
 import { RingingDrum } from '../src/hat.js'
-import { ready, sound } from '../jam/src/instruments/lib/sounds.js'
+import { sound } from '../src/surfaces/lib/sounds.js'
 
 const rate = 44100
 function crash() {
 	return new RingingDrum(new WebAssembly.Module(readFileSync('src/dsp.wasm')), rate, 27119, 'crash')
 }
 
-test('one crash carries a quiet stroke into an accent, in live blocks, the score and a Jam seat', async () => {
-	await ready
+test('one crash carries a quiet stroke into an accent, in live blocks, the score and a seat', async () => {
 	const song = compile('tempo 120\nvoice edge crash vol=1 rev=0\npattern A\nedge | ..o. X..o x... .... |\nloop A')
 	expect(song.errors).toEqual([])
 	expect(isPhysical('crash')).toBe(true)

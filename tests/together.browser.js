@@ -1,12 +1,12 @@
-// node tests/together.browser.js: two muted browsers play a loopjam together over Jam's real WebSocket relay.
+// node tests/together.browser.js: two muted browsers play a loopjam together over a local WebSocket relay.
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createServer } from 'vite'
-import { launch } from '../jam/scripts/lib/browser.js'
-import { start } from '../jam/sync/server.js'
+import { launch } from '../scripts/screenshot.js'
+import { start } from './relay.js'
 
 async function rings(page) {
 	const { x, y, width, height } = await page.locator('#table').boundingBox()

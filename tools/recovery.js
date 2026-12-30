@@ -1,4 +1,4 @@
-import { W } from '../jam/src/instruments/tide.js'
+import { W } from '../src/surfaces/tide.js'
 import { DISABLED_SOUNDS } from '../src/instruments.js'
 import { FACEPLATE_TRACKS } from '../src/ui/surface-draft.js'
 import { createInstrument, sounds } from './instrument.js'
@@ -56,7 +56,7 @@ export function snapshot({ instrument, surfaces, level, muted, tones }) {
 }
 
 // One seat over the wire: only the active surface's state and params, with no `drawings` key so
-// Jam's relay (jam/sync/room.js) carries it untouched.
+// The relay (src/room-protocol.js) carries it untouched.
 export function seatSnapshot(track) {
 	const { surface, chosen, row, rows } = track.instrument
 	const { id, surface: inst, params } = track.active
@@ -116,7 +116,7 @@ const bassLoop = (state, size) =>
 const validPages = (valid, bars) => (state) =>
 	valid(state, bars * 16) && pages.every(({ name, beats, steps }) => state[name] === undefined || valid(state[name], bars * beats * steps))
 
-// setState accepts Jam's older formats too. Only feed it the shapes our sheets actually write.
+// setState accepts older formats too. Only feed it the shapes our sheets actually write.
 const valid = {
 	sweep: ({ auto }) => tuple(auto, 64) && auto.every((a) => a === null || (tuple(a, 2) && a.every(unit))),
 	bloom: ({ ys, fs }) => tuple(ys, 64) && ys.every((y) => y === null || unit(y)) && tuple(fs, 64) && fs.every((y) => y === null),

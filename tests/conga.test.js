@@ -5,12 +5,11 @@ import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { isPhysical } from '../src/dsp.js'
 import { RingingDrum } from '../src/hat.js'
-import { ready, sound } from '../jam/src/instruments/lib/sounds.js'
+import { sound } from '../src/surfaces/lib/sounds.js'
 
 const rate = 44100
 
-test('soft and open tones and slaps share one conga in the score and in a Jam seat', async () => {
-	await ready
+test('soft and open tones and slaps share one conga in the score and in a seat', async () => {
 	const song = compile('tempo 120\nvoice hands conga vol=1 rev=0\npattern A\nhands | x.oX oo.x .Xoo x... |\nloop A')
 	expect(song.errors).toEqual([])
 	expect(isPhysical('conga')).toBe(true)

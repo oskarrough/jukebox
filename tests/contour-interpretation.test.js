@@ -1,10 +1,10 @@
-// Contour under a host's own sounds, silently: drawn through its own pointer, stepped as Jam steps it, and the
+// Contour under a host's own sounds, silently: drawn through its own pointer, stepped on its own clock, and the
 // breaths played by the real flute offline.
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import contour from '../jam/src/instruments/contour.js'
-import { breathEvents, interpret, interpretationOf } from '../jam/src/instruments/lib/contour-interpretation.js'
-import { SLOTS, val } from '../jam/src/instruments/lib/util.js'
+import contour from '../src/surfaces/contour.js'
+import { breathEvents, interpret, interpretationOf } from '../src/surfaces/lib/contour-interpretation.js'
+import { SLOTS, val } from '../src/surfaces/lib/util.js'
 import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 

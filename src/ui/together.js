@@ -1,7 +1,7 @@
-// Shared loopjam over Jam's own sync protocol (jam/sync/sync.js).
+// Shared loopjam over src/sync/transport.js.
 // Four open seats (seat1..seat4) round the table: anyone can sit at a free ring, draw with their own
 // surface and sound, move to another free ring, or leave with their drawing still playing.
-import { chordOf, triadOf } from '../../jam/src/instruments/lib/kit.js'
+import { chordOf, triadOf } from '../surfaces/lib/kit.js'
 import { loadBacking, whyNotLoaded } from '../../tools/backings.js'
 import { fromMidi } from '../key.js'
 
@@ -43,7 +43,7 @@ function chordSymbol(root, scale, deg) {
 }
 
 // A silent chord loop derived from the room's shared loop: tunes Strum and Bloom and sets
-// key, tempo and meter with zero backing voices. Always matches what Jam's eye (harmony.js) shows.
+// key, tempo and meter with zero backing voices. Always matches the chords around the eye (src/table/harmony.js).
 export function loopScore(loop = DEFAULT_LOOP) {
 	const bpm = Math.round(loop?.bpm || DEFAULT_LOOP.bpm)
 	const beats = loop?.beatsPerBar === 3 ? 3 : 4
@@ -118,7 +118,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 	let myName = String(name || '')
 		.trim()
 		.slice(0, 24)
-	const { createTransport } = await import('../../jam/sync/sync.js')
+	const { createTransport } = await import('../sync/transport.js')
 	const transport = createTransport({ url, room, name: myName, seat: 'out' })
 
 	const { clock } = transport

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { INST, mtof } from '../src/synth.js'
-import { openSurface } from '../jam/src/track.js'
-import bloomMod from '../jam/src/instruments/bloom.js'
-import sweepMod from '../jam/src/instruments/sweep.js'
+import { openSurface } from '../src/surfaces/track.js'
+import bloomMod from '../src/surfaces/bloom.js'
+import sweepMod from '../src/surfaces/sweep.js'
 import {
 	STEP_DUR,
 	brightness,

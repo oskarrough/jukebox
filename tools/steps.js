@@ -45,7 +45,7 @@ export function stepPages(create, ctx, count) {
 			pos: () => (clock.pos() * grid.steps) / clock.steps,
 		}
 		const surface = create({ ...ctx, clock: grid, barSteps, beatSteps: page.steps, stepSlots: true })
-		surface.clear() // Bass starts with a sample in Jam.
+		surface.clear() // Bass starts with an example riff.
 		surface.ink = four.ink
 		extra.set(page, { surface, grid })
 		return extra.get(page)

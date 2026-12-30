@@ -1,22 +1,18 @@
-// The table: your tracks as rings in a circle, over the song that's open. It's Jam's dial, its own view and heart as
-// they are, fed by the tracks on Surface and the song's clock. A ring is a track, so nothing here holds a drawing.
-// Jam's seat says who plays a track; here they're all yours, and the one in hand is where you sit. A seat past your
-// last track is empty.
-import { createHarmony } from '../jam/src/harmony.js'
-import { createHeart } from '../jam/src/heart.js'
-import { MIX } from '../jam/src/engine.js'
-import { registry } from '../jam/src/instruments/index.js'
-import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
-import { openSurface } from '../jam/src/track.js'
-import { createView } from '../jam/src/view.js'
+// The table uses the same tracks, drawings and clock as the flat sheets. Each ring shows one track.
+import { createHarmony } from '../src/table/harmony.js'
+import { createHeart } from '../src/table/heart.js'
+import { registry } from '../src/surfaces/index.js'
+import { INK_THEME, SEAT_COLORS } from '../src/palette.js'
+import { openSurface } from '../src/surfaces/track.js'
+import { createView, MIX } from '../src/table/view.js'
 
-// Jam's faders run a little past full. A track's stop at full, so full is the top of the mixer's square.
+// The mixer's square runs from 0 to 1.5; a track's level runs from 0 to 1.
 const TOP = 1.5
 const BARS = 4 // a drawing's length, and one turn of the hand
 
 const empty = registry.get('empty')
 const nothing = openSurface(empty, { theme: INK_THEME }).surface
-// Jam's sheet without what only Jam plays: the inks under it (and the length bracket when the host doesn't handle onBars).
+// Each track has one sound, not a strip of inks. Only show the length bracket when the host handles onBars.
 const modules = new Map()
 function moduleOf(id, withBars = false) {
 	const key = `${id}:${withBars ? 'bars' : 'fixed'}`
@@ -62,7 +58,7 @@ export function mountTable(stage, host) {
 				return track() && !fits(track()) ? { ...clock, ...resting } : clock
 			},
 			get mix() {
-				return track() ? { ...MIX, level: track().level * TOP, mute: track().muted } : { ...MIX, mute: false }
+				return track() ? { level: track().level * TOP, mute: track().muted } : { ...MIX, mute: false }
 			},
 		}
 	})
@@ -72,7 +68,6 @@ export function mountTable(stage, host) {
 		audio,
 		master: audio.destination,
 		seats,
-		solo: -1,
 		loop,
 		// Steps draws one bar by default; other seats default to four bars and can pick 1, 2, 4 or 8.
 		steps: (seat) => {
@@ -107,7 +102,6 @@ export function mountTable(stage, host) {
 	const view = createView(canvas, engine, {
 		stage,
 		margins: { strip: 0, bottom: 24, ...host.margins },
-		tone: false,
 		beatNow: host.beatNow,
 		occupant(i) {
 			if (loopjam) return loopjam.occupant(i)
@@ -131,7 +125,7 @@ export function mountTable(stage, host) {
 				if (loopjam.otherAt(i)) return
 				if (loopjam.sit(i)) {
 					focus(mine[i])
-					// As in Jam: sitting at a bare seat opens its sheet; one with a drawing playing stays as it is.
+					// Sitting at a bare seat opens its sheet; one with a drawing playing stays as it is.
 					if (host.sheet !== false && !mine[i].active.count()) view.setFocus(i)
 				}
 				return
@@ -142,7 +136,7 @@ export function mountTable(stage, host) {
 				return
 			}
 			if (mine[i]) return focus(mine[i])
-			// The next free ring, whichever empty badge you press. As in Jam, a bare one opens to be drawn on.
+			// The next free ring, whichever empty badge you press. A bare one opens to be drawn on.
 			host.addTrack()
 			view.setFocus(mine.indexOf(held()))
 		},

@@ -40,7 +40,7 @@ test('address reads and writes /room/<id> without disturbing song links', () => 
 	expect(write({ loopjam: null, song: 'midnight-octet', view: 'surface' })).toBe('/song/midnight-octet?view=surface')
 })
 
-test('Jam room.js trackData accepts Jukebox seat snapshots untouched', () => {
+test('trackData accepts Jukebox seat snapshots untouched', () => {
 	const seat = {
 		surface: 'steps',
 		sound: 'rhodes',

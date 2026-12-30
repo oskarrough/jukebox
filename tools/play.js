@@ -1,9 +1,9 @@
-// Jam's playing surfaces over the song that's open, on its clock and through its synth.
+// Playing surfaces over the song that's open, on its clock and through its synth.
 import { stepAt, tempoAt } from '../src/tempo.js'
 import { createSignal, flush } from 'solid-js'
-import { clamp, playhead } from '../jam/src/instruments/lib/util.js'
-import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
-import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
+import { clamp, playhead } from '../src/surfaces/lib/util.js'
+import { INK_THEME, SEAT_COLORS } from '../src/palette.js'
+import { kit, ROOTS } from '../src/surfaces/lib/kit.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { drawingTime, loadBacking, placeAt, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
 import { createClock, POLL_MS } from './clock.js'
@@ -1194,7 +1194,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			adjust,
 			setBars: loopjam ? setBars : null,
 			clear: () => $('clear').onclick(),
-			// The gestures are Jam's, and what they do to a drawing is the same as on the sheet.
+			// The same gestures edit the drawing on a ring and on a sheet.
 			draw(track, { type, alt, ...at }) {
 				if (loopjam && mine.indexOf(track) !== loopjam.mySeat()) return
 				if (type === 'down') {

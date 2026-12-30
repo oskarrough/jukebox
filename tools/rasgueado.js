@@ -1,7 +1,7 @@
 // A rasgueado under the wheel: rolling it flings the fingers off one after another, little finger first, each dragging its
 // nail across all six strings. A mouse wheel gives a finger a notch. A trackpad moves the fingers by hand, so a
 // slow roll picks at the strings and half a roll stops halfway. Rolling back is the index finger on its way up.
-import { clamp } from '../jam/src/instruments/lib/util.js'
+import { clamp } from '../src/surfaces/lib/util.js'
 import { SWEEP } from '../src/guitar-hand.js'
 
 // How hard each finger is against the index, and how much further from the bridge it plays, in metres: tuned.

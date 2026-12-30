@@ -58,7 +58,7 @@ console.log(
 		draft = await saved(page, 'midnight-octet')
 		assert.ok(draft.tracks[0].drawings.strum.state.hits.length >= 4)
 
-		// Its badge opens Jam's sheet, a track key moves it, Escape closes it.
+		// Its badge opens the sheet, a track key moves it, Escape closes it.
 		await page.mouse.click(...ring.badge(0))
 		await page.waitForTimeout(800)
 		await track(1).click()

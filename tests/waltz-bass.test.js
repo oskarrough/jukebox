@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { kit } from '../jam/src/instruments/lib/kit.js'
+import { kit } from '../src/surfaces/lib/kit.js'
 import { createSynth } from '../src/synth.js'
 import { drawing } from '../src/ui/surface-draft.js'
 import { drawingTime, loadBacking, stepDrawing, WHOLE } from '../tools/backings.js'

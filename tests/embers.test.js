@@ -1,8 +1,8 @@
-// Jam's Embers under a host's own sound, silently: offline contexts and hooks that only write things down.
+// Embers under a host's own sound, silently: offline contexts and hooks that only write things down.
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import embers, { fireSound } from '../jam/src/instruments/embers.js'
-import { val } from '../jam/src/instruments/lib/util.js'
+import embers, { fireSound } from '../src/surfaces/embers.js'
+import { val } from '../src/surfaces/lib/util.js'
 
 const DUR = 0.125
 const START = 0.1
@@ -93,7 +93,7 @@ test('blowing sends the gust and relights the spark', () => {
 	expect(surface.state.sparks[0].born).toBe(2)
 })
 
-test('hosted stays off ctx.out; its fire and native Jam both sound', async () => {
+test('hosted stays off ctx.out; its fire and the native surface both sound', async () => {
 	const hosted = setup()
 	const note = setup()
 	// no `out` was given: touching it would throw

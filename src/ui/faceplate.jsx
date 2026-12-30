@@ -1,6 +1,6 @@
 // The track in hand, its surface, sound and the controls that shape the next note.
 import { For, Show, createEffect } from 'solid-js'
-import { registry } from '../../jam/src/instruments/index.js'
+import { registry } from '../surfaces/index.js'
 import { playable, rowLayout } from '../../tools/surfaces.js'
 import { INSTRUMENTS } from '../instruments.js'
 import { PlusIcon } from './icons.jsx'

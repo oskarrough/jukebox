@@ -1,10 +1,10 @@
-// Drift under a host's own sounds, silently: pressed through its own pointer and stepped as Jam steps it, then the same
+// Drift under a host's own sounds, silently: pressed through its own pointer and stepped on its own clock, then the same
 // gestures bending one of the jukebox's own sounds offline.
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import drift from '../jam/src/instruments/drift.js'
+import drift from '../src/surfaces/drift.js'
 import { brightness, pitchRatio, renderAll, rms } from './fixtures/held-audio.js'
-import { val } from '../jam/src/instruments/lib/util.js'
+import { val } from '../src/surfaces/lib/util.js'
 
 const DUR = 0.125
 const STEPS = 16
@@ -316,7 +316,7 @@ test('the real strings slide under one attack while the other stone holds, and n
 	}
 })
 
-test("Jam's own Drift still builds its own voices and keeps the same state", () => {
+test('Drift still builds its own voices and keeps the same state', () => {
 	const audio = new OfflineAudioContext(2, 1, 44100)
 	let voices = 0
 	const make = audio.createOscillator.bind(audio)

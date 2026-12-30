@@ -1,11 +1,11 @@
 // node scripts/paint-about.js: paints the pictures on /about into src/ui/about/, with the brush, ramps and dither of
-// the landscape in Jam's dial (jam/src/backdrop.js). Show each at its own size, or a whole multiple: any other size
+// the landscape in the table (`src/table/backdrop.js`). Show each at its own size, or a whole multiple: any other size
 // makes uneven pixels, and the small ones turn to mud.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { deflateSync, crc32 } from 'node:zlib'
-const { GROUNDS } = await import('../jam/src/palette.js')
-// Paint with Jam's actual raster, shade ramps, stipple, dithered splats and landscape. No canvas needed.
-const raw = readFileSync(new URL('../jam/src/backdrop.js', import.meta.url), 'utf8').replace(
+const { GROUNDS } = await import('../src/palette.js')
+// Paint with the table’s raster, shade ramps, stipple, dithered splats and landscape. No canvas needed.
+const raw = readFileSync(new URL('../src/table/backdrop.js', import.meta.url), 'utf8').replace(
 	'cv.width = W * DPR',
 	'return r; cv.width = W * DPR',
 )

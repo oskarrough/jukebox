@@ -496,7 +496,7 @@ const PHYSICAL_DRUMS = {
 	atom: { kind: 2, dur: 0.72 },
 }
 
-// One ringing instrument per channel, not per instrument name or AudioContext. Jam gives every seat
+// One ringing instrument per channel, not per instrument name or AudioContext. The table gives every seat
 // its own output. No rendered-hit cache: the same hit on a moving surface isn't the same sound.
 export const isHat = (name) => name === 'hat' || name === 'ohat'
 export const isRingingDrum = (name) => isHat(name) || name === 'ride' || name === 'conga' || name === 'crash'
@@ -650,7 +650,7 @@ function sendRingingDrum(ctx, out, time, kind, event) {
 	if (!pair) {
 		pair = { send: liveRingingDrum(ctx, out, kind), end: 0 }
 		pairs.set(out, pair)
-		// Jam seats can disappear without a stop message. Drop the silent node, but
+		// Seats can disappear without a stop message. Drop the silent node, but
 		// never stop the players still on this clock just because the page suspended.
 		function retire() {
 			const left = pair.end - ctx.currentTime

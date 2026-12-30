@@ -1,4 +1,4 @@
-// Jam's playing surfaces under the roll. Load on recovery or when a surface first shows,
+// Playing surfaces under the roll. Load on recovery or when a surface first shows,
 // so a link to a score never waits for it.
 import { createEffect, createSignal, onSettled, Show, untrack } from 'solid-js'
 import { Faceplate } from './faceplate.jsx'

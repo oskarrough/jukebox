@@ -5,9 +5,8 @@ import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { strikeHat } from '../src/dsp.js'
 import { RingingDrum } from '../src/hat.js'
-import { ready } from '../jam/src/instruments/lib/sounds.js'
-import drums from '../jam/src/instruments/drums.js'
-import gears from '../jam/src/instruments/gears.js'
+import drums from '../src/surfaces/drums.js'
+import gears from '../src/surfaces/gears.js'
 
 const rate = 44100
 function pair() {
@@ -81,8 +80,7 @@ test('the live 128-frame stream matches the score across a late hand strike and 
 	expect(live.every((x, i) => Math.abs(x * level - pcm[i]) < 0.000001)).toBe(true)
 })
 
-test('native Jam Drums and Gears play the same hat in separate seats', async () => {
-	await ready
+test('native Drums and Gears play the same hat in separate seats', async () => {
 	const { audio, outs } = pair()
 	const clock = { steps: 16, stepDur: 0.125, startTime: 0, now: () => 0 }
 	const drum = drums.create({ audio, out: outs[0], clock, params: { decay: 0.045 } })

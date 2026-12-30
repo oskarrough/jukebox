@@ -1,6 +1,6 @@
 // The little song in /about lives only for the life of the page. It never opens a draft.
-import { kit } from '../../jam/src/instruments/lib/kit.js'
-import { INK_THEME, SEAT_COLORS } from '../../jam/src/palette.js'
+import { kit } from '../surfaces/lib/kit.js'
+import { INK_THEME, SEAT_COLORS } from '../palette.js'
 import { drawingTime, stepDrawing } from '../../tools/backings.js'
 import { createClock, POLL_MS } from '../../tools/clock.js'
 import { mountTable } from '../../tools/table.js'

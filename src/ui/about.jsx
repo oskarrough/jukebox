@@ -146,8 +146,8 @@ export default function About() {
 				<figure class="round">
 					<div id="table" ref={stage} />
 					<figcaption>
-						One loop going round, with your tune on top. Draw here or on the surface and both change. To play with friends, open{' '}
-						<a href="https://jam.0sk.ar/">Jam</a> and start a new loop. You all sit round one table, and everyone gets their own ring.
+						One loop going round, with your tune on top. Draw here or on the surface and both change. To play with friends, join the{' '}
+						<a href="/room/open">open room</a>. You all sit round one table, and everyone gets their own ring.
 					</figcaption>
 				</figure>
 				<figure class="notes">

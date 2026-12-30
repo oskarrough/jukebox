@@ -1,9 +1,9 @@
 // Tide and Gears under a host's sound, silently: hooks that only write notes down.
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import gears from '../jam/src/instruments/gears.js'
-import tide, { tideOf, W } from '../jam/src/instruments/tide.js'
-import { val } from '../jam/src/instruments/lib/util.js'
+import gears from '../src/surfaces/gears.js'
+import tide, { tideOf, W } from '../src/surfaces/tide.js'
+import { val } from '../src/surfaces/lib/util.js'
 
 const DUR = 0.15625
 const START = 0.1

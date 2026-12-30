@@ -7,21 +7,21 @@ What the parts are and how to run them. The words for what's on the page are in 
 - `src/score.js`: parses a `.song` text into a song: voices, a timeline of notes for the intro and the loop, and any errors. `compile(text)`.
 - `src/sequence.js`: use `sequence(song, list, offset)` for playback. A voice offset can put an attack outside its written turn. `t` is when it plays in this turn, `ev` the original event for the synth and roll.
 - `src/tempo.js`: converts written steps to seconds and back for the score, roll, drawings and renders. Use `stepTime` and `stepAt` within a section, `barTime` for a bar line and `passageTime` across loop turns. Only steady sections have a fixed `barDur`.
-- `src/synth.js`: the Web Audio synth that plays them. `createSynth(context, destination)` plays songs; `playSound` plays one note without a song, which is how Jam uses it.
+- `src/synth.js`: the Web Audio synth that plays them. `createSynth(context, destination)` plays songs; `playSound` plays one note without a song.
 - `dsp/`, `src/dsp.js`, `src/dsp.wasm`: physical sounds (`bun scripts/physical-sounds.js` lists the score names) written in [Blood](https://github.com/anomalyco/blood) and compiled into one zero-import WebAssembly module (`bun run build:dsp`).
 - `src/player.js`: plays a compiled song as a source of some kind at some distance, picked up wherever it has got to: `begin`, `feed`, `tune`, `shape`, `end`, `synthFor`.
 - `src/effects.js`: `shape(kind, distance, own, inCar)` sets the level, reverb and filter for Listen and games.
 - `src/key.js`: song key, transposing a score, and naming a new song.
 - `src/roll.js`: draws the score and the live take together. `src/ui/roll.jsx` sends clicks on your take to the inspector and score edits to the editor.
 - `src/bricks.js`: the loop bricks, and `addBrick(text, brick)`, which adds one to a song's text in the song's key.
-- `jam/`: [Jam](../jam/README.md), a site of its own at https://jam.0sk.ar, with its own pnpm packages, checks and deploy. Jam uses the jukebox synth; the jukebox imports playing surfaces from `jam/src/instruments/`.
-- `tools/`: `src/ui/surface.jsx` loads `play.js` under the roll. `surfaces.js` takes gestures from Jam’s surfaces, `instrument.js` pairs them with sounds, `take.js` keeps what played for the roll, and `inspector.jsx` traces it back to the gesture. `table.js` runs Jam’s own dial (`jam/src/view.js` and `heart.js`) over the same tracks, and here it’s called the table: change how it looks or feels in Jam, never here. `backings.js` checks which songs and patterns fit. `clock.js` keeps the drawing grid and supplies due ticks to both Surface and `/about`. Only the separate HTML tools are development pages.
+- `src/surfaces/`: the 15 drawing surfaces, their settings and the empty ring. Keep ids stable: saved drawings use them. `src/sync/transport.js` and `src/sync/worker.js` share `src/room-protocol.js`.
+- `tools/`: `src/ui/surface.jsx` loads `play.js` under the roll. `surfaces.js` takes gestures from `src/surfaces/`, `instrument.js` pairs them with sounds, `take.js` keeps what played for the roll, and `inspector.jsx` traces it back to the gesture. `table.js` shows the same tracks as rings. `src/table/view.js` draws the table, `heart.js` its eye and `harmony.js` its chords. `backings.js` checks which songs and patterns fit. `clock.js` keeps the drawing grid and supplies due ticks to both Surface and `/about`. Only the separate HTML tools are development pages.
 - `src/songs.js`: every song in `music/` as text, via Vite's `import.meta.glob`.
 - `src/app.jsx`, `src/document.jsx`, `src/app.css` and `src/ui/`: the jukebox page, in [Solid 2](https://v2.solidjs.com) through `@solidjs/vite-plugin`'s start mode (no `index.html`). `src/ui/state.js` holds the page's state and actions; each part of the page is a component beside it: `TopBar`, `SongList`, `Roll`, `Surface`, `ChordPad`, `Bricks`, `Editor`, `Listen`, `Guide`. The score (`Editor`) is CodeMirror: `cm/look.js` draws it and `cm/controls.js` finds the numbers to drag and what the pointer is over; `paint.js` colours the score, `lint.js` places its mistakes, `link.js` ties it to the roll, `nudge.js` nudges notes, numbers and drum steps, `complete.js` suggests names, `keyboard.js` makes the keyboard a piano. After Teenage Engineering, Ableton, Logic and Dance eJay: the songs on the left, filtered by tag; a black screen with the piano roll, and under it the chord pad or the loop bricks, one at a time like the OP-1's modes; the surface or score below; Listen and the guide a click away.
 
 The page depends on `solid-js` and `@solidjs/web`; what games import (`score`, `synth`, `player`, `roll`, `songs`) depends on nothing. Vite, oxlint, oxfmt and the offline audio renderer are dev tools.
 
-- `src/ui/about.jsx` and `about-song.js`: the playable diagram at `/about`. Keep it lazy and outside `Session` so the home page needn’t load the table and trying the example can’t replace the listener’s last song. `node scripts/paint-about.js` paints its pictures with Jam’s landscape brush.
+- `src/ui/about.jsx` and `about-song.js`: the playable diagram at `/about`. Keep it lazy and outside `Session` so the home page needn’t load the table and trying the example can’t replace the listener’s last song. `node scripts/paint-about.js` paints its pictures with the table’s landscape brush.
 
 ## Songs on disk
 
@@ -35,11 +35,10 @@ For a shared preview on port 8444 follow [AGENTS.md](../AGENTS.md): check who’
 
 ## Browser tests
 
-`bun test` skips `tests/*.browser.js`. In a fresh checkout, `pnpm --dir jam install --frozen-lockfile` supplies Playwright; for the local relay also run `pnpm --dir jam/sync install --frozen-lockfile`. Run one short muted check at a time:
+`bun test` skips `tests/*.browser.js`. The root install includes Playwright and the test relay. On a fresh machine run `bunx playwright install chromium` once. Run one short muted check at a time:
 
 - `node tests/hand.browser.js` for the hand; each file gives its command at the top.
-- `node tests/together.browser.js` for a loopjam. It starts its own Vite server and two separate muted browsers. This and the slow-connection test (`tests/jam-relay.test.js`) each start the local WebSocket relay on a free port; neither needs a running preview. Extend this test for sharing, seat changes, drawings or timing.
-- For the separate Jam site, see [its checks](../jam/AGENTS.md#landing). Give `pnpm two-tabs` a few minutes, not 50 seconds. If a browser check times out under load, retry once when idle, then compare with unchanged main before blaming the edit.
+- `node tests/together.browser.js` for a loopjam. It starts its own Vite server and two separate muted browsers. This and the slow-connection test (`tests/relay.test.js`) each start the local WebSocket relay on a free port; neither needs a running preview. Extend this test for sharing, seat changes, drawings or timing.
 
 ## Other devices
 

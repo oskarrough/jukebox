@@ -1,6 +1,6 @@
-import { breathEvents, interpretationOf } from '../jam/src/instruments/lib/contour-interpretation.js'
-import { fireSound } from '../jam/src/instruments/embers.js'
-import { kit, ROOTS } from '../jam/src/instruments/lib/kit.js'
+import { breathEvents, interpretationOf } from '../src/surfaces/lib/contour-interpretation.js'
+import { fireSound } from '../src/surfaces/embers.js'
+import { kit, ROOTS } from '../src/surfaces/lib/kit.js'
 import { INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats, scaleOf } from '../src/key.js'
 import { parse, parseChord } from '../src/score.js'
@@ -18,11 +18,11 @@ const named = (inst) => sounds.find((v) => v.inst === inst)
 const sampleVoice = { name: 'your_sample', inst: 'sample', drum: false }
 export const channelOf = (voice) => sounds.indexOf(voice === sampleVoice ? named('vibes') : voice)
 
-// Drums from bottom to top, Gears from inside out: root, fifth and octave, in the same register as Jam’s kit.
+// Drums from bottom to top, Gears from inside out: root, fifth and octave, in the same register as the kit.
 const root = (key) => ROOTS.C + (key?.pc ?? 0)
 export const rowPitch = (key, row) => root(key) + [0, 7, 12][row]
 
-// Bloom opens the backing chord in Jam's register: root, third, fifth, seventh, ninth.
+// Bloom opens the backing chord in this order: root, third, fifth, seventh, ninth.
 // A written colour wins (A7b9 keeps its Bb); fill missing upper tones from the song's key.
 export function bloomChord(tuning, key) {
 	if (!tuning) return null
@@ -179,7 +179,7 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 		get active() {
 			return track.surfaces[track.instrument.surface]
 		},
-		// Only Jam parameters that affect the chosen sound or the drawing itself.
+		// Only surface parameters that affect the chosen sound or the drawing itself.
 		controls() {
 			const { id, params, specs, controls } = track.active
 			const sound = track.instrument.sound()

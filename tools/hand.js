@@ -5,7 +5,7 @@
 //   mouse button, the mouse's second finger. Strum under it for a dry chuck.
 // - The wood below the strings: a knock, nail or fingertip. Drag up from it to knock and strum in one stroke.
 // All of it is live, like the palm on the blue strip: nothing here is drawn.
-import { clamp } from '../jam/src/instruments/lib/util.js'
+import { clamp } from '../src/surfaces/lib/util.js'
 import { createRasgueado } from './rasgueado.js'
 
 const STRINGS = 6

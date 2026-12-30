@@ -1904,12 +1904,12 @@ function ampSeat(S, out, name, gain, { drive = 0, bright = 1 } = {}) {
 	return seat.get(key)
 }
 
-// One note of one sound into `out`, without a song, a mix or a room. Jam plays through this.
+// One note of one sound into `out`, without a song, a mix or a room.
 // `db` trims it; `p` takes what a voice line would: bright, att, rel, glide, drive.
 const states = new WeakMap()
 const seats = { conga: new WeakMap(), crash: new WeakMap() }
 function playSound(ctx, out, name, { midi, t, d, vel = 0.7, db = 0, p }) {
-	// Keep one head or plate per Jam seat and trim, not a fresh output on each strike.
+	// Keep one head or plate per seat and trim, not a fresh output on each strike.
 	if (Object.hasOwn(seats, name)) {
 		const outputs = seats[name]
 		if (!outputs.has(out)) outputs.set(out, new Map())

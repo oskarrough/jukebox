@@ -2,7 +2,7 @@
 // Only while that note is still the drawing: the track under your hands, on the sheet and meter it
 // played from, over the same song, not erased or changed since, and not standing behind a kept loop.
 // What already sounded is never touched: this moves the step, and the next pass plays what it holds.
-import { clamp } from '../jam/src/instruments/lib/util.js'
+import { clamp } from '../src/surfaces/lib/util.js'
 
 // Steps has fifteen rows, bottom to top.
 const TOP = 14

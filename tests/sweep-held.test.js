@@ -1,7 +1,7 @@
-// Sweep under a host’s own sounds, pressed and stepped as Jam steps it. See held-audio.test.js for the rendered filter.
+// Sweep under a host’s own sounds, pressed and stepped on its own clock. See held-audio.test.js for the rendered filter.
 import { expect, test } from 'bun:test'
-import sweep from '../jam/src/instruments/sweep.js'
-import { SLOTS, val } from '../jam/src/instruments/lib/util.js'
+import sweep from '../src/surfaces/sweep.js'
+import { SLOTS, val } from '../src/surfaces/lib/util.js'
 
 const DUR = 0.125
 const STEPS = 16

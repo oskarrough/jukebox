@@ -4,9 +4,12 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { join } from 'node:path'
-import { launch } from '../jam/scripts/lib/browser.js'
+import { chromium } from 'playwright'
 import { read } from '../src/ui/address.js'
 import { slug } from '../src/ui/slug.js'
+
+// Always muted from launch: the tests press Play.
+export const launch = () => chromium.launch({ args: ['--mute-audio'] })
 
 // The page says when it has drawn (src/ui/ready.js), then two frames show whatever was just done to it.
 async function painted(page) {

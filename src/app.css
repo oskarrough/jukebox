@@ -486,13 +486,6 @@ svg {
 .top > .more-toggle {
 	display: none;
 }
-/* Jam's dial says what it is on a phone, where nothing hovers */
-.k.jam > a {
-	padding: 0;
-}
-.jam span {
-	display: none;
-}
 /* sliders */
 input[type='range'] {
 	appearance: none;
@@ -1273,19 +1266,6 @@ kbd {
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.4rem;
-	}
-	.more .jam {
-		order: 3;
-		flex: 1 0 100%;
-	}
-	.k.jam > a {
-		flex: 1;
-		grid-auto-flow: column;
-		justify-content: center;
-		gap: 0.5rem;
-	}
-	.jam span {
-		display: inline;
 	}
 	.guide {
 		width: auto;

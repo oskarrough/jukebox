@@ -54,16 +54,16 @@ Every surface plays in 4/4. In 3/4, play Steps, Drums, Bass or Swarm over Noctur
 
 ### The table
 
-Press the table key on Surface to see your tracks as rings round one table, as in [Jam](https://jam.0sk.ar), on the song’s clock. The hand goes round once every four bars, the length of a drawing, so in 3/4 a turn is four bars of three. Steps repeats its one bar four times round. The music carries on as you go between the table, the roll and Score, and it’s one drawing wherever you draw it.
+Press the table key on Surface to see your tracks as rings round one table, on the song’s clock. The hand goes round once every four bars, the length of a drawing, so in 3/4 a turn is four bars of three. Steps repeats its one bar four times round. The music carries on as you go between the table, the roll and Score, and it’s one drawing wherever you draw it.
 
 - Press a ring to take that track and draw on it. The faceplate follows: pick its surface and sound there.
 - Press the badge of the track you hold to open its sheet. Press the small table or Escape to go back.
 - Press an empty badge to add a track.
 - The broom clears the ring you hold. The square opens the mixer: drag up or down for level, tap a dot to mute.
 
-A seat in Jam says who plays a track. Here you sit at every ring that has one, and the empty ones are where someone else could.
+In a loopjam each player takes one ring. Playing alone, you can draw on every ring.
 
-It isn’t all of Jam: the song writes the chords, so there are none to pick in the middle, and the mixer has no tone or solo. Strum’s wood, damper and wheel are only on the flat sheet. The table key is hidden on a phone.
+When you play over a song, it sets the chords. Strum’s wood, damper and wheel are only on the flat sheet. The table key is hidden on a phone.
 
 ### Instruments
 
@@ -137,10 +137,6 @@ Kept loops and the way back from an editable copy survive a reload in the same t
 On a pitched surface, open the sound picker and press Choose clip, or drop audio on the track (up to five seconds and 2 MB). Steps plays the clip at the pitch and length you draw. On Scribble, draw across its waveform to play tiny pieces in stroke order. The clip stays on its track when you switch songs. It never leaves the page and is gone after a reload.
 
 A link such as `/play/contour/flute` shows on the track you hold and isn’t kept until you change something there. Leave it untouched and Back returns what that track had, a dropped clip included.
-
-### Jam
-
-[Jam](../jam/README.md) and the jukebox share playing surfaces and sounds, including Blood’s physical ones. A sound changed in `src/synth.js` changes in both. Jam also has sounds of its own. The sites have separate clocks, saved formats and deployments.
 
 ## Unfinished
 

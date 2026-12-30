@@ -1,9 +1,8 @@
-// Jam's Bass, Bell and Orbits under a host's own sound, silently: offline contexts and hooks that only write notes down.
+// Bass, Bell and Orbits under a host's own sound, silently: offline contexts and hooks that only write notes down.
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { registry } from '../jam/src/instruments/index.js'
-import { ready } from '../jam/src/instruments/lib/sounds.js'
-import { val } from '../jam/src/instruments/lib/util.js'
+import { registry } from '../src/surfaces/index.js'
+import { val } from '../src/surfaces/lib/util.js'
 
 const DUR = 0.125
 const START = 0.1
@@ -153,8 +152,7 @@ test('Orbits keeps its drawing when handed one that does not fit', () => {
 	}
 })
 
-test('one sound at a time: a hooked surface stays quiet itself, and without hooks Jam plays as before', async () => {
-	await ready
+test('one sound at a time: a hooked surface stays quiet itself, and without hooks the surface plays as before', async () => {
 	const peak = async (id, hooks) => {
 		const audio = new OfflineAudioContext(1, 44100, 44100)
 		const { surface, touch, play } = setup(id, {

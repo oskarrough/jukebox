@@ -21,7 +21,7 @@ export function drawingTime(section, { sections = [section], loopAt = 0 } = {}) 
 		turns: (t) => (map ? map.step(t) / gridSteps : t / duration),
 		tickAt: (t) => (map ? (map.step(t) * ticks) / gridSteps : t / (duration / ticks)),
 		tickTime: (n) => (map ? map.time((n * gridSteps) / ticks) : n * (duration / ticks)),
-		// Jam surfaces ask for audio times, including the host's start offset.
+		// Surfaces ask for audio times, including the host's start offset.
 		stepAt:
 			map &&
 			function (time) {

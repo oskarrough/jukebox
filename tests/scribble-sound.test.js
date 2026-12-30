@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import Scribble, { grainOf } from '../jam/src/instruments/scribble.js'
-import { kit } from '../jam/src/instruments/lib/kit.js'
+import Scribble, { grainOf } from '../src/surfaces/scribble.js'
+import { kit } from '../src/surfaces/lib/kit.js'
 import { sounds } from '../tools/instrument.js'
 import { createScribbleSound } from '../tools/scribble-sound.js'
 

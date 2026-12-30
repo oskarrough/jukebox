@@ -1,17 +1,15 @@
 import { render } from '@solidjs/web'
 import { stepAt, barAtTime, tempoAt } from '../src/tempo.js'
 import { createEffect, createMemo, createSignal, For, Show, onSettled, untrack } from 'solid-js'
-import { drumCell } from '../jam/src/instruments/drums.js'
-import { segDist } from '../jam/src/instruments/lib/util.js'
-import { instruments } from '../jam/src/instruments/index.js'
-import { fliesOf, flyPos } from '../jam/src/instruments/swarm.js'
+import { drumCell } from '../src/surfaces/drums.js'
+import { segDist } from '../src/surfaces/lib/util.js'
+import { fliesOf, flyPos } from '../src/surfaces/swarm.js'
 import { isPhysical } from '../src/dsp.js'
 import { DISABLED_SOUNDS, GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
 import { SoundKind, soundKind } from '../src/ui/sound-kind.jsx'
 import { Glyph } from '../src/ui/surface-picker.jsx'
-import { jamUrl } from '../src/ui/jam.js'
 import { slug } from '../src/ui/slug.js'
 import { jb } from '../src/ui/state.js'
 import { backings, chordAtStep, placeAt, WHOLE } from './backings.js'
@@ -40,7 +38,6 @@ const soundName = (voice) => (voice.inst === 'vibes' ? 'vibraphone' : voice.inst
 
 const physical = INSTRUMENTS.filter(({ name }) => isPhysical(name) && !DISABLED_SOUNDS.has(name))
 
-const inJam = instruments.filter((it) => !playable.includes(it))
 const melodic = playable.filter((it) => !rowLayout(it.id))
 const kits = playable.filter((it) => rowLayout(it.id))
 const labels = {
@@ -889,7 +886,7 @@ export function mountInspector(root, model) {
 		Instruments: () => (
 			<>
 				<h2>
-					{instruments.length} surfaces · {pickable.length} sounds
+					{playable.length} surfaces · {pickable.length} sounds
 				</h2>
 				<Link to="Instrument">{instrument()}</Link>
 				<Link to="Sound" label="Sounds">
@@ -914,19 +911,6 @@ export function mountInspector(root, model) {
 						</button>
 					)}
 				</For>
-				<Show when={inJam.length > 0}>
-					<h3>In Jam, not here yet</h3>
-					<p>Each opens in a new tab. Your song and drawings stay in this one.</p>
-					<For each={inJam}>
-						{(it) => (
-							<a class="instrument" href={jamUrl(it.id)} target="_blank" rel="noopener">
-								<Glyph of={it} />
-								<strong>{it.name} ↗</strong>
-								<span>{it.how}</span>
-							</a>
-						)}
-					</For>
-				</Show>
 			</>
 		),
 		'Physical sounds': () => (

@@ -101,7 +101,7 @@ function Machine() {
 	)
 }
 
-// Only links that ask for it are the router's: the ones to Jam, the tools and the guide's songs load
+// Only links that ask for it are the router's: the ones to the tools and the guide's songs load
 // their own pages, as they always have.
 const Router = createRouter({
 	routes: [

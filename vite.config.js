@@ -32,22 +32,14 @@ const saveSongs = {
 	configureServer(server) {
 		server.middlewares.use(async (req, res, next) => {
 			if (!['GET', 'HEAD'].includes(req.method)) return next()
-			const { pathname, search, searchParams } = new URL(req.url, 'http://x')
+			const { pathname, search } = new URL(req.url, 'http://x')
 			if (/^\/jukebox\/?$/.test(pathname)) {
 				res.writeHead(302, { Location: `/${search || '?view=score'}` })
 				return res.end()
 			}
-			// Jam's local transport connects tabs without a relay. New rooms use /j/<name>.
-			const jam = /^\/(jam\/?|j\/[\w-]+\/?)$/.test(pathname)
-			if (jam && !searchParams.has('ws')) {
-				searchParams.set('ws', 'off')
-				res.writeHead(302, { Location: `${pathname}?${searchParams}` })
-				return res.end()
-			}
+			if (search) return next()
 			let path = pathname
-			if (jam) path = '/jam/index.html'
-			else if (search) return next()
-			else if (/^\/tools\/?$/.test(pathname)) path = '/tools/index.html'
+			if (/^\/tools\/?$/.test(pathname)) path = '/tools/index.html'
 			else if (!/^\/tools\/[\w-]+\.html$/.test(pathname)) return next()
 			let page
 			try {
@@ -55,8 +47,7 @@ const saveSongs = {
 			} catch {
 				return next()
 			}
-			if (jam) page = page.replace('<head>', '<head><base href="/jam/">').replaceAll('href="/icons/', 'href="/jam/icons/')
-			else page = await server.transformIndexHtml(path, page)
+			page = await server.transformIndexHtml(path, page)
 			res.setHeader('Content-Type', 'text/html; charset=utf-8')
 			res.end(req.method === 'HEAD' ? undefined : page)
 		})

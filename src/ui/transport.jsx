@@ -1,5 +1,5 @@
 // The shared transport.
-import { createVolume } from '../../jam/src/volume.js'
+import { createVolume } from './volume.js'
 import { PlayIcon, StopIcon } from './icons.jsx'
 import { jb } from './state.js'
 

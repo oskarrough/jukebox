@@ -5,7 +5,7 @@
 ## What was built, and what the measurements changed
 
 - **Chain:** strings (summed) → pickup → tube stage → high-pass at 120 Hz → gain → tube stage → soft symmetric output stage → speaker. The tube curve is the published one below; the speaker roughly follows its published response; every other number is tuned.
-- **One amp per track,** switched on by its first note. In Jam it's one per seat, so notes played together still meet in it. Strings aren't turned down for being in a chord, as other sounds are: the amp has to feel the whole strum.
+- **One amp per track,** switched on by its first note. Notes played together still meet in it. Strings aren't turned down for being in a chord, as other sounds are: the amp has to feel the whole strum.
 - **No sag.** A drooping supply before the output stage moved levels by about 0.1 dB, so it was cut.
 - **Two pickup coils,** 18 mm apart. One coil was 7 to 14 dB too bright above 2.5 kHz in the attack, against recorded neck-humbucker notes (EG-IPT below).
 - **The palm** is three dashpots near the bridge, fitted to 24 recorded mutes (Guitar-TECHS below): ours falls 7 dB in 100 ms and 12 in 200, theirs 4 to 6 and 8 to 13.

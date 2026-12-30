@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { PROTOCOL, createRoom } from '../jam/sync/room.js'
-import { seatHistory } from '../jam/sync/sync.js'
+import { PROTOCOL, createRoom } from '../src/room-protocol.js'
+import { seatHistory } from '../src/sync/transport.js'
 
 function joined() {
 	const peers = new Map()

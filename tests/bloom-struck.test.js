@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import bloom from '../jam/src/instruments/bloom.js'
-import { val } from '../jam/src/instruments/lib/util.js'
+import bloom from '../src/surfaces/bloom.js'
+import { val } from '../src/surfaces/lib/util.js'
 
 const dur = 0.125
 const Am = [33, 45, 52, 60, 67, 71, 76]
