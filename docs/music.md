@@ -6,6 +6,8 @@ The program explains itself, after Emacs and Bret Victor: ask any part of the ru
 
 ## Working words
 
+Score, loopjam and table, and where they're heading, are in [loopjam.md](loopjam.md).
+
 - **Player**: a human or robot who makes gestures.
 - **Gesture**: one action on a playing surface.
 - **Playing surface**: a keyboard, Swarm, Steps, Drums or Strum. It includes the rules, such as turning wire crossings into notes.
