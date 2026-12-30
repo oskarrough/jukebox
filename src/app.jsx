@@ -27,8 +27,10 @@ import './ui/kit.css'
 import './ui/corners.css'
 
 // Load the illustrated song and the score editor only on their own pages.
-const About = lazy(() => import('./ui/about.jsx'))
-const Editor = lazy(() => import('./ui/editor.jsx').then((m) => ({ default: m.Editor })))
+// When the shell offers a reload, Vite returns no module. Don't tear down the player.
+const part = (load) => lazy(async () => (await load()) ?? { default: () => null })
+const About = part(() => import('./ui/about.jsx'))
+const Editor = part(() => import('./ui/editor.jsx').then((m) => ({ default: m.Editor })))
 
 // A /play link names only a pairing. Back should also know which song it was on.
 function useAsked() {

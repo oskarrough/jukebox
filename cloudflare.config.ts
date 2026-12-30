@@ -14,7 +14,6 @@ export default defineConfig({
 			}),
 			// Keep asset-first routing: missing files must reach the Worker, not index.html.
 			ASSETS: bindings.assets(),
-			ARCHIVE: bindings.r2({ name: 'jukebox-assets' }),
 		},
 		exports: {
 			JukeboxRoom: exports.durableObject({
