@@ -1,0 +1,11 @@
+title    Eguitar
+about    One low chord through the amp, the palm on the strings: soft, plain, as hard as it goes, then open and left to ring.
+tags     demo physical
+game     demo
+key      Cm
+tempo    120
+
+voice amp eguitar vol=0.3
+
+pattern chord
+amp | [C5]?:palm--- .... [C5]:palm--- .... | [C5]!!:palm--- .... [C5]!------- | = | -------- ........ |

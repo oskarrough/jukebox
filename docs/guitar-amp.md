@@ -1,8 +1,22 @@
-# A guitar amp: what the sources support
+# The electric guitar's amp
 
-Research from December 2026 for a small, pushed amp, for heavy desert rock. Nothing is built, and nobody has listened to any of it. "Calculated" marks our own arithmetic, "by ear" a value to tune.
+`eguitar` is a string up to its pickup (`dsp/eguitar.blood`) and one amp for the whole track (`src/amp.js`, native Web Audio nodes). A person approved both by ear in December 2026: change a number only when asked, and compare with this version.
 
-## Before building
+## What was built, and what the measurements changed
+
+- **Chain:** strings (summed) → pickup → tube stage → high-pass at 120 Hz → gain → tube stage → soft symmetric output stage → speaker. The tube curve is the published one below; the speaker roughly follows its published response; every other number is tuned.
+- **One amp per track,** switched on by its first note. In Jam it's one per seat, so notes played together still meet in it. Strings aren't turned down for being in a chord, as other sounds are: the amp has to feel the whole strum.
+- **No sag.** A drooping supply before the output stage moved levels by about 0.1 dB, so it was cut.
+- **Two pickup coils,** 18 mm apart. One coil was 7 to 14 dB too bright above 2.5 kHz in the attack, against recorded neck-humbucker notes (EG-IPT below).
+- **The palm** is three dashpots near the bridge, fitted to 24 recorded mutes (Guitar-TECHS below): ours falls 7 dB in 100 ms and 12 in 200, theirs 4 to 6 and 8 to 13.
+- **Touch,** from a soft muted chord to a hard one: the string gets 8 dB louder, the amp's output 1 dB, with 11 dB more grit just after the attack.
+- **Oversampling at 4×** keeps the worst alias of a loud 1319 Hz tone under −100 dB; without it, −49. Chrome and `node-web-audio-api` agree to −90 dB, but Chrome's output comes 192 samples later.
+- **CPU:** about 1.5 % of one desktop core per amp in Chrome.
+- **Still off:** 5 to 10 dB more at 800–2500 Hz than a recorded clean tube amp through similar speakers, and nothing recorded of a pushed one to compare with. Each stroke starts a fresh string.
+
+The rest is the research from before it was built, kept for its sources. Where it disagrees with the list above, the list is right.
+
+## Before building (the original plan)
 
 1. **The amp must sit on the guitar bus, after the strings are summed.** A score note is rendered on its own. Distorting each note alone gives no intermodulation between a root and fifth, which is most of what a pushed amp does to a riff. Today's `drive` sound clips each note alone, so it can't do this.
 2. **Feed it the string, not the current `guitar`.** `guitar` in `dsp/strings.blood` is acoustic, with body modes at 99, 196 and 238 Hz. Take the signal before `guitar_body_tick`. The amp can only answer the picking if the string does, so the guitar's gaps in [sound-gaps.md](sound-gaps.md) come first.

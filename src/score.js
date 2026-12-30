@@ -34,6 +34,7 @@ const MELODIC = [
 	'cello',
 	'harp',
 	'guitar',
+	'eguitar',
 	'drive',
 	'banjo',
 	'harpsichord',
@@ -143,7 +144,20 @@ const PARTS = ['chord', 'root', 'rootless', 'top', 'up']
 
 // Instruments that sound best an octave or two down: their chords and roots
 // sit around D2 unless center= says otherwise.
-const LOW = new Set(['808', 'logdrum', 'ebass', 'upright', 'fretless', 'synbass', 'tuba', 'bassoon', 'timpani', 'cello', 'bassclarinet'])
+const LOW = new Set([
+	'808',
+	'logdrum',
+	'ebass',
+	'upright',
+	'fretless',
+	'synbass',
+	'tuba',
+	'bassoon',
+	'timpani',
+	'cello',
+	'bassclarinet',
+	'eguitar',
+])
 
 // Each chord as semitones above its root; 12 and up are the colours a
 // pianist plays above the octave: 14 the 9th, 17 the 11th, 21 the 13th.
@@ -215,6 +229,15 @@ function parseChord(sym) {
 	return { root: pcOf(m[1], m[2]), ivs: CHORDS[m[3]], bass: m[4] ? pcOf(m[4], m[5]) : null }
 }
 
+// A power chord on electric guitar as a hand takes it: root on the low strings, fifth and octave above.
+// Null for any other chord or sound.
+function grip(sym, { inst, center }) {
+	const root = inst === 'eguitar' && /^([A-G](?:#|b)?)5$/.exec(sym)
+	if (!root) return null
+	const low = noteToMidi(root[1] + '2') + 12 * Math.round((center - 38) / 12)
+	return [low, low + 7, low + 12]
+}
+
 // [Dm7] or [C/E] -> midi notes voiced in a window around `center`. Chords
 // with colours above the octave are voiced the way a pianist would; the
 // rest as they always were, every note within a few steps of `center`.
@@ -273,8 +296,8 @@ function voicing(c, center, prev) {
 }
 
 const SHAPED = new Set(['flute', 'trumpet', 'sax', 'bassclarinet', 'cello'])
-const BREATH_TAGS = new Set(['vib', 'novib', 'flutter'])
-const VALID_MARK_SRC = '(?:[!?<>]|:(?:novib|vib|flutter)(?![A-Za-z]))'
+const BREATH_TAGS = new Set(['vib', 'novib', 'flutter', 'palm'])
+const VALID_MARK_SRC = '(?:[!?<>]|:(?:novib|vib|flutter|palm)(?![A-Za-z]))'
 const MARK_SRC = '(?:[!?<>]|:[A-Za-z]+)'
 const T_HOLD = new RegExp(`^(${MARK_SRC}*)(-+)(${MARK_SRC}*)$`)
 const T_REST = /^(\.+)(-*)$/
@@ -313,6 +336,7 @@ function parseMarks(raw, err, inst, word, hold) {
 	let shape = ''
 	let vib = null
 	let flutter = false
+	let palm = false
 	for (const m of raw.matchAll(/[!?<>]|:[A-Za-z]+/g)) {
 		const tok = m[0]
 		if (tok === '!' || tok === '?') dyn += tok
@@ -320,18 +344,21 @@ function parseMarks(raw, err, inst, word, hold) {
 			if (!shape.endsWith(tok) && shape.length < 2) shape += tok
 		} else {
 			const tag = tok.slice(1).toLowerCase()
-			if (!BREATH_TAGS.has(tag)) err(`No mark called ${tok} (use :vib, :novib or :flutter)`, { kind: 'mark', word: tok })
+			if (!BREATH_TAGS.has(tag))
+				err(`No mark called ${tok} (use :vib, :novib or :flutter on flute, :palm on eguitar)`, { kind: 'mark', word: tok })
+			else if (tag === 'palm') palm = true
 			else if (tag === 'flutter') flutter = true
 			else vib = tag
 		}
 	}
+	if (palm && (hold || inst !== 'eguitar')) err('Only eguitar plays :palm, written on the note you strike', { kind: 'mark', word })
 	if (inst !== 'flute') {
 		const unsupported = (msg) => err(msg, { kind: 'mark', word })
 		if (hold && dyn) unsupported(`On ${inst}, put ? or ! on the note you strike. Strike it again to change loudness`)
 		else if (vib || flutter) unsupported('Only flute plays :vib, :novib and :flutter. Remove the tag or switch to flute')
 		else if (shape && !SHAPED.has(inst)) unsupported(`${inst} can't swell or fade mid-note. Use ? or ! on the note instead`)
 	}
-	return { dyn, shape, vib, flutter, hasBreath: !!(shape || vib || flutter) }
+	return { dyn, shape, vib, flutter, palm, hasBreath: !!(shape || vib || flutter) }
 }
 
 /* ------------------------------------------------------------------ parse */
@@ -753,7 +780,7 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 				const head = m[2]
 				let notes
 				if (head[0] === '[') {
-					notes = chordToMidis(head.slice(1, -1), voice.center)
+					notes = grip(head.slice(1, -1), voice) ?? chordToMidis(head.slice(1, -1), voice.center)
 					if (!notes) {
 						err(`No chord called ${head.slice(1, -1)}`, { kind: 'chord', word: head })
 						notes = []
@@ -764,7 +791,7 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 				const marks = parseMarks(m[3] + m[5], err, voice.inst, tok, false)
 				const len = 1 + m[4].length
 				const vel = velFrom(marks.dyn)
-				last = { step: pos, len, notes, vel, glide: m[1] === '~' }
+				last = { step: pos, len, notes, vel, glide: m[1] === '~', palm: marks.palm }
 				if (marks.hasBreath) last.spans = [{ off: 0, len, shape: marks.shape, vib: marks.vib, flutter: marks.flutter, vel }]
 				if (notes.length) events.push(last)
 				pos += len
@@ -817,7 +844,7 @@ function part(sym, voice, played, struck) {
 	const c = parseChord(sym)
 	const before = played[voice.name]
 	const rootless = voice.part === 'rootless' && c.ivs.length > 2 ? { root: c.root, ivs: c.ivs.filter((iv) => iv % 12), bass: null } : c
-	const notes = before?.sym === sym ? before.notes : voicing(rootless, voice.center, before?.notes)
+	const notes = before?.sym === sym ? before.notes : (grip(sym, voice) ?? voicing(rootless, voice.center, before?.notes))
 	const up = before?.sym === sym && struck ? (before.up + 1) % notes.length : 0
 	played[voice.name] = { sym, notes, up }
 	if (voice.part === 'root') return [placeNear(c.bass ?? c.root, voice.center - 7)]
@@ -1120,6 +1147,7 @@ function compile(text, only) {
 							ev.m = e.notes.map((n) => n + voice.trans + ref.trans)
 							ev.d = Math.max(0.02, d * voice.gate)
 							if (e.glide && prev != null) ev.g = prev
+							if (e.palm) ev.palm = true
 							prev = ev.m[ev.m.length - 1]
 							// Breath marks on winds, or one continuous bow stroke on cello.
 							if (e.spans && SHAPED.has(voice.inst)) {

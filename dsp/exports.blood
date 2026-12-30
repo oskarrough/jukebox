@@ -89,6 +89,12 @@ pub fn dsp_guitar_note(
     render_guitar_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, seed)
 }
 
+/// Electric guitar string at its pickup (`eguitar`), for the amp.
+@export("dsp_eguitar_note")
+pub fn dsp_eguitar_note(mut out: [f32], sr: f32, freq: f32, from_freq: f32, glide: f32, dur: f32, vel: f32, bright: f32, rel: f32, palm: f32, seed: u32) -> u32 {
+    render_eguitar_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, palm, seed)
+}
+
 /// Physical lip-reed trumpet (`trumpet`).
 @export("dsp_trumpet_note")
 pub fn dsp_trumpet_note(

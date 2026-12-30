@@ -39,7 +39,7 @@ The file's words are older than the musical ones. In `voice bass upright part=ro
 | `att`    | 0.001 to 4       | attack in seconds; each sound has its own default                                                                      |
 | `rel`    | 0.005 to 6       | release in seconds; each sound has its own default                                                                     |
 | `center` | a note, D4       | where chords are voiced; D2 on the low instruments (808, basses, tuba …)                                               |
-| `drive`  | 0 to 4, 0        | dirt, only on `808`, `logdrum` and `drive`                                                                             |
+| `drive`  | 0 to 4, 0        | dirt on `808`, `logdrum` and `drive`; the amp's gain on `eguitar`, where 0 is already pushed                           |
 | `echo`   | 0 to 16, 0       | repeats the sound every so many steps, in time with the song                                                           |
 | `tail`   | 0 to 0.9, 0.5    | how much of each echo comes back; repeats get darker and bounce left and right                                         |
 | `pump`   | 0 to 1, 0        | ducks the track on every hit of a `kick` track and swells back over a beat; 1 is silent                                |
@@ -60,6 +60,7 @@ Drum sounds (the Drums group) take drum lanes; every other sound takes notes.
 - On a `trumpet` track, `<`, `>` and `<>` are one breath's pressure: `<` swells from soft and round to full and brassy, `>` relaxes back, `<>` does both, and a split hold places them (`Eb5<--- ---- >----` is 4 + 4 + 4 steps; breath marks take no steps). One rise and one fall per note; the top of a swell is as loud as an unmarked note and brassier, the soft end about 10 dB under it. Only the blowing pressure moves, so the brightening is modest and comes with the loudness. The `:` tags and slurs are for flute only.
 - On a `bassclarinet` track, write concert pitch. Give the low notes time to speak: try `C2!<>----------- .. G2?-` at 80 bpm, as in `below-stairs`. `<` swells from hollow to reedy as the player blows harder and eases the lip, `>` tapers, `<>` does both on one note. Put one rise and one fall anywhere in a hold. Even a swell starts with the tongue. This models the low register, not the register key.
 - On a `sax` track, `<`, `>` and `<>` are the breath. A note that opens with `<` (or `<>`) is not tongued: air first, then the tone slips in a quarter of a second or so late, rounder than a tongued note, and blooms a few dB, ending a touch fuller than the tongued note would (`D4<---------------`). Write it early if it has to land on a beat. `>` relaxes a tongued note back to a soft tone, and a `<` later in a hold swells without a new attack. One rise and one fall per note; the pitch stays put. An unmarked note is tongued, as always.
+- On an `eguitar` track, all the notes go through one small amp together, and `vol=` comes after it. `:palm` rests the hand on the strings: a thump that cleans up. Put it on every note that has it, before the dashes: `[C5]!:palm- [C5]?:palm- .. [Eb5]!---`. Pick harder (`!`) for grit more than level; a chord left ringing cleans up as it fades. `[C5]` is root, fifth and octave from the low strings, C2 at the bottom. Keep a riff on one track: two tracks are two amps.
 - On a `cello` track, `<`, `>` and `<>` are one bow stroke: at the soft end the bow is slow, light and out toward the fingerboard, and through a `<` it drifts to the bridge, speeds up and digs in, so the note grows 6 to 10 dB without a new attack, a little darker at the soft end and more open at the full one (`C3<--- ---- ---- >----`, or `G2<>---------------`). One rise and one fall per note; the full end is the unmarked note.
 - `Eq4` is a quarter tone flat (the E of maqam Rast and Bayati); `~` slides into quarter tones too.
 - Alone in a bar: `%` repeats the bar before, `_` is silence, `=` holds the last note through.
@@ -100,7 +101,7 @@ On `ride`, `x X o` strike the bow (ordinary, accented, soft). `b B O` strike the
 ## Effects
 
 - One shared room reverb. `reverb` in the head sets how loud it is; each track's `rev=` sets how much it sends.
-- Per track: `bright=` darkens or opens the tone, `drive=` dirties `808`, `logdrum` and `drive`, `att=` and `rel=` shape each note, `gate=` shortens it.
+- Per track: `bright=` darkens or opens the tone, `drive=` dirties `808`, `logdrum` and `drive` and turns up the `eguitar` amp, `att=` and `rel=` shape each note, `gate=` shortens it.
 - The whole mix then runs through a gentle bass lift, a slight top cut, a compressor and a limiter. Nothing to set.
 - `echo=3` on a track repeats it every 3 steps, in time with the song; `tail=` sets how much of each repeat comes back. `music/hermannstrasse-um-drei.song` uses it on its stab.
 - `motor=4` on `vibes` turns the fans the way the instrument does: one shaft, so the notes of a chord swell and fade together and a note struck late joins the pulse already running. 1 to 5 is what a modern motor gives; `motor=0` switches it off and the bars ring plain, the dry sound of bebop vibes. Without `motor` each note has its own tremolo, as older songs expect. For both in one song, give it two vibes tracks.
@@ -115,4 +116,6 @@ On `ride`, `x X o` strike the bow (ordinary, accented, soft). `b B O` strike the
 - `vol=`, `pan=` and every other track option hold for the whole song. For a fade or a move across the room, use several tracks with the same sound at different `vol=` and `pan=`. `?` and `!` change how hard a note is played, so its tone may change too.
 - `spot=` belongs to the track, not the note. Each stick or finger position needs its own track.
 - The tempo can't glide. Instead of `tempo=132>90`, step it down over short patterns (`pattern A tempo=132`, `pattern B tempo=110`, `pattern C tempo=90`), but remember that notes stop at each seam.
+- `:palm` doesn't go on `x` steps. Write a muted part out as notes or chords.
+- A loud mix is squeezed by the player's compressor, and soft and hard strokes come out alike. For a part that lives on touch, turn every track down by the same factor until the difference comes back, as `one-beat-short` does.
 - Only the flute slurs. On other sounds `~` slides the pitch but starts a new note.

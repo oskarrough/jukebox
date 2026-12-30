@@ -1,6 +1,6 @@
 # Improving a sound
 
-For adding an instrument or making one more playable or believable. Which ones are furthest from recordings, and the likely causes, is in [sound-gaps.md](sound-gaps.md); research for an amp is in [guitar-amp.md](guitar-amp.md).
+For adding an instrument or making one more playable or believable. Which ones are furthest from recordings, and the likely causes, is in [sound-gaps.md](sound-gaps.md); the electric guitar's amp is in [guitar-amp.md](guitar-amp.md).
 
 ## Where a sound lives
 
@@ -55,6 +55,7 @@ What makes it worth hearing:
 
 - Music first: one phrase with a groove that someone would play anyway, at most one or two instruments under it, and the surprise at a moment the phrase sets up. For a comparison, repeat the same phrase exactly.
 - Change the physical cause (length, tension, density, damping) and let pitch, tone and loudness follow. First check that the model has that cause: `asnare`'s wires are fitted noise bands, so there was no tension to turn. If it's missing, model it; don't imitate the result with an EQ, a crossfade or a volume curve.
+- A clip skips the player's compressor; a song doesn't. To turn an approved clip into a song that sounds the same, scale every `vol=` by one factor until the render matches the clip, and accept that it's quieter.
 - One gain for the whole clip, which the command applies. Balance the parts with `add`'s gain and leave the differences between sections alone: they are part of the answer.
 - Say which numbers are measured, derived or assumed, what you retuned, and that nobody has listened yet. End with the WAV and its timestamps as text: show the WAV in the answer with `![](path.wav)` if the chat can play it, else give the link.
 

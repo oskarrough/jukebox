@@ -13,7 +13,7 @@ Half a sentence ("can we do some X?") is a whole brief. Don't ask back, write it
 2. Find one unforgettable idea. Before writing notes, finish this sentence: "it's the one where…". It can be a tune, a groove, a sound or a chord change. Everything else makes room for it; a part that doesn't help it goes.
 3. Write in the spirit, never a copy. From an artist or record they name, take the feel, groove, harmony and arrangement. Never its melody, riff or lyrics.
 4. Use only the physical instruments (`bun scripts/physical-sounds.js`), without `brush`, unless they ask for a synth. Most older songs use synths: learn their bars, not their sounds.
-5. Fake nothing. If the style leans on a sound we don't have (a cranked amp, a sitar), leave its part out; a near sound in its place, or a track named after it, is still a fake. Write for what the instruments we have do well, and say what's missing in one line.
+5. Fake nothing. If the style leans on a sound we don't have (a sitar, a pedal steel), leave its part out; a near sound in its place, or a track named after it, is still a fake. Write for what the instruments we have do well, and say what's missing in one line.
 6. If it gets chaotic or harsh, take away before you add.
 
 For NK GTA, Ekko or anything a game plays, read [games.md](games.md) too: its lengths and sounds go before 1 and 4.
@@ -96,6 +96,7 @@ low  | E2--------------- |
 | Orchestral                         | `tempelhofer-feld`, `luftbruecke`             |
 | Folk, acoustic                     | `altamesa`, `buschkrugallee`                  |
 | Rock                               | `grenzallee`, `a100`                          |
+| Desert rock, a riff through an amp | `one-beat-short`                              |
 
 Write for what the player does while a note rings, not only which notes ([sounds.md](../../../docs/sounds.md) has the principle for instrument work; the marks are in the reference). `the-fourth-tumbler` leaves the flute exposed and sets two gestures side by side, so a listener can tell them apart:
 

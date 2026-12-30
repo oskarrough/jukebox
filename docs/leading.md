@@ -18,8 +18,9 @@ Learn from these songs, and don't change them unless asked:
 | `night-ferry`        | dub echoes played by musicians, with the sounds left bare     |
 | `six-in-the-bath`    | tenor over conga; a phrase left one note short for the player |
 | `the-fourth-tumbler` | flute gestures set side by side                               |
+| `one-beat-short`     | palm mutes and one ringing chord through the amp              |
 
-The cello's bow, conga, guitar, upright, marimba and tenor are approved too. Change one only when asked, and compare it with the approved version.
+The cello's bow, conga, guitar, electric guitar with its amp, upright, marimba and tenor are approved too. Change one only when asked, and compare it with the approved version.
 
 ## Briefs
 

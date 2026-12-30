@@ -33,6 +33,7 @@ export const GROUPS = [
 			['pizz', 'plucked strings, short and dark'],
 			['harp', 'concert harp, soft pluck, long ring'],
 			['guitar', 'physical acoustic guitar with sympathetic strings'],
+			['eguitar', 'electric guitar through a small, pushed amp'],
 			['drive', 'overdriven electric guitar; drive= adds dirt'],
 			['wah', 'funk guitar through a wah that opens each pick'],
 			['banjo', 'bright twang, quick to die'],

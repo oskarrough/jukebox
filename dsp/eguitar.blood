@@ -1,0 +1,225 @@
+/// Electric guitar string, up to the pickup: what goes into the amp (src/amp.js). No body.
+///
+/// Shares with `render_guitar_into`: the two-polarization loop, the 2x2 bridge, the pluck, the
+/// frets a hard one hits, the treble loss and the tension modulation. New here:
+/// - Pickup: string velocity at a point, the wave coming back minus the one leaving, so its comb is
+///   where the pickup sits and not a filter. 160 mm on a 648 mm scale is the neck position of
+///   docs/guitar-amp.md. Two coils, 18 mm apart (assumed, a usual humbucker), which is what keeps
+///   recorded neck-humbucker notes dark (EG-IPT, CC BY 4.0, three E-string notes measured here).
+///   Mostly the vertical motion (Horton & Moore 2009, direction measured, the 0.15 assumed). Its
+///   small curvature is left out.
+/// - Palm: the side of the hand on the strings by the bridge, as three dashpots, the junction of
+///   live.blood. Passive, and it takes partial n in proportion to sin^2(n pi x): treble at once,
+///   the fundamental slowly. That is the shape of recorded palm mutes (Guitar-TECHS, CC BY 4.0,
+///   24 direct-input notes E2-E3, two players, measured here): 100 ms after the attack 4.4 and 6.0 dB
+///   down, 200 ms 7.8 and 13.1; 800-2500 Hz drops 15-18 dB against the whole within 60 ms.
+/// - Fitted to those: `PALM_HOLD` and the three places. Checked against the same set's open notes:
+///   `RING`, how much longer than the acoustic's the string rings (E2-B2 lose 7-11 dB in half a
+///   second and 11-19 in one). Treble loss: played-in wound strings, 0.2-0.3 s at 4 kHz (strings.blood).
+/// - Assumed: pick 85 mm from the bridge, its angle and how fast it lets go.
+/// - Tuning C standard (C2 F2 Bb2 Eb3 G3 C4), each note on the highest string that reaches it.
+namespace jukebox.dsp
+
+const PICKUP_X: f64 = 0.247
+const COIL_X: f64 = 0.0139
+const PALM_HOLD: f64 = 0.12
+const RING: f64 = 1.6
+const PICK_X: f64 = 0.131
+
+/// Pitch over the open pitch of the string it is played on.
+priv fn eguitar_stop(f: f64) -> f64 {
+    let opens: [f64; 5] = [261.63, 196.0, 155.56, 116.54, 87.31]
+    for k in 0..5u64 {
+        if f >= opens[k] * 0.985 { return (f / opens[k]).max(1.0) }
+    }
+    (f / 65.41).max(1.0)
+}
+
+@inline
+priv fn eguitar_tap(wave: Vec<f64>, w_idx: u64, d: f64) -> f64 {
+    let n = d.floor()
+    let r = d - n
+    let i = n.to_u64()
+    (1.0 - r) * wave[(w_idx + DELAY_LEN - i) & DELAY_MASK] + r * wave[(w_idx + DELAY_LEN - i - 1) & DELAY_MASK]
+}
+
+/// One dashpot on the string at `x` (0 bridge, 1 stop).
+@inline
+priv fn eguitar_palm(mut wave: Vec<f64>, w_idx: u64, d: f64, x: f64, k: f64) {
+    let a = (x * 0.5 * d).max(1.0).to_u64()
+    let b = (d - x * 0.5 * d).max(1.0).to_u64()
+    let ia = (w_idx + DELAY_LEN - a) & DELAY_MASK
+    let ib = (w_idx + DELAY_LEN - b) & DELAY_MASK
+    let delta = k * (wave[ia] - wave[ib])
+    wave[ia] = wave[ia] - delta
+    wave[ib] = wave[ib] + delta
+}
+
+pub fn render_eguitar_into(
+    mut out: [f32], sr: f32, freq: f32, from_freq: f32, glide: f32, dur: f32, vel: f32, bright: f32, rel: f32, palm: f32, seed: u32,
+) -> u32 {
+    let max_frames = out.len()
+    if max_frames == 0 { return 0 }
+    let sr64 = sr.to_f64().clamp(8000.0, 192000.0)
+    let fs2 = sr64 * 2.0
+    let dt = 1.0 / sr64
+    let f_target = freq.to_f64().clamp(50.0, 1400.0)
+    let f_start = if from_freq > 20.0 { from_freq.to_f64().clamp(50.0, 1400.0) } else { f_target }
+    let glide_t = glide.to_f64().clamp(0.005, 2.0)
+    let dur_t = dur.to_f64().clamp(0.02, 18.0)
+    let v_in = vel.to_f64().clamp(0.05, 1.5)
+    let br = 1.5 * bright.to_f64().clamp(0.25, 2.0)
+    let rel_t = if rel > 0.0 { rel.to_f64().clamp(0.01, 2.0) } else { 0.03 }
+    let hold = palm.to_f64().clamp(0.0, 1.0)
+    let stop = eguitar_stop(f_target)
+
+    let ring_tau = (3.4 * (146.83 / f_target).pow(0.54)).clamp(0.55, 5.2) * RING
+    // Played-in wound strings below G3, 0.2-0.3 s at 4 kHz; plain ones above.
+    let wound = ((210.0 - f_target / stop) / 40.0).clamp(0.0, 1.0)
+    let t60_hi = 1.0 / (1.0 / (ring_tau * 0.68) + 1.0 / ((0.3 * wound + 1.2 * (1.0 - wound)) * br / 1.5))
+    let (g_v_base, b_loss) = solve_iir_loss(fs2, f_target, 4000.0, ring_tau * 0.68, t60_hi, 0.88)
+    let (g_h_base, _b_h) = solve_iir_loss(fs2, f_target, 4000.0, ring_tau * 1.18, t60_hi, 0.88)
+    let om_b = 1.0 - b_loss
+    let want = ((dur_t + rel_t * 7.0 + 0.02) * sr64).ceil().to_u64()
+    let frames = if want < max_frames { want } else { max_frames }
+
+    let j1 = (((seed & 255u32).to_f64() / 255.0) - 0.5)
+    let j2 = ((((seed >> 8u32) & 255u32).to_f64() / 255.0) - 0.5)
+    let beta = (PICK_X * stop + 0.02 * j1).clamp(0.05, 0.45)
+    let disp_c = (-0.045 - 0.09 * ((f_target - 65.41) / 500.0).clamp(0.0, 1.0)).clamp(-0.20, -0.03)
+    let c_p = 0.40f64.cos()
+    let s_p = 0.40f64.sin()
+    let c2 = c_p * c_p
+    let s2 = s_p * s_p
+    let cs = c_p * s_p
+
+    let wave_h: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let wave_v: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let w0i = std.f64.TAU * f_start / fs2
+    let top = (DELAY_LEN - 16).to_f64()
+    let init_d = ((fs2 / f_start) - 1.0 - iir1_phase_delay(b_loss, w0i) - allpass1_phase_delay(disp_c, w0i)).clamp(12.0, top)
+    let init_n = init_d.round().to_u64()
+    let alpha_p = 0.80 + 0.10 * j2
+    let amp = 0.82 * v_in * (0.78 + 0.32 * v_in)
+    let ah = amp * alpha_p.cos()
+    let av = amp * alpha_p.sin()
+    let rng = if seed == 0 { 0x1337_cafeu32 } else { seed }
+    // The frets are placed for E standard: hand them this tuning's note as if it were.
+    let frets = guitar_frets_new(fs2, f_target * 1.2599)
+    let raw_h: Vec<f64> = Vec.filled(init_n, 0.0)
+    let raw_v: Vec<f64> = Vec.filled(init_n, 0.0)
+    for k in 0..init_n {
+        let jit = 1.0 + 0.04 * next_noise(mut rng)
+        let u = 2.0 * (k.to_f64() + 0.5) / init_n.to_f64()
+        let x = if u < 1.0 { u } else { 2.0 - u }
+        raw_h[k] = guitar_slope(x, beta, ah, 1.0, 9.0) * jit
+        raw_v[k] = guitar_slope(x, beta, av, frets.last_x, frets.last_h) * jit
+    }
+    let width = guitar_release(amp, br) * fs2
+    let init_h: Vec<f64> = Vec.filled(init_n, 0.0)
+    let init_v: Vec<f64> = Vec.filled(init_n, 0.0)
+    guitar_round(raw_h, mut init_h, init_n, width)
+    guitar_round(raw_v, mut init_v, init_n, width)
+    for k in 0..init_n {
+        let idx = (DELAY_LEN - init_n + k) & DELAY_MASK
+        wave_h[idx] = init_h[k]
+        wave_v[idx] = init_v[k]
+    }
+    guitar_frets_press(mut frets, av * beta)
+
+    let w_idx: u64 = DELAY_LEN - 1
+    let lph = init_h[0]
+    let lpv = init_v[0]
+    let ap_h = allpass1_new(disp_c)
+    let ap_v = allpass1_new(disp_c)
+    ap_h.x1 = lph
+    ap_h.y1 = lph
+    ap_v.x1 = lpv
+    ap_v.y1 = lpv
+    let alpha_e = 1.0 - (-1.0 / (fs2 * (0.012 + 0.5 / f_target))).exp()
+    let gamma_tm = 0.14 * (110.0 / f_target).pow(0.65).clamp(0.25, 2.0)
+    let env_e = 0.0
+    let log_ratio = (f_target / f_start).ln()
+    let px = (PICKUP_X * stop).min(0.90)
+    let k_palm = PALM_HOLD * hold
+    let prev = 0.0
+    let dc_x = 0.0
+    let dc_y = 0.0
+
+    for i in 0..frames {
+        let t = i.to_f64() * dt
+        let f_now = if from_freq > 20.0 && t < glide_t { f_start * (log_ratio * (t / glide_t)).exp() } else { f_target }
+        let w0 = std.f64.TAU * f_now / fs2
+        let fd = 1.0 + iir1_phase_delay(b_loss, w0) + allpass1_phase_delay(disp_c, w0)
+        let damp = if t < dur_t { 1.0 } else { (-1.0 / (f_now * rel_t)).exp().clamp(0.05, 0.999) }
+        let g_v = g_v_base * damp
+        let g_h = g_h_base * damp
+        let s_vv = g_v * c2 + g_h * s2
+        let s_hh = g_v * s2 + g_h * c2
+        let s_vh = (g_v - g_h) * cs
+        let mix = 0.0
+        for _sub in 0..2 {
+            let f_eff = f_now * (1.0 + (gamma_tm * env_e).min(0.032)).sqrt()
+            let d_h = ((fs2 / f_eff) - fd).clamp(8.0, top)
+            let d_v = ((fs2 / (f_eff * 1.00055)) - fd).clamp(8.0, top)
+            if frets.on { guitar_frets_tick(mut frets, mut wave_v, w_idx, d_v) }
+            if k_palm > 0.0 {
+                eguitar_palm(mut wave_v, w_idx, d_v, 0.012 * stop, k_palm)
+                eguitar_palm(mut wave_v, w_idx, d_v, 0.031 * stop, k_palm)
+                eguitar_palm(mut wave_v, w_idx, d_v, 0.049 * stop, k_palm)
+                eguitar_palm(mut wave_h, w_idx, d_h, 0.012 * stop, k_palm)
+                eguitar_palm(mut wave_h, w_idx, d_h, 0.031 * stop, k_palm)
+                eguitar_palm(mut wave_h, w_idx, d_h, 0.049 * stop, k_palm)
+            }
+            let a_v = px * 0.5 * d_v
+            let a_h = px * 0.5 * d_h
+            let c = COIL_X * stop * 0.5 * d_v
+            let sig = 0.5 * (eguitar_tap(wave_v, w_idx, d_v - a_v - c) - eguitar_tap(wave_v, w_idx, a_v + c)
+                + eguitar_tap(wave_v, w_idx, d_v - a_v + c) - eguitar_tap(wave_v, w_idx, a_v - c))
+                + 0.15 * (eguitar_tap(wave_h, w_idx, d_h - a_h) - eguitar_tap(wave_h, w_idx, a_h))
+            mix = 0.5 * (sig + prev)
+            prev = sig
+
+            let yh = read_cubic(wave_h, w_idx, d_h)
+            let yv = read_cubic(wave_v, w_idx, d_v)
+            env_e += alpha_e * (yh * yh + yv * yv - env_e)
+            lph = om_b * yh + b_loss * lph
+            lpv = om_b * yv + b_loss * lpv
+            let oh = allpass1_tick(mut ap_h, s_hh * lph + s_vh * lpv)
+            let ov = allpass1_tick(mut ap_v, s_vh * lph + s_vv * lpv)
+            let next_w = (w_idx + 1) & DELAY_MASK
+            wave_h[next_w] = oh.clamp(-5.0, 5.0)
+            wave_v[next_w] = ov.clamp(-5.0, 5.0)
+            w_idx = next_w
+        }
+        let y = mix - dc_x + 0.9985 * dc_y
+        dc_x = mix
+        dc_y = y
+        let rem = (frames - 1 - i).to_f64() * dt
+        out[i] = (y * (rem / 0.008).clamp(0.0, 1.0) * (t / 0.0004).clamp(0.0, 1.0)).to_f32()
+    }
+    frames.to_u32()
+}
+
+test "a palm takes the treble at once and the fundamental slowly, and never adds energy" {
+    let open: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let muted: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let _ = render_eguitar_into(mut open.slice_mut(0, 44100), 44100.0f32, 65.41f32, 0.0f32, 0.07f32, 1.0f32, 0.8f32, 1.0f32, 0.0f32, 0.0f32, 7u32)
+    let _ = render_eguitar_into(mut muted.slice_mut(0, 44100), 44100.0f32, 65.41f32, 0.0f32, 0.07f32, 1.0f32, 0.8f32, 1.0f32, 0.0f32, 1.0f32, 7u32)
+    for i in 0..44100u64 { assert muted[i].is_finite() }
+    assert rms_slice(muted, 0, 4410) < rms_slice(open, 0, 4410)
+    assert rms_slice(muted, 13230, 17640) < 0.45 * rms_slice(open, 13230, 17640)
+    assert rms_slice(muted, 13230, 17640) > 0.01 * rms_slice(open, 13230, 17640)
+}
+
+test "eguitar is in tune over the neck" {
+    let targets: [f64; 4] = [65.41, 98.0, 196.0, 392.0]
+    for k in 0..4u64 {
+        let f = targets[k]
+        let buf: Vec<f32> = Vec.filled(44100, 0.0f32)
+        let _ = render_eguitar_into(mut buf.slice_mut(0, 44100), 44100.0f32, f.to_f32(), 0.0f32, 0.07f32, 1.0f32, 0.4f32, 1.0f32, 0.0f32, 0.0f32, 7u32)
+        let lag = (44100.0 / f).round().to_u64()
+        let est = estimate_freq(buf, 44100.0, 22050, 4000, (lag * 8) / 10, (lag * 12) / 10)
+        assert (est - f).abs() / f < 0.006
+    }
+}

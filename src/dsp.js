@@ -279,6 +279,45 @@ const PHYSICAL = {
 			return e.dsp_guitar_note(ptr, maxFrames, sr, f, p.from || 0, p.glide || 0.07, dur, v, p.bright || 1, p.rel || 0.24, seed) >>> 0
 		},
 	},
+	eguitar: {
+		variants: 3,
+		key(sr, f, d, v, p) {
+			const from = p.from || 0
+			return [
+				'eguitar',
+				Math.round(sr),
+				quant(f, 0.25),
+				from ? quant(from, 0.5) : 0,
+				from ? quant(p.glide || 0.07, 0.01) : 0,
+				quant(d, 0.01),
+				quant(v, 0.05),
+				quant(p.bright || 1, 0.05),
+				quant(p.rel || 0.03, 0.01),
+				p.palm ? 1 : 0,
+			].join(':')
+		},
+		tail(f, p) {
+			return (p.rel || 0.03) * 7 + 0.02
+		},
+		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
+			return (
+				e.dsp_eguitar_note(
+					ptr,
+					maxFrames,
+					sr,
+					f,
+					p.from || 0,
+					p.glide || 0.07,
+					dur,
+					v,
+					p.bright || 1,
+					p.rel || 0.03,
+					p.palm ? 1 : 0,
+					seed,
+				) >>> 0
+			)
+		},
+	},
 	trumpet: {
 		key(sr, f, d, v, p) {
 			const from = p.from || 0
@@ -725,7 +764,7 @@ function warmList(S, song, events, mtof) {
 		const spec = PHYSICAL[voice.inst]
 		if (!spec) continue
 		const n = ev.m.length
-		const vs = ev.vel / Math.sqrt(n)
+		const vs = ev.vel / (voice.inst === 'eguitar' ? 1 : Math.sqrt(n))
 		ev.m.forEach((m, i) => {
 			const from = ev.g != null && i === n - 1 ? mtof(ev.g) : 0
 			// A turning motor's disc angle depends on when the note lands, which nobody knows yet.
@@ -739,6 +778,7 @@ function warmList(S, song, events, mtof) {
 				spot: voice.spot,
 				from,
 				breath: ev.breath || null,
+				palm: ev.palm,
 			}
 			const f = mtof(m)
 			const d = duration(ev.d)

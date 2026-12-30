@@ -66,11 +66,19 @@ export function Guide() {
 				<a href="?song=the-fourth-tumbler" link>
 					The Fourth Tumbler
 				</a>
-				. The colon marks are for flute alone. On <code>trumpet</code>, <code>sax</code> and <code>bassclarinet</code>, <code>&lt;</code>,{' '}
-				<code>&gt;</code> and <code>&lt;&gt;</code> are the breath alone: blow harder, then ease back. Breath marks take no steps:{' '}
-				<code>Eb5&lt;--- ---- &gt;----</code> swells for four steps, holds steady for four and tapers for four. On a <code>cello</code> they
-				are one bow stroke: through a <code>&lt;</code> the bow drifts toward the bridge, faster and heavier, and the note grows without a
-				new attack.
+				. Those three colon marks are for flute alone. On <code>trumpet</code>, <code>sax</code> and <code>bassclarinet</code>,{' '}
+				<code>&lt;</code>, <code>&gt;</code> and <code>&lt;&gt;</code> are the breath alone: blow harder, then ease back. Breath marks take
+				no steps: <code>Eb5&lt;--- ---- &gt;----</code> swells for four steps, holds steady for four and tapers for four. On a{' '}
+				<code>cello</code> they are one bow stroke: through a <code>&lt;</code> the bow drifts toward the bridge, faster and heavier, and
+				the note grows without a new attack.
+			</p>
+			<p>
+				An <code>eguitar</code> track plays every note through one small amp. <code>:palm</code> rests the hand on the strings, on the notes
+				that have it: <code>[C5]!:palm- [C5]?:palm- .. [Eb5]!---</code>, as in{' '}
+				<a href="?song=one-beat-short" link>
+					One Beat Short
+				</a>
+				. Pick harder for grit more than level. <code>[C5]</code> is root, fifth and octave on the low strings.
 			</p>
 			<p>
 				Alone in a bar, <code>%</code> repeats the previous bar, <code>_</code> leaves it silent and <code>=</code> holds the last note
@@ -108,8 +116,8 @@ export function Guide() {
 				<code>glide</code> seconds a <code>~</code> slide takes (0.07); <code>bright</code> 0.1 dark to 4 bright (1); <code>att</code> and
 				<code>rel</code> attack and release in seconds; <code>center=E4</code> where chords are voiced; <code>part</code> the chord role;{' '}
 				<code>drive</code> 0 to 4, dirt for
-				<code>808</code>, <code>logdrum</code> and <code>drive</code>. <code>echo=3</code> repeats the sound every 3 steps, in time with the
-				song; <code>tail</code> 0 to 0.9 (0.5) is how much of each repeat comes back.
+				<code>808</code>, <code>logdrum</code> and <code>drive</code>, gain for the <code>eguitar</code> amp. <code>echo=3</code> repeats
+				the sound every 3 steps, in time with the song; <code>tail</code> 0 to 0.9 (0.5) is how much of each repeat comes back.
 				<code>pump=0.6</code> ducks the track on every kick and lets it swell back over a beat, 0 to 1 (off).
 				<code>motor=4</code> gives <code>vibes</code> one motor, so every bar pulses together, 0 (off) to 12 pulses a second.
 			</p>
@@ -133,9 +141,9 @@ export function Guide() {
 			</p>
 			<h3>Placing it in a game</h3>
 			<p>
-				<code>game ekko</code> in the head says which game a song is for; a song without one is NK GTA's, and NK GTA skips songs for
-				other games. In NK GTA, <code>street Sonnenallee</code> in the head makes the song the song of that street: Spätis, bars, windows
-				and cars there usually play one of its songs. <code>at doener cafe</code> does the same for kinds of place: <code>spaeti</code>,
+				<code>game ekko</code> in the head says which game a song is for; a song without one is NK GTA's, and NK GTA skips songs for other
+				games. In NK GTA, <code>street Sonnenallee</code> in the head makes the song the song of that street: Spätis, bars, windows and cars
+				there usually play one of its songs. <code>at doener cafe</code> does the same for kinds of place: <code>spaeti</code>,
 				<code>bar</code>, <code>doener</code>, <code>imbiss</code>, <code>cafe</code>, and <code>feld</code> for a wide open field like
 				Tempelhof. <code>at autoradio</code> puts the song on your own car radio: it always runs once you sit in a car, and plays its songs
 				one after another. Konvoi belongs to the wedding convoy alone and plays nowhere else. <code>at</code> takes any words; kinds the

@@ -2,6 +2,7 @@
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
 
+import { amp } from './amp.js'
 import { physicalDrum, physicalVoice, strikeConga, strikeCrash, strikeHat, strikeRide, warmDsp } from './dsp.js'
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
@@ -897,6 +898,13 @@ const INST = {
 		rev: 0.25,
 		level: 4.2,
 		play: physicalVoice('guitar'),
+	},
+	// Physical strings into one amp per track (amp.js): `drive` is its gain, `bright` the pick and the pickup.
+	eguitar: {
+		rev: 0.06,
+		level: 1,
+		amp: true,
+		play: physicalVoice('eguitar'),
 	},
 	// Electric guitar through a cranked amp: two saws a few cents apart and a
 	// square an octave down, clipped hard, then a speaker cabinet that scoops
@@ -1847,6 +1855,20 @@ function holdSound(S, c, { time, midi, velocity = 0.6, glide = 0.25, tone = null
 
 const soundState = (ctx) => ({ ctx, nyq: ctx.sampleRate / 2, waves: {}, ks: new Map(), noise: makeNoise(ctx, 3), joined: new WeakMap() })
 
+// The amp a seat's notes meet in: one for each trim and setting, kept as long as the seat.
+const ampSeats = new WeakMap()
+function ampSeat(S, out, gain, { drive = 0, bright = 1 } = {}) {
+	if (!ampSeats.has(out)) ampSeats.set(out, new Map())
+	const seat = ampSeats.get(out)
+	const key = [gain, drive, bright].join()
+	if (!seat.has(key)) {
+		const box = amp(S.ctx, { drive, bright })
+		box.output.connect(G(S, gain)).connect(out)
+		seat.set(key, box.input)
+	}
+	return seat.get(key)
+}
+
 // One note of one sound into `out`, without a song, a mix or a room. Jam plays through this.
 // `db` trims it; `p` takes what a voice line would: bright, att, rel, glide, drive.
 const states = new WeakMap()
@@ -1868,8 +1890,9 @@ function playSound(ctx, out, name, { midi, t, d, vel = 0.7, db = 0, p }) {
 	const def = INST[name]
 	if (!states.has(ctx)) states.set(ctx, soundState(ctx))
 	const S = states.get(ctx)
-	const level = G(S, def.level * 10 ** (db / 20))
-	level.connect(out)
+	const gain = def.level * 10 ** (db / 20)
+	const level = def.amp ? ampSeat(S, out, gain, p) : G(S, gain)
+	if (!def.amp) level.connect(out)
 	def.play(S, level, t, d, mtof(midi), vel, { bright: 1, att: null, rel: null, glide: null, drive: 0, from: null, ...p })
 }
 
@@ -1991,7 +2014,7 @@ function createSynth(ctx, dest, opts = {}) {
 				} else input.connect(duck ?? bus)
 				const send = G(S, v.rev != null ? v.rev : def.rev)
 				input.connect(send).connect(sendBus)
-				return { v, def, input, duck, last: -1, slur: null, echo: v.echo > 0 ? echo(S, input, duck ?? bus, send, v) : null }
+				return { v, def, input, amp: null, duck, last: -1, slur: null, echo: v.echo > 0 ? echo(S, input, duck ?? bus, send, v) : null }
 			})
 			const pumping = ch.filter((c) => c.duck)
 			const holding = new Set()
@@ -2005,6 +2028,12 @@ function createSynth(ctx, dest, opts = {}) {
 					const c = ch[ev.v]
 					if (!c || (through && stopped)) return
 					try {
+						// Its amp is switched on by the first note: a palette of silent sounds shouldn't run one.
+						if (c.def.amp && !c.amp) {
+							c.amp = amp(ctx, c.v)
+							c.amp.output.connect(c.input)
+							c.input = c.amp.input // vol, pan, echo and reverb come after
+						}
 						const to = into(S, c, through)
 						if (c.echo && ev.sd) c.echo.at(c.v.echo, ev.sd, t)
 						if (pumping.length && c.v.inst === 'kick') pump(pumping, ev, t)
@@ -2017,7 +2046,7 @@ function createSynth(ctx, dest, opts = {}) {
 						}
 						let d = ev.d
 						const n = ev.m.length,
-							vs = ev.vel / Math.sqrt(n)
+							vs = ev.vel / (c.def.amp ? 1 : Math.sqrt(n))
 						const p = {
 							bright: c.v.bright,
 							att: c.v.att,
@@ -2030,6 +2059,7 @@ function createSynth(ctx, dest, opts = {}) {
 						}
 						p.slur = null
 						p.breath = ev.breath || null
+						p.palm = ev.palm
 						// Played from any note of a slur, the rest of the phrase follows on one breath.
 						if (s && s.i < s.run.length - 1) {
 							c.slur = { run: s.run, t: t - ev.t }
@@ -2041,7 +2071,8 @@ function createSynth(ctx, dest, opts = {}) {
 						}
 						ev.m.forEach((m, i) => {
 							p.from = ev.g != null && i === n - 1 ? mtof(ev.g) : null
-							c.def.play(S, to, t, d, mtof(m), vs, p)
+							// A pick crosses the strings; it doesn't land on them all at once.
+							c.def.play(S, to, c.def.amp ? t + i * 0.004 : t, d, mtof(m), vs, p)
 						})
 					} catch (e) {
 						if (opts.strict) throw e
@@ -2070,7 +2101,10 @@ function createSynth(ctx, dest, opts = {}) {
 						try {
 							bus.disconnect()
 							sendBus.disconnect()
-							for (const c of ch) c.echo?.end()
+							for (const c of ch) {
+								c.echo?.end()
+								c.amp?.end()
+							}
 						} catch (e) {}
 					}, 1500)
 				},
