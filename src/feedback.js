@@ -10,14 +10,8 @@ export function shortAgent(ua, touch = false) {
 	return `${name}${browser ? ` ${browser[2]}` : ''} · ${os}${touch ? ' · touch' : ''}`
 }
 
-// Which devices in the game chain are actually colouring the sound.
-export function effectsLine(inGame, fx) {
-	if (!inGame) return 'off'
-	const parts = []
-	if (fx.source?.on !== false) parts.push(`Source ${fx.source.kind}`)
-	if (fx.distance?.on !== false) parts.push(`Distance ${fx.distance.d}`)
-	if (fx.inferno?.on !== false) parts.push(fx.inferno.inCar ? 'Inferno in car' : 'Inferno')
-	return parts.join(', ') || 'off'
+export function effectsLine(inGame, { kind, d, inCar }) {
+	return inGame ? `Source ${kind}, Distance ${d}, Inferno${inCar ? ' in car' : ''}` : 'off'
 }
 
 export function feedbackText(text, c) {

@@ -14,7 +14,7 @@ const HEARD = {
 }
 
 export function Listen() {
-	const lit = (id) => jb.inGame() && jb.fx.source.kind === id
+	const lit = (id) => jb.inGame() && jb.fx.kind === id
 	return (
 		<>
 			<span class="k wobbly listen-toggle">
@@ -54,22 +54,22 @@ export function Listen() {
 							min="0"
 							max="45"
 							step="0.5"
-							value={jb.fx.distance.d}
+							value={jb.fx.d}
 							disabled={!jb.inGame()}
 							onInput={(e) => {
 								const d = Number(e.currentTarget.value)
-								jb.setFx((s) => void (s.distance.d = d))
+								jb.setFx((s) => void (s.d = d))
 							}}
 						/>
-						<output>{Math.round(jb.fx.distance.d * 3)} m</output>
+						<output>{Math.round(jb.fx.d * 3)} m</output>
 					</label>
 					<span class="k toggle">
 						<button
 							type="button"
-							aria-pressed={String(!!jb.fx.inferno.inCar)}
+							aria-pressed={String(!!jb.fx.inCar)}
 							disabled={!jb.inGame()}
-							aria-description={jb.fx.inferno.inCar ? 'Hear it out on the street' : 'Hear it from inside a car'}
-							onClick={() => jb.setFx((s) => void (s.inferno.inCar = !s.inferno.inCar))}
+							aria-description={jb.fx.inCar ? 'Hear it out on the street' : 'Hear it from inside a car'}
+							onClick={() => jb.setFx((s) => void (s.inCar = !s.inCar))}
 						>
 							In a car
 						</button>

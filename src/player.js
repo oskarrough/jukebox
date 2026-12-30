@@ -7,7 +7,7 @@ import { sequence } from './sequence.js'
 import { createSynth } from './synth.js'
 import { KINDS } from './effects.js'
 
-export { HEAR, KINDS, reach, shape, runChain, EFFECTS, effectState } from './effects.js'
+export { HEAR, KINDS, reach, shape } from './effects.js'
 export const AHEAD = 0.3 // seconds of notes scheduled ahead
 // The time constant a song fades in with as it's tuned, in seconds.
 const RISE = 0.15

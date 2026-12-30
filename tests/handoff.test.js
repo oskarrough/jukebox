@@ -3,11 +3,11 @@
 // reaches a speaker.
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { AHEAD, EFFECTS, begin, feed, handoff, runChain, synthFor, tune } from '../src/player.js'
+import { AHEAD, begin, feed, handoff, synthFor, tune } from '../src/player.js'
+import { DRY } from '../src/effects.js'
 import { compile } from '../src/score.js'
 
 const RATE = 44100
-const DRY = Object.fromEntries(EFFECTS.map((d) => [d.id, { on: false }]))
 const TICK = 0.05
 const score = (voice, bar) => compile(`title Handoff\nkey Am\ntempo 96\nreverb 0\nvoice v ${voice}\n\npattern A\nv | ${bar} | % |\n`, 'A')
 
@@ -23,12 +23,12 @@ async function play(song, seconds, edits = []) {
 	const waiting = [...edits]
 	for (let tick = 0; tick * TICK < seconds; tick++) {
 		now = tick * TICK
-		tune(playing, runChain(DRY), 0, now)
+		tune(playing, DRY, 0, now)
 		feed(playing, now + AHEAD, now)
 		while (waiting.length && waiting[0] < now + TICK) {
 			// never backwards, not even by the last digit of a float
 			now = Math.max(now, waiting.shift())
-			playing = handoff(playing, synth, context, song, runChain(DRY))
+			playing = handoff(playing, synth, context, song, DRY)
 		}
 	}
 	return (await real.startRendering()).getChannelData(0).slice()

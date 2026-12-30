@@ -5,7 +5,7 @@ import { barTime, stepAt, stepTime } from '../tempo.js'
 import { createEffect, createMemo, createRoot, createSignal, createStore, flush, untrack } from 'solid-js'
 import { BRICKS, addBrick, brickBar, brickInto, brickVoice, growRepeats, tonic } from '../bricks.js'
 import { ensureModule, isPhysical, isRingingDrum } from '../dsp.js'
-import { EFFECTS, SOURCES, effectState, runChain } from '../effects.js'
+import { DRY, SOURCES, shape } from '../effects.js'
 import { prepareOpening } from '../opening.js'
 import { inferKey, newTitle, setSongKey } from '../key.js'
 import { chordToMidis, compile, excerpt, hitVelocity, noteToMidi, parse, parseKey } from '../score.js'
@@ -26,9 +26,6 @@ export { load, store } from './drafts.js'
 import { voiceColors } from '../roll.js'
 import { AHEAD, begin, end, feed, handoff, synthFor, tune } from '../player.js'
 import { NAMES, SONGS } from '../songs.js'
-
-// Hearing the song as written: every device bypassed.
-const DRY = Object.fromEntries(EFFECTS.map((d) => [d.id, { on: false }]))
 
 // Compiling is the slow part; the same text compiles once, and once more
 // looping just its pattern `only`.
@@ -171,13 +168,13 @@ export const jb = createRoot(() => {
 
 	// How the game would place it; off, the song plays as written.
 	const [inGame, setInGame] = createSignal(false)
-	const [fx, setFx] = createStore(effectState())
-	const own = () => fx.source.kind === 'own'
-	const sound = createMemo(() => runChain(inGame() ? fx : DRY))
+	const [fx, setFx] = createStore({ kind: 'radio', d: 4, inCar: false })
+	const own = () => fx.kind === 'own'
+	const sound = createMemo(() => (inGame() ? shape(fx.kind, fx.d, own(), fx.inCar) : DRY))
 	function pickSource(id) {
-		const lit = inGame() && fx.source.kind === id
+		const lit = inGame() && fx.kind === id
 		setInGame(!lit)
-		setFx((s) => void (s.source.kind = id))
+		setFx((s) => void (s.kind = id))
 	}
 
 	const [wide, setWide] = createSignal(true)
@@ -1062,9 +1059,9 @@ export const jb = createRoot(() => {
 					panel: panel(),
 					guide: guide(),
 					game: inGame(),
-					kind: fx.source.kind,
-					d: fx.distance.d,
-					car: fx.inferno.inCar,
+					kind: fx.kind,
+					d: fx.d,
+					car: fx.inCar,
 				}
 			: null,
 	)
@@ -1095,9 +1092,9 @@ export const jb = createRoot(() => {
 		if (wanted && wanted !== name()) select(wanted)
 		setPair(asked.pair)
 		setFx((s) => {
-			if (SOURCES.some((src) => src.id === asked.kind)) s.source.kind = asked.kind
-			if (asked.d !== null) s.distance.d = asked.d
-			s.inferno.inCar = asked.car
+			if (SOURCES.some((src) => src.id === asked.kind)) s.kind = asked.kind
+			if (asked.d !== null) s.d = asked.d
+			s.inCar = asked.car
 		})
 		setInGame(asked.game)
 		setView(asked.resume && !asked.tracks && !asked.pair && last.view === 'score' ? 'score' : asked.view)

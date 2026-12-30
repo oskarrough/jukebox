@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync, readdirSync } from 'node:fs'
 import { OPTIONS, PATTERN_OPTIONS, compile, noteToMidi, parseKey } from '../src/score.js'
 import { mtof } from '../src/synth.js'
-import { HEAR, cueAt, join, shape, runChain, effectState, EFFECTS } from '../src/player.js'
+import { HEAR, cueAt, join, shape } from '../src/player.js'
 import { BRICKS, addBrick, brickInto, brickVoice, growRepeats } from '../src/bricks.js'
 import { DISABLED_SOUNDS, INSTRUMENTS } from '../src/instruments.js'
 import { addSection, moveSection, removeSection, repeatSection, sectionsOf } from '../src/ui/arrange.js'
@@ -224,43 +224,12 @@ describe('bricks grow with the song', () => {
 	})
 })
 
-describe('effects rack', () => {
-	test('Source, Distance and Inferno are devices in the chain', () => {
-		expect(EFFECTS.map((fx) => fx.id)).toEqual(['source', 'distance', 'inferno'])
-	})
-
-	test('all on with the current settings matches the old shape()', () => {
-		const fx = effectState()
-		for (const kind of ['radio', 'bar', 'window', 'car', 'convoy']) {
-			for (const d of [0, 4, 18, 40]) {
-				fx.source.kind = kind
-				fx.distance.d = d
-				fx.inferno.inCar = false
-				const a = shape(kind, d)
-				const b = runChain(fx)
-				expect(b.level).toBeCloseTo(a.level)
-				expect(b.wet).toBeCloseTo(a.wet)
-				expect(b.cutoff).toBeCloseTo(a.cutoff)
-			}
-		}
-		const muffled = runChain({ ...effectState(), inferno: { on: true, inCar: true } })
-		const old = shape('radio', 4, false, true)
-		expect(muffled.level).toBeCloseTo(old.level)
-		expect(muffled.cutoff).toBeCloseTo(old.cutoff)
-	})
-
-	test('each device can be bypassed on its own', () => {
-		const far = runChain({ source: { on: true, kind: 'bar' }, distance: { on: false, d: 20 }, inferno: { on: true, inCar: false } })
-		expect(far.level).toBeCloseTo(shape('bar', 0).level)
-		expect(far.cutoff).toBeCloseTo(shape('bar', 0).cutoff)
-
-		const cabin = runChain({ source: { on: true, kind: 'radio' }, distance: { on: true, d: 4 }, inferno: { on: false, inCar: true } })
-		expect(cabin.level).toBeCloseTo(shape('radio', 4, false, false).level)
-
-		const dry = runChain({ source: { on: false, kind: 'car' }, distance: { on: false, d: 20 }, inferno: { on: false, inCar: true } })
-		expect(dry.level).toBeCloseTo(1)
-		expect(dry.cutoff).toBeGreaterThan(8000)
-	})
+test('a car muffles the street but not its own radio', () => {
+	const outside = shape('bar', 4)
+	const inside = shape('bar', 4, false, true)
+	for (const key of ['level', 'wet', 'cutoff']) expect(inside[key]).toBe(outside[key] * 0.45)
+	expect(shape('own', 45, false, true)).toEqual(shape('car', 0, true))
+	expect(shape('car', 20, true)).toMatchObject({ level: 1, wet: 0.15, cutoff: 6000, kind: 'car' })
 })
 
 describe('song key', () => {

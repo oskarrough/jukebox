@@ -40,14 +40,9 @@ test('the browser is named short', () => {
 	expect(shortAgent('mystery-client/1.0')).toBe('browser · unknown')
 })
 
-test('effects name the devices that are on', () => {
-	const fx = {
-		source: { on: true, kind: 'bar' },
-		distance: { on: true, d: 6 },
-		inferno: { on: true, inCar: false },
-	}
+test('feedback includes the listening settings only when in use', () => {
+	const fx = { kind: 'bar', d: 6, inCar: false }
 	expect(effectsLine(false, fx)).toBe('off')
 	expect(effectsLine(true, fx)).toBe('Source bar, Distance 6, Inferno')
-	expect(effectsLine(true, { ...fx, inferno: { on: true, inCar: true } })).toBe('Source bar, Distance 6, Inferno in car')
-	expect(effectsLine(true, { ...fx, distance: { on: false, d: 6 } })).toBe('Source bar, Inferno')
+	expect(effectsLine(true, { ...fx, inCar: true })).toBe('Source bar, Distance 6, Inferno in car')
 })
