@@ -22,7 +22,7 @@ See README.md for what the jukebox is and docs/code.md for where the code lives.
 - `agent-browser --session <name> --args "--mute-audio" open <url>`; repeat `--session <name>` on every command. `wait 'html[data-ready]'`, `screenshot --full`, try the controls and keys, `set viewport 320 700`, read `errors`, then `close`.
 - Late content calls `starting` and `drawn` in `src/ui/ready.js`, or `data-ready` comes too early.
 - Loopjam: `node tests/together.browser.js` runs two muted browsers locally. Setup and timeouts: `docs/code.md#browser-tests`.
-- Port 8444 on Oskar's tailnet (https, at the page's own path) is only for work that isn't on main yet and that he needs to try. Finished songs and changes go to main, and he gets the jukebox.0sk.ar link after the deploy.
+- Port 8444 on Oskar's tailnet (https, at the page's own path) is only for work that isn't on main yet and that he needs to try. Finished songs and changes go to main, and he gets the jukebox.0sk.ar link once the push is live.
 - There's one 8444, so before replacing what's there, ask the thread that put it up, and bring its unfinished work along if he's still looking at it. `ss -ltnp | grep :5376` gives the server's pid, and `readlink /proc/<pid>/cwd` its checkout, which is named after the thread.
 - To serve there: stop the old server (`systemctl --user stop jukebox-preview`, if it was started like this), `bun run build`, then `systemd-run --user --collect --unit=jukebox-preview --working-directory="$PWD" --setenv=PATH="$PATH" "$(command -v bun)" run preview --port 5376`. Tailscale already sends 8444 to 5376, so no new address and no sudo. Leave 5173 and 8443, the dev server, alone.
 - A scratch Vite server that shares this checkout's `node_modules` (a symlink counts) must set its own `cacheDir`, or it rewrites the dependency cache the dev server on 5173 is using.
@@ -36,7 +36,7 @@ See README.md for what the jukebox is and docs/code.md for where the code lives.
 ## Landing on main
 
 1. `git fetch && git rebase origin/main`. Allow a few minutes for `bun test && bun run check` (lint, formatting, names); `bun run format` fixes formatting.
-2. Unless asked to hold, `git push origin HEAD:main` when green. No PR unless asked. Send the hash and what changed; flag any friction the next person would hit. Stop your servers.
-3. Don't deploy unless asked. For a Jukebox deploy, note the rollback version, then `bun run build && bun run deploy` from main. Check `/` and the changed page load; report the live hash.
+2. **A push to main goes live by itself**: Cloudflare runs `bun run build`, then `bun run deploy`. So push only what may go live; hold what may not, or what you were asked to hold. `git push origin HEAD:main` when green. No PR unless asked. Send the hash and what changed; flag any friction the next person would hit. Stop your servers.
+3. Don't run a deploy yourself. The “Workers Builds: jukebox” check on your commit says whether it went live; a few minutes later, check `/` and the page you changed. The build runs `bun run check`, so unformatted code stops the deploy, but not `bun test`, which would slow every one: run it before you push.
 
 Feedback: `autobot.toml`, read by arbe-inkast-to-issues and arbe-autobot. Checks: `bun test` and `bun run check`. Base: main.
