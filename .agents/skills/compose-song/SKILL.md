@@ -98,6 +98,7 @@ low  | E2--------------- |
 | Rock                               | `grenzallee`, `a100`                          |
 | Desert rock, a riff through an amp | `one-beat-short`                              |
 | Flamenco, one guitar alone         | `faltan-palmas`                               |
+| Flamenco, a run handed to a cello  | `no-te-apagues`                               |
 
 Write for what the player does while a note rings, not only which notes ([sounds.md](../../../docs/sounds.md) has the principle for instrument work; the marks are in the reference). `the-fourth-tumbler` leaves the flute exposed and sets two gestures side by side, so a listener can tell them apart:
 
@@ -117,6 +118,8 @@ Hand over the timestamps with the song: bar × beats × 60 / tempo, counted from
 For levels only, run `bun run render <name> --voices --no-wav`. You get the same mix levels, energy shares and solo RMS without creating or replacing an audition WAV.
 
 Finished mixes sit around −14 to −18 dBFS RMS with no clipping. A deliberately quiet piece can sit lower.
+
+When one instrument takes over another's note in unison, put `trans=0.06` on one of them. Dead in tune, two steady notes can cancel, and the note drops out just as it changes hands (`no-te-apagues`).
 
 ## Check it
 

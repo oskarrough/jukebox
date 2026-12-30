@@ -1,0 +1,44 @@
+title    No Te Apagues
+about    Siguiriya for a guitar that can't hold a note, and a cello that can: the last note of the run doesn't die.
+key      Bm
+tempo    180
+beats    12
+steps    4
+reverb   0.24
+tags     physical
+
+# A bar is one compás of siguiriya, twelve quick beats in five steps: 2 2 3 3 2. The fourth step is where things land.
+# The mode is F# Phrygian, with the top strings left open. Every run ends on the same G, a semitone above home.
+
+# The bow is tuned 6 cents above the guitar: dead in tune, the two cancelled each other just as the note changed hands.
+voice hand  guitar vol=0.8 action=low
+voice bow   cello  vol=0.7 trans=0.06
+voice golpe golpe  vol=0.5
+
+pattern compas
+hand  | F#2+C#3+F#3+G3+B3+E4!:down-------  F#2+C#3+F#3+G3+B3+E4?:up- F#2+C#3+F#3+G3+B3+E4!?:down- F#2+C#3+F#3+G3+B3+E4:down---  G2+B2+D3+G3+B3+E4!:down--- G2+B2+D3+G3+B3+E4?:up- G2+B2+D3+G3+B3+E4!?:down- G2+B2+D3+G3+B3+E4!?:up- G2+B2+D3+G3+B3+E4:down-  F#2+C#3+F#3+G3+B3+E4!!:down-----------  ........ |
+golpe | x.......  ........  ........ ....  X...........   ....o... |
+
+# The guitar strikes the G and the cello is already under it. The bow grows as the string dies, then falls the semitone home.
+pattern nota
+hand  | F#2!:thumb---  F#3:picado G3!?:picado A3!?:picado B3!?:picado  C#4:picado D4!?:picado C#4!?:picado B3!?:picado  A3:picado B3!?:picado C#4!?:picado D4!?:picado  E4:picado D4!?:picado C#4!?:picado B3!?:picado  C#4:picado D4!?:picado E4!?:picado F#4!?:picado  E4:picado D4!?:picado E4!?:picado F#4!?:picado  G4!!:picado------------------- | ------------------------ ........................ |
+bow   | ............................ G4<------------------- | ---------------------------- ~F#4>--------------- .... |
+golpe | x.......  ........  ............  x...........  ........ | ........  ........  ............  o...........  o...o... |
+
+# Alzapúa over the open G and B
+pattern alzapua
+hand  | F#2!:thumb- G3+B3!?:thumb G3+B3!?:up  C#3:thumb- G3+B3!?:thumb G3+B3!?:up  E3!:thumb- G3+B3!?:thumb G3+B3!?:up  D3:thumb- G3+B3!?:thumb G3+B3!?:up  G2!:thumb- G3+B3!?:thumb G3+B3!?:up  B2:thumb- G3+B3!?:thumb G3+B3!?:up  A2:thumb- G3+B3!?:thumb G3+B3!?:up  F#2+C#3+F#3+G3+B3+E4!!:down-----------  ........ |
+golpe | x.......  x.......  x...........  X...........  ....o... |
+
+# The same G held for two compases while the chords change under it: Em A7 C, G F#
+pattern debajo
+hand  | F#2!:thumb---  F#2:picado G2!?:picado A2!?:picado G2!?:picado  F#2:picado E2!?:picado F#2!?:picado G2!?:picado  A2:picado B2!?:picado C#3!?:picado D3!?:picado  E3:picado F#3!?:picado G3!?:picado A3!?:picado  B3:picado C#4!?:picado D4!?:picado E4!?:picado  F#4:picado D4!?:picado E4!?:picado F#4!?:picado  G4!!:picado------------------- | E2+B2+E3+G3+B3+E4?:down-------  E2+B2+E3+G3+B3+E4??:up- E2+B2+E3+G3+B3+E4?:down-----  A2+E3+G3+C#4+E4!?:down------- A2+E3+G3+C#4+E4?:up---  C3+E3+G3+B3+E4!?:down-----------  C3+E3+G3+B3+E4?:up- C3+E3+G3+B3+E4!?:down----- | G2+B2+D3+G3+B3+E4:down-------  G2+B2+D3+G3+B3+E4?:up- G2+B2+D3+G3+B3+E4!?:down- G2+B2+D3+G3+B3+E4:down---  G2+B2+D3+G3+B3+E4!:down--- G2+B2+D3+G3+B3+E4??:up G2+B2+D3+G3+B3+E4??:down G2+B2+D3+G3+B3+E4?:up G2+B2+D3+G3+B3+E4?:down G2+B2+D3+G3+B3+E4!?:up G2+B2+D3+G3+B3+E4!?:down G2+B2+D3+G3+B3+E4:up G2+B2+D3+G3+B3+E4:down  F#2+C#3+F#3+G3+B3+E4!!:down-----------  ........ |
+bow   | ............................ G4<------------------- | ------------------------------------------------ | ---------------------------- ~F#4>--------------- .... |
+golpe | x.......  ........  ............  x...........  ........ | ........  ........  ............  o...........  ........ | o.......  ........  x...........  X...........  ........ |
+
+# The first run again. Nobody takes the note; the nail keeps the compás as far as the fourth step, and leaves that one out.
+pattern sola
+hand  | F#2!:thumb---  F#3:picado G3!?:picado A3!?:picado B3!?:picado  C#4:picado D4!?:picado C#4!?:picado B3!?:picado  A3:picado B3!?:picado C#4!?:picado D4!?:picado  E4:picado D4!?:picado C#4!?:picado B3!?:picado  C#4:picado D4!?:picado E4!?:picado F#4!?:picado  E4:picado D4!?:picado E4!?:picado F#4!?:picado  G4!!:picado------------------- | ------------------------------------------------ |
+golpe | x.......  ........  ............  x...........  x....... | x!?.......  x!?.......  x?...........  ............  ........ |
+
+loop compas nota alzapua debajo sola
