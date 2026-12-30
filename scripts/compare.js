@@ -12,13 +12,14 @@ function filter(input, b0, b1, b2, a1, a2) {
 	return output
 }
 
+export function weigh(channel) {
+	const shelf = filter(channel, 1.5308412300503476, -2.650979995154729, 1.1690790799215869, -1.6636551132560204, 0.7125954280732254)
+	return filter(shelf, 1, -2, 1, -1.9891696736297957, 0.9891990357870394)
+}
+
 function power(channels) {
 	let energy = 0
-	for (const channel of channels) {
-		const shelf = filter(channel, 1.5308412300503476, -2.650979995154729, 1.1690790799215869, -1.6636551132560204, 0.7125954280732254)
-		const weighted = filter(shelf, 1, -2, 1, -1.9891696736297957, 0.9891990357870394)
-		for (const sample of weighted) energy += sample * sample
-	}
+	for (const channel of channels) for (const sample of weigh(channel)) energy += sample * sample
 	return energy / (channels.length * channels[0].length)
 }
 

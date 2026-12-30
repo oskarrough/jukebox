@@ -6,16 +6,22 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
+import { weigh } from './compare.js'
 import { measure, wav } from './render.js'
 
 const RATE = 44100
 const QUIET = 0.01
+// The middle of our physical instruments, each playing two bars at vol=1: the loudest 0.4 s, K-weighted, in dB.
+const NORMAL = -12
 const root = fileURLToPath(new URL('..', import.meta.url))
 
 const START = `// Each part runs on its own core with its own copy of the models, and sees the whole clip's clock.
 export const seconds = 10
 // What the listener hears change, and when. These become the timestamps.
 export const marks = [[0, 'start']]
+// Each part's own samples start as loud as one of our instruments, so a gain of 0.5 in add means what vol=0.5 does.
+// Parts that are versions of one thing to compare (slack, tight) must share that lift, or their difference is lost:
+// export const together = [['slack', 'tight']]
 
 const score = \`tempo 100
 voice lead marimba
@@ -26,17 +32,17 @@ loop A\` // "loop A" repeats until the clip ends, "play A" plays it once
 export const parts = {
 	// song(score, voice?) plays a score through the jukebox: every instrument, with its room, uncompressed.
 	async band({ song, add }) {
-		add(await song(score), 0, 0.5)
+		add(await song(score))
 	},
-	// notes(score, voice?) is the same score as [{ t, d, f, vel, voice }], to play on a model of your own.
+	// notes(score, voice?) is the same score as [{ t, d, f, vel, vol, voice }], to play on a model of your own.
 	// call(name, ...args) runs any @export in dsp/. An array goes in as a slice and comes back filled.
 	// add(samples, at, gain = 1, pan = 0, piece) places mono samples or [left, right]. Name the piece ('lid', 'keys')
 	// and its level is listed on its own inside the part.
 	// lead({ notes, call, add, rate }) {
-	// 	for (const { t, f, vel } of notes(score, 'lead')) {
+	// 	for (const { t, f, vel, vol } of notes(score, 'lead')) {
 	// 		const out = new Float32Array(rate * 2)
 	// 		call('dsp_marimba_note', out, rate, f, vel, 1)
-	// 		add(out, t)
+	// 		add(out, t, vol)
 	// 	}
 	// },
 }
@@ -129,6 +135,39 @@ function sum(parts, frames) {
 	return all
 }
 
+// How loud the loudest 0.4 s is, in dB.
+export function loudness(channels) {
+	const heard = channels.map(weigh)
+	const span = 0.4 * RATE
+	let most = 0
+	for (let from = 0; from === 0 || from + span <= heard[0].length; from += span / 4) {
+		let energy = 0
+		for (const channel of heard) for (let i = from; i < from + span && i < channel.length; i++) energy += channel[i] ** 2
+		most = Math.max(most, energy / span)
+	}
+	return 10 * Math.log10(most)
+}
+
+// A new model's samples are in units of its own. Lift each part, or the parts that belong together, until the
+// highest gain it was added with sounds as loud as that vol= on one of our instruments.
+export function lifts(parts, together, frames) {
+	const groups = [
+		...together,
+		...Object.keys(parts)
+			.filter((name) => !together.flat().includes(name))
+			.map((name) => [name]),
+	]
+	const result = {}
+	for (const group of groups) {
+		for (const name of group) if (!parts[name]) throw new Error(`No part called ${name} to keep together`)
+		const own = group.flatMap((name) => [...parts[name].own.values()])
+		const loudest = Math.max(...group.map((name) => parts[name].loudest))
+		const level = own.length && loudest ? loudness(sum(own, frames)) : -Infinity
+		if (level > -Infinity) for (const name of group) result[name] = NORMAL + 20 * Math.log10(loudest) - level
+	}
+	return result
+}
+
 // One gain for the whole clip, so a part or a section is never quietly levelled against another.
 export function mixdown(parts, frames) {
 	const mix = sum(parts, frames)
@@ -150,7 +189,11 @@ async function renderPart({ folder, part, seconds }) {
 	const { exports: e } = new WebAssembly.Instance(new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64')))
 	e.__wasm_call_ctors?.()
 	const frames = Math.round(seconds * RATE)
-	const pieces = new Map()
+	// What song() played is already at the score's levels. Everything else is the part's own.
+	const played = new Map()
+	const own = new Map()
+	const scored = new WeakSet()
+	let loudest = 0
 
 	function call(name, ...args) {
 		if (!e[name]) throw new Error(`No export called ${name}`)
@@ -188,7 +231,14 @@ async function renderPart({ folder, part, seconds }) {
 			for (const { t, d, m, vel, v } of events)
 				if (from + t < seconds && (index == null || v === index))
 					for (const pitch of m?.length ? m : [null])
-						list.push({ t: from + t, d, f: pitch == null ? null : 440 * 2 ** ((pitch - 69) / 12), vel, voice: song.voices[v].name })
+						list.push({
+							t: from + t,
+							d,
+							f: pitch == null ? null : 440 * 2 ** ((pitch - 69) / 12),
+							vel,
+							vol: song.voices[v].vol,
+							voice: song.voices[v].name,
+						})
 		}
 		take(song.intro, 0)
 		if (song.loop.dur) for (let from = song.intro.dur; from < seconds; from += song.loop.dur) take(song.loop, from)
@@ -201,9 +251,13 @@ async function renderPart({ folder, part, seconds }) {
 		const only = (part) => ({ ...part, events: part.events.filter(({ v }) => index == null || v === index) })
 		const voices = song.voices.map((v) => ({ ...v, vol: v.vol * QUIET }))
 		const channels = await render({ ...song, voices, intro: only(song.intro), loop: only(song.loop) }, seconds)
-		return channels.map((channel) => channel.map((x) => x / QUIET))
+		const loud = channels.map((channel) => channel.map((x) => x / QUIET))
+		scored.add(loud)
+		return loud
 	}
 	function add(samples, at = 0, gain = 1, pan = 0, piece = '') {
+		const pieces = scored.has(samples) ? played : own
+		if (pieces === own) loudest = Math.max(loudest, Math.abs(gain))
 		if (!pieces.has(piece)) pieces.set(piece, [new Float32Array(frames), new Float32Array(frames)])
 		const out = pieces.get(piece)
 		const stereo = Array.isArray(samples) && samples.length === 2 && ArrayBuffer.isView(samples[0])
@@ -216,7 +270,7 @@ async function renderPart({ folder, part, seconds }) {
 		}
 	}
 	await parts[part]({ call, notes, song, add, rate: RATE, seconds })
-	return pieces
+	return { played, own, loudest }
 }
 
 export function create(folder) {
@@ -228,6 +282,10 @@ export function create(folder) {
 	rmSync(copy)
 	symlinkSync(join(root, 'node_modules'), join(folder, 'node_modules'))
 	writeFileSync(join(folder, 'clip.js'), START)
+	writeFileSync(
+		join(folder, 'balanced'),
+		'Own models start as loud as our instruments. Without this file, their samples are added as they are.\n',
+	)
 }
 
 export function build(folder) {
@@ -256,7 +314,7 @@ async function main([name, ...rest]) {
 		console.log(`Made ${folder}: write clip.js, change or add models in dsp/, then run this again.`)
 		return
 	}
-	const { seconds, marks = [[0, name]], parts } = await open(folder)
+	const { seconds, marks = [[0, name]], parts, together = [] } = await open(folder)
 	build(folder)
 	const names = Object.keys(parts)
 	const rendered = await Promise.all(
@@ -272,7 +330,21 @@ async function main([name, ...rest]) {
 	const failed = new Set(rendered.flatMap(({ failed }) => failed ?? []))
 	if (failed.size) throw new Error([...failed].join('\n'))
 	const frames = Math.round(seconds * RATE)
-	const stems = rendered.map((pieces) => sum([...pieces.values()], frames))
+	// Clips from before this was here were balanced by hand, and stay that way.
+	const lift = existsSync(join(folder, 'balanced'))
+		? lifts(Object.fromEntries(names.map((part, p) => [part, rendered[p]])), together, frames)
+		: {}
+	const pieces = rendered.map(({ played, own }, p) => {
+		const by = 10 ** ((lift[names[p]] ?? 0) / 20)
+		for (const channels of own.values()) for (const channel of channels) for (let i = 0; i < frames; i++) channel[i] *= by
+		return [...own, ...played]
+	})
+	const stems = pieces.map((list) =>
+		sum(
+			list.map(([, channels]) => channels),
+			frames,
+		),
+	)
 	const { mix, gain } = mixdown(stems, frames)
 	const file = `${name}.wav`
 	const bytes = wav(mix)
@@ -280,13 +352,16 @@ async function main([name, ...rest]) {
 	writeFileSync(join(root, 'music', 'renders', file), bytes)
 
 	const db = (value) => (value ? (20 * Math.log10(value)).toFixed(1) : '.')
+	const lifted = Object.entries(lift).map(([part, by]) => `${part} ${by > 0 ? '+' : ''}${by.toFixed(1)} dB`)
+	if (lifted.length)
+		console.log(`Own models set as loud as our instruments: ${lifted.join(', ')}. Versions of one thing to compare? List them in together.`)
 	console.log(`One gain of ${db(gain)} dB puts the peak at -1 dBFS. Peak / RMS of the clip, then each part's RMS in it, in dBFS:`)
 	marks.forEach(([at, label], i) => {
 		const span = [at * RATE, (marks[i + 1]?.[0] ?? seconds) * RATE]
 		const whole = measure(mix, ...span)
 		const level = (channels) => db(gain * measure(channels, ...span).rms)
 		const each = names.map((part, p) => {
-			const inside = [...rendered[p]].filter(([piece]) => piece).map(([piece, channels]) => `${piece} ${level(channels)}`)
+			const inside = pieces[p].filter(([piece]) => piece).map(([piece, channels]) => `${piece} ${level(channels)}`)
 			return `${part} ${level(stems[p])}${inside.length ? ` (${inside.join(', ')})` : ''}`
 		})
 		console.log(`  0:${at.toFixed(1).padStart(4, '0')} ${label}: ${db(whole.peak)} / ${db(whole.rms)}; ${each.join(', ')}`)
@@ -304,10 +379,10 @@ async function main([name, ...rest]) {
 
 if (!isMainThread && workerData?.clip) {
 	try {
-		const pieces = await renderPart(workerData.clip)
+		const part = await renderPart(workerData.clip)
 		parentPort.postMessage(
-			pieces,
-			[...pieces.values()].flat().map((channel) => channel.buffer),
+			part,
+			[...part.own.values(), ...part.played.values()].flat().map((channel) => channel.buffer),
 		)
 	} catch (error) {
 		parentPort.postMessage({ failed: error instanceof ScoreError ? error.message : `${workerData.clip.part}: ${error.stack}` })

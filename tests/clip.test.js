@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as notation from '../src/score.js'
 import { mistakes } from '../src/ui/lint.js'
-import { build, create, explain, mixdown, open } from '../scripts/clip.js'
+import { build, create, explain, lifts, loudness, mixdown, open } from '../scripts/clip.js'
 
 const blood = process.env.BLOOD || existsSync(join(homedir(), '.blood', 'bin', 'blood'))
 
@@ -71,4 +71,23 @@ test('one gain sets the peak and keeps the balance between parts and sections', 
 	expect(mix[1][4409]).toBe(0)
 	expect(() => mixdown([part(0, 0)], 4410)).toThrow('silent')
 	expect(() => mixdown([part(NaN, 0)], 4410)).toThrow('non-finite')
+})
+
+test('a model in units of its own starts as loud as an instrument at the same vol, and versions keep their difference', () => {
+	const tone = (level) => [0, 1].map(() => Float32Array.from({ length: 44100 }, (_, i) => level * Math.sin(i / 14)))
+	const part = (level, loudest) => ({ own: new Map([['', tone(level * loudest)]]), played: new Map(), loudest })
+	const after = (level, gain, lift) => loudness(tone(level * gain * 10 ** (lift / 20)))
+	const parts = {
+		huge: part(300, 1),
+		half: part(0.001, 0.5),
+		slack: part(0.1, 1),
+		tight: part(0.05, 1),
+		band: { own: new Map(), played: new Map([['', tone(1)]]), loudest: 0 },
+	}
+	const lift = lifts(parts, [['slack', 'tight']], 44100)
+	expect(after(300, 1, lift.huge)).toBeCloseTo(-12, 1)
+	expect(after(0.001, 0.5, lift.half)).toBeCloseTo(-18, 1)
+	expect(lift.slack).toBe(lift.tight)
+	expect(lift).not.toHaveProperty('band')
+	expect(() => lifts(parts, [['slak']], 44100)).toThrow('No part called slak')
 })
