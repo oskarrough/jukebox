@@ -40,11 +40,16 @@ The flamenco strokes (`:picado`, `:thumb`, `:down`, `:up`, `golpe`) were checked
 
 ### Tenor sax
 
-Improved in December 2026: a soft note is dark now. An ordinary note and anything harder is unchanged to the sample, because that tone was chosen by ear.
+Improved twice in December 2026: a soft note is dark now, and a hard one gets louder and brighter. An ordinary note (velocity 0.8) is unchanged to the sample, because that tone was chosen by ear. Nobody has judged the hard note by ear yet.
 
-- Median of 13 notes from B♭2 to B♭4: the real edge at 200–350 ms goes from −24.1 dB soft (`vl2`) to −15.0 hard (`vl3`). Ours goes from −24.0 to −11.4 between velocities 0.25 and 0.93; it was −11.9 to −11.4. The centroid at 550–700 ms goes from 464 to 781 Hz, against 450 and 587.
-- The cause: the reed stayed shut for a third of every cycle however softly it was blown. Lowering its opening and pressure together gave only 3–5 dB. The rest needed the mouthpiece to lose its high partials under a light lip; it was nearly lossless. That loss is assumed and fitted to this one player, so a measured mouthpiece or lip would beat it.
-- Still off: a hard note is no brighter than an ordinary one, and both are already brighter than the recorded hard note. From D4 to F♯4 the change is too large, 18–20 dB against 5–13. Steepening the wave in the bore at velocity 1 added 1 dB at most, so don't start there.
+- Soft, median of 13 notes from B♭2 to B♭4: the real edge at 200–350 ms goes from −24.1 dB soft (`vl2`) to −15.0 hard (`vl3`). Ours goes from −24.0 at velocity 0.25 to −11.3 at 0.8.
+- The soft cause: the reed stayed shut for a third of every cycle however softly it was blown. Lowering its opening and pressure together gave only 3–5 dB. The rest needed the mouthpiece to lose its high partials under a light lip; it was nearly lossless. That loss is assumed and fitted to this one player, so a measured mouthpiece or lip would beat it.
+- Hard, from velocity 0.8 to 1: the edge rises a median 2.6 dB, the centroid at 550–700 ms 17% (787 to 920 Hz) and the level 4.6 dB. The University of Iowa's alto, recorded without a room, rises 5 dB, 14% and about 4 dB from `mf` to `ff`. Ours used to rise 1 dB, 0% and 0.7 dB.
+- The hard cause: only the pressure rose, on a reed already past the pressure where it gives its most, and the limiter took back the rest. Now the lip opens too, and crests outrun troughs on the way out of the horn. That steepening does nothing inside the bore's loop, because the wave comes back upside down and undoes it.
+- No growl was added. The alto's `ff` has no more power between its partials than its `mf`; a real growl is the player humming into the horn.
+- Still off: our ordinary note is already brighter than the recorded hard one, most of all from D4 to F♯4 (−8 to −9 dB). A wave with fronts that sharp has little left to gain, so notes from C4 up brighten by only 1–2 dB. More would mean a duller ordinary note.
+- Soft D4 to F♯4 is not too dark: ours are −26 to −28 dB, the tenor's −17 to −38. The step up to an ordinary note is large (18–19 dB, against 5–13 on the tenor and 15–26 from `pp` to `mf` on the alto) because the ordinary note is so bright there.
+- Don't lower a hard note's pressure below 0.78 of closing to brighten it: at 0.72, high notes with slow attacks slip into the octave.
 
 ### Vibraphone, low notes
 
@@ -80,6 +85,7 @@ Nothing here supports one touch fix for every instrument.
 | Vibes, second instrument                                    | [University of Iowa](https://theremin.music.uiowa.edu/MISVibraphone.html): `sustain` at `pp`, `mf` and `ff`, `C3B3` and `C4B4`                                                                                                  |
 | Trumpet, upright                                            | [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2), CC0: unmuted sustains `v1` to `v3`; solo contrabass pizzicato                                                                 |
 | Trumpet, second instrument                                  | [University of Iowa](https://theremin.music.uiowa.edu/MISBbtrumpet.html): `novib` at `pp`, `mf` and `ff`, `E3B3` and `C4B4`                                                                                                     |
+| Sax, second instrument                                      | [University of Iowa](https://theremin.music.uiowa.edu/MISaltosaxophone.html): alto, `NoVib` at `pp`, `mf` and `ff`, `Db3B3` and `C4B4`                                                                                          |
 | Crash, ride, open hat, kick                                 | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc), overhead microphones                                                                                      |
 | Bass clarinet                                               | Freesound 714009 to 714012, CC0                                                                                                                                                                                                 |
 
