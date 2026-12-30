@@ -5,7 +5,7 @@ key      Am
 tempo    128
 beats    4
 steps    4
-swing    0.2
+swing    0.27
 reverb   0.28
 
 # One chord, sampled once and played all night: the chord row says Am9 from top to bottom.
@@ -17,28 +17,30 @@ voice keys   piano    vol=1.0  pan=0.08  gate=0.8 center=E4 rev=0.22
 voice wash   pad      vol=0.5 att=1.2 rel=0.8 bright=0.6 center=E4 rev=0.5 pump=0.6
 # The sub, and its octave with some grit so a small speaker hears the floor move too.
 voice sub    808      vol=0.8  drive=0.35 rev=0 pump=0.4
-voice grit   synbass  vol=0.6 bright=0.7 rev=0.02 pump=0.45
+voice grit   synbass  vol=0.5 bright=0.7 rev=0.02 pump=0.45 crush=0.4
+# The kit and the grit share one overdriven channel (crush=). The skin is the kick's knock in there: it squashes what is
+# on top of it, and the ghosts come up in between. The round kick, the sub and the chord stay clean.
 voice kick   kick     vol=1.0
-voice skin   akick    vol=0.3  rev=0.03
-voice snare  asnare   vol=0.5  spot=0.1 rev=0.1
-voice ghost  asnare   vol=0.42 spot=0.75 pan=0.18 rev=0.08
-voice clap   clap     vol=0.5 pan=-0.08 rev=0.15
-voice tom    atom     vol=0.36  spot=0.5 pan=-0.3 rev=0.15
-voice hat    hat      vol=0.9 pan=0.12 rev=0.03
-voice ride   ride     vol=0.42 pan=-0.22 rev=0.06
+voice skin   akick    vol=0.3  rev=0.03 crush=0.45
+voice snare  asnare   vol=0.85  spot=0.1 rev=0.1 crush=0.65
+voice ghost  asnare   vol=0.3 spot=0.75 pan=0.18 rev=0.08 crush=0.4
+voice clap   clap     vol=0.35 pan=-0.08 rev=0.15 crush=0.35
+voice tom    atom     vol=0.36  spot=0.5 pan=-0.3 rev=0.15 crush=0.45
+voice hat    hat      vol=0.65 pan=0.12 rev=0.03 crush=0.4
+voice ride   ride     vol=0.3 pan=-0.22 rev=0.06 crush=0.35
 voice crash  crash    vol=0.4  pan=0.2 rev=0.3
 
-# No kick on beat three until 1:07; the chord stands in the hole.
+# The ghosts drag into each snare, and a soft kick leans over the bar line. No kick on beat three until 1:07; the chord stands in the hole.
 pattern A
 chords | Am9 | % | % | % |
 dark  | .... ..x. x-.x .... | ..x. .... x-.x ..x. | .... ..x. x-.x .... | ..x. .... x-.x ..x. |
 sub   | .. A1--- .. A1--- . A1- . | .. A1--- .. A1- .. A1-- . | .. A1--- .. A1--- . A1- . | .. A1--- .. A1- .. A1- A1- |
 grit  | .. A2--- .. A2--- . A2- . | .. A2--- .. A2- .. A2-- . | .. A2--- .. A2--- . A2- . | .. A2--- .. A2- .. A2- A2- |
-kick  | X... x... ..x. x... | X... x..o ..x. ..x. | X... x... ..x. x... | X... x..o ..x. ...x |
-skin  | X... .... ..x. .... | X... .... ..x. .... | % | % |
+kick  | X!... x... ..x. x..o | X... x..o ..X. ..x. | X!... x... ..x. x..o | X... x..o ..X. ...x |
+skin  | X!... x... ..x. x..o | X... x..o ..X. ..x. | X!... x... ..x. x..o | X... x..o ..X. ...x |
 snare | .... X... .... X... | % | % | .... X... .... X..x |
-ghost | .o.. ...o .x.. ..o. | .o.. ...o .x.o ..o. | .o.. ...o .x.. ..o. | .o.o ...o .x.. ..oo |
-hat   | o.x. oox. o.xo o.x. | o.x. oox. o.xo O.p. | o.x. oox. o.xo o.x. | o.xo o.x. oox. O.p. |
+ghost | .o.o? ..o?o .x.o? ..o. | .o.. ..o?o .x.o ..oo! | .o.o? ..o?o .x.o? ..o. | .o.o ..o?x .x.o? .o?oo! |
+hat   | o?.X. o?ox. o?.Xo o?.x. | o?.X. o?ox. o?.Xo O.p. | o?.X. o?ox. o?.Xo o?.x. | o?.Xo o?.x. o?oX. O.p. |
 
 # The filter starts to give: the long hit on three goes to the half-open stab.
 pattern A2 from A
@@ -77,10 +79,10 @@ mute sub grit
 dark  | .... ..x. x--x .... | ..x. .... x--x ..x. | .... ..x. x--- .... | ..x. .... .... .... |
 wash  | x--------------- | ---------------- | ---------------- | -------- .... .... |
 kick  | X... x... ..x. x... | X... x..o ..x. .... | X... .... .... .... | _ |
-skin  | X... .... ..x. .... | X... .... ..x. .... | X... .... .... .... | _ |
+skin  | X... x... ..x. x... | X... x..o ..x. .... | X... .... .... .... | _ |
 snare | .... X... .... X... | % | .... X... .... .... | _ |
 ghost | .o.. ...o .x.. ..o. | .o.. ...o .x.o ..o. | .o.. ...o .o.. ...o | .o.. .... .... .... |
-hat   | o.x. oox. o.xo o.x. | o.x. oox. o.xo O.p. | o.x. o.x. ..x. ..x. | ..x. .... .... .... |
+hat   | o?.X. o?ox. o?.Xo o?.x. | o?.X. o?ox. o?.Xo O.p. | o.x. o.x. ..x. ..x. | ..x. .... .... .... |
 
 # 1:07.5. Same chord, and the bass lands on F, on the one for the first time. Beat three gets its kick.
 pattern fall
@@ -90,12 +92,12 @@ keys  | x--. ..x. x--x .... | ..x. .... x--x ..x. | x--. ..x. x--x .... | ..x. .
 wash  | x--------------- | ---------------- | ---------------- | ---------------- |
 sub   | F1------- .. F1--- . F1 | F1----- .. F1--- .. G1- | C2------- .. C2--- . C2 | G1----- .. G1--- .. G1- |
 grit  | F2------- .. F2--- . F2 | F2----- .. F2--- .. G2- | C3------- .. C3--- . C3 | G2----- .. G2--- .. G2- |
-kick  | X... x... X... x... | X... x... X... x..o | X... x... X... x... | X... x... X... x.o. |
-skin  | X... .... x... .... | % | % | % |
+kick  | X!... x... X!... x..o | X... x... X... x..o | X!... x... X... x..o | X... x... X... x.oo |
+skin  | X!... x... X!... x..o | X... x... X... x..o | X!... x... X... x..o | X... x... X... x.oo |
 snare | .... X... .... X... | % | % | .... X... .... X..x |
-ghost | .o.. ...o .x.. ..o. | .o.. ...o .x.o ..o. | .o.. ...o .x.. ..o. | .o.o ...o .x.. ..oo |
+ghost | .o.o? ..o?o .x.o? ..o. | .o.. ..o?o .x.o ..oo! | .o.o? ..o?o .x.o? ..o. | .o.o ..o?x .x.o? .o?oo! |
 clap  | .... x... .... x... | % | % | % |
-hat   | o.x. oox. o.xo o.x. | o.x. oox. o.xo O.p. | o.x. oox. o.xo o.x. | o.xo o.x. oox. O.p. |
+hat   | o?.X. o?ox. o?.Xo o?.x. | o?.X. o?ox. o?.Xo O.p. | o?.X. o?ox. o?.Xo o?.x. | o?.Xo o?.x. o?oX. O.p. |
 ride  | ..x. ..x. ..x. ..x. | % | % | % |
 crash | X... .... .... .... | _ | _ | _ |
 

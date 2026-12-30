@@ -16,6 +16,8 @@ Half a sentence ("can we do some X?") is a whole brief. Don't ask back, write it
 5. Fake nothing. If the style leans on a sound we don't have (a sitar, a pedal steel), leave its part out; a near sound in its place, or a voice named after it, is still a fake. Write for what the instruments we have do well, and say what's missing in one line.
 6. If it gets chaotic or harsh, take away before you add.
 
+A second round polishes the same song: keep its idea, chords and shape, and change how it's played (timing, ghost notes, force, balance), unless the person asks for a new one. “Nice, but too easy” asks for more bite, not another tune.
+
 For NK GTA, Ekko or anything a game plays, read [games.md](games.md) too: its lengths and sounds go before 1 and 4.
 
 ### The answer
@@ -87,7 +89,7 @@ low  | E2--------------- |
 | Dub echoes played by musicians     | `night-ferry`                                 |
 | Tenor over conga                   | `six-in-the-bath`                             |
 | Techno, dub, anything kick and sub | `hermannstrasse-um-drei`, `wriezener-bahnhof` |
-| Broken beat, a kit crushed as one  | `bruxism`                                     |
+| Broken beat, a kit crushed as one  | `subsidence`                                  |
 | Trap, phonk                        | `tempo-30`                                    |
 | Amapiano                           | `schiller-amapiano`                           |
 | Cumbia, reggaeton                  | `doble-fila`                                  |
