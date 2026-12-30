@@ -14,6 +14,7 @@ export class RingingDrum {
 		this.process = e[`dsp_${kind}_process`]
 		this.dispose = e[`dsp_${kind}_free`]
 		if (!this.handle || !this.ptr) throw new Error('Cannot allocate ringing drum')
+		this.view = new Float32Array(e.memory.buffer, this.ptr, CAPACITY)
 		this.until = 0
 		this.next = null
 	}
@@ -43,7 +44,9 @@ export class RingingDrum {
 			}
 			const count = Math.min(CAPACITY, this.until - at, frames)
 			this.process(handle, ptr, count)
-			out.set(new Float32Array(e.memory.buffer, ptr, count), i)
+			if (this.view.buffer !== e.memory.buffer) this.view = new Float32Array(e.memory.buffer, ptr, CAPACITY)
+			const view = this.view
+			for (let k = 0; k < count; k++) out[i + k] = view[k]
 			i += count
 		}
 	}

@@ -6,11 +6,32 @@
 namespace jukebox.dsp
 
 priv const HM: u64 = 512
+priv const HM_PAIRS: u64 = 256
+priv const HAT_CHUNK: u64 = 128
+
+@derive(Copy)
+priv struct HatState {
+    ax: simd<f64, 2>
+    av: simd<f64, 2>
+    bx: simd<f64, 2>
+    bv: simd<f64, 2>
+}
+
+@derive(Copy)
+priv struct PlateCoeffs {
+    c: simd<f64, 2>
+    s: simd<f64, 2>
+    l: simd<f64, 2>
+}
+
+@derive(Copy)
+priv struct HatEdge {
+    loss_scale: simd<f64, 2>
+    blow_gain: simd<f64, 2>
+}
 
 @derive(Copy)
 priv struct HatMode {
-    x: f64
-    v: f64
     c: f64
     s: f64
     listen: f64
@@ -22,14 +43,22 @@ priv struct HatMode {
 priv struct HatStrike {
     stick: f64
     shift: f64
+    f: f64
+    k_pos: f64
+    closed_m1: f64
+    clamp: f64
     fast: bool
 }
 
 pub struct Hat {
     strike: Vec<HatStrike>
-    top: Vec<HatMode>
-    bottom: Vec<HatMode>
+    state: Vec<HatState>
+    top_c: Vec<PlateCoeffs>
+    bot_c: Vec<PlateCoeffs>
+    edge: Vec<HatEdge>
     rate: f64
+    settle: f64
+    rebound: f64
     pedal: f64
     seat: f64
     lift: f64
@@ -58,14 +87,35 @@ priv fn plate(sr: f64, mut r: u32, scale: f64, mut strike: Vec<HatStrike>) -> Ve
         let gain = radiation * (1.0 - (f - 15400.0) / 3000.0).clamp(0.0, 1.0)
         let mic = next_noise(mut r) * gain * (1.0 - (f / sr - 0.38) / 0.1).clamp(0.0, 1.0)
         let clamp = (if f < 1900.0 { 28.0 } else { 15.0 + k * 0.42 }) / sr
-        let strike_map = HatStrike { stick: next_noise(mut r), shift: next_noise(mut r), fast: fast }
+        let t_a = (k - 0.32) / 0.078
+        let t_b = (k - 0.76) / 0.48
+        let closed_m1 = 7.25 / (1.0 + t_a * t_a) - 0.91 / (1.0 + t_b * t_b)
+        let strike_map = HatStrike {
+            stick: next_noise(mut r),
+            shift: next_noise(mut r),
+            f: f,
+            k_pos: (f * 0.00034).sqrt(),
+            closed_m1: closed_m1,
+            clamp: clamp,
+            fast: fast,
+        }
         if scale == 1.0 { strike.push(strike_map) }
         modes.push(HatMode {
-            x: 0.0, v: 0.0, c: decay * w.cos(), s: decay * w.sin(), listen: mic,
+            c: decay * w.cos(), s: decay * w.sin(), listen: mic,
             f: f, clamp: clamp,
         })
     }
     modes
+}
+
+priv fn hat_blow_gain(f: f64) -> f64 {
+    let ring = ((f - 1000.0) / 4000.0).clamp(0.0, 1.0)
+    let ratio = f / 12000.0
+    0.34 * (1.0 + 0.06 * ring) / (1.0 + ratio * ratio)
+}
+
+priv fn hat_loss_scale(f: f64, clamp: f64, soft: f64, hard: f64) -> f64 {
+    (1.0 + soft * (f * 0.00010 - 0.06) - 0.14 * hard) * clamp
 }
 
 pub fn hat_new(sr: f32, seed: u32) -> Hat {
@@ -74,8 +124,39 @@ pub fn hat_new(sr: f32, seed: u32) -> Hat {
     let strike: Vec<HatStrike> = Vec.with_capacity(HM)
     let top = plate(rate, mut shape, 1.0, mut strike)
     let bottom = plate(rate, mut shape, 1.07, mut strike)
+    let zero = std.simd.f64x2.splat(0.0)
+    let state: Vec<HatState> = Vec.with_capacity(HM_PAIRS)
+    let top_c: Vec<PlateCoeffs> = Vec.with_capacity(HM_PAIRS)
+    let bot_c: Vec<PlateCoeffs> = Vec.with_capacity(HM_PAIRS)
+    let edge: Vec<HatEdge> = Vec.with_capacity(HM_PAIRS)
+    for p in 0..HM_PAIRS {
+        let i0 = p * 2
+        let i1 = i0 + 1
+        let a0 = top[i0]
+        let a1 = top[i1]
+        let b0 = bottom[i0]
+        let b1 = bottom[i1]
+        state.push(HatState { ax: zero, av: zero, bx: zero, bv: zero })
+        top_c.push(PlateCoeffs {
+            c: std.simd.f64x2.from_array([a0.c, a1.c]),
+            s: std.simd.f64x2.from_array([a0.s, a1.s]),
+            l: std.simd.f64x2.from_array([a0.listen, a1.listen]),
+        })
+        bot_c.push(PlateCoeffs {
+            c: std.simd.f64x2.from_array([b0.c, b1.c]),
+            s: std.simd.f64x2.from_array([b0.s, b1.s]),
+            l: std.simd.f64x2.from_array([b0.listen, b1.listen]),
+        })
+        edge.push(HatEdge {
+            loss_scale: std.simd.f64x2.from_array([hat_loss_scale(a0.f, a0.clamp, 1.0, 0.0), hat_loss_scale(a1.f, a1.clamp, 1.0, 0.0)]),
+            blow_gain: std.simd.f64x2.from_array([hat_blow_gain(a0.f), hat_blow_gain(a1.f)]),
+        })
+    }
+    let settle = 1.0 - (-1.0 / (0.044 * rate)).exp()
+    let rebound = 1.0 - (-1.0 / (0.004 * rate)).exp()
     Hat {
-        top: move top, bottom: move bottom, strike: move strike, rate: rate,
+        state: move state, top_c: move top_c, bot_c: move bot_c, edge: move edge,
+        strike: move strike, rate: rate, settle: settle, rebound: rebound,
         pedal: 1.0, seat: 1.0, lift: 0.0, strength: 0.0, closing: 0.0, age: 0.0, rng: seed,
     }
 }
@@ -93,69 +174,271 @@ pub fn hat_hit(mut h: Hat, vel: f32, pedal: f32) {
     let pos = next_noise(mut h.rng)
     let impulse = v * (0.95 - 0.14 * (1.0 - p) + 0.06 * next_noise(mut h.rng))
     let width = 1.0 / (9750.0 + 10800.0 * v)
+    let neg_w2 = -(width * width)
+    let p_mid = p * (0.12 + 0.42 * v)
+    let hi_boost = 0.40 * ((v - 0.80) * 4.0).clamp(0.0, 1.0)
+    let fast_colour = 1.24 - 0.18 * p
     h.lift = (1.0 - v * v * v).max(0.0)
     h.strength = if v > 0.0 { v } else { 0.8 }
+    let hard = ((h.strength - 0.8) * 4.0).clamp(0.0, 1.0)
+    let soft = ((0.8 - h.strength) * 2.63).clamp(0.0, 1.0)
+    h.rebound = 1.0 - (-1.0 / ((0.004 + 0.132 * hard) * h.rate)).exp()
     h.closing = closing
     h.age = 0.0
-    for i in 0..HM {
-        let a = h.top[i]
-        let b = h.bottom[i]
-        let x = pos * (a.f * 0.00034).sqrt()
-        let stick = (h.strike[i].stick * x.cos() + h.strike[i].shift * x.sin()) * impulse
-        let k = a.f * 0.001
-        // First 12 ms of the same kit: more motion around 250-500 Hz with the rims
-        // touching, less of the free 500-1000 Hz ring. Assumed spatial projection.
-        let closed = 1.0 + 7.25 / (1.0 + ((k - 0.32) / 0.078).pow(2.0)) - 0.91 / (1.0 + ((k - 0.76) / 0.48).pow(2.0))
-        let impulse_colour = if h.strike[i].fast { 1.24 - 0.18 * p } else { 1.0 + 0.40 * ((v - 0.80) * 4.0).clamp(0.0, 1.0) * (k - 7.0).clamp(0.0,1.0) }
-        let hit = impulse_colour * stick * (1.0 + p * (0.12 + 0.42 * v) * (k - 1.0).clamp(0.0,1.0)) * (1.0 + p * (closed - 1.0)) * (-(a.f * width).pow(2.0)).exp()
-        // Modal impulse sharing at the edge; keep the two rims separate when open.
-        let chick = 0.34 * p * hit
-        a.v += hit - chick
-        b.v += chick
-        h.top[i] = a
-        h.bottom[i] = b
+    for idx in 0..HM_PAIRS {
+        let i0 = idx * 2
+        let i1 = i0 + 1
+        let s0 = h.strike[i0]
+        let s1 = h.strike[i1]
+        let x0 = pos * s0.k_pos
+        let stick0 = (s0.stick * x0.cos() + s0.shift * x0.sin()) * impulse
+        let k0 = s0.f * 0.001
+        let colour0 = if s0.fast { fast_colour } else { 1.0 + hi_boost * (k0 - 7.0).clamp(0.0, 1.0) }
+        let hit0 = colour0 * stick0 * (1.0 + p_mid * (k0 - 1.0).clamp(0.0, 1.0)) * (1.0 + p * s0.closed_m1) * (s0.f * s0.f * neg_w2).exp()
+        let chick0 = 0.34 * p * hit0
+
+        let x1 = pos * s1.k_pos
+        let stick1 = (s1.stick * x1.cos() + s1.shift * x1.sin()) * impulse
+        let k1 = s1.f * 0.001
+        let colour1 = if s1.fast { fast_colour } else { 1.0 + hi_boost * (k1 - 7.0).clamp(0.0, 1.0) }
+        let hit1 = colour1 * stick1 * (1.0 + p_mid * (k1 - 1.0).clamp(0.0, 1.0)) * (1.0 + p * s1.closed_m1) * (s1.f * s1.f * neg_w2).exp()
+        let chick1 = 0.34 * p * hit1
+
+        let st = h.state[idx]
+        st.av = st.av.add(std.simd.f64x2.from_array([hit0 - chick0, hit1 - chick1]))
+        st.bv = st.bv.add(std.simd.f64x2.from_array([chick0, chick1]))
+        h.state[idx] = st
+        let ed = h.edge[idx]
+        ed.loss_scale = std.simd.f64x2.from_array([hat_loss_scale(s0.f, s0.clamp, soft, hard), hat_loss_scale(s1.f, s1.clamp, soft, hard)])
+        h.edge[idx] = ed
     }
 }
 
-pub fn hat_process(mut h: Hat, mut out: [f32]) {
-    let settle = 1.0 - (-1.0 / (0.044 * h.rate)).exp()
-    let hard = ((h.strength - 0.8) * 4.0).clamp(0.0,1.0)
-    let soft = ((0.8 - h.strength) * 2.63).clamp(0.0,1.0)
-    let rebound = 1.0 - (-1.0 / ((0.004 + 0.132 * hard) * h.rate)).exp()
-    for n in 0..out.len() {
-        h.seat += (h.pedal - h.seat) * settle
-        h.lift += (1.0 - h.lift) * rebound
-        let contact = h.seat * h.lift
-        h.age += 1.0 / h.rate
-        let t = h.age
-        // Scattered edge contacts as the cymbals come together, never a noise signal
-        // sent to the output. The pedal supplies the work. Overheads: 19 ms to peak.
-        let crush = if t < 0.060 && h.closing > 0.0 {
-            let phase = (t / 0.018).min(1.0)
-            h.closing * phase * (-((t - 0.018).max(0.0)) / 0.009).exp()
-        } else { 0.0 }
-        let edge = if crush > 0.0 && next_noise(mut h.rng) > 1.0 - 750.0 / h.rate { crush } else { 0.0 }
-        let y = 0.0
-        for i in 0..HM {
-            let a = h.top[i]
-            let b = h.bottom[i]
-            let av = a.c * a.v - a.s * a.x
-            let bv = b.c * b.v - b.s * b.x
-            a.x = a.s * a.v + a.c * a.x
-            b.x = b.s * b.v + b.c * b.x
-            let loss = contact * (1.0 + soft * (a.f * 0.00010 - 0.06) - 0.14 * hard) * a.clamp
-            let blow = if edge > 0.0 {
-                let ring = ((a.f - 1000.0) / 4000.0).clamp(0.0,1.0)
-                0.34 * (1.0 + 0.06 * ring) * edge * next_noise(mut h.rng) / (1.0 + (a.f / 12000.0).pow(2.0))
-            } else { 0.0 }
-            let exchange = 1.5 * loss * (av - bv) + blow
-            a.v = (av - exchange) * (1.0 - loss)
-            b.v = (bv + exchange) * (1.0 - loss)
-            y += a.v * a.listen + b.v * b.listen
-            h.top[i] = a
-            h.bottom[i] = b
+priv fn hat_span_no_edge(mut h: Hat, contacts: [f64], start: u64, end: u64, mut out: [f32], out_off: u64) {
+    let any_contact = false
+    let first_c = contacts[start]
+    let const_contact = true
+    for n in start..end {
+        let c = contacts[n]
+        if c > 0.0 { any_contact = true }
+        if c != first_c { const_contact = false }
+    }
+    let zero = std.simd.f64x2.splat(0.0)
+    let one = std.simd.f64x2.splat(1.0)
+    let k15 = std.simd.f64x2.splat(1.5)
+    let acc: [simd<f64, 2>; 128] = [zero; 128]
+    if !any_contact {
+        for p in 0..HM_PAIRS {
+            let st = h.state[p]
+            let ae = st.ax.mul(st.ax).add(st.av.mul(st.av))
+            let be = st.bx.mul(st.bx).add(st.bv.mul(st.bv))
+            let a_sum = ae.lane(0) + ae.lane(1)
+            let b_sum = be.lane(0) + be.lane(1)
+            let a_alive = a_sum > 1.0e-30
+            let b_alive = b_sum > 1.0e-30
+            if !a_alive && !b_alive {
+                if a_sum + b_sum > 0.0 {
+                    h.state[p] = HatState { ax: zero, av: zero, bx: zero, bv: zero }
+                }
+                continue
+            }
+            if a_alive {
+                let tc = h.top_c[p]
+                let ax = st.ax
+                let av = st.av
+                let ac = tc.c
+                let as_ = tc.s
+                let al = tc.l
+                for n in start..end {
+                    let nv = ac.mul(av).sub(as_.mul(ax))
+                    ax = as_.mul(av).add(ac.mul(ax))
+                    av = nv
+                    acc[n] = acc[n].add(av.mul(al))
+                }
+                st.ax = ax
+                st.av = av
+            } else if a_sum > 0.0 {
+                st.ax = zero
+                st.av = zero
+            }
+            if b_alive {
+                let bc_ = h.bot_c[p]
+                let bx = st.bx
+                let bv = st.bv
+                let bc = bc_.c
+                let bs = bc_.s
+                let bl = bc_.l
+                for n in start..end {
+                    let nv = bc.mul(bv).sub(bs.mul(bx))
+                    bx = bs.mul(bv).add(bc.mul(bx))
+                    bv = nv
+                    acc[n] = acc[n].add(bv.mul(bl))
+                }
+                st.bx = bx
+                st.bv = bv
+            } else if b_sum > 0.0 {
+                st.bx = zero
+                st.bv = zero
+            }
+            h.state[p] = st
         }
-        out[n] = (y * 0.008).to_f32()
+    } else if const_contact {
+        let vc = std.simd.f64x2.splat(first_c)
+        for p in 0..HM_PAIRS {
+            let st = h.state[p]
+            let e = st.ax.mul(st.ax).add(st.av.mul(st.av)).add(st.bx.mul(st.bx)).add(st.bv.mul(st.bv))
+            let esum = e.lane(0) + e.lane(1)
+            if esum <= 1.0e-30 {
+                if esum > 0.0 {
+                    h.state[p] = HatState { ax: zero, av: zero, bx: zero, bv: zero }
+                }
+                continue
+            }
+            let tc = h.top_c[p]
+            let bc_ = h.bot_c[p]
+            let ax = st.ax
+            let av = st.av
+            let ac = tc.c
+            let as_ = tc.s
+            let al = tc.l
+            let bx = st.bx
+            let bv = st.bv
+            let bc = bc_.c
+            let bs = bc_.s
+            let bl = bc_.l
+            let loss = vc.mul(h.edge[p].loss_scale)
+            let keep = one.sub(loss)
+            let ex_k = k15.mul(loss)
+            let k_self = one.sub(ex_k).mul(keep)
+            let k_cross = ex_k.mul(keep)
+            for n in start..end {
+                let nav = ac.mul(av).sub(as_.mul(ax))
+                ax = as_.mul(av).add(ac.mul(ax))
+                let nbv = bc.mul(bv).sub(bs.mul(bx))
+                bx = bs.mul(bv).add(bc.mul(bx))
+                av = k_self.mul(nav).add(k_cross.mul(nbv))
+                bv = k_self.mul(nbv).add(k_cross.mul(nav))
+                acc[n] = acc[n].add(av.mul(al).add(bv.mul(bl)))
+            }
+            h.state[p] = HatState { ax: ax, av: av, bx: bx, bv: bv }
+        }
+    } else {
+        for p in 0..HM_PAIRS {
+            let st = h.state[p]
+            let e = st.ax.mul(st.ax).add(st.av.mul(st.av)).add(st.bx.mul(st.bx)).add(st.bv.mul(st.bv))
+            let esum = e.lane(0) + e.lane(1)
+            if esum <= 1.0e-30 {
+                if esum > 0.0 {
+                    h.state[p] = HatState { ax: zero, av: zero, bx: zero, bv: zero }
+                }
+                continue
+            }
+            let tc = h.top_c[p]
+            let bc_ = h.bot_c[p]
+            let ax = st.ax
+            let av = st.av
+            let ac = tc.c
+            let as_ = tc.s
+            let al = tc.l
+            let bx = st.bx
+            let bv = st.bv
+            let bc = bc_.c
+            let bs = bc_.s
+            let bl = bc_.l
+            let ls = h.edge[p].loss_scale
+            for n in start..end {
+                let nav = ac.mul(av).sub(as_.mul(ax))
+                ax = as_.mul(av).add(ac.mul(ax))
+                let nbv = bc.mul(bv).sub(bs.mul(bx))
+                bx = bs.mul(bv).add(bc.mul(bx))
+                let loss = std.simd.f64x2.splat(contacts[n]).mul(ls)
+                let ex = k15.mul(loss).mul(nav.sub(nbv))
+                let keep = one.sub(loss)
+                av = nav.sub(ex).mul(keep)
+                bv = nbv.add(ex).mul(keep)
+                acc[n] = acc[n].add(av.mul(al).add(bv.mul(bl)))
+            }
+            h.state[p] = HatState { ax: ax, av: av, bx: bx, bv: bv }
+        }
+    }
+    for n in start..end {
+        let v = acc[n]
+        out[out_off + n] = ((v.lane(0) + v.lane(1)) * 0.008).to_f32()
+    }
+}
+
+priv fn hat_step_edge(mut h: Hat, contact: f64, edge: f64) -> f32 {
+    let vc = std.simd.f64x2.splat(contact)
+    let ve = std.simd.f64x2.splat(edge)
+    let one = std.simd.f64x2.splat(1.0)
+    let k15 = std.simd.f64x2.splat(1.5)
+    let sum = std.simd.f64x2.splat(0.0)
+    for p in 0..HM_PAIRS {
+        let st = h.state[p]
+        let tc = h.top_c[p]
+        let bc_ = h.bot_c[p]
+        let ed = h.edge[p]
+        let nav = tc.c.mul(st.av).sub(tc.s.mul(st.ax))
+        let nbv = bc_.c.mul(st.bv).sub(bc_.s.mul(st.bx))
+        st.ax = tc.s.mul(st.av).add(tc.c.mul(st.ax))
+        st.bx = bc_.s.mul(st.bv).add(bc_.c.mul(st.bx))
+        let loss = vc.mul(ed.loss_scale)
+        let n0 = next_noise(mut h.rng)
+        let n1 = next_noise(mut h.rng)
+        let blow = ed.blow_gain.mul(ve).mul(std.simd.f64x2.from_array([n0, n1]))
+        let ex = k15.mul(loss).mul(nav.sub(nbv)).add(blow)
+        let keep = one.sub(loss)
+        st.av = nav.sub(ex).mul(keep)
+        st.bv = nbv.add(ex).mul(keep)
+        sum = sum.add(st.av.mul(tc.l).add(st.bv.mul(bc_.l)))
+        h.state[p] = st
+    }
+    ((sum.lane(0) + sum.lane(1)) * 0.008).to_f32()
+}
+
+pub fn hat_process(mut h: Hat, mut out: [f32]) {
+    let total = out.len()
+    let inv_rate = 1.0 / h.rate
+    let edge_thresh = 1.0 - 750.0 / h.rate
+    let contacts: [f64; 128] = [0.0; 128]
+    let off: u64 = 0
+    while off < total {
+        let len = if total - off < HAT_CHUNK { total - off } else { HAT_CHUNK }
+        if h.closing == 0.0 || h.age >= 0.060 {
+            for n in 0..len {
+                h.seat += (h.pedal - h.seat) * h.settle
+                h.lift += (1.0 - h.lift) * h.rebound
+                contacts[n] = h.seat * h.lift
+                h.age += inv_rate
+            }
+            hat_span_no_edge(mut h, contacts, 0, len, mut out, off)
+        } else {
+            let span_start: u64 = 0
+            for n in 0..len {
+                h.seat += (h.pedal - h.seat) * h.settle
+                h.lift += (1.0 - h.lift) * h.rebound
+                let contact = h.seat * h.lift
+                contacts[n] = contact
+                h.age += inv_rate
+                let t = h.age
+                let crush = if t < 0.060 {
+                    let phase = (t / 0.018).min(1.0)
+                    h.closing * phase * (-((t - 0.018).max(0.0)) / 0.009).exp()
+                } else { 0.0 }
+                let edge = if crush > 0.0 && next_noise(mut h.rng) > edge_thresh { crush } else { 0.0 }
+                if edge > 0.0 {
+                    if span_start < n {
+                        hat_span_no_edge(mut h, contacts, span_start, n, mut out, off)
+                    }
+                    out[off + n] = hat_step_edge(mut h, contact, edge)
+                    span_start = n + 1
+                }
+            }
+            if span_start < len {
+                hat_span_no_edge(mut h, contacts, span_start, len, mut out, off)
+            }
+        }
+        off += len
     }
 }
 

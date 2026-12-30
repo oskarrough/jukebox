@@ -3,16 +3,23 @@
 namespace jukebox.dsp
 
 priv const CM: u64 = 896
+priv const CM_PAIRS: u64 = 448
+priv const CRASH_CHUNK: u64 = 128
 
 @derive(Copy)
-priv struct CrashMode {
-    c: f64
-    s: f64
-    x: f64
-    v: f64
-    q: f64
-    p: f64
-    bleed: f64
+priv struct CrashState {
+    x: simd<f64, 2>
+    v: simd<f64, 2>
+    q: simd<f64, 2>
+    p: simd<f64, 2>
+}
+
+@derive(Copy)
+priv struct CrashCoeffs {
+    c: simd<f64, 2>
+    s: simd<f64, 2>
+    bleed: simd<f64, 2>
+    keep: simd<f64, 2>
 }
 
 @derive(Copy)
@@ -27,34 +34,42 @@ priv struct CrashShape {
 }
 
 @derive(Copy)
-priv struct Flex {
-    c: f64
-    s: f64
-    width: f64
+priv struct FlexPair {
+    c: simd<f64, 2>
+    s: simd<f64, 2>
+    w0: f64
+    w1: f64
 }
 
 pub struct Crash {
-    flex: Vec<Flex>
+    flex: Vec<FlexPair>
     phase: u32
     block: u64
     left: u64
     tail: u64
     remaining: u64
     initial: u32
-    modes: Vec<CrashMode>
+    state: Vec<CrashState>
+    coeffs: Vec<CrashCoeffs>
     shapes: Vec<CrashShape>
     seed: u32
 }
 
 pub fn crash_new(sr: f32, seed: u32) -> Crash {
-    let flex: Vec<Flex> = Vec.with_capacity(CM)
-    let modes: Vec<CrashMode> = Vec.with_capacity(CM)
+    let flex: Vec<FlexPair> = Vec.with_capacity(CM_PAIRS)
+    let state: Vec<CrashState> = Vec.with_capacity(CM_PAIRS)
+    let coeffs: Vec<CrashCoeffs> = Vec.with_capacity(CM_PAIRS)
     let shapes: Vec<CrashShape> = Vec.with_capacity(CM)
     // Assumed 18 inch plate, bending constant 1.95 m²/s; quasi-uniform
     // spacing inspired by the Weyl count. Randomised, fixed on the plate.
     // Mode groups and losses fitted to the overhead, not a measured shell.
     let plate = 0xcbaa6233u32
     let fs = sr.to_f64().clamp(8000.0, 192000.0)
+    let zero = std.simd.f64x2.splat(0.0)
+    let c0 = 0.0
+    let s0 = 0.0
+    let b0 = 0.0
+    let w0 = 0.0
     for i in 0..CM {
         let f = 170.0 + 20.25 * (i.to_f64() + 0.5 + 0.49 * next_noise(mut plate))
         let high = f * 0.001
@@ -66,9 +81,22 @@ pub fn crash_new(sr: f32, seed: u32) -> Crash {
         let w = std.f64.TAU * f / fs
         let flow = if band == 0 { if fast { 28.0 } else { 30.0 } } else if band == 1 { 11.5 } else if band == 2 { 5.9 } else { 3.8 }
         let bleed = 1.0 - (-flow * spread / fs).exp()
-        modes.push(CrashMode { c: loss * w.cos(), s: loss * w.sin(), x: 0.0, v: 0.0, q: 0.0, p: 0.0, bleed: bleed })
+        let mc = loss * w.cos()
+        let ms = loss * w.sin()
         let width = std.f64.TAU / fs * (high / 4.0).pow(0.96).min(2.5)
-        flex.push(Flex { c: loss * w.cos(), s: loss * w.sin(), width: width })
+        if i % 2 == 0 {
+            c0 = mc
+            s0 = ms
+            b0 = bleed
+            w0 = width
+        } else {
+            let vc = std.simd.f64x2.from_array([c0, mc])
+            let vs = std.simd.f64x2.from_array([s0, ms])
+            let vb = std.simd.f64x2.from_array([b0, bleed])
+            state.push(CrashState { x: zero, v: zero, q: zero, p: zero })
+            coeffs.push(CrashCoeffs { c: vc, s: vs, bleed: vb, keep: std.simd.f64x2.splat(1.0).sub(vb) })
+            flex.push(FlexPair { c: vc, s: vs, w0: w0, w1: width })
+        }
         let angle = std.f64.PI * next_noise(mut plate)
         let slope = 0.23 * (std.f64.TAU * f / 1.95).sqrt() * (0.32 + 0.68 * next_noise(mut plate).abs())
         let a = next_noise(mut plate)
@@ -77,7 +105,27 @@ pub fn crash_new(sr: f32, seed: u32) -> Crash {
         let pickup = if band == 0 { 1.0 / (1.0 + (high / 1.13).pow(2.0)) } else if band == 1 { 0.60 } else if band == 2 { 0.44 * (5.0 / high) } else { 0.26 * (9.0 / high).pow(2.0) }
         shapes.push(CrashShape { angle: angle, slope: slope, listen: fade * pickup, prompt: a, store: b, fast: fast, band: band })
     }
-    Crash { flex: move flex, phase: seed ^ 741873774u32, left: 0, tail: (9.0 * fs).round().to_u64(), remaining: 0, initial: seed, block: (fs * 0.017).round().to_u64(), modes: move modes, shapes: move shapes, seed: seed }
+    Crash { flex: move flex, phase: seed ^ 741873774u32, left: 0, tail: (9.0 * fs).round().to_u64(), remaining: 0, initial: seed, block: (fs * 0.017).round().to_u64(), state: move state, coeffs: move coeffs, shapes: move shapes, seed: seed }
+}
+
+priv fn crash_impulse(s: CrashShape, r: f64, speed: f64, soft: f64, hard: f64) -> (f64, f64) {
+    let impulse = (s.angle + s.slope * r).sin() * speed * s.listen
+    let a = 0.0
+    let b = 0.0
+    if s.band == 0 {
+        a = if s.fast { 1.22 - 1.01 * soft + 0.16 * hard } else { 0.49 - 0.41 * soft }
+        b = if s.fast { 0.85 + 2.35 * soft - 0.81 * hard } else { 0.68 - 0.10 * hard + 0.33 * soft }
+    } else if s.band == 1 {
+        a = 0.294 + 0.12 * soft
+        b = if s.fast { 0.0 } else { 1.07 - 0.63 * soft + 0.43 * hard }
+    } else if s.band == 2 {
+        a = if s.fast { 0.55 + 0.18 * soft } else { 0.15 + 0.13 * soft }
+        b = if s.fast { 0.0 } else { 0.89 - 0.70 * soft + 1.46 * hard }
+    } else {
+        a = 0.273 + 0.238 * soft
+        b = 0.15 + 0.67 * hard
+    }
+    (impulse * s.prompt * a, impulse * s.store * b)
 }
 
 pub fn crash_hit(mut cym: Crash, vel: f32, edge: f32) {
@@ -92,76 +140,98 @@ pub fn crash_hit(mut cym: Crash, vel: f32, edge: f32) {
     cym.remaining = cym.tail
     cym.left = 0
     let r = edge.to_f64() + 0.044 * next_noise(mut cym.seed)
-    // Bergerud, Sampson & Shepherd, Figs. 6–7: stick dynamics change the
-    // upper spectrum (20 inch cymbal); not a measurement of bloom time.
-    // Here use CC0 Virtuosity Drums 9f04cf9, normal crash, four strikes per
-    // layer. From 20–60 to 200–300 ms, 4–8 kHz power changes by -5.0,
-    // +0.7 and +5.8 dB (overhead medians). A strong wash moves up through
-    // 2–4 then 4–8 kHz, not broadband hiss. Velocity mapping assumed.
     let speed = (v / 0.8).pow(1.38)
     let soft = ((0.8 - v) / 0.38).clamp(0.0, 1.0)
     let hard = ((v - 0.8) / 0.25).clamp(0.0, 1.0)
-    for i in 0..CM {
-        let s = cym.shapes[i]
-        let m = cym.modes[i]
-        if fresh {
-            m.x = 0.0
-            m.v = 0.0
-            m.p = 0.0
-            m.q = 0.0
-        }
-        let impulse = (s.angle + s.slope * r).sin() * speed * s.listen
-        let a = 0.0
-        let b = 0.0
-        if s.band == 0 {
-            a = if s.fast { 1.22 - 1.01 * soft + 0.16 * hard } else { 0.49 - 0.41 * soft }
-            b = if s.fast { 0.85 + 2.35 * soft - 0.81 * hard } else { 0.68 - 0.10 * hard + 0.33 * soft }
-        } else if s.band == 1 {
-            a = 0.294 + 0.12 * soft
-            b = if s.fast { 0.0 } else { 1.07 - 0.63 * soft + 0.43 * hard }
-        } else if s.band == 2 {
-            a = if s.fast { 0.55 + 0.18 * soft } else { 0.15 + 0.13 * soft }
-            b = if s.fast { 0.0 } else { 0.89 - 0.70 * soft + 1.46 * hard }
-        } else {
-            a = 0.273 + 0.238 * soft
-            b = 0.15 + 0.67 * hard
-        }
-        // Prompt velocity and an indirect path to the *same* partial.
-        // Their relative excitation changes with touch, not the delay.
-        m.v += impulse * s.prompt * a
-        m.p += impulse * s.store * b
-        cym.modes[i] = m
+    let zero = std.simd.f64x2.splat(0.0)
+    for idx in 0..CM_PAIRS {
+        let i0 = idx * 2
+        let (dv0, dp0) = crash_impulse(cym.shapes[i0], r, speed, soft, hard)
+        let (dv1, dp1) = crash_impulse(cym.shapes[i0 + 1], r, speed, soft, hard)
+        let st = if fresh { CrashState { x: zero, v: zero, q: zero, p: zero } } else { cym.state[idx] }
+        st.v = st.v.add(std.simd.f64x2.from_array([dv0, dv1]))
+        st.p = st.p.add(std.simd.f64x2.from_array([dp0, dp1]))
+        cym.state[idx] = st
     }
 }
 
-// Miquel & Mordant, arXiv:1112.1331, Figs. 13c–14: on a continuously
-// driven steel plate, broader spectral lines at stronger drive; Lorentzian
-// modes in 13c are a toy model. Here phase diffusion stands in for unresolved
-// wave interactions on a decaying bronze cymbal. Rate vs remaining motion,
-// frequency dependence and time scale assumed, not measured plate constants.
-// Fit target: successive 150 ms power spectra of one hard Virtuosity crash
-// (2–8 kHz, 0.62–1.96 s) have cosine similarity ~0.61, not ~0.99.
 priv fn scatter_crash(mut cym: Crash) {
-    let energy = 0.0
-    for i in 0..CM {
-        let m = cym.modes[i]
-        energy += m.x * m.x + m.v * m.v + m.p * m.p + m.q * m.q
+    let energy_v = std.simd.f64x2.splat(0.0)
+    for idx in 0..CM_PAIRS {
+        let st = cym.state[idx]
+        energy_v = energy_v.add(st.x.mul(st.x).add(st.v.mul(st.v)).add(st.p.mul(st.p)).add(st.q.mul(st.q)))
     }
+    let energy = energy_v.lane(0) + energy_v.lane(1)
     if energy == 0.0 { return }
     let motion = energy.sqrt()
     let shade = 12.6 * motion / (motion + 0.20)
-    for i in 0..CM {
-        let m = cym.modes[i]
-        let f = cym.flex[i]
-        let u = (next_noise(mut cym.phase) + next_noise(mut cym.phase)) * shade * f.width
-        // Half-angle rotation preserves the modal loss. Stored motion and
-        // direct motion still rotate together, so the bloom is unchanged.
-        let g = 1.0 / (1.0 + u * u)
-        let r = 2.0 * u * g
-        let q = 2.0 * g - 1.0
-        m.c = q * f.c - r * f.s
-        m.s = q * f.s + r * f.c
-        cym.modes[i] = m
+    let one = std.simd.f64x2.splat(1.0)
+    let two = std.simd.f64x2.splat(2.0)
+    for idx in 0..CM_PAIRS {
+        let f = cym.flex[idx]
+        let u0 = (next_noise(mut cym.phase) + next_noise(mut cym.phase)) * shade * f.w0
+        let u1 = (next_noise(mut cym.phase) + next_noise(mut cym.phase)) * shade * f.w1
+        let u = std.simd.f64x2.from_array([u0, u1])
+        let g = one.div(one.add(u.mul(u)))
+        let r = two.mul(u).mul(g)
+        let q = two.mul(g).sub(one)
+        let cf = cym.coeffs[idx]
+        cf.c = q.mul(f.c).sub(r.mul(f.s))
+        cf.s = q.mul(f.s).add(r.mul(f.c))
+        cym.coeffs[idx] = cf
+    }
+}
+
+priv fn crash_span(mut cym: Crash, mut out: [f32], out_off: u64, len: u64) {
+    let zero = std.simd.f64x2.splat(0.0)
+    let acc: [simd<f64, 2>; 128] = [zero; 128]
+    for idx in 0..CM_PAIRS {
+        let st = cym.state[idx]
+        let pe = st.p.mul(st.p).add(st.q.mul(st.q))
+        let psum = pe.lane(0) + pe.lane(1)
+        let xe = st.x.mul(st.x).add(st.v.mul(st.v))
+        let xsum = xe.lane(0) + xe.lane(1)
+        if xsum + psum <= 1.0e-30 {
+            if xsum + psum > 0.0 {
+                cym.state[idx] = CrashState { x: zero, v: zero, q: zero, p: zero }
+            }
+            continue
+        }
+        let cf = cym.coeffs[idx]
+        let mc = cf.c
+        let ms = cf.s
+        let mx = st.x
+        let mv = st.v
+        if psum <= 1.0e-30 {
+            for n in 0..len {
+                let v = mc.mul(mv).sub(ms.mul(mx))
+                mx = ms.mul(mv).add(mc.mul(mx))
+                mv = v
+                acc[n] = acc[n].add(mx)
+            }
+            cym.state[idx] = CrashState { x: mx, v: mv, q: zero, p: zero }
+        } else {
+            let mp = st.p
+            let mq = st.q
+            let bleed = cf.bleed
+            let keep = cf.keep
+            for n in 0..len {
+                let v = mc.mul(mv).sub(ms.mul(mx))
+                let x = ms.mul(mv).add(mc.mul(mx))
+                let p = mc.mul(mp).sub(ms.mul(mq))
+                let q = ms.mul(mp).add(mc.mul(mq))
+                mv = v.add(p.mul(bleed))
+                mx = x.add(q.mul(bleed))
+                mp = p.mul(keep)
+                mq = q.mul(keep)
+                acc[n] = acc[n].add(mx)
+            }
+            cym.state[idx] = CrashState { x: mx, v: mv, q: mq, p: mp }
+        }
+    }
+    for n in 0..len {
+        let v = acc[n]
+        out[out_off + n] = ((v.lane(0) + v.lane(1)) * 0.055).to_f32()
     }
 }
 
@@ -169,30 +239,18 @@ pub fn crash_process(mut cym: Crash, mut out: [f32]) {
     let frames = if out.len() < cym.remaining { out.len() } else { cym.remaining }
     cym.remaining -= frames
     for n in frames..out.len() { out[n] = 0.0f32 }
-    for n in 0..frames {
+    let off: u64 = 0
+    while off < frames {
         if cym.left == 0 {
             scatter_crash(mut cym)
             cym.left = (cym.block.to_f64() * (1.0 + 0.32 * next_noise(mut cym.phase))).round().to_u64()
         }
-        cym.left -= 1
-        let y = 0.0
-        for i in 0..CM {
-            let m = cym.modes[i]
-            let v = m.c * m.v - m.s * m.x
-            let x = m.s * m.v + m.c * m.x
-            let p = m.c * m.p - m.s * m.q
-            let q = m.s * m.p + m.c * m.q
-            // A first-order transfer of modal amplitude. p,q rotate at
-            // the mode frequency and leak into the radiating quadrature.
-            // Approximation to spreading, not nonlinear shell dynamics.
-            m.v = v + p * m.bleed
-            m.x = x + q * m.bleed
-            m.p = p * (1.0 - m.bleed)
-            m.q = q * (1.0 - m.bleed)
-            y += m.x
-            cym.modes[i] = m
-        }
-        out[n] = (y * 0.055).to_f32()
+        let rem = frames - off
+        let mut_len = if rem < CRASH_CHUNK { rem } else { CRASH_CHUNK }
+        let len = if mut_len < cym.left { mut_len } else { cym.left }
+        crash_span(mut cym, mut out, off, len)
+        cym.left -= len
+        off += len
     }
 }
 

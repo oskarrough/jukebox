@@ -7,16 +7,28 @@ namespace jukebox.dsp
 // at 340 Hz above the 235 Hz tumba; time-scale the palm contact with it.
 priv const TUNE: f64 = 340.0 / 263.0
 
+priv const CONGA_MODES: u64 = 128
+priv const CONGA_PAIRS: u64 = 64
+priv const CONGA_CHUNK: u64 = 128
+
 @derive(Copy)
-priv struct CongaMode {
-    c: f64
-    s: f64
-    x: f64
-    v: f64
-    bite: f64
-    drive: f64
-    tap: f64
-    hear: f64
+priv struct CongaState {
+    x: simd<f64, 2>
+    v: simd<f64, 2>
+}
+
+@derive(Copy)
+priv struct CongaCoeffs {
+    c: simd<f64, 2>
+    s: simd<f64, 2>
+    bite: simd<f64, 2>
+    hear: simd<f64, 2>
+}
+
+@derive(Copy)
+priv struct CongaDrive {
+    drive: simd<f64, 2>
+    tap: simd<f64, 2>
 }
 
 @derive(Copy)
@@ -28,7 +40,9 @@ priv struct CongaContact {
 
 pub struct Conga {
     shapes: Vec<CongaContact>
-    modes: Vec<CongaMode>
+    state: Vec<CongaState>
+    coeffs: Vec<CongaCoeffs>
+    drives: Vec<CongaDrive>
     rate: f64
     seed: u32
     t: f64
@@ -39,8 +53,10 @@ pub struct Conga {
 }
 
 pub fn conga_new(sr: f32, seed: u32) -> Conga {
-    let shapes: Vec<CongaContact> = Vec.with_capacity(128)
-    let modes: Vec<CongaMode> = Vec.with_capacity(128)
+    let shapes: Vec<CongaContact> = Vec.with_capacity(CONGA_MODES)
+    let state: Vec<CongaState> = Vec.with_capacity(CONGA_PAIRS)
+    let coeffs: Vec<CongaCoeffs> = Vec.with_capacity(CONGA_PAIRS)
+    let drives: Vec<CongaDrive> = Vec.with_capacity(CONGA_PAIRS)
     let rate = sr.to_f64().clamp(8000.0, 192000.0)
     // Sassaby's isolated LP Classic Quinto C, freesound 512071 (tone)
     // and 512066 (slap), CC0. First six peaks measured on the pair.
@@ -55,7 +71,12 @@ pub fn conga_new(sr: f32, seed: u32) -> Conga {
     let tip: [f64; 8] = [0.45, -0.3, -0.49, -0.12, -1.12, 0.53, 0.14, 0.02]
     let touch: [f64; 8] = [12.0, 4.0, 0.3, 5.0, 1.0, 1.0, 3.0, 0.1]
     let fixed = 19073655u32
-    for i in 0..128u64 {
+    let zero = std.simd.f64x2.splat(0.0)
+    let c0 = 0.0
+    let s0 = 0.0
+    let b0 = 0.0
+    let h0 = 0.0
+    for i in 0..CONGA_MODES {
         let f = 712.0 + 101.0 * ((i.to_f64() - 8.0) + next_noise(mut fixed) * 0.48)
         let damping = 135.0 + 112.0 * next_noise(mut fixed) + 0.015 * f
         let o = next_noise(mut fixed) * 0.25
@@ -82,34 +103,58 @@ pub fn conga_new(sr: f32, seed: u32) -> Conga {
         let w = std.f64.TAU * f / rate
         let a = (-damping / rate).exp()
         let listen = (1.0 - 10.0 * (f / rate - 0.37)).clamp(0.0, 1.0)
+        let mc = w.cos() * a
+        let ms = w.sin() * a
+        let mb = (-b / rate).exp()
         shapes.push(CongaContact {open: o, edge: e, finger: p})
-        modes.push(CongaMode {c: w.cos() * a, s: w.sin() * a, x: 0.0, v: 0.0, bite: (-b / rate).exp(), drive: 0.0, tap: 0.0, hear: listen})
+        if i % 2 == 0 {
+            c0 = mc
+            s0 = ms
+            b0 = mb
+            h0 = listen
+        } else {
+            state.push(CongaState { x: zero, v: zero })
+            coeffs.push(CongaCoeffs {
+                c: std.simd.f64x2.from_array([c0, mc]),
+                s: std.simd.f64x2.from_array([s0, ms]),
+                bite: std.simd.f64x2.from_array([b0, mb]),
+                hear: std.simd.f64x2.from_array([h0, listen]),
+            })
+            drives.push(CongaDrive { drive: zero, tap: zero })
+        }
     }
-    Conga {shapes: move shapes, modes: move modes, rate: rate, seed: seed, t: 1.0, edge_width: 1.0, delay: 0.0, tip_width: 1.0, slap: false}
+    Conga {shapes: move shapes, state: move state, coeffs: move coeffs, drives: move drives, rate: rate, seed: seed, t: 1.0, edge_width: 1.0, delay: 0.0, tip_width: 1.0, slap: false}
 }
 
 pub fn conga_hit(mut drum: Conga, vel: f32, slap: f32) {
     let speed = (vel.to_f64().clamp(0.02, 1.3) / 0.8).pow(1.48)
     drum.t = 0.0
     drum.slap = slap > 0.5f32
-    // Hypothesis, not high-speed hand data: a broad open contact rebounds;
-    // the slap puts down an edge and then fingertips. The edge briefly loads
-    // the head (including older ringing), damping its low mode most. Fitted
-    // contact times and modal projections; the individual forces are unknown.
     drum.edge_width = (if drum.slap { 0.00115 } else { 0.00140 }) * (1.0 + 0.06 * next_noise(mut drum.seed)) / speed.pow(0.14)
     drum.edge_width /= TUNE
     drum.delay = (0.00120 + 0.00009 * next_noise(mut drum.seed)) / TUNE
     drum.tip_width = (0.000151 + 0.000018 * next_noise(mut drum.seed)).max(2.4 / drum.rate)
-    // Retain the old x-to-X loudness step; the articulation carries the accent.
     let impulse = if drum.slap { speed * 0.51 } else { speed }
-    for i in 0..drum.modes.len() {
-        let m = drum.modes[i]
-        let hc = drum.shapes[i]
-        let scatter = if i < 8 { 0.085 } else { 0.88 }
-        m.drive = impulse * (if drum.slap { hc.edge } else { hc.open }) * (1.0 + scatter * next_noise(mut drum.seed))
-        let local = if drum.slap { 1.0 } else if i < 8 { 0.0 } else if i == 16 || i == 19 || i == 23 { 0.10 } else { 0.210 * speed.pow(0.35) }
-        m.tap = local * impulse * hc.finger * (1.0 + scatter * next_noise(mut drum.seed))
-        drum.modes[i] = m
+    let speed_tap = 0.210 * speed.pow(0.35)
+    for idx in 0..CONGA_PAIRS {
+        let i0 = idx * 2
+        let i1 = i0 + 1
+        let hc0 = drum.shapes[i0]
+        let scatter0 = if i0 < 8 { 0.085 } else { 0.88 }
+        let d0 = impulse * (if drum.slap { hc0.edge } else { hc0.open }) * (1.0 + scatter0 * next_noise(mut drum.seed))
+        let local0 = if drum.slap { 1.0 } else if i0 < 8 { 0.0 } else if i0 == 16 || i0 == 19 || i0 == 23 { 0.10 } else { speed_tap }
+        let t0 = local0 * impulse * hc0.finger * (1.0 + scatter0 * next_noise(mut drum.seed))
+
+        let hc1 = drum.shapes[i1]
+        let scatter1 = if i1 < 8 { 0.085 } else { 0.88 }
+        let d1 = impulse * (if drum.slap { hc1.edge } else { hc1.open }) * (1.0 + scatter1 * next_noise(mut drum.seed))
+        let local1 = if drum.slap { 1.0 } else if i1 < 8 { 0.0 } else if i1 == 16 || i1 == 19 || i1 == 23 { 0.10 } else { speed_tap }
+        let t1 = local1 * impulse * hc1.finger * (1.0 + scatter1 * next_noise(mut drum.seed))
+
+        drum.drives[idx] = CongaDrive {
+            drive: std.simd.f64x2.from_array([d0, d1]),
+            tap: std.simd.f64x2.from_array([t0, t1]),
+        }
     }
 }
 
@@ -118,26 +163,87 @@ priv fn conga_force(t: f64, duration: f64, rate: f64) -> f64 {
 }
 
 pub fn conga_process(mut drum: Conga, mut out: [f32]) {
-    for n in 0..out.len() {
-        let palm = conga_force(drum.t, drum.edge_width, drum.rate)
-        let finger = conga_force(drum.t - drum.delay, drum.tip_width, drum.rate)
-        let grip = drum.slap && drum.t < 0.15
-        let y = 0.0
-        for i in 0..drum.modes.len() {
-            let m = drum.modes[i]
-            m.v += palm * m.drive + finger * m.tap
-            let v = m.c * m.v - m.s * m.x
-            m.x = m.s * m.v + m.c * m.x
-            m.v = v
-            if grip {
-                m.v *= m.bite
-                m.x *= m.bite
-            }
-            y += m.x * m.hear
-            drum.modes[i] = m
+    let total = out.len()
+    let inv_rate = 1.0 / drum.rate
+    let zero = std.simd.f64x2.splat(0.0)
+    let palms: [f64; 128] = [0.0; 128]
+    let fingers: [f64; 128] = [0.0; 128]
+    let grips: [bool; 128] = [false; 128]
+    let off: u64 = 0
+    while off < total {
+        let len = if total - off < CONGA_CHUNK { total - off } else { CONGA_CHUNK }
+        let any_force = false
+        let any_grip = false
+        let all_grip = true
+        for n in 0..len {
+            let p = conga_force(drum.t, drum.edge_width, drum.rate)
+            let f = conga_force(drum.t - drum.delay, drum.tip_width, drum.rate)
+            let g = drum.slap && drum.t < 0.15
+            palms[n] = p
+            fingers[n] = f
+            grips[n] = g
+            if p != 0.0 || f != 0.0 { any_force = true }
+            if g { any_grip = true } else { all_grip = false }
+            drum.t += inv_rate
         }
-        drum.t += 1.0 / drum.rate
-        out[n] = (y * 0.39).to_f32()
+        let acc: [simd<f64, 2>; 128] = [zero; 128]
+        for idx in 0..CONGA_PAIRS {
+            let st = drum.state[idx]
+            if !any_force {
+                let e = st.x.mul(st.x).add(st.v.mul(st.v))
+                let esum = e.lane(0) + e.lane(1)
+                if esum <= 1.0e-30 {
+                    if esum > 0.0 {
+                        drum.state[idx] = CongaState { x: zero, v: zero }
+                    }
+                    continue
+                }
+            }
+            let cf = drum.coeffs[idx]
+            let mc = cf.c
+            let ms = cf.s
+            let mx = st.x
+            let mv = st.v
+            let mh = cf.hear
+            if !any_force && !any_grip {
+                for n in 0..len {
+                    let v = mc.mul(mv).sub(ms.mul(mx))
+                    mx = ms.mul(mv).add(mc.mul(mx))
+                    mv = v
+                    acc[n] = acc[n].add(mx.mul(mh))
+                }
+            } else if !any_force && all_grip {
+                let mb = cf.bite
+                for n in 0..len {
+                    let v = mc.mul(mv).sub(ms.mul(mx))
+                    mx = ms.mul(mv).add(mc.mul(mx)).mul(mb)
+                    mv = v.mul(mb)
+                    acc[n] = acc[n].add(mx.mul(mh))
+                }
+            } else {
+                let dr = drum.drives[idx]
+                let md = dr.drive
+                let mt = dr.tap
+                let mb = cf.bite
+                for n in 0..len {
+                    mv = mv.add(std.simd.f64x2.splat(palms[n]).mul(md)).add(std.simd.f64x2.splat(fingers[n]).mul(mt))
+                    let v = mc.mul(mv).sub(ms.mul(mx))
+                    mx = ms.mul(mv).add(mc.mul(mx))
+                    mv = v
+                    if grips[n] {
+                        mv = mv.mul(mb)
+                        mx = mx.mul(mb)
+                    }
+                    acc[n] = acc[n].add(mx.mul(mh))
+                }
+            }
+            drum.state[idx] = CongaState { x: mx, v: mv }
+        }
+        for n in 0..len {
+            let v = acc[n]
+            out[off + n] = ((v.lane(0) + v.lane(1)) * 0.39).to_f32()
+        }
+        off += len
     }
 }
 

@@ -2,14 +2,20 @@
 namespace jukebox.dsp
 
 priv const RM: u64 = 896
+priv const RM_PAIRS: u64 = 448
+priv const RIDE_CHUNK: u64 = 128
 
 @derive(Copy)
-priv struct RideMode {
-    c: f64
-    s: f64
-    v: f64
-    x: f64
-    listen: f64
+priv struct RideState {
+    v: simd<f64, 2>
+    x: simd<f64, 2>
+}
+
+@derive(Copy)
+priv struct RideCoeffs {
+    c: simd<f64, 2>
+    s: simd<f64, 2>
+    listen: simd<f64, 2>
 }
 
 @derive(Copy)
@@ -23,7 +29,8 @@ priv struct RideShape {
 }
 
 pub struct Ride {
-    modes: Vec<RideMode>
+    state: Vec<RideState>
+    coeffs: Vec<RideCoeffs>
     shapes: Vec<RideShape>
     seed: u32
 }
@@ -32,12 +39,17 @@ pub struct Ride {
 /// area .203 m^2, bending parameter b ~2.2 m^2/s: dN/df = area / (2b).
 pub fn ride_new(sr: f32, seed: u32) -> Ride {
     let fs = sr.to_f64().clamp(8000.0, 192000.0)
-    let modes: Vec<RideMode> = Vec.with_capacity(RM)
+    let state: Vec<RideState> = Vec.with_capacity(RM_PAIRS)
+    let coeffs: Vec<RideCoeffs> = Vec.with_capacity(RM_PAIRS)
     let shapes: Vec<RideShape> = Vec.with_capacity(RM)
     // Fixed plate, not a new random set of modes per strike. The stick's
     // exact landing point varies instead. Scattered frequencies and mode
     // shapes stand in for asymmetry and taper; not a shell simulation.
     let rng = 0xf0cd_6413u32
+    let zero = std.simd.f64x2.splat(0.0)
+    let c0 = 0.0
+    let s0 = 0.0
+    let l0 = 0.0
     for i in 0..RM {
         // CC0 Virtuosity Drums 9f04cf9 overheads, 12 ride + 9 bell hits.
         // The 447–466 Hz ring survives on the bow. Bell concentrates its
@@ -98,14 +110,28 @@ pub fn ride_new(sr: f32, seed: u32) -> Ride {
             }
         }
         let decay = (-loss / fs).exp()
-        modes.push(RideMode { c: decay * w.cos(), s: decay * w.sin(), v: 0.0, x: 0.0, listen: listen * start * fade })
+        let mc = decay * w.cos()
+        let ms = decay * w.sin()
+        let ml = listen * start * fade
+        if i % 2 == 0 {
+            c0 = mc
+            s0 = ms
+            l0 = ml
+        } else {
+            state.push(RideState { v: zero, x: zero })
+            coeffs.push(RideCoeffs {
+                c: std.simd.f64x2.from_array([c0, mc]),
+                s: std.simd.f64x2.from_array([s0, ms]),
+                listen: std.simd.f64x2.from_array([l0, ml]),
+            })
+        }
         // Strong bell hits leave the 2–3.5 kHz group ringing much longer
         // relative to the attack. Extra participation, not global sustain.
         let cluster = ((f - 1670.0) / 375.0).clamp(0.0,1.0) * ((4150.0 - f) / 740.0).clamp(0.0,1.0)
         let hard = if !splash && i != 95 { cluster * 3.2 } else { 0.0 }
         shapes.push(RideShape { f: f, angle: angle, k: slope, bell: bell, bow: bow, hard: hard })
     }
-    Ride { modes: move modes, shapes: move shapes, seed: seed }
+    Ride { state: move state, coeffs: move coeffs, shapes: move shapes, seed: seed }
 }
 
 pub fn ride_hit(mut r: Ride, vel: f32, spot: f32) {
@@ -114,48 +140,79 @@ pub fn ride_hit(mut r: Ride, vel: f32, spot: f32) {
     let pos = spot.to_f64().clamp(0.0, 1.0) + 0.039 * next_noise(mut r.seed)
     let bell = (0.5 + 0.5 * (std.f64.PI * ((pos - 0.19) / 0.19).clamp(0.0, 1.0)).cos())
     let speed = (v / 0.8).pow(1.8)
-    // A faster impact is shorter. Near the edge, 8–20 kHz relative to
-    // 1.6–5 kHz gains ~14 dB soft to hard (Bergerud, Sampson & Shepherd,
-    // Figs 6–7, one 20-inch cymbal; estimated from graphs). Milder on the
-    // bow of the CC0 ride. Gaussian contact and speed mapping are assumed.
     let edge = ((pos - 0.74) * 5.0).clamp(0.0,1.0)
     let corner = (10700.0 + 7800.0 * v + 11900.0 * edge * (v - 0.92)).max(4000.0)
+    let inv_corner = 1.0 / corner
     let hard = ((v - 0.8) / 0.25).clamp(0.0,1.0)
     let motion = 0.0
     let energy = 0.0
     let taps: [f64; 896] = [0.0; 896]
-    for i in 0..RM {
-        let shape = r.shapes[i]
-        let m = r.modes[i]
-        let participation = (shape.angle + pos * shape.k).sin() * (shape.bow + bell * (shape.bell - shape.bow))
-        let contact = shape.f / corner
-        let projected = participation * (-contact * contact).exp() * (1.0 + hard * bell * shape.hard)
-        taps[i] = projected
-        motion += m.v * projected
-        energy += projected * projected
+    for idx in 0..RM_PAIRS {
+        let i0 = idx * 2
+        let i1 = i0 + 1
+        let st = r.state[idx]
+        let sh0 = r.shapes[i0]
+        let p0 = (sh0.angle + pos * sh0.k).sin() * (sh0.bow + bell * (sh0.bell - sh0.bow))
+        let c0 = sh0.f * inv_corner
+        let proj0 = p0 * (-c0 * c0).exp() * (1.0 + hard * bell * sh0.hard)
+        taps[i0] = proj0
+        motion += st.v.lane(0) * proj0
+        energy += proj0 * proj0
+
+        let sh1 = r.shapes[i1]
+        let p1 = (sh1.angle + pos * sh1.k).sin() * (sh1.bow + bell * (sh1.bell - sh1.bow))
+        let c1 = sh1.f * inv_corner
+        let proj1 = p1 * (-c1 * c1).exp() * (1.0 + hard * bell * sh1.hard)
+        taps[i1] = proj1
+        motion += st.v.lane(1) * proj1
+        energy += proj1 * proj1
     }
-    // Project the plate velocity onto the same contact footprint. A plate
-    // moving away takes less impulse. Effective mass fraction assumed.
     let relative = (speed - 0.68 * motion / energy.max(0.001)).max(0.0)
-    for i in 0..RM {
-        let m = r.modes[i]
-        m.v += relative * taps[i]
-        r.modes[i] = m
+    let vr = std.simd.f64x2.splat(relative)
+    for idx in 0..RM_PAIRS {
+        let i0 = idx * 2
+        let st = r.state[idx]
+        st.v = st.v.add(vr.mul(std.simd.f64x2.from_array([taps[i0], taps[i0 + 1]])))
+        r.state[idx] = st
     }
 }
 
 pub fn ride_process(mut r: Ride, mut out: [f32]) {
-    for n in 0..out.len() {
-        let y = 0.0
-        for i in 0..RM {
-            let m = r.modes[i]
-            let v = m.c * m.v - m.s * m.x
-            m.x = m.s * m.v + m.c * m.x
-            m.v = v
-            y += v * m.listen
-            r.modes[i] = m
+    let total = out.len()
+    let zero = std.simd.f64x2.splat(0.0)
+    let off: u64 = 0
+    while off < total {
+        let len = if total - off < RIDE_CHUNK { total - off } else { RIDE_CHUNK }
+        let acc: [simd<f64, 2>; 128] = [zero; 128]
+        for idx in 0..RM_PAIRS {
+            let st = r.state[idx]
+            let e = st.x.mul(st.x).add(st.v.mul(st.v))
+            let esum = e.lane(0) + e.lane(1)
+            if esum <= 1.0e-30 {
+                if esum > 0.0 {
+                    r.state[idx] = RideState { v: zero, x: zero }
+                }
+                continue
+            }
+            let cf = r.coeffs[idx]
+            let mc = cf.c
+            let ms = cf.s
+            let mv = st.v
+            let mx = st.x
+            let ml = cf.listen
+            for n in 0..len {
+                let v = mc.mul(mv).sub(ms.mul(mx))
+                mx = ms.mul(mv).add(mc.mul(mx))
+                mv = v
+                acc[n] = acc[n].add(mv.mul(ml))
+            }
+            r.state[idx] = RideState { v: mv, x: mx }
         }
-        out[n] = (y * 0.002).to_f32()
+        for n in 0..len {
+            let v = acc[n]
+            out[off + n] = ((v.lane(0) + v.lane(1)) * 0.002).to_f32()
+        }
+        off += len
     }
 }
 
