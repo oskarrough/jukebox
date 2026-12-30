@@ -133,7 +133,7 @@ export function Guide() {
 			</p>
 			<h3>Placing it in a game</h3>
 			<p>
-				<code>game dodgethis</code> in the head says which game a song is for; a song without one is NK GTA's, and NK GTA skips songs for
+				<code>game ekko</code> in the head says which game a song is for; a song without one is NK GTA's, and NK GTA skips songs for
 				other games. In NK GTA, <code>street Sonnenallee</code> in the head makes the song the song of that street: Spätis, bars, windows
 				and cars there usually play one of its songs. <code>at doener cafe</code> does the same for kinds of place: <code>spaeti</code>,
 				<code>bar</code>, <code>doener</code>, <code>imbiss</code>, <code>cafe</code>, and <code>feld</code> for a wide open field like

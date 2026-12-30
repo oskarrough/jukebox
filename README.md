@@ -38,7 +38,7 @@ To add a song, press + in Songs, switch to Score, write it, then use Download on
 
 The readout gives peak and RMS in dBFS, sample clipping, the intro's RMS against the rendered loop, each pattern's RMS in play order, and one loudness character per bar, respecting pattern tempo and meter. Higher characters mean louder bars; `_` means silence. With `--voices`, voice levels include their volume and reverb, measured solo through the synth's existing rough K-weighting path before shared compression. Their energy shares estimate which voices dominate; they aren't percentages of the compressed waveform or LUFS. The overall levels and strip measure the finished mix written to the WAV, without normalization. Lower `vol=` on a dominant voice or when it clips, and render again. A short render labels an incomplete loop comparison or pattern; a later pattern start skips the intro comparison. Synth noise varies slightly between runs; these measurements guide balance without claiming how the music feels.
 
-The first tag in a song’s head (`tags nkgta wip`) names its folder in the song list. The head can also say which game the song is for, `game dodgethis` (no `game` means NK GTA), and where it belongs in that game: `street Sonnenallee`, `at doener cafe`, `at feld`, `at autoradio`.
+The first tag in a song’s head (`tags nkgta wip`) names its folder in the song list. The head can also say which game the song is for, `game ekko` (no `game` means NK GTA), and where it belongs in that game: `street Sonnenallee`, `at doener cafe`, `at feld`, `at autoradio`.
 
 For a four-bar solo in the `demo` folder, use `tags demo` or `tags demo physical` for a physical model. Add `game demo` to keep it off the radio in NK GTA. The backing picker only lists a demo while it’s open.
 
@@ -104,5 +104,5 @@ Then composing happens here, and nkgta picks up new songs with `bun update jukeb
 ## Licence and credits
 
 - The score format, synth and piano roll started from Simon Willison's [Scrimshaw Jukebox](https://tools.simonwillison.net/scrimshaw-jukebox), under the Apache License 2.0. `LICENSE` is that licence, and it covers the jukebox, not `jam/`; the changes since are Oskar's.
-- Most songs in `music/` were written for NK GTA; `dodgethis-theme`, `altamesa`, `overthrow` and `flagfall` are for Dodgethis. Some say in their `about` line which music they're after. There are no audio samples here: every sound is synthesised.
+- Most songs in `music/` were written for NK GTA; `dodgethis-theme`, `altamesa`, `overthrow`, `flagfall`, `close-shave` and `six-in-the-bath` are for Ekko. Some say in their `about` line which music they're after. There are no audio samples here: every sound is synthesised.
 - NK GTA's sound effects (`public/sfx/`) did not come over; their source isn't recorded.

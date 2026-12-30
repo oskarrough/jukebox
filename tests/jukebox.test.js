@@ -35,7 +35,7 @@ describe('scores', () => {
 				expect(song.loop.sections.reduce((bars, s) => bars + s.bars, 0)).toBe(4)
 				expect(song.loop.events.length).toBeGreaterThan(0)
 				expect(new Set(song.voices.map((v) => v.inst))).toEqual(new Set([name]))
-			} else expect(song.loop.dur).toBeGreaterThan(song.tags.some((tag) => ['nkgta', 'dodgethis'].includes(tag)) ? 10 : 0) // a sketch can be any size
+			} else expect(song.loop.dur).toBeGreaterThan(song.tags.some((tag) => ['nkgta', 'ekko'].includes(tag)) ? 10 : 0) // a sketch can be any size
 		})
 	}
 })
@@ -77,8 +77,8 @@ describe('songs say where they belong', () => {
 		expect(compile('at Doener  cafe\nvoice a sine\npattern A\na | C4 |').at).toEqual(['doener', 'cafe'])
 	})
 	test("game names the game a song is for; without it a song is NK GTA's", () => {
-		for (const name of ['dodgethis-theme', 'altamesa', 'overthrow', 'flagfall'])
-			expect(score(name).game, `music/${name}.song`).toBe('dodgethis')
+		for (const name of ['dodgethis-theme', 'altamesa', 'overthrow', 'flagfall', 'close-shave', 'six-in-the-bath'])
+			expect(score(name), `music/${name}.song`).toMatchObject({ game: 'ekko', tags: expect.arrayContaining(['ekko']) })
 		expect(score('konvoi').game).toBe('')
 	})
 })

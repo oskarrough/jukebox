@@ -17,7 +17,7 @@ One setting a line, before the first pattern.
 - `swing 0.1`: 0 to 0.75, delays every other step. Only with an even `steps`.
 - `reverb 0.3`: how loud the shared room is, 0 to 1.
 - `tags nkgta wip`: any words, to find the song by in the list.
-- `game dodgethis`: which game it's for; none means NK GTA.
+- `game ekko`: which game it's for; none means NK GTA.
 - `street Sonnenallee`, `at bar cafe`: where it plays in NK GTA (see [games.md](games.md)).
 
 ## Tracks

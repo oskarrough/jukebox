@@ -1,6 +1,6 @@
 ---
 name: compose-song
-description: Write or compose a song for the jukebox, NK GTA (nkgta) or Dodgethis, as a plain-text .song file in music/ played by the jukebox's Web Audio synth. Use for "write a song for the jukebox", "compose a track for nkgta", "a song for Sonnenallee", or reworking an existing .song.
+description: Write or compose a song for the jukebox, NK GTA (nkgta) or Ekko, as a plain-text .song file in music/ played by the jukebox's Web Audio synth. Use for "write a song for the jukebox", "compose a track for nkgta", "a song for Sonnenallee", or reworking an existing .song.
 ---
 
 # Compose a song
@@ -16,7 +16,7 @@ Half a sentence ("can we do some X?") is a whole brief. Don't ask back, write it
 5. Fake nothing. If the style leans on a sound we don't have (a cranked amp, a sitar), leave its part out; a near sound in its place, or a track named after it, is still a fake. Write for what the instruments we have do well, and say what's missing in one line.
 6. If it gets chaotic or harsh, take away before you add.
 
-For NK GTA, Dodgethis (also called Ekko) or anything a game plays, read [games.md](games.md) too: its lengths and sounds go before 1 and 4.
+For NK GTA, Ekko or anything a game plays, read [games.md](games.md) too: its lengths and sounds go before 1 and 4.
 
 ### The answer
 
