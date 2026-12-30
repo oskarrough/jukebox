@@ -71,6 +71,19 @@ try {
 	if (process.env.SHOTS) await a.screenshot({ path: `${process.env.SHOTS}/room.png` })
 	assert.deepEqual(await seat(a, 0), asked, 'the room keeps the motif, not every variation')
 
+	// Mix says who sits where, leaves out the empty seat, and a friend's or robot's level changes only for you.
+	await a.getByRole('button', { name: 'Mix', exact: true }).click()
+	const mix = a.locator('#inspector')
+	await mix.getByRole('heading', { name: 'Around the table' }).waitFor()
+	await mix.locator('.fader small', { hasText: /^robot · / }).waitFor()
+	await mix.locator('.fader small', { hasText: /^you · / }).waitFor()
+	await mix.getByRole('button', { name: 'Mute Track 1' }).click()
+	await mix.locator('[aria-label="Mute Track 1"][aria-pressed=true]').waitFor()
+	if (process.env.SHOTS) await mix.screenshot({ path: `${process.env.SHOTS}/mix.png` })
+	assert.equal((await seat(b, 0)).muted, false)
+	await mix.getByRole('button', { name: 'Mute Track 1' }).click()
+	await a.keyboard.press('Escape')
+
 	// The friend takes its seat and keeps the part, then leaves, and it goes on without the robot.
 	await b.locator('[data-track="0"]').click()
 	await robotAt(a, 0, false)

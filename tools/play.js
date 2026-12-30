@@ -663,6 +663,8 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		mixState: () => ({
 			hearing: keptPlayer.take,
 			backing: jb.backing(),
+			// Who sits where, for a loopjam or a robot.
+			seats: robots().seats,
 			channels: [...on.tracks, ...mine].map((track) =>
 				track.instrument
 					? { level: track.level, muted: track.muted }
@@ -670,6 +672,13 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			),
 		}),
 		adjust,
+		loopjam: Boolean(loopjam),
+		setBacking(on) {
+			jb.setBacking(on)
+			// The page's state reads stale until then.
+			flush()
+			mix()
+		},
 	})
 	// The song's own tracks are the page's to mix: a fader here is for now, never written into the score.
 	function adjust(track, changes) {
@@ -1305,10 +1314,12 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 				table?.follow()
 				controlsChanged()
 			}
+			inspector.mix()
 		},
 		onPeers() {
 			table?.follow()
 			controlsChanged()
+			inspector.mix()
 		},
 		onApply({ seat, data }) {
 			const track = mine[seat]

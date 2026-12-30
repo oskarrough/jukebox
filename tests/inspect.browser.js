@@ -94,3 +94,15 @@ await screenshot('/song/cello?view=surface&panel=notes', async (page) => {
 	await button('Discard').click()
 	await button('Keep last loop').waitFor()
 })
+
+// Mix keeps what you draw apart from the song's voices, and turns those off together.
+await screenshot('/song/midnight-octet?view=surface&panel=mix', async (page) => {
+	const inspector = page.locator('#inspector')
+	await inspector.getByRole('heading', { name: 'Your tracks' }).waitFor()
+	const backing = inspector.getByRole('button', { name: 'Backing' })
+	await backing.click()
+	await inspector.locator('.voices [aria-pressed=false]').waitFor()
+	await page.locator('.readout .backing[aria-pressed=false]').waitFor()
+	await page.locator('.readout .backing').click()
+	if (await inspector.isVisible()) await inspector.locator('.voices [aria-pressed=true]').waitFor()
+})

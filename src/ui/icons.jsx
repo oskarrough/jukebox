@@ -90,3 +90,10 @@ export const RobotIcon = () => (
 		<path d="M7.5 10.2v.6M12.5 10.2v.6" />
 	</svg>
 )
+// A speaker, crossed out once it's muted.
+export const MuteIcon = (props) => (
+	<svg viewBox="0 0 20 20" aria-hidden="true">
+		<path d="M3 7.8v4.4h2.8L9.8 16V4L5.8 7.8z" fill="currentColor" />
+		<path d={props.muted ? 'M12.8 7.6l4.8 4.8M17.6 7.6l-4.8 4.8' : 'M12.6 7.4a3.8 3.8 0 0 1 0 5.2M14.9 5.2a7 7 0 0 1 0 9.6'} />
+	</svg>
+)

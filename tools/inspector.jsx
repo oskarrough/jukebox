@@ -9,6 +9,7 @@ import { DISABLED_SOUNDS, GROUPS, INSTRUMENTS } from '../src/instruments.js'
 import { fromMidi, prefersFlats } from '../src/key.js'
 import { DRUM, INST } from '../src/synth.js'
 import { SoundKind, soundKind } from '../src/ui/sound-kind.jsx'
+import { MuteIcon } from '../src/ui/icons.jsx'
 import { Glyph } from '../src/ui/surface-picker.jsx'
 import { slug } from '../src/ui/slug.js'
 import { jb } from '../src/ui/state.js'
@@ -288,10 +289,21 @@ export function mountInspector(root, model) {
 	}
 	function Fader(props) {
 		const channel = () => mix().channels[tracks().indexOf(props.track)]
+		// Yours by its number and surface, the song's by its name; under each, its sound.
+		const words = () => instrument(props.track).split(' + ')
+		const name = () => (props.track.instrument ? `${mine().indexOf(props.track) + 1} ${words()[0]}` : props.track.name)
+		const seat = () => mix().seats[mine().indexOf(props.track)]
+		const player = () => (seat()?.robot ? 'robot' : model.loopjam ? seat()?.who : null)
+		const sound = () => (props.track.instrument ? [player(), words()[1]].filter(Boolean).join(' · ') : soundName(props.track.voice))
 		return (
 			<div class="fader">
 				<Show when={props.link} fallback="Level">
-					<Link to="Track" item={props.track} label={props.track.name} />
+					<button class="follow" onClick={() => go('Track', props.track)}>
+						<span>{name()}</span>
+						<Show when={sound() !== name()}>
+							<small>{sound()}</small>
+						</Show>
+					</button>
 				</Show>
 				<input
 					type="range"
@@ -299,7 +311,7 @@ export function mountInspector(root, model) {
 					max="100"
 					aria-label={`${props.track.name} level`}
 					data-inspect="Mix"
-					aria-description="Set the track’s level, even while muted."
+					aria-description="Set the level, even while muted."
 					value={Math.round(channel().level * 100)}
 					onInput={(e) => model.adjust(props.track, { level: e.currentTarget.valueAsNumber / 100 })}
 				/>
@@ -309,10 +321,10 @@ export function mountInspector(root, model) {
 						aria-label={`Mute ${props.track.name}`}
 						aria-pressed={String(channel().muted)}
 						data-inspect="Mix"
-						aria-description="Mute just this track without changing its level."
+						aria-description="Mute just this one without changing its level."
 						onClick={() => model.adjust(props.track, { muted: !channel().muted })}
 					>
-						Mute
+						<MuteIcon muted={channel().muted} />
 					</button>
 				</span>
 			</div>
@@ -942,7 +954,7 @@ export function mountInspector(root, model) {
 					{Math.round(bpm() * 10) / 10} bpm · {position(beat())}
 				</Link>
 				<Link to="Tracks">
-					{backing().length} backing + {mine().length} yours
+					{mine().length} yours + {backing().length} voices
 				</Link>
 				<Link to="Mix">Backing {mix().backing ? 'on' : 'off'}</Link>
 				<Link to="Player">You</Link>
@@ -985,7 +997,7 @@ export function mountInspector(root, model) {
 					{groove().name} · {groove().bars} bars
 				</h2>
 				<p>
-					{here().length} events shared across {backing().filter((p) => events(p).length).length} tracks. You play over them.
+					{here().length} events shared across {backing().filter((p) => events(p).length).length} voices. You play over them.
 				</p>
 				<Link to="Arrangement">{song().title}</Link>
 				<Link to="Harmony">{chordName(now())}</Link>
@@ -1035,9 +1047,29 @@ export function mountInspector(root, model) {
 				<h2>
 					Peak {percent(peak())} · Reverb {percent(song().reverb)}
 				</h2>
-				<p>Backing {mix().backing ? 'on' : 'off'}. Pick a track to inspect its sound.</p>
-				<For each={[...mine(), ...backing()]}>{(p) => <Fader track={p} link />}</For>
-				<Link to="Tracks">All tracks</Link>
+				<h3>{model.loopjam ? 'Around the table' : 'Your tracks'}</h3>
+				<Show when={model.loopjam}>
+					<p>Everyone hears your level. You can change the others just for yourself, until their seat changes.</p>
+				</Show>
+				<For each={mine().filter((_, i) => !model.loopjam || !mix().seats[i]?.free)}>{(p) => <Fader track={p} link />}</For>
+				<Show when={backing().length}>
+					<div class="voices">
+						<h3>The song’s voices</h3>
+						<span class="k">
+							<button
+								aria-pressed={String(mix().backing)}
+								data-inspect="Mix"
+								aria-description="Turn all the song’s voices on or off."
+								onClick={() => model.setBacking(!mix().backing)}
+							>
+								Backing
+							</button>
+						</span>
+					</div>
+					<p>These faders are only for listening. They don’t change the score.</p>
+					<For each={backing()}>{(p) => <Fader track={p} link />}</For>
+				</Show>
+				<Link to="Tracks">Tracks and voices</Link>
 			</>
 		),
 		Tracks: () => (
@@ -1045,7 +1077,7 @@ export function mountInspector(root, model) {
 				<h2>{song().title}</h2>
 				<p>{mine().length > 1 ? 'Pick a track to edit. The others keep playing.' : 'Add a track to play two at once.'}</p>
 				<TrackList tracks={mine()} />
-				<h3>Backing · {groove().name}</h3>
+				<h3>The song’s voices · {groove().name}</h3>
 				<TrackList tracks={tune().tracks} />
 			</>
 		),
@@ -1084,7 +1116,7 @@ export function mountInspector(root, model) {
 				<Show
 					when={track.instrument}
 					fallback={
-						<For each={events(track)} fallback={<p>This track rests throughout {groove().name}.</p>}>
+						<For each={events(track)} fallback={<p>This voice rests throughout {groove().name}.</p>}>
 							{(event) => (
 								<Link to="Note" item={{ event }} label={backingLabel(event)}>
 									{seconds(event.t)}

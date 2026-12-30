@@ -73,7 +73,7 @@ Next, in order:
 ## Where the code says something else
 
 - **instrument**: a surface in `src/surfaces/`, a sound in `src/instruments.js`. `createInstrument` in `tools/instrument.js` has it right. Drums and Gears have a sound per row.
-- **track**: `tools/play.js` and the inspector use it for the score's voices too.
+- **track**: `tools/play.js` uses it for the score's voices too, and so does the code of the inspector, though not its words.
 - **player**: `src/player.js` is the playback engine, not a person.
 - One at a time: the key belongs to the audio context (`kit(audio).key`) and the take to the whole page (`tools/take.js`), so two live songs can't share a page yet.
 - **loop**: in a score, the `loop` line is the order of the patterns that repeat, often the whole song, not one part going round.
