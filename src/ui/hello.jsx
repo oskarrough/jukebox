@@ -31,8 +31,6 @@ export function Hello() {
 				)}
 			</Show>
 			<Show when={jb.view() === 'score'}>
-				<h3>Score</h3>
-				<p>This is the song, as text. Press Play, change a note and you’ll hear it.</p>
 				<span class="k wobbly">
 					<button
 						type="button"

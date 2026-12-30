@@ -1011,6 +1011,11 @@ input[type='range']::-moz-range-thumb {
 	}
 	.k {
 		--face: 2.3rem;
+		display: flex;
+		width: fit-content;
+	}
+	.k + .k {
+		margin-top: 0.6rem;
 	}
 	.k > * {
 		padding: 0 1.1em;
