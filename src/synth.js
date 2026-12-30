@@ -7,6 +7,7 @@ import { clavinet } from './clavinet.js'
 import { trumpet } from './trumpet.js'
 import { upcoming } from './sequence.js'
 import { crush, push } from './crush.js'
+import { wah } from './wah.js'
 import { amp, cleanAmp } from './amp.js'
 import { handNotes } from './guitar-hand.js'
 import {
@@ -2055,8 +2056,32 @@ function createSynth(ctx, dest, opts = {}) {
 				} else input.connect(duck ?? to)
 				const send = G(S, v.rev != null ? v.rev : def.rev)
 				input.connect(send).connect(sendBus)
-				return { v, def, input, amp: null, duck, last: -1, slur: null, echo: v.echo > 0 ? echo(S, input, duck ?? to, send, v) : null }
+				return {
+					v,
+					def,
+					input,
+					amp: null,
+					pedal: null,
+					duck,
+					last: -1,
+					slur: null,
+					echo: v.echo > 0 ? echo(S, input, duck ?? to, send, v) : null,
+				}
 			})
+			// Its amp and pedal are switched on by the first note: a palette of silent sounds shouldn't run any.
+			// vol, pan, echo and reverb come after both.
+			function plugIn(c) {
+				if (c.def.amp && !c.amp) {
+					c.amp = c.def.amp(ctx, c.v)
+					c.amp.output.connect(c.input)
+					c.input = c.amp.input
+				}
+				if (c.v.wah != null && !c.pedal) {
+					c.pedal = wah(ctx, c.v)
+					c.pedal.output.connect(c.input)
+					c.input = c.pedal.input
+				}
+			}
 			const pumping = ch.filter((c) => c.duck)
 			const holding = new Set()
 			const prep = { song: null, start: null, lastScan: -Infinity, pins: null }
@@ -2073,12 +2098,8 @@ function createSynth(ctx, dest, opts = {}) {
 					const c = ch[ev.v]
 					if (!c || (through && stopped)) return
 					try {
-						// Its amp is switched on by the first note: a palette of silent sounds shouldn't run one.
-						if (c.def.amp && !c.amp) {
-							c.amp = c.def.amp(ctx, c.v)
-							c.amp.output.connect(c.input)
-							c.input = c.amp.input // vol, pan, echo and reverb come after
-						}
+						plugIn(c)
+						c.pedal?.play(t, ev.vel, ev.foot, ev.gone)
 						const to = into(S, c, through)
 						if (c.echo && ev.sd) c.echo.at(c.v.echo, ev.sd, t)
 						if (pumping.length && c.v.inst === 'kick') pump(pumping, ev, t)
@@ -2154,6 +2175,8 @@ function createSynth(ctx, dest, opts = {}) {
 				hold(note, i = 0) {
 					const c = ch[i]
 					if (stopped || !c || c.v.drum || !HELD.includes(c.v.inst)) return null
+					plugIn(c)
+					c.pedal?.play(note.time, note.velocity ?? 0.6)
 					const held = holdSound(S, c, note, () => holding.delete(held))
 					holding.add(held)
 					return held
@@ -2175,6 +2198,7 @@ function createSynth(ctx, dest, opts = {}) {
 							for (const c of ch) {
 								c.echo?.end()
 								c.amp?.end()
+								c.pedal?.end()
 							}
 							dirt?.end()
 						} catch (e) {}

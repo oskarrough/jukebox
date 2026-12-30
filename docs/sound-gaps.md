@@ -82,7 +82,7 @@ Improved in December 2026; the knock is there now, still quieter than recorded w
 
 ## Not ranked
 
-- Clavinet (rebuilt December 2026, nobody has judged it by ear yet), against two real D6s: the 16 different notes in [Lith's Realistic Clavinet](https://musical-artifacts.com/artifacts/2347), which repeats each at four volumes and several pitches, and the five strokes beside the [ICMC 2011 paper](https://research.spa.aalto.fi/publications/papers/icmc11-clavinet/). Difference is the mean over partials 1–16 at 50–250 ms, each at most 40 dB under the strongest.
+- Clavinet (rebuilt and approved by ear December 2026), against two real D6s: the 16 different notes in [Lith's Realistic Clavinet](https://musical-artifacts.com/artifacts/2347), which repeats each at four volumes and several pitches, and the five strokes beside the [ICMC 2011 paper](https://research.spa.aalto.fi/publications/papers/icmc11-clavinet/). Difference is the mean over partials 1–16 at 50–250 ms, each at most 40 dB under the strongest.
   - Six notes were kept out of all tuning. At one ordinary strength ours is a mean 6.0 dB from them, and 4.8 at the best strength within a third either way. The two real D6s are 6.2 apart on their nearest notes, and one key struck twice on the same D6 is 2.8.
   - Middle keys, D3 to A4: ours are a mean 5.2 dB off, and a real key there is 5.4 from the next ones on its own D6.
   - The first 40 ms are about 4 dB duller than one D6 and 4 brighter than the other. Neighbouring keys differ by less than 4 dB from F1 to E6, except D♯4 to E4 at the softest strokes (4.7).

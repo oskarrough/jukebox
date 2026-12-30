@@ -96,6 +96,7 @@ low  | E2--------------- |
 | Boom bap                           | `same-hand`                                   |
 | Maqam: Turkish, Arabic             | `maybachufer`, `karl-marx-strasse`            |
 | Reggae-funk, riffs made of holes   | `hot-stove`                                   |
+| Funk that talks, a foot on a wah   | `foot-in-mouth`                               |
 | Jazz-funk, samba                   | `overthrow`, `flagfall`, `dodgethis-theme`    |
 | Spy jazz, woodwind articulation    | `the-fourth-tumbler`                          |
 | Technopop over half-time weight    | `close-shave`                                 |

@@ -4,6 +4,7 @@
 import { stepTime, tempoAt, tempoMap } from './tempo.js'
 import { INSTRUMENTS, VOICE_OPTIONS } from './instruments.js'
 import { HANDS, dice, near } from './roof.js'
+import { pace, parseFoot } from './wah.js'
 import { STROKES, grip as handGrip, ligadoString, playHands, shakeStrings, stringsFor } from './guitar-hand.js'
 
 const names = (drum) => INSTRUMENTS.filter((i) => i.drum === drum).map((i) => i.name)
@@ -387,7 +388,7 @@ function parse(text) {
 		const line = raw.replace(/(^|\s)#.*$/, '').trim()
 		if (!line) return
 
-		const pm = /^([A-Za-z_]\w*)(?:@(\d+))?\s*\|(.*)$/.exec(line)
+		const pm = /^([A-Za-z_]\w*(?:\.\w+)?)(?:@(\d+))?\s*\|(.*)$/.exec(line)
 		if (pm) {
 			if (!cur) {
 				err(ln, 'No part above', { kind: 'outside' })
@@ -1023,16 +1024,28 @@ function compile(text, only) {
 			nBars = bars.length
 		}
 		const played = {}
+		const feet = {}
 		for (const vName of r.order) {
 			if (r.mute.has(vName)) continue
-			const voice = song.voiceMap[vName]
+			// clav.wah is the foot on that voice's pedal.
+			const [owner, lane] = vName.split('.')
+			const voice = song.voiceMap[owner]
 			const lines = r.raw[vName]
 			if (!voice) {
-				err(lines[0].ln, `No voice called ${vName}`, { kind: 'novoice', word: vName })
+				err(lines[0].ln, `No voice called ${owner}`, { kind: 'novoice', word: owner })
+				continue
+			}
+			if (lane && lane !== 'wah') {
+				err(lines[0].ln, `Only .wah has a line of its own, like ${owner}.wah`, { kind: 'lane', word: vName })
 				continue
 			}
 			const bars = [].concat(...lines.map((l) => l.bars))
 			where[vName] = lines.flatMap((l) => l.bars.map((_, k) => ({ ln: l.ln, k: (l.k ?? 0) + k })))
+			if (lane) {
+				feet[owner] = parseFoot(bars, barSteps, placed(vName, lines).err)
+				nBars = Math.max(nBars, bars.length)
+				continue
+			}
 			const ctx = { ...placed(vName, lines), chords, played }
 			perVoice[vName] = voice.drum ? parseDrumBars(bars, barSteps, voice, ctx) : parseMelodicBars(bars, barSteps, voice, ctx)
 			if (ctx.carry) carries[vName] = ctx.carry
@@ -1058,6 +1071,7 @@ function compile(text, only) {
 			bars: Math.max(1, nBars),
 			perVoice,
 			carries,
+			feet,
 			where,
 			chords: row,
 			ln: r.ln,
@@ -1121,6 +1135,8 @@ function compile(text, only) {
 		let t = 0
 		// The notes sounding where the pattern before ends, by voice name.
 		let ringing = {}
+		// Where each pedal goes, by voice: { t, end, from, to, back }.
+		const moves = voices.map(() => [])
 		for (const ref of refs) {
 			const p = compilePattern(ref.name)
 			if (!p) {
@@ -1148,6 +1164,17 @@ function compile(text, only) {
 					ln: p.ln,
 				})
 				patterns.push(p)
+				for (const vName in p.feet) {
+					const mine = moves[vIndex[vName]]
+					const late = (song.voiceMap[vName].offset ?? 0) / 1000
+					for (const { step, len, more, ...move } of p.feet[vName]) {
+						const from = t + timeOf(step) + late
+						const end = t + timeOf(step + len) + late
+						if (!more) mine.push({ ...move, t: from, end })
+						// Dashes take a move on, over a bar line or into the next part.
+						else if (mine.length && Math.abs(mine.at(-1).end - from) < 1e-6) mine.at(-1).end = end
+					}
+				}
 				const evs = []
 				const before = ringing
 				ringing = {}
@@ -1242,7 +1269,7 @@ function compile(text, only) {
 			}
 			events.sort(byTime)
 		}
-		return { events, sections, dur: t, patterns, ringing }
+		return { events, sections, dur: t, patterns, ringing, moves }
 	}
 
 	function hands({ events, sections }) {
@@ -1274,11 +1301,19 @@ function compile(text, only) {
 		playRefs = []
 		loopRefs = [{ name: only, trans: 0, times: 1, ln: song.patterns[only].ln }]
 	}
-	const { patterns: _, ringing: introEnd, ...intro } = timeline(playRefs)
-	const { patterns, ringing: loopEnd, ...loop } = timeline(loopRefs)
+	const { patterns: _, ringing: introEnd, moves: introMoves, ...intro } = timeline(playRefs)
+	const { patterns, ringing: loopEnd, moves: loopMoves, ...loop } = timeline(loopRefs)
 	// Round to the start of the loop, from the intro and from the loop's own end: once round at most.
 	for (const end of [introEnd, loopEnd])
 		for (const vName in end) for (const p of patterns) if (!p.carries[vName] || !runOn(end[vName], p, vName)) break
+	voices.forEach((v, i) => {
+		const written = Object.values(song.patterns).some((p) => p.raw[`${v.name}.wah`])
+		// A foot line or touch= is a pedal too, with the heel down.
+		if (written || v.touch) v.wah ??= 0
+		if (!introMoves[i].length && !loopMoves[i].length) return
+		const mine = ({ events, dur }, moves) => ({ events: events.filter((e) => e.v === i), moves: moves[i], dur })
+		pace(mine(intro, introMoves), mine(loop, loopMoves), v.wah)
+	})
 	hands(intro)
 	hands(loop)
 	// Opening dashes are silent wherever the pattern before ends on a rest, so a section can be moved without breaking the

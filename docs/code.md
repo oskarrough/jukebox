@@ -6,6 +6,7 @@ What the parts are and how to run them. The words for what's on the page are in 
 
 - `src/score.js`: parses a `.song` text into a song: voices, a timeline of notes for the intro and the loop, and any errors. `compile(text)`.
 - `src/sequence.js`: use `sequence(song, list, offset)` for playback. A voice offset can put an attack outside its written turn. `t` is when it plays in this turn, `ev` the original event for the synth and roll.
+- `src/wah.js`: the wah pedal: the circuit and its sources, the foot line's words, and each note's path for the foot (`ev.foot`), so a player can join anywhere.
 - `src/tempo.js`: converts written steps to seconds and back for the score, roll, drawings and renders. Use `stepTime` and `stepAt` within a section, `barTime` for a bar line and `passageTime` across loop turns. Only steady sections have a fixed `barDur`.
 - `src/synth.js`: the Web Audio synth that plays them. `createSynth(context, destination)` plays songs; `playSound` plays one note without a song.
 - `dsp/`, `src/dsp.js`, `src/dsp.wasm`: physical sounds (`bun scripts/physical-sounds.js` lists the score names) written in [Blood](https://github.com/anomalyco/blood) and compiled into one zero-import WebAssembly module (`bun run build:dsp`).

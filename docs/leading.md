@@ -19,8 +19,9 @@ Learn from these songs, and don't change them unless asked:
 | `six-in-the-bath`    | tenor over conga; a phrase left one note short for the player |
 | `the-fourth-tumbler` | flute gestures set side by side                               |
 | `one-beat-short`     | palm mutes and one ringing chord through the amp              |
+| `hot-stove`          | clavinet riffs made of the holes between the notes            |
 
-The cello's bow, conga, guitar, electric guitar with its amp, upright, marimba and tenor are approved too. Change one only when asked, and compare it with the approved version.
+The cello's bow, conga, guitar, electric guitar with its amp, upright, marimba, tenor and clavinet are approved too. Change one only when asked, and compare it with the approved version.
 
 ## Briefs
 

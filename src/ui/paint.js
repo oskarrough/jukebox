@@ -58,6 +58,17 @@ export function paint(line, voices) {
 			else if (n[4]) push('rest', n[4])
 			else push('chord', n[5])
 		}
+	} else if ((m = body.match(/^(\s*)(\w+)(\.wah)(@\d+)?(\s*)(\|.*)$/))) {
+		// The foot on a voice's wah: where it goes, and how long it takes.
+		push('space', m[1])
+		push('name', m[2])
+		push('opt', m[3])
+		push('opt', m[4])
+		push('space', m[5])
+		for (const n of m[6].matchAll(/(\|)|(\s+)|([-%_=]+)|(\.+(?!\d))|([<>]+)|([^\s|<>-]+?(?=\.*(?:[\s|<>-]|$)))/g)) {
+			const kind = ['bar', 'space', 'same', 'rest', 'opt', 'value'][n.slice(1).findIndex((x) => x != null)]
+			push(kind, n[0])
+		}
 	} else if ((m = body.match(/^(\s*)(\S+?)(@\d+)?(\s*)(\|.*)$/))) {
 		const voice = voices.includes(m[2]) ? m[2] : null
 		push('space', m[1])

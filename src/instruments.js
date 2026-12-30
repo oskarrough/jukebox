@@ -172,6 +172,11 @@ export const VOICE_OPTIONS = {
 		offer: (name) => name !== 'kick',
 		detail: ', how far the kick ducks it',
 	}),
+	wah: number([0, 1], null, '0.3', 'Where a foot rests on a wah pedal', {
+		fallback: 0,
+		detail: ', heel to toe: where the foot rests on the pedal',
+	}),
+	touch: number([0, 1], 0, '0.6', 'How far a hard note opens the wah', { detail: ', how far a hard note opens the wah' }),
 	crush: number([0, 1], 0, '0.5', 'Share one dirty channel', {
 		detail: ', how hard it’s driven into the channel all crushed voices share',
 	}),

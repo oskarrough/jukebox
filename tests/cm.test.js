@@ -140,7 +140,7 @@ describe('voice options', () => {
 			expect(words(line, '', true)).toEqual(words(line + ' '))
 			expect(words(line + ' ')[0]).toBe(special)
 		}
-		expect(words('voice k kick ')).toEqual(['vol', 'pan', 'offset', 'rev', 'echo', 'tail', 'crush'])
+		expect(words('voice k kick ')).toEqual(['vol', 'pan', 'offset', 'rev', 'echo', 'tail', 'wah', 'touch', 'crush'])
 		expect(words('voice p piano ')).not.toContain('glide')
 		expect(words('voice a guitar ')).not.toContain('att')
 		expect(words('voice a pad action=')).toBeUndefined()
