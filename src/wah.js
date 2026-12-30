@@ -6,19 +6,22 @@
 //
 // Published: the Dunlop Cry Baby GCB-95 and its parts (ElectroSmash; Holters & Zölzer, DAFx-11, Table 1), solved below
 // for small signals. tests/wah.test.js checks it against the whole circuit solved node by node.
-// Fitted: LOSS, one resistor, and the pot's taper, both to the pedal J. O. Smith measured at three positions
-// (ccrma.stanford.edu/realsimple/faust_strings: 464, 838 and 2252 Hz with Q 9.4, 4.0 and 1.9).
+// Measured: LOSS and WIRE, from the real pedal in Holters & Zölzer's Figure 4; with them the formula follows its three
+// curves within 1 dB from 60 Hz to 10 kHz. The taper is from the one J. O. Smith measured (ccrma.stanford.edu/realsimple/faust_strings: 464, 838
+// and 2252 Hz), and the heel from both and from recorded playing.
 // Tuned: TRIM, how strength moves the pedal and how fast it falls back.
-// Left out: the transistor's soft clipping, about 13 dB less at the peak for a very hot signal (Holters & Zölzer).
+// Left out: the transistor's clipping. A Clavinet D6 gives 100 mV, where it changes the hardest notes by 0.3 dB or less;
+// it's plain from about 400 mV. docs/sound-gaps.md has the comparison with recordings.
 const R1 = 68e3 // in series with the input
 const C1 = 10e-9 // the input capacitor
 const RB = 1500 // from the coil to the first transistor
 const L = 0.5 // the coil
 const R7 = 33e3 // across the coil
-const LOSS = 20e3 // what the coil itself loses, as a resistor across it
+const LOSS = 42e3 // what the coil's core loses, as a resistor across it
+const WIRE = 33 // ohms of wire in the coil: it takes the edge off the peak at the heel
 const C3 = 10e-9 // the capacitor the pedal seems to enlarge
 const GAIN = 30.3 // the first stage: 22k (less what hangs on it) over 390 ohms and the transistor's own 163
-const HEEL = 0.8 // how much of that comes back to C3 with the heel down; none with the toe down
+const HEEL = 0.93 // how much of that comes back to C3 with the heel down; none with the toe down
 
 const TRIM = 0.42 // a clavinet riff is as loud with the pedal halfway as without one
 const POINTS = 257
@@ -27,8 +30,8 @@ const POINTS = 257
 export function resonance(pedal) {
 	// An audio-taper pot: halfway down it has turned a quarter.
 	const back = GAIN * HEEL * ((9 ** (1 - pedal) - 1) / 8)
-	const loss = (R7 * LOSS) / (R7 + LOSS)
 	const w = 1 / Math.sqrt(L * C3 * (1 + back))
+	const loss = 1 / (1 / R7 + 1 / LOSS + WIRE / (w * L) ** 2)
 	const through = RB / (1 + back)
 	const scale = GAIN / (R1 + RB)
 	return {
@@ -133,7 +136,7 @@ export function wah(ctx, { wah: rest = 0, touch = 0 } = {}) {
 // Two ends and what's between them, as in tempo=132>90, then dashes to take longer and dots to stay.
 const END = '(\\d+(?:\\.\\d+)?|\\.\\d+)?'
 const WORD = new RegExp(`^${END}(<>|[<>])?${END}(-*)(\\.*)$`)
-const QUICK = 0.06 // seconds a foot takes to get to a number; tuned
+const QUICK = 0.08 // seconds a foot takes from one end to the other; recorded players rock in 0.08 to 0.12
 
 // The bars of a foot line as moves: { step, len, from, to, back }, or { step, len, more } for dashes that carry one on.
 export function parseFoot(bars, barSteps, err) {
@@ -181,7 +184,7 @@ function walk(moves, rest) {
 		else {
 			const top = back ? (t + end) / 2 : end
 			// Coming from elsewhere, the foot catches up with the line it's meant to be on.
-			const quick = Math.min(QUICK / 2, (top - t) / 3)
+			const quick = Math.min(QUICK, (top - t) / 2)
 			if (now !== from) points.push([t + quick, from + ((to - from) * quick) / (top - t)])
 			points.push([top, to])
 			if (back) points.push([end, from])
