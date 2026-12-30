@@ -1,7 +1,7 @@
 // Musical kit shared by every instrument: voices, key, scale, chord progression.
 // Everything time-related is in AudioContext seconds.
 
-export const SCALES = {
+const SCALES = {
 	'minor pent': [0, 3, 5, 7, 10],
 	'major pent': [0, 2, 4, 7, 9],
 	// the moods' own pentatonics keep each mode's colour note: mixolydian's ♭7, dorian's 6
@@ -37,10 +37,9 @@ export const MOODS = [
 const MOOD_OF = { major: 0, 'major pent': 0, 'mixolydian pent': 1, dorian: 2, 'dorian pent': 2 }
 export const moodOf = (scale) => MOOD_OF[scale] ?? 3
 
-// Harmony is shared by the jam and travels with the loop, so changes land on the next loop boundary.
 // Chords are degrees of the key's parent scale, one per bar; default i III iv v is Am C Dm Em.
-export const CHORDS = [0, 2, 3, 4]
-export const NUMERALS = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii']
+const CHORDS = [0, 2, 3, 4]
+const NUMERALS = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii']
 const PARENT = {
 	'minor pent': [0, 2, 3, 5, 7, 8, 10],
 	'major pent': [0, 2, 4, 5, 7, 9, 11],
@@ -50,15 +49,6 @@ const PARENT = {
 	minor: [0, 2, 3, 5, 7, 8, 10],
 	'hira joshi': [0, 2, 3, 5, 7, 8, 10],
 }
-// 'i III iv v' (or 'i,iii,iv,v') to degrees; case is ignored, the triad's quality comes from the key
-export const parseChords = (s) =>
-	String(s)
-		.toLowerCase()
-		.split(/[\s,·-]+/)
-		.map((w) => NUMERALS.indexOf(w))
-		.filter((d) => d >= 0)
-		.slice(0, 16)
-
 // The chord a loop plays at bar `bar` (counted from its origin): {deg, name}, e.g. {deg: 2, name: 'III'}
 export function chordOf(l, bar) {
 	const chords = l?.chords?.length ? l.chords : CHORDS
@@ -108,12 +98,13 @@ export function letterOf(l, r) {
 	return scaleSpelling(l)[r] + quality
 }
 
-// the triad a degree plays in the loop's key, as midi notes from the root's octave
-export function triadOf(l, r) {
-	const p = PARENT[l?.scale] || PARENT['minor pent']
-	const root = ROOTS[l?.root ?? 'A'] ?? 57
-	return [0, 2, 4].map((i) => root + p[(r + i) % 7] + 12 * Math.floor((r + i) / 7))
+// Stack thirds from a degree of the loop's key, in MIDI notes.
+function chordTones(key, degree, intervals) {
+	const scale = PARENT[key?.scale] || PARENT['minor pent']
+	const root = ROOTS[key?.root] ?? 57
+	return intervals.map((i) => root + scale[(degree + i) % 7] + 12 * Math.floor((degree + i) / 7))
 }
+export const triadOf = (key, degree) => chordTones(key, degree, [0, 2, 4])
 // what a key is called: its root as written and its mood ('A minor' for minor pent, 'C♯ dorian')
 export const keyOf = (l) => `${spell(l)} ${MOODS[moodOf(l?.scale)].name}`
 
@@ -128,42 +119,23 @@ export function kit(audio) {
 		for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
 	}
 
-	// key is the fallback, which tests set; in the jam, follow() points the kit at the shared loop
+	// The open score supplies the key. A room without a backing has a score too (loopScore).
 	const key = { root: 'A', scale: 'minor pent' }
-	let source = () => null
-	const barSteps = (loop) => (loop?.beatsPerBar ?? 4) * 4
-	const rootMidi = (loop) => ROOTS[loop?.root ?? key.root] ?? 57
-
 	function degree(deg, oct = 0) {
-		const loop = source()
-		const s = SCALES[loop?.scale ?? key.scale] || SCALES['minor pent']
+		const s = SCALES[key.scale] || SCALES['minor pent']
 		const n = s.length
 		const o = Math.floor(deg / n)
 		const d = ((deg % n) + n) % n
-		return rootMidi(loop) + s[d] + 12 * (o + oct)
+		return (ROOTS[key.root] ?? 57) + s[d] + 12 * (o + oct)
 	}
-	// triad (midi) for the bar that contains absStep (steps from the loop's origin)
+	// Fallback when playing a drawing without a score. The fifth tone is the ninth.
+	const barSteps = 16
 	function chord(absStep) {
-		const loop = source()
-		const scale = loop?.scale ?? key.scale
-		const bar = Math.floor(absStep / barSteps(loop))
-		const { deg, name } = chordOf({ scale, chords: loop?.chords }, bar)
-		const parent = PARENT[scale] || PARENT.minor
-		const root = rootMidi(loop)
-		const tone = (i) => root + parent[(deg + i) % 7] + 12 * Math.floor((deg + i) / 7)
-		const notes = [tone(0), tone(2), tone(4)]
-		// stacked thirds from the root, up to the 9th: tones[3] is the 7th, tones[4] the 9th
-		return { root: notes[0], notes, name, tones: [0, 2, 4, 6, 8].map(tone) }
+		const { deg, name } = chordOf(key, Math.floor(absStep / barSteps))
+		const tones = chordTones(key, deg, [0, 2, 4, 6, 8])
+		return { root: tones[0], notes: tones.slice(0, 3), name, tones }
 	}
-
-	k = {
-		key,
-		degree,
-		chord,
-		follow: (fn) => (source = fn),
-		barSteps: () => barSteps(source()),
-		voices: makeVoices(audio, noise),
-	}
+	k = { key, degree, chord, barSteps, voices: makeVoices(audio, noise) }
 	kits.set(audio, k)
 	return k
 }

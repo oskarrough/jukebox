@@ -37,7 +37,7 @@ export default {
 		const yOf = (j) => (j + 0.5) / STRINGS
 		const slotAt = (x) => clamp(Math.floor(x * slots), 0, slots - 1)
 		function notes(abs) {
-			const c = engine.chord(abs, clock.steps)
+			const c = engine.chord(abs)
 			const [r, third, fifth] = c.notes.map((n) => n + 12 * params.octave)
 			return [r - 12, fifth - 12, r, third, fifth, r + 12]
 		}
@@ -47,7 +47,7 @@ export default {
 				? ctx.strings(Math.floor(at))
 				: {
 						midi: notes(Math.floor(at)),
-						left: engine.barSteps() - (Math.floor(at) % engine.barSteps()),
+						left: engine.barSteps - (Math.floor(at) % engine.barSteps),
 					}
 			if (!tuned) return
 			send?.({

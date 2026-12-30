@@ -202,7 +202,7 @@ export default {
 			const steps = clock.steps
 			const j = Math.floor(x * W)
 			const base = Math.floor(absNow(clock) / steps) * steps
-			const th = barThreads(base, steps, harmony.barSteps())(j)
+			const th = barThreads(base, steps, harmony.barSteps)(j)
 			let hits = from === null ? th : th.filter((t) => (y > from ? t.y > from && t.y <= y : t.y < from && t.y >= y))
 			hits = [...hits].sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))
 			if (!hits.length) return
@@ -290,7 +290,7 @@ export default {
 			}),
 			step(i, time, dur) {
 				const steps = clock.steps,
-					bs = harmony.barSteps(),
+					bs = harmony.barSteps,
 					j0 = Math.ceil((i * W) / steps),
 					j1 = Math.ceil(((i + 1) * W) / steps)
 				const loopStart = absOf(clock, time) - i
@@ -333,7 +333,7 @@ export default {
 					Y = (y) => (1 - y) * h * 0.92 + h * 0.04
 				const color = ctx.color
 				const now = clock.now()
-				const bs = harmony.barSteps(),
+				const bs = harmony.barSteps,
 					steps = clock.steps
 				const base = Math.floor(absNow(clock) / steps) * steps
 				const threadsAt = barThreads(base, steps, bs)
