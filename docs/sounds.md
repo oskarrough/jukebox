@@ -7,7 +7,7 @@ For adding an instrument or making one more playable or believable. Which ones a
 - A new instrument: its sound in `src/synth.js`, its name in `src/score.js` (`MELODIC` or `DRUMS`), and its group and one line on how it sounds in `src/instruments.js`, which the Guide, the instrument picker and the song reference read. Keep the line under 50 characters: it ends the picker's tooltip.
 - Physical instruments live in `dsp/` in [Blood](https://github.com/anomalyco/blood) (install from that repo; needs `clang` 16+ and `wasm-ld`). Read Blood's agent skill first: the copy matching the installed compiler is `$(dirname "$(readlink -f ~/.blood/bin/blood)")/share/skill/SKILL.md`, with `references/` beside it; upstream it is [skills/blood/SKILL.md](https://github.com/anomalyco/blood/blob/dev/skills/blood/SKILL.md).
 - Verify with `cd dsp && PATH="$HOME/.blood/bin:$PATH" sh -c 'blood test && blood check && blood lint'` (the installer doesn't put `blood` on `PATH`), then run `bun run build:dsp` to embed the WASM in `src/dsp-wasm.js`.
-- Every `@export("dsp_*")` must be called inside `dsp_root` in `dsp/exports.blood` (else `--emit cdylib` drops it); wire it into `src/dsp.js` (`PHYSICAL` or `PHYSICAL_DRUMS`) plus `synth.js`, `score.js` and `instruments.js`.
+- Blood 0.0.26 keeps every `@export("dsp_*")` by itself. A plain function can't call one (`service_wiring`); only `dsp_root`, a test or `main` can. Wire a new one into `src/dsp.js` (`PHYSICAL` or `PHYSICAL_DRUMS`) plus `synth.js`, `score.js` and `instruments.js`.
 - Keep WASM loading lazy in `src/dsp.js`, so non-physical songs pay nothing at startup. Refresh `Float32Array(e.memory.buffer, ...)` after every WASM call. Check pitch across the register in `blood test`.
 
 ### Private builds
@@ -48,7 +48,7 @@ For a loose idea ("what if the bars were glass?") that should become ten seconds
 
 1. `bun run clip <name>` makes a private copy of the last commit in `~/.cache/jukebox-clips/<name>` and prints where. It already plays.
 2. Write the phrase and the parts in its `clip.js`; the comments there explain the four helpers. A phrase is [score text](../.agents/skills/compose-song/reference.md), for our instruments and your own model alike.
-3. If the idea needs something the score can't change, edit the copy's `dsp/`. Read only the model you need. Copy its function into a new `.blood` file, turn the inner number into a parameter, and put an `@export("dsp_…")` beside it. Slices and numbers go in and out; `dsp_root` is handled for you. For a property that moves while the sound rings, keep the model in a handle, as `dsp_conga_*` does in `exports.blood`, and pass the property with each block.
+3. If the idea needs something the score can't change, edit the copy's `dsp/`. Read only the model you need. Copy its function into a new `.blood` file, turn the inner number into a parameter, and put an `@export("dsp_…")` beside it. Slices and numbers go in and out, and nothing else needs to list it. For a property that moves while the sound rings, keep the model in a handle, as `dsp_conga_*` does in `exports.blood`, and pass the property with each block.
 4. `bun run clip <name>` again builds what changed, renders the parts side by side, writes `music/renders/<name>.wav`, prints levels at your timestamps and checks that the link plays this take. Try a slow model on a short `seconds` first.
 
 What makes it worth hearing:
@@ -56,7 +56,7 @@ What makes it worth hearing:
 - Music first: one phrase with a groove that someone would play anyway, at most one or two instruments under it, and the surprise at a moment the phrase sets up. For a comparison, repeat the same phrase exactly.
 - Change the physical cause (length, tension, density, damping) and let pitch, tone and loudness follow. First check that the model has that cause: `asnare`'s wires are fitted noise bands, so there was no tension to turn. If it's missing, model it; don't imitate the result with an EQ, a crossfade or a volume curve.
 - One gain for the whole clip, which the command applies. Balance the parts with `add`'s gain and leave the differences between sections alone: they are part of the answer.
-- Say which numbers are measured, derived or assumed, what you retuned, and that nobody has listened yet. Hand over the link and the timestamps.
+- Say which numbers are measured, derived or assumed, what you retuned, and that nobody has listened yet. End with the WAV and its timestamps as text: show the WAV in the answer with `![](path.wav)` if the chat can play it, else give the link.
 
 Blood wants a type on a float that starts a sum: `let x: f64 = 0.0`.
 

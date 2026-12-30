@@ -16,7 +16,8 @@ const blood = process.env.BLOOD || (existsSync(homeBlood) ? homeBlood : 'blood')
 try {
 	execFileSync(blood, ['build', 'jukebox.dsp.root', '--emit', 'cdylib', '--target', 'wasm32-unknown-unknown', '-o', tmpWasm], {
 		cwd: dspDir,
-		stdio: 'inherit',
+		stdio: ['ignore', 'inherit', 'inherit'],
+		timeout: 120000,
 	})
 	const bytes = readFileSync(tmpWasm)
 	const b64 = bytes.toString('base64')

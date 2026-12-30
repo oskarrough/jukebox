@@ -1,6 +1,6 @@
 // A short clip from one sound idea, in a private copy of the models. See docs/sounds.md, “A clip from one idea”.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -40,32 +40,15 @@ export const parts = {
 }
 `
 
-// Blood drops an export nothing calls. Write a function that calls every one dsp_root misses.
-export function keepExports(sources) {
-	const lines = []
-	const kept = sources.join('\n').match(/@export\("dsp_root"\)[\s\S]*/)?.[0] ?? ''
-	for (const source of sources)
-		for (const [, , name, params] of source.matchAll(/@export\("(\w+)"\)\s*pub fn (\w+)\(([^)]*)\)/g)) {
-			if (name === 'root' || kept.includes(`${name}(`)) continue
-			const args = params
-				.split(',')
-				.map((param) => param.trim())
-				.filter(Boolean)
-				.map((param) => {
-					const [, mut, type] = param.match(/^(mut )?\w+:\s*(.+)$/) ?? []
-					const slice = type?.match(/^\[(f32|f64)\]$/)?.[1]
-					if (slice) {
-						const id = `s${lines.length}`
-						lines.push(`    let ${id}: [${slice}; 4] = [0.0${slice}; 4]`)
-						return `${mut ? 'mut ' : ''}${id}`
-					}
-					if (/^f(32|64)$/.test(type)) return `0.0${type}`
-					if (/^[ui](32|64)$/.test(type)) return `0${type}`
-					throw new Error(`${name}: an export takes numbers and [f32] or [f64] slices, not “${param}”`)
-				})
-			lines.push(`    ${source.includes(`fn ${name}(${params}) ->`) ? 'let _ = ' : ''}${name}(${args.join(', ')})`)
-		}
-	return `/// Written by scripts/clip.js.\nnamespace jukebox.dsp\n\npub fn keep_clip_exports() {\n${lines.join('\n')}\n}\n`
+// Closed input and a time limit: a tool that waits for something should say so, not hang.
+function run(command, args, seconds, options) {
+	try {
+		return execFileSync(command, args, { stdio: ['ignore', 'pipe', 'inherit'], timeout: seconds * 1000, ...options })
+	} catch (error) {
+		throw new Error(
+			`${command} ${args[0]} ${error.code === 'ETIMEDOUT' ? `was still running after ${seconds} s, so it was stopped` : 'failed'}`,
+		)
+	}
 }
 
 // One gain for the whole clip, so a part or a section is never quietly levelled against another.
@@ -154,35 +137,29 @@ async function renderPart({ folder, part, seconds }) {
 	return out
 }
 
-function create(folder) {
+export function create(folder) {
 	mkdirSync(join(folder, 'tmp'), { recursive: true })
 	// A commit, not the checkout: others may be halfway through changing it.
-	const copy = execFileSync('git', ['archive', 'HEAD', 'dsp', 'src', 'scripts', 'package.json'], { cwd: root, maxBuffer: 2 ** 28 })
-	execFileSync('tar', ['x', '-C', folder], { input: copy })
+	const copy = join(folder, 'tmp', 'copy.tar')
+	run('git', ['archive', '-o', copy, 'HEAD', 'dsp', 'src', 'scripts', 'package.json'], 30, { cwd: root })
+	run('tar', ['xf', copy, '-C', folder], 30)
+	rmSync(copy)
 	symlinkSync(join(root, 'node_modules'), join(folder, 'node_modules'))
-	const file = join(folder, 'dsp', 'exports.blood')
-	const guard = 'if flag == 0x4a42_4453u32 {\n'
-	const source = readFileSync(file, 'utf8')
-	if (!source.includes(guard)) throw new Error('dsp_root has changed: scripts/clip.js can’t find where to keep new exports')
-	writeFileSync(file, source.replace(guard, `${guard}        keep_clip_exports()\n`))
 	writeFileSync(join(folder, 'clip.js'), START)
 }
 
-function build(folder) {
+export function build(folder) {
 	const dsp = join(folder, 'dsp')
-	const files = readdirSync(dsp).filter((name) => name.endsWith('.blood') && name !== 'clip-exports.blood')
 	const built = statSync(join(folder, 'src', 'dsp-wasm.js')).mtimeMs
-	const keep = join(dsp, 'clip-exports.blood')
-	if (existsSync(keep) && files.every((name) => statSync(join(dsp, name)).mtimeMs < built)) return
-	writeFileSync(keep, keepExports(files.map((name) => readFileSync(join(dsp, name), 'utf8'))))
+	if (readdirSync(dsp).every((name) => statSync(join(dsp, name)).mtimeMs <= built)) return
 	const env = { ...process.env, TMPDIR: join(folder, 'tmp'), BLOOD_DB: join(folder, 'tmp', 'blood') }
-	execFileSync('node', [join(folder, 'scripts', 'build-dsp.js')], { env, stdio: 'inherit' })
+	run('node', [join(folder, 'scripts', 'build-dsp.js')], 150, { env, stdio: ['ignore', 'inherit', 'inherit'] })
 }
 
 function address() {
 	if (process.env.JUKEBOX_URL) return process.env.JUKEBOX_URL
 	try {
-		const { Self } = JSON.parse(execFileSync('tailscale', ['status', '--json'], { stdio: ['ignore', 'pipe', 'ignore'] }))
+		const { Self } = JSON.parse(run('tailscale', ['status', '--json'], 5, { stdio: ['ignore', 'pipe', 'ignore'] }))
 		if (Self.DNSName) return `http://${Self.DNSName.replace(/\.$/, '')}:5173`
 	} catch {}
 	return 'http://localhost:5173'
@@ -231,6 +208,7 @@ async function main([name, ...rest]) {
 	console.log(
 		served ? `Link plays this take: ${link}` : `Not served at ${link}: is the dev server running? Set JUKEBOX_URL if it's elsewhere.`,
 	)
+	console.log(`WAV: ${join(root, 'music', 'renders', file)}`)
 	console.log(`${seconds} s clip in ${((performance.now() - started) / 1000).toFixed(1)} s`)
 }
 

@@ -1,31 +1,35 @@
 import { expect, test } from 'bun:test'
-import { readFileSync, readdirSync } from 'node:fs'
-import { keepExports, mixdown } from '../scripts/clip.js'
+import { appendFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { build, create, mixdown } from '../scripts/clip.js'
 
-const root = '@export("dsp_root")\npub fn root(flag: u32) -> u32 { dsp_old(1.0f32) }'
+const blood = process.env.BLOOD || existsSync(join(homedir(), '.blood', 'bin', 'blood'))
 
-test('a private model’s exports are kept without listing them by hand', () => {
-	const model = `@export("dsp_old")
-pub fn dsp_old(x: f32) {}
-@export("dsp_new")
-pub fn dsp_new(
-    mut out: [f32],
-    hits: [f32],
-    handle: u64,
-    depth: f64,
-) -> u32 {`
-	const kept = keepExports([model, root])
-	expect(kept).toContain('let _ = dsp_new(mut s0, s1, 0u64, 0.0f64)')
-	expect(kept).not.toContain('dsp_old')
-	expect(() => keepExports(['@export("dsp_odd")\npub fn dsp_odd(x: str) {'])).toThrow('x: str')
-})
-
-test('the shared models need nothing kept, and dsp_root is where a clip expects it', () => {
-	const dir = new URL('../dsp/', import.meta.url)
-	const sources = readdirSync(dir).map((name) => readFileSync(new URL(name, dir), 'utf8'))
-	expect(keepExports(sources)).toContain('pub fn keep_clip_exports() {\n\n}')
-	expect(sources.join('\n')).toContain('if flag == 0x4a42_4453u32 {\n')
-})
+test.skipIf(!blood)(
+	'a clip can add an export in its own file or beside an existing model',
+	async () => {
+		const folder = mkdtempSync(join(tmpdir(), 'jukebox-clip-'))
+		try {
+			create(folder)
+			const model = (name) =>
+				`@export("dsp_${name}")\npub fn dsp_${name}(mut out: [f32], level: f32) -> u32 {\n    out[0] = level\n    1u32\n}\n`
+			writeFileSync(join(folder, 'dsp', 'ping.blood'), `namespace jukebox.dsp\n\n${model('ping')}`)
+			appendFileSync(join(folder, 'dsp', 'cello.blood'), `\n${model('pong')}`)
+			build(folder)
+			const { DSP_WASM_B64 } = await import(join(folder, 'src', 'dsp-wasm.js'))
+			const { exports } = new WebAssembly.Instance(new WebAssembly.Module(Buffer.from(DSP_WASM_B64, 'base64')))
+			for (const name of ['dsp_ping', 'dsp_pong']) {
+				const at = exports.blood_alloc(16, 16) >>> 0
+				expect(exports[name](at, 4, 0.5)).toBe(1)
+				expect(new Float32Array(exports.memory.buffer, at, 1)[0]).toBe(0.5)
+			}
+		} finally {
+			rmSync(folder, { recursive: true, force: true })
+		}
+	},
+	150000,
+)
 
 test('one gain sets the peak and keeps the balance between parts and sections', () => {
 	const part = (quiet, loud) => [0, 1].map(() => Float32Array.from({ length: 4410 }, (_, i) => (i === 100 ? quiet : i === 200 ? loud : 0)))
