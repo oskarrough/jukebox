@@ -1,6 +1,6 @@
 // 04 Sweep: a held chord pad you play only through its filter.
 // Height is cutoff, left/right is resonance; the gesture records and loops.
-// A host with its own sound can pass these, all optional; with any of the note ones we make no sound, only the filter
+// The host has the sound, through these, all optional; we make only the filter
 // its sound goes through. It sounds for as long as there's a finger down or moves to replay.
 //   interpretation()   how its sound is swept, asked as it goes; 'held' if there's a holdNote, else 'struck'
 //     'held'    the chord's three notes, one note each: a move is only ever the filter, and a new chord bends them
@@ -44,14 +44,13 @@ export default {
 	},
 	sample: (steps) => gen(steps),
 	create(ctx) {
-		const { audio, out, params, clock } = ctx
+		const { audio, params, clock } = ctx
 		const engine = kit(audio)
 		const th = theme(ctx)
 		const size = [1, 1]
 		const state = { auto: Array(SLOTS).fill(null) }
-		const hosted = !!(ctx.holdNote || ctx.playNote || ctx.previewNote)
 		const interpretation = () => ctx.interpretation?.() ?? (ctx.holdNote ? 'held' : 'struck')
-		const held = hosted && heldNotes((note) => ctx.holdNote?.(note))
+		const held = heldNotes((note) => ctx.holdNote?.(note))
 		function filter() {
 			const filt = audio.createBiquadFilter()
 			filt.type = 'lowpass'
@@ -61,35 +60,10 @@ export default {
 			filt.connect(pump)
 			return { filt, pump }
 		}
-		// under a host there's a filter only while there's something to go through it
-		let chain = held ? null : filter()
-		const amp = held ? null : audio.createGain()
-		const oscs = []
-		if (!held) {
-			amp.gain.value = 0
-			chain.pump.connect(amp).connect(out)
-			for (let n = 0; n < 3; n++) {
-				for (let d = 0; d < 2; d++) {
-					const o = audio.createOscillator()
-					o.type = 'sawtooth'
-					o.start()
-					o.connect(chain.filt)
-					oscs.push({ o, n, d })
-				}
-			}
-		}
+		// a filter only while there's something to go through it
+		let chain = null
 		let live = null
 		let lastRec = null
-
-		function retune(abs, time) {
-			const ch = engine.chord(abs, clock.steps)
-			for (const { o, n, d } of oscs) {
-				const f = 440 * Math.pow(2, (ch.notes[n] + 12 * params.octave - 69) / 12)
-				o.frequency.setTargetAtTime(f, time, 0.04)
-				o.detune.setTargetAtTime(d ? params.detune : -params.detune, time, 0.1)
-			}
-		}
-		if (!held) retune(0, audio.currentTime)
 
 		function sweepTo(y, x, time, tau) {
 			if (!chain) return
@@ -180,12 +154,10 @@ export default {
 		function applyLive(e) {
 			live = { x: clamp(e.x, 0, 1), y: clamp(e.y, 0, 1) }
 			const now = audio.currentTime
-			if (held) {
-				hold()
-				// your hand wins over moves already sent a step ahead
-				chain?.filt.frequency.cancelScheduledValues(now)
-				chain?.filt.Q.cancelScheduledValues(now)
-			} else amp.gain.setTargetAtTime(params.level, now, 0.03)
+			hold()
+			// your hand wins over moves already sent a step ahead
+			chain?.filt.frequency.cancelScheduledValues(now)
+			chain?.filt.Q.cancelScheduledValues(now)
 			sweepTo(live.y, live.x, now, 0.015)
 			if (params.record && clock.playing) {
 				const s = Math.floor((clock.pos() / clock.steps) * SLOTS) % SLOTS
@@ -218,37 +190,30 @@ export default {
 						rub(e)
 					} else if (e.type === 'move' && e.pressed) rub(e)
 					else if (e.type === 'up') lastRub = null
-					if (held) {
-						live = lastRec = null
-						hold()
-					}
+					live = lastRec = null
+					hold()
 					return
 				}
 				if (e.type === 'down') {
 					lastRec = null
 					applyLive(e)
-					if (held && !clock.playing) strike(ctx.previewNote, audio.currentTime, Math.floor(absNow(clock)), clock.stepDur)
-				} else if (e.type === 'move' && e.pressed && (live || !held)) applyLive(e)
+					if (!clock.playing) strike(ctx.previewNote, audio.currentTime, Math.floor(absNow(clock)), clock.stepDur)
+				} else if (e.type === 'move' && e.pressed && live) applyLive(e)
 				else if (e.type === 'up' || e.type === 'cancel') {
 					live = null
 					lastRec = null
-					if (held) hold()
+					hold()
 				}
 			}),
 			step(i, time, dur) {
 				const abs = absOf(clock, time)
 				// an empty sweep is silent: the pad only sounds while you play it or it has moves to replay
-				if (held) {
-					hold(time, abs)
-					if (!chain) return
-					if (i % 4 === 0) strike(ctx.playNote, time, abs, dur)
-				} else {
-					amp.gain.setTargetAtTime(live || state.auto.some(Boolean) ? params.level : 0, time, 0.05)
-					if (i % engine.barSteps() === 0) retune(abs, time)
-				}
+				hold(time, abs)
+				if (!chain) return
+				if (i % 4 === 0) strike(ctx.playNote, time, abs, dur)
 				const { pump } = chain
 				// a strike is its own pulse: ducking it would only take off its attack
-				if (i % 4 === 0 && params.pump > 0 && !(held && chain.as !== 'held')) {
+				if (i % 4 === 0 && params.pump > 0 && chain.as === 'held') {
 					pump.gain.setValueAtTime(1 - params.pump, time)
 					pump.gain.setTargetAtTime(1, time + 0.01, dur * 0.9)
 				}
@@ -270,7 +235,7 @@ export default {
 					g.fillStyle = th.dim
 					g.fillRect(s * sw, y - 1, sw - 1, 2 + a[1] * 8)
 				})
-				if (!chain) return // under a host with nothing to sweep
+				if (!chain) return // nothing to sweep
 				const { filt } = chain
 				const fy = clamp(1 - Math.log2(filt.frequency.value / 60) / 7.5, 0, 1) * h
 				g.strokeStyle = live ? th.accent : th.fg
@@ -289,26 +254,21 @@ export default {
 			},
 			setState(s) {
 				state.auto = s.auto.map((a) => (a ? a.slice() : null))
-				if (held) hold()
+				hold()
 			},
 			clear() {
 				state.auto.fill(null)
-				if (held) this.pause()
-				else if (!live) amp.gain.setTargetAtTime(0, audio.currentTime, 0.05)
+				this.pause()
 			},
 			// a finger still down has to press again
 			pause() {
 				live = lastRec = null
 				struck = -Infinity
-				if (held) letGo()
+				letGo()
 			},
 			dispose() {
-				if (held) {
-					state.auto.fill(null)
-					return this.pause()
-				}
-				amp.gain.setTargetAtTime(0, audio.currentTime, 0.05)
-				oscs.forEach(({ o }) => o.stop(audio.currentTime + 0.4))
+				state.auto.fill(null)
+				this.pause()
 			},
 		}
 	},

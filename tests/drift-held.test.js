@@ -1,7 +1,6 @@
 // Drift under a host's own sounds, silently: pressed through its own pointer and stepped on its own clock, then the same
 // gestures bending one of the jukebox's own sounds offline.
 import { expect, test } from 'bun:test'
-import { OfflineAudioContext } from 'node-web-audio-api'
 import drift from '../src/surfaces/drift.js'
 import { brightness, pitchRatio, renderAll, rms } from './fixtures/held-audio.js'
 import { val } from '../src/surfaces/lib/util.js'
@@ -314,19 +313,4 @@ test('the real strings slide under one attack while the other stone holds, and n
 		expect(active).toBeGreaterThan(0.01)
 		expect(rms(samples, 4.5, 5)).toBeLessThan(active / 1000)
 	}
-})
-
-test('Drift still builds its own voices and keeps the same state', () => {
-	const audio = new OfflineAudioContext(2, 1, 44100)
-	let voices = 0
-	const make = audio.createOscillator.bind(audio)
-	audio.createOscillator = () => (voices++, make())
-	const params = Object.fromEntries(Object.entries(drift.params).map(([k, spec]) => [k, val(spec)]))
-	const clock = { steps: STEPS, stepDur: DUR, startTime: 0 }
-	const surface = drift.create({ audio, out: audio.destination, clock, params })
-	surface.setState({ stones: STONES })
-	surface.step(0, 0, DUR)
-	expect(voices).toBe(4)
-	expect(surface.state).toEqual({ stones: STONES })
-	surface.dispose()
 })
