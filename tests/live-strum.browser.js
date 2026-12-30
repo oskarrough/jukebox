@@ -1,9 +1,9 @@
 // In an isolated browser launched with --mute-audio on the dev server:
 // await (await import('/tests/live-strum.browser.js')).smoke()
 // No audio device: render the same four seconds through the direct and Strum paths.
-import { createLiveStrum } from '../tools/live-blood/strum.js'
-import { createStrumSound } from '../tools/strum-sound.js'
-import { stringsFor } from '../tools/strum.js'
+import { createLiveStrum } from '../src/strum/live-blood/strum.js'
+import { createStrumSound } from '../src/strum/strum-sound.js'
+import { stringsFor } from '../src/strum/strum.js'
 
 const rate = 48000
 const chord = stringsFor('Em')

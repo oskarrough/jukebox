@@ -1,8 +1,8 @@
 // In an isolated --mute-audio browser on the dev server:
 // await (await import('/tests/palm.browser.js')).smoke()
-import { createLiveStrum } from '../tools/live-blood/strum.js'
-import { createStrumSound } from '../tools/strum-sound.js'
-import { stringsFor } from '../tools/strum.js'
+import { createLiveStrum } from '../src/strum/live-blood/strum.js'
+import { createStrumSound } from '../src/strum/strum-sound.js'
+import { stringsFor } from '../src/strum/strum.js'
 
 export async function smoke() {
 	const rate = 48000

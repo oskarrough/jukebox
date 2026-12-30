@@ -18,7 +18,7 @@ import { addNote, blocked, moveNote, nameOf, noteAt, placeAt, removeNote, setHit
 import { jb } from './state.js'
 import { ChordPad, holdChord } from './chord-pad.jsx'
 import { Bricks } from './bricks.jsx'
-import { yours } from '../../tools/take.js'
+import { yours } from '../track/take.js'
 import { Piano } from './piano.jsx'
 
 const TIPS = {

@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { drawing } from '../src/ui/surface-draft.js'
-import { createTrack } from '../tools/instrument.js'
-import { keep, whyNotKeep } from '../tools/keep.js'
-import { recover, snapshot } from '../tools/recovery.js'
-import { madeBy } from '../tools/surfaces.js'
+import { createTrack } from '../src/track/instrument.js'
+import { keep, whyNotKeep } from '../src/keep/keep.js'
+import { recover, snapshot } from '../src/track/recovery.js'
+import { madeBy } from '../src/track/surfaces.js'
 
 function setup() {
 	const audio = new OfflineAudioContext(1, 1, 44100)

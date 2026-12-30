@@ -6,7 +6,7 @@ import { nudge } from '../src/ui/nudge.js'
 import { createSynth } from '../src/synth.js'
 import { isPhysical } from '../src/dsp.js'
 import { RingingDrum } from '../src/hat.js'
-import { createScribbleSound } from '../tools/scribble-sound.js'
+import { createScribbleSound } from '../src/track/scribble-sound.js'
 
 test('bell and bow share strengths but never switch a hat or a kick to ride', () => {
 	const pattern = (inst) =>

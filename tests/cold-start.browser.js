@@ -2,7 +2,7 @@
 // /?song=midnight-octet, still on Score: await (await import('/tests/cold-start.browser.js')).smoke()
 // Exercise the real Play button with a silent, offline clock. No device or speaker is opened.
 import { jb } from '../src/ui/state.js'
-import { yours } from '../tools/take.js'
+import { yours } from '../src/track/take.js'
 
 export async function smoke() {
 	const id = jb.song().beats === 3 ? 'steps' : 'drums'

@@ -2,12 +2,12 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
-import { createTrack, sounds } from '../tools/instrument.js'
-import { keep } from '../tools/keep.js'
-import { toScore } from '../tools/keep-score.js'
-import { checkLoop } from '../tools/keep-check.js'
-import { createKept } from '../tools/keep-store.js'
-import { createTake, yours } from '../tools/take.js'
+import { createTrack, sounds } from '../src/track/instrument.js'
+import { keep } from '../src/keep/keep.js'
+import { toScore } from '../src/keep/keep-score.js'
+import { checkLoop } from '../src/keep/keep-check.js'
+import { createKept } from '../src/keep/keep-store.js'
+import { createTake, yours } from '../src/track/take.js'
 
 const song = compile('key Am\ntempo 97\nvoice kick kick\npattern a\nkick | x... .... .... .... | % | % | % |\nplay a\nloop a')
 const stepDur = song.loop.dur / 64

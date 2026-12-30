@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { renderPhysical } from '../src/dsp.js'
-import { createLiveStrum } from '../tools/live-blood/strum.js'
-import { stringsFor } from '../tools/strum.js'
+import { createLiveStrum } from '../src/strum/live-blood/strum.js'
+import { stringsFor } from '../src/strum/strum.js'
 
 const rate = 48000
 const chord = stringsFor('Em')

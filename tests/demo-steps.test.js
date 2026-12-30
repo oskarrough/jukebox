@@ -3,10 +3,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { DISABLED_SOUNDS } from '../src/instruments.js'
 import { drawing } from '../src/ui/surface-draft.js'
-import { drawingTime, loadBacking, stepDrawing, WHOLE, whyNotLoaded } from '../tools/backings.js'
-import { createTrack } from '../tools/instrument.js'
-import { recover } from '../tools/recovery.js'
-import { defaultSound } from '../tools/surfaces.js'
+import { drawingTime, loadBacking, stepDrawing, WHOLE, whyNotLoaded } from '../src/play/backings.js'
+import { createTrack } from '../src/track/instrument.js'
+import { recover } from '../src/track/recovery.js'
+import { defaultSound } from '../src/track/surfaces.js'
 
 const audio = new OfflineAudioContext(1, 1, 44100)
 const load = (file) => loadBacking(readFileSync(`music/${file}.song`, 'utf8'), WHOLE)

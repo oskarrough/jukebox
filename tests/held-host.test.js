@@ -3,11 +3,11 @@ import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { HELD } from '../src/synth.js'
 import { compile, CHORDS, parseKey } from '../src/score.js'
-import { stringsFor, strumStrings } from '../tools/strum.js'
-import { bloomChord, createTrack, sounds } from '../tools/instrument.js'
+import { stringsFor, strumStrings } from '../src/strum/strum.js'
+import { bloomChord, createTrack, sounds } from '../src/track/instrument.js'
 import { drawing } from '../src/ui/surface-draft.js'
-import { recover } from '../tools/recovery.js'
-import { madeBy } from '../tools/surfaces.js'
+import { recover } from '../src/track/recovery.js'
+import { madeBy } from '../src/track/surfaces.js'
 
 function setup(id) {
 	const audio = new OfflineAudioContext(1, 1, 44100)

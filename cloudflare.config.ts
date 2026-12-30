@@ -5,7 +5,7 @@ export default defineConfig({
 	worker: {
 		name: 'jukebox',
 		compatibilityDate: '2026-10-10',
-		entrypoint: 'src/sync/worker.js',
+		entrypoint: 'src/loopjam/worker.js',
 		// The build has one page; the app reads /song/…, /play/… and /room/… from the address itself.
 		// Only /sync/ws and /sync/open invoke the Worker; every other request goes straight to static assets.
 		assets: {

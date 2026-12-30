@@ -4,9 +4,9 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { registry } from '../src/surfaces/index.js'
 import { createSynth } from '../src/synth.js'
 import { drawing } from '../src/ui/surface-draft.js'
-import { drawingTime, loadBacking, stepDrawing, WHOLE } from '../tools/backings.js'
-import { createTrack } from '../tools/instrument.js'
-import { recover, snapshot } from '../tools/recovery.js'
+import { drawingTime, loadBacking, stepDrawing, WHOLE } from '../src/play/backings.js'
+import { createTrack } from '../src/track/instrument.js'
+import { recover, snapshot } from '../src/track/recovery.js'
 
 const on = loadBacking(readFileSync(new URL('../music/nocturne-in-g-minor.song', import.meta.url), 'utf8'), WHOLE)
 const waltz = drawingTime(on.sections[0])

@@ -4,10 +4,10 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { parseKey } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { end } from '../src/player.js'
-import { createTrack, sounds } from '../tools/instrument.js'
-import { cutContour, playContour } from '../tools/contour.js'
-import { madeBy } from '../tools/surfaces.js'
-import { createTake, yours } from '../tools/take.js'
+import { createTrack, sounds } from '../src/track/instrument.js'
+import { cutContour, playContour } from '../src/track/contour.js'
+import { madeBy } from '../src/track/surfaces.js'
+import { createTake, yours } from '../src/track/take.js'
 
 const rate = 44100
 const key = parseKey('Am')

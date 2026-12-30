@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { parseKey } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
-import { drawingTime } from '../tools/backings.js'
-import { createTrack, sounds } from '../tools/instrument.js'
-import { madeBy } from '../tools/surfaces.js'
+import { drawingTime } from '../src/play/backings.js'
+import { createTrack, sounds } from '../src/track/instrument.js'
+import { madeBy } from '../src/track/surfaces.js'
 
 const rate = 44100
 const key = parseKey('Am')

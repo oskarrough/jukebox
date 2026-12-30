@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { lengthName, reachOf, RESTS, restAt, stretchOf } from '../tools/string-length.js'
-import { lowestOf, stringsFor } from '../tools/strum.js'
+import { lengthName, reachOf, RESTS, restAt, stretchOf } from '../src/strum/string-length.js'
+import { lowestOf, stringsFor } from '../src/strum/strum.js'
 
 const lowest = 98
 const echo = (at, beat = 0.5) => stretchOf(reachOf(at, beat), lowest) / lowest

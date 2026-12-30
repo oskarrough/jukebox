@@ -7,9 +7,9 @@ import { hitRoll } from '../src/roll.js'
 import { placeAt, timeAt } from '../src/ui/draw.js'
 import { marksFor } from '../src/ui/link.js'
 import { moment, record } from '../src/ui/record.js'
-import { drawingTime, loadBacking, stepDrawing, whyNotLoaded, WHOLE } from '../tools/backings.js'
-import { createTrack } from '../tools/instrument.js'
-import { strumStrings } from '../tools/strum.js'
+import { drawingTime, loadBacking, stepDrawing, whyNotLoaded, WHOLE } from '../src/play/backings.js'
+import { createTrack } from '../src/track/instrument.js'
+import { strumStrings } from '../src/strum/strum.js'
 import { bars, render, measure } from '../scripts/render.js'
 
 const text = `key Dm

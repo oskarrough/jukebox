@@ -58,7 +58,7 @@ export function Surface(props) {
 			asked = true
 			starting('surface')
 			const session = untrack(() => props.loopjam)
-			import('../../tools/play.js').then(({ mountSurface }) => {
+			import('../play/play.js').then(({ mountSurface }) => {
 				if (gone) return
 				unmount = mountSurface(root, jb, setHands, store, session)
 				drawn('surface')

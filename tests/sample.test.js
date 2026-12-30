@@ -4,10 +4,10 @@ import Steps from '../src/surfaces/steps.js'
 import Scribble, { grainOf } from '../src/surfaces/scribble.js'
 import { kit } from '../src/surfaces/lib/kit.js'
 import { wav } from '../scripts/render.js'
-import { loadSample } from '../tools/sample-sound.js'
-import { createTrack, sounds } from '../tools/instrument.js'
+import { loadSample } from '../src/track/sample-sound.js'
+import { createTrack, sounds } from '../src/track/instrument.js'
 import { drawing } from '../src/ui/surface-draft.js'
-import { recover } from '../tools/recovery.js'
+import { recover } from '../src/track/recovery.js'
 
 const rate = 44100
 const offline = () => new OfflineAudioContext(1, rate, rate)

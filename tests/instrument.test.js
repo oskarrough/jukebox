@@ -3,9 +3,9 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { INSTRUMENTS } from '../src/instruments.js'
 import { parseKey } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
-import { createInstrument, createTrack, sounds } from '../tools/instrument.js'
-import { createSurfaces, playable, madeBy } from '../tools/surfaces.js'
-import { createTake, yours } from '../tools/take.js'
+import { createInstrument, createTrack, sounds } from '../src/track/instrument.js'
+import { createSurfaces, playable, madeBy } from '../src/track/surfaces.js'
+import { createTake, yours } from '../src/track/take.js'
 
 const sound = (name) => sounds.find((v) => v.inst === name)
 const key = parseKey('Eb')

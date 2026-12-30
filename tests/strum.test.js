@@ -5,8 +5,8 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import strum from '../src/surfaces/strum.js'
 import { val } from '../src/surfaces/lib/util.js'
 import { CHORDS, compile, parseChord } from '../src/score.js'
-import { stringsFor, strumStrings } from '../tools/strum.js'
-import { createSurfaces, strumsOf } from '../tools/surfaces.js'
+import { stringsFor, strumStrings } from '../src/strum/strum.js'
+import { createSurfaces, strumsOf } from '../src/track/surfaces.js'
 
 const DUR = 0.15625
 const START = 0.1

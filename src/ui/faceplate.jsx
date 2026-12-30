@@ -1,7 +1,7 @@
 // The track in hand, its surface, sound and the controls that shape the next note.
 import { For, Show, createEffect } from 'solid-js'
 import { registry } from '../surfaces/index.js'
-import { playable, rowLayout } from '../../tools/surfaces.js'
+import { playable, rowLayout } from '../track/surfaces.js'
 import { INSTRUMENTS } from '../instruments.js'
 import { PlusIcon } from './icons.jsx'
 import { FACEPLATE_TRACKS } from './surface-draft.js'

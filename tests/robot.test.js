@@ -2,10 +2,10 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { kit } from '../src/surfaces/lib/kit.js'
-import { drawingTime, stepDrawing } from '../tools/backings.js'
-import { createTrack } from '../tools/instrument.js'
-import { applySeatSnapshot, seatSnapshot } from '../tools/recovery.js'
-import { emptySeat, playRobot, readMotif, robotNotes, robotSeat } from '../tools/robot.js'
+import { drawingTime, stepDrawing } from '../src/play/backings.js'
+import { createTrack } from '../src/track/instrument.js'
+import { applySeatSnapshot, seatSnapshot } from '../src/track/recovery.js'
+import { emptySeat, playRobot, readMotif, robotNotes, robotSeat } from '../src/play/robot.js'
 
 function room(beats = 4) {
 	const audio = new OfflineAudioContext(1, 1, 44100)

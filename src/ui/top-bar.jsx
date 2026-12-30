@@ -3,7 +3,7 @@
 import { For, Show, createSignal, flush } from 'solid-js'
 import { KEY_ROOTS } from '../key.js'
 import { jb } from './state.js'
-import { OPEN_ROOM, SEATS } from './together.js'
+import { OPEN_ROOM, SEATS } from '../loopjam/loopjam.js'
 import { Sections } from './sections.jsx'
 import { Listen } from './listen.jsx'
 import { Play, Volume } from './transport.jsx'

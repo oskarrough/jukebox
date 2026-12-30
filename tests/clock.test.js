@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { drawingTime, loadBacking, stepDrawing } from '../tools/backings.js'
-import { createClock, POLL_MS } from '../tools/clock.js'
+import { drawingTime, loadBacking, stepDrawing } from '../src/play/backings.js'
+import { createClock, POLL_MS } from '../src/play/clock.js'
 
 function grid(tempo, beats = 4) {
 	const backing = loadBacking(`key C\nbeats ${beats}\npattern A tempo=${tempo}\nchords | C | F | G | C |\nloop A`, 'A')

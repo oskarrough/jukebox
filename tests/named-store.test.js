@@ -1,6 +1,6 @@
 // The names you've given instruments, through a reload and between tabs.
 import { expect, test } from 'bun:test'
-import { createShelf } from '../tools/named-store.js'
+import { createShelf } from '../src/track/named-store.js'
 
 const flute = { surface: 'steps', row: 0, sounds: ['flute'], params: { swing: 0.31, octave: 0 }, tones: { flute: { breath: 'swell' } } }
 const kit = { surface: 'drums', row: 1, sounds: ['dum', 'tek', 'riq'], params: {}, tones: {} }

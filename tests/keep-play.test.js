@@ -4,7 +4,7 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { createListening } from '../src/ui/listening.js'
-import { createKeptPlayer } from '../tools/keep-play.js'
+import { createKeptPlayer } from '../src/keep/keep-play.js'
 
 const song = compile('key Am\nvoice lead glock\npattern a\nlead | A4 ... C5 ... E5 ... .... |\nplay a\nloop a')
 const take = { ...song, intro: { ...song.intro, events: [] } }

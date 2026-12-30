@@ -1,7 +1,7 @@
 // A private WebSocket relay per test. Use the same room protocol as the Worker, with optional one-way latency.
 import { once } from 'node:events'
 import { WebSocketServer } from 'ws'
-import { createRoom, peerId } from '../src/room-protocol.js'
+import { createRoom, peerId } from '../src/loopjam/protocol.js'
 
 // Simulate one direction of one WebSocket. A short delay behind a long one can catch
 // up, never overtake: the room numbers edits in the order they arrive.

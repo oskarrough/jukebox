@@ -21,7 +21,7 @@ See README.md for what the jukebox is and docs/code.md for where the code lives.
 - One short browser run at a time, previews included. Use only a private browser muted from launch; skip if that's impossible. Never mute the system. Close only your own sessions, promptly.
 - `agent-browser --session <name> --args "--mute-audio" open <url>`; repeat `--session <name>` on every command. `wait 'html[data-ready]'`, `screenshot --full`, try the controls and keys, `set viewport 320 700`, read `errors`, then `close`.
 - Late content calls `starting` and `drawn` in `src/ui/ready.js`, or `data-ready` comes too early.
-- Loopjam: `node tests/together.browser.js` runs two muted browsers locally. Setup and timeouts: `docs/code.md#browser-tests`.
+- Loopjam: `node tests/loopjam.browser.js` runs two muted browsers locally. Setup and timeouts: `docs/code.md#browser-tests`.
 - Port 8444 on Oskar's tailnet (https, at the page's own path) is only for work that isn't on main yet and that he needs to try. Finished songs and changes go to main, and he gets the jukebox.0sk.ar link after the deploy.
 - There's one 8444, so before replacing what's there, ask the thread that put it up, and bring its unfinished work along if he's still looking at it. `ss -ltnp | grep :5376` gives the server's pid, and `readlink /proc/<pid>/cwd` its checkout, which is named after the thread.
 - To serve there: stop the old server (`systemctl --user stop jukebox-preview`, if it was started like this), `bun run build`, then `systemd-run --user --collect --unit=jukebox-preview --working-directory="$PWD" --setenv=PATH="$PATH" "$(command -v bun)" run preview --port 5376`. Tailscale already sends 8444 to 5376, so no new address and no sudo. Leave 5173 and 8443, the dev server, alone.

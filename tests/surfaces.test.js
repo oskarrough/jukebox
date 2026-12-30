@@ -1,7 +1,7 @@
 // Flip's playing surfaces, silently: offline contexts, and a playNote that only writes notes down.
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { createSurfaces, madeBy, stepsGesture } from '../tools/surfaces.js'
+import { createSurfaces, madeBy, stepsGesture } from '../src/track/surfaces.js'
 
 const DUR = 0.15625 // a 16th at 96 bpm
 const START = 0.1

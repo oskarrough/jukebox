@@ -1,7 +1,7 @@
 // The wiring between Strum and its guitar, silently: a stand-in guitar that only writes down what it's asked.
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { createStrumSound } from '../tools/strum-sound.js'
+import { createStrumSound } from '../src/strum/strum-sound.js'
 
 const note = { midi: 57, velocity: 0.48, duration: 1, string: 2, steel: false, time: 9 }
 

@@ -3,9 +3,9 @@ import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { feed, join } from '../src/player.js'
 import { compile } from '../src/score.js'
-import { createTrack, sounds } from '../tools/instrument.js'
-import { keep, whyNotKeep } from '../tools/keep.js'
-import { createTake, yours } from '../tools/take.js'
+import { createTrack, sounds } from '../src/track/instrument.js'
+import { keep, whyNotKeep } from '../src/keep/keep.js'
+import { createTake, yours } from '../src/track/take.js'
 import { rendersAlike } from './fixtures/renders-alike.js'
 
 const score = (tempo) => `title Bed

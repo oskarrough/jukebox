@@ -3,8 +3,8 @@
 // for every tab: otherwise the bar's first notes sound in the old loop. No sound, and only a relay on this machine.
 import { expect, test } from 'bun:test'
 import { inOrder, start } from './relay.js'
-import { PROTOCOL, SCHEDULED, createRoom, reach } from '../src/room-protocol.js'
-import { createTransport } from '../src/sync/transport.js'
+import { PROTOCOL, SCHEDULED, createRoom, reach } from '../src/loopjam/protocol.js'
+import { createTransport } from '../src/loopjam/client.js'
 
 // A room with peers at the given round trips (ms; null hasn't said), on a clock the test turns.
 function roomWith(rtts, loop) {

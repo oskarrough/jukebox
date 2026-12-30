@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { createTrack } from '../tools/instrument.js'
-import { createStepInHand } from '../tools/step-in-hand.js'
+import { createTrack } from '../src/track/instrument.js'
+import { createStepInHand } from '../src/play/step-in-hand.js'
 
 const audio = new OfflineAudioContext(1, 1, 44100)
 const newTrack = (name) => createTrack(name, 'steps', { audio, clock: { steps: 64 }, swing: 0, playNote() {} })

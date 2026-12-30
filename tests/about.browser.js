@@ -58,7 +58,7 @@ console.log(
 		await button('swell').click()
 		assert.equal(await page.getByRole('link', { name: 'Swarm' }).getAttribute('href'), '/play/swarm/cello')
 		await page.locator('.drawn canvas').click({ position: { x: 120, y: 20 } })
-		await page.waitForFunction(async () => (await import('/tools/take.js')).yours.take?.events.some((e) => e.source.inst === 'cello'))
+		await page.waitForFunction(async () => (await import('/src/track/take.js')).yours.take?.events.some((e) => e.source.inst === 'cello'))
 		await button('Stop').click()
 		await button('Play').waitFor()
 		assert.equal(await page.evaluate(() => localStorage.getItem('jukebox:last-song')), null)

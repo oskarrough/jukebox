@@ -1,6 +1,6 @@
 import { For } from 'solid-js'
 import { registry } from '../surfaces/index.js'
-import { playable, surfaceHelp } from '../../tools/surfaces.js'
+import { playable, surfaceHelp } from '../track/surfaces.js'
 
 // oxlint-disable-next-line solid/no-innerhtml -- the glyphs are local source, not player input
 export const Glyph = (props) => <svg class="glyph" viewBox="0 0 32 32" aria-hidden="true" innerHTML={props.of.glyph} />

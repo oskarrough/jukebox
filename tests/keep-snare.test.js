@@ -4,9 +4,9 @@ import { openingNotes, renderPhysical, storePhysical } from '../src/dsp.js'
 import { feed, join } from '../src/player.js'
 import { compile } from '../src/score.js'
 import { createSynth, mtof } from '../src/synth.js'
-import { createTrack } from '../tools/instrument.js'
-import { keep } from '../tools/keep.js'
-import { createTake, yours } from '../tools/take.js'
+import { createTrack } from '../src/track/instrument.js'
+import { keep } from '../src/keep/keep.js'
+import { createTake, yours } from '../src/track/take.js'
 
 // Capture the samples each strike actually plays, before the ringing tails overlap.
 function stage() {

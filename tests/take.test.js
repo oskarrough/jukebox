@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { compile } from '../src/score.js'
 import { hitRoll } from '../src/roll.js'
-import { createTake, yours } from '../tools/take.js'
+import { createTake, yours } from '../src/track/take.js'
 
 const song = compile(readFileSync(new URL('../music/midnight-octet.song', import.meta.url), 'utf8'))
 const canvas = { clientWidth: 700, clientHeight: 200 }

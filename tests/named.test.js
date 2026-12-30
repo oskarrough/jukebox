@@ -2,9 +2,9 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { parseKey } from '../src/score.js'
-import { createTrack, sounds } from '../tools/instrument.js'
-import { canTry, describe, fit, tryOn } from '../tools/named.js'
-import { playable } from '../tools/surfaces.js'
+import { createTrack, sounds } from '../src/track/instrument.js'
+import { canTry, describe, fit, tryOn } from '../src/track/named.js'
+import { playable } from '../src/track/surfaces.js'
 
 const key = parseKey('Dm')
 const stepDur = 0.125

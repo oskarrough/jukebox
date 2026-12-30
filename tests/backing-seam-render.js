@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { feed, join, synthFor } from '../src/player.js'
-import { loadBacking } from '../tools/backings.js'
+import { loadBacking } from '../src/play/backings.js'
 
 const rate = 22050
 const half = 0.5

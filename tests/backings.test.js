@@ -7,12 +7,12 @@ import { DRY } from '../src/effects.js'
 import { AHEAD, begin, cueAt, feed, shape, synthFor, tune } from '../src/player.js'
 import { createListening } from '../src/ui/listening.js'
 import { compile } from '../src/score.js'
-import { backings, chordAtStep, drawingTime, loadBacking, placeAt, stepDrawing, WHOLE } from '../tools/backings.js'
-import { keep } from '../tools/keep.js'
-import { createTake, yours } from '../tools/take.js'
+import { backings, chordAtStep, drawingTime, loadBacking, placeAt, stepDrawing, WHOLE } from '../src/play/backings.js'
+import { keep } from '../src/keep/keep.js'
+import { createTake, yours } from '../src/track/take.js'
 import { rendersAlike } from './fixtures/renders-alike.js'
-import { createTrack, sounds } from '../tools/instrument.js'
-import { stringsFor, strumStrings } from '../tools/strum.js'
+import { createTrack, sounds } from '../src/track/instrument.js'
+import { stringsFor, strumStrings } from '../src/strum/strum.js'
 
 const dir = new URL('../music/', import.meta.url)
 const texts = Object.fromEntries(

@@ -2,11 +2,11 @@ import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
 import { setHit } from '../src/ui/draw.js'
-import { createTrack } from '../tools/instrument.js'
-import { keep } from '../tools/keep.js'
-import { toScore } from '../tools/keep-score.js'
-import { describe, fit } from '../tools/named.js'
-import { createTake, yours } from '../tools/take.js'
+import { createTrack } from '../src/track/instrument.js'
+import { keep } from '../src/keep/keep.js'
+import { toScore } from '../src/keep/keep-score.js'
+import { describe, fit } from '../src/track/named.js'
+import { createTake, yours } from '../src/track/take.js'
 
 function ride() {
 	const track = createTrack('Kit', 'drums', { audio: new OfflineAudioContext(1, 1, 44100), clock: { steps: 64, stepDur: 0.125 } })

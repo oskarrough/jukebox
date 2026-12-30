@@ -1,5 +1,5 @@
 // A browser draft has the same identity as a file, even while its title is changing.
-import { kept } from '../../tools/keep-store.js'
+import { kept } from '../keep/keep-store.js'
 import { drawing, importDrawing, legacyDrawing, legacySurface } from './surface-draft.js'
 
 const DRAFTS = 'jukebox:drafts'
@@ -32,7 +32,7 @@ loop A
 `
 
 // Everything here that imports (migrate, legacyDrawing, legacySurface, importDrawing, ?tracks links in address.js,
-// `older` in tools/keep-store.js) can go at the end of January 2027: it rescues drafts and loops from before 30 December 2026.
+// `older` in src/keep/keep-store.js) can go at the end of January 2027: it rescues drafts and loops from before 30 December 2026.
 // The old Home score and its drawing lived apart. Keep both originals as backups. A
 // marker survives deleting or saving the copy, so neither action brings it back.
 export function draftsFor(files, tracks = false) {

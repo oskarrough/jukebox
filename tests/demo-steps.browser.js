@@ -24,7 +24,7 @@ await screenshot('/song/marimba?view=surface', async (page) => {
 			return samples.some((x) => Math.abs(x) > 0.001)
 		})
 		await page.click('#play')
-		return page.evaluate(async () => (await import('/tools/take.js')).yours.take.events[0].t)
+		return page.evaluate(async () => (await import('/src/track/take.js')).yours.take.events[0].t)
 	}
 	assert.ok(Math.abs((await hear('marimba', 10, 6)) - (3 * 60) / 152) < 1e-6)
 	await page.reload()

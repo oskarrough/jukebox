@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { drawing, moveDrawing } from '../src/ui/surface-draft.js'
-import { createTrack, sounds } from '../tools/instrument.js'
-import { recover, snapshot } from '../tools/recovery.js'
+import { createTrack, sounds } from '../src/track/instrument.js'
+import { recover, snapshot } from '../src/track/recovery.js'
 
 const audio = new OfflineAudioContext(1, 1, 44100)
 const newTrack = (name, surface) =>

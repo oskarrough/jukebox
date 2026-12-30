@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import Scribble, { grainOf } from '../src/surfaces/scribble.js'
 import { kit } from '../src/surfaces/lib/kit.js'
-import { sounds } from '../tools/instrument.js'
-import { createScribbleSound } from '../tools/scribble-sound.js'
+import { sounds } from '../src/track/instrument.js'
+import { createScribbleSound } from '../src/track/scribble-sound.js'
 
 const rate = 44100
 const voice = (inst) => sounds.find((v) => v.inst === inst)

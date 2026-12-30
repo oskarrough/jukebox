@@ -1,4 +1,4 @@
-// Ask a robot to an empty seat and hand it what you've drawn, or send one away (tools/robot.js).
+// Ask a robot to an empty seat and hand it what you've drawn, or send one away (src/play/robot.js).
 import { For, Show } from 'solid-js'
 import { registry } from '../surfaces/index.js'
 import { RobotIcon } from './icons.jsx'

@@ -1,6 +1,6 @@
 // What you hear: one sound, or one for each row on Drums and Gears.
 import { For, Show } from 'solid-js'
-import { rowLayout, rowLabel } from '../../tools/surfaces.js'
+import { rowLayout, rowLabel } from '../track/surfaces.js'
 import { DISABLED_SOUNDS, GROUPS } from '../instruments.js'
 import { SoundKind, soundKind } from './sound-kind.jsx'
 

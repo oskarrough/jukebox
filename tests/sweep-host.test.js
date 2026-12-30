@@ -1,9 +1,9 @@
 // The player’s routes into Sweep, including the filter a scheduled strike must pass to session.play.
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { createTrack, sounds } from '../tools/instrument.js'
-import { madeBy } from '../tools/surfaces.js'
-import { keep, whyNotKeep } from '../tools/keep.js'
+import { createTrack, sounds } from '../src/track/instrument.js'
+import { madeBy } from '../src/track/surfaces.js'
+import { keep, whyNotKeep } from '../src/keep/keep.js'
 
 function setup(chord = () => ({ tones: [50, 53, 57, 60, 64] })) {
 	const audio = new OfflineAudioContext(1, 1, 44100)

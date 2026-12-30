@@ -33,7 +33,7 @@ So a score doesn't have to express every gesture.
 
 ## What each part owns
 
-Today most of this is tangled together in `tools/play.js` and `src/ui/state.js`, and `src/ui/about-song.js` rebuilds a small piece of it. The plan is one **live song**: a score while it's open, playing whole or going round one loop. Pages show it and never keep time themselves. A loopjam is a live song with players; with friends, it stays on one loop.
+Today most of this is tangled together in `src/play/play.js` and `src/ui/state.js`, and `src/ui/about-song.js` rebuilds a small piece of it. The plan is one **live song**: a score while it's open, playing whole or going round one loop. Pages show it and never keep time themselves. A loopjam is a live song with players; with friends, it stays on one loop.
 
 ```mermaid
 flowchart TD
@@ -63,7 +63,7 @@ The hard parts belong to the track: held notes and their bends, the one breath C
 
 ## In what order
 
-Surface and `/about` now share `tools/clock.js`. It follows the start time the player gives it, keeps the grid (`drawingTime`) and says which ticks are due. Both pages ask on a timer, not while painting: a hidden tab can stop painting. Each page still plays the steps (`stepDrawing`) and handles its own sounds.
+Surface and `/about` now share `src/play/clock.js`. It follows the start time the player gives it, keeps the grid (`drawingTime`) and says which ticks are due. Both pages ask on a timer, not while painting: a hidden tab can stop painting. Each page still plays the steps (`stepDrawing`) and handles its own sounds.
 
 Next, in order:
 
@@ -72,9 +72,9 @@ Next, in order:
 
 ## Where the code says something else
 
-- **instrument**: a surface in `src/surfaces/`, a sound in `src/instruments.js`. `createInstrument` in `tools/instrument.js` has it right. Drums and Gears have a sound per row.
-- **track**: `tools/play.js` uses it for the score's voices too, and so does the code of the inspector, though not its words.
+- **instrument**: a surface in `src/surfaces/`, a sound in `src/instruments.js`. `createInstrument` in `src/track/instrument.js` has it right. Drums and Gears have a sound per row.
+- **track**: `src/play/play.js` uses it for the score's voices too, and so does the code of the inspector, though not its words.
 - **player**: `src/player.js` is the playback engine, not a person.
-- One at a time: the key belongs to the audio context (`kit(audio).key`) and the take to the whole page (`tools/take.js`), so two live songs can't share a page yet.
+- One at a time: the key belongs to the audio context (`kit(audio).key`) and the take to the whole page (`src/track/take.js`), so two live songs can't share a page yet.
 - **loop**: in a score, the `loop` line is the order of the patterns that repeat, often the whole song, not one part going round.
 - **table**: it shows the four bars a drawing lasts, even when what's playing is longer.

@@ -4,11 +4,11 @@ import { feed, join } from '../src/player.js'
 import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { setHit } from '../src/ui/draw.js'
-import { createTrack } from '../tools/instrument.js'
-import { keep } from '../tools/keep.js'
-import { toScore } from '../tools/keep-score.js'
-import { describe, fit } from '../tools/named.js'
-import { createTake, yours } from '../tools/take.js'
+import { createTrack } from '../src/track/instrument.js'
+import { keep } from '../src/keep/keep.js'
+import { toScore } from '../src/keep/keep-score.js'
+import { describe, fit } from '../src/track/named.js'
+import { createTake, yours } from '../src/track/take.js'
 
 const bed = compile('tempo 120\nvoice kick kick\npattern a\nkick | x... .... .... .... | % | % | % |\nloop a')
 function brush(id) {

@@ -95,7 +95,7 @@ const TAPE = 18
 // How many seconds a roll `W` wide shows.
 export const across = (W) => (W < 500 ? 4.5 : 7)
 
-// Your take (see tools/take.js) joined to `frame`, so the roll has room for its pitches and a lane for
+// Your take (see src/track/take.js) joined to `frame`, so the roll has room for its pitches and a lane for
 // each of its drum rows.
 const joined = new WeakMap()
 function withTake(frame, take) {
@@ -372,7 +372,7 @@ export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next, tak
 			for (const m of e.m) g.fillRect(Math.round(x), Math.round(yOf(m)), 2, h)
 		}
 	}
-	// The step in hand (tools/take.js): an outline round what it sounded. Where it is now is the sheet's
+	// The step in hand (src/track/take.js): an outline round what it sounded. Where it is now is the sheet's
 	// and the inspector's to say.
 	if (take?.picked)
 		for (const e of take.events) {

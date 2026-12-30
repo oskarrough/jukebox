@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { createRasgueado } from '../tools/rasgueado.js'
+import { createRasgueado } from '../src/strum/rasgueado.js'
 
 function hand() {
 	const hits = []
