@@ -12,7 +12,7 @@ export const importsOf = (code) => [
 	...[...code.matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+)'/g)].map((m) => m[1]),
 	...[...code.matchAll(/new URL\(\s*'(\.[^']+)'\s*,\s*import\.meta\.url\s*\)/g)].map((m) => m[1]),
 ]
-const names = new Set(['synth.js', 'theme.css'])
+const names = new Set(['synth.js', 'theme.css', 'room-protocol.js'])
 for (const name of names) {
 	if (!/\.(?:m?js|css)$/.test(name)) continue
 	for (const path of importsOf(readFileSync(join(JUKEBOX, name), 'utf8'))) names.add(path.slice(2))

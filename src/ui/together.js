@@ -6,7 +6,6 @@ import { fromMidi } from '../key.js'
 
 export const LOOPJAM_NAME = /^[a-z0-9][a-z0-9-]{2,31}$/
 export const SEATS = ['seat1', 'seat2', 'seat3', 'seat4']
-export const DEFAULT_RELAY = 'wss://jam.0sk.ar'
 
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 const PALETTE = ['#e0607e', '#f2a541', '#5fb49c', '#6c8ead', '#b07cc6', '#e9d758', '#ef8354', '#7fc8f8']
@@ -22,9 +21,7 @@ export function newLoopjamId() {
 
 const hue = (id) => PALETTE[[...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PALETTE.length]
 
-// Resolves which relay URL to use, or null for same-browser BroadcastChannel tabs.
-// Production builds can set VITE_JUKEBOX_RELAY (e.g. wss://jam.0sk.ar); local dev/tests can set
-// VITE_JAM_TEST_RELAY on loopback.
+// Resolves which relay URL to use from env overrides, or null to probe the current origin.
 export function relayUrlOf({ prod, devTest, dev = false } = {}) {
 	if (dev && devTest) return LOOPBACK.test(devTest) ? devTest : null
 	if (prod) return WS_URL.test(prod) ? prod : null
@@ -69,7 +66,7 @@ loop A
 }
 
 // Probes the current origin for a roughjam relay (/sync/relay returning x-roughjam-relay: 1),
-// matching Jam's own discovery so a preview or self-hosted server works behind one address.
+// so jukebox.0sk.ar and local previews connect to their own WebSocket relay on /sync/ws.
 async function probeOriginRelay() {
 	if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return null
 	const controller = new AbortController()
@@ -77,7 +74,7 @@ async function probeOriginRelay() {
 	try {
 		const res = await fetch('/sync/relay', { method: 'HEAD', cache: 'no-store', signal: controller.signal })
 		if (res.headers.get('x-roughjam-relay') !== '1') return null
-		return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`
+		return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/sync/ws`
 	} catch {
 		return null
 	} finally {
@@ -93,9 +90,7 @@ export async function joinLoopjam(roomId, { resync, onLoop, onPeers } = {}) {
 			prod: import.meta.env?.VITE_JUKEBOX_RELAY,
 			devTest: import.meta.env?.VITE_JAM_TEST_RELAY,
 			dev: import.meta.env?.DEV,
-		}) ??
-		(await probeOriginRelay()) ??
-		(import.meta.env?.DEV ? null : DEFAULT_RELAY)
+		}) ?? (await probeOriginRelay())
 	const room = `jb:${roomId}`
 	const transport = url
 		? (await import('../../jam/sync/sync.js')).createTransport({ url, room, name: '', seat: 'out' })
