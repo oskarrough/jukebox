@@ -19,7 +19,7 @@ Learn from these songs, and don't change them unless asked:
 | `six-in-the-bath`    | tenor over conga; a phrase left one note short for the player |
 | `the-fourth-tumbler` | flute gestures set side by side                               |
 
-The cello's bow, conga, upright, marimba and tenor are approved too. Change one only when asked, and compare it with the approved version.
+The cello's bow, conga, guitar, upright, marimba and tenor are approved too. Change one only when asked, and compare it with the approved version.
 
 ## Briefs
 
