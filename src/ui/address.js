@@ -24,15 +24,18 @@ export function read(pathname, search, dev = false) {
 	// /play/contour/flute shows a surface and a sound on the current song. The names are
 	// as written; the faceplate knows which exist.
 	const play = !q.size ? /^\/play\/([a-z]+)\/([a-z0-9_]+)\/?$/.exec(pathname) : null
+	// /room/<id> is a shared loopjam: four open rings round the table over one short loop.
+	const loopjam = /^\/room\/([a-z0-9][a-z0-9-]{2,31})\/?$/.exec(pathname)?.[1] ?? null
 	return {
-		resume: legacy || !!play || (pathname === '/' && !q.size),
+		resume: legacy || !!play || (!loopjam && pathname === '/' && !q.size),
 		tracks: legacy && (q.get('tracks') === '4' ? 4 : 2),
 		pair: play ? { surface: play[1], sound: play[2] } : null,
+		loopjam,
 		song: named ?? FIRST,
 		// Without a song the address isn't a link to one, so nothing starts playing by itself.
 		linked: named !== null,
 		// A link to a song opens its score, as it always has.
-		view: q.get('view') === 'surface' || (named === null && !q.has('view')) ? 'surface' : 'score',
+		view: loopjam || q.get('view') === 'surface' || (named === null && !q.has('view')) ? 'surface' : 'score',
 		game: q.has('kind') || q.has('d') || q.has('car'),
 		kind: q.get('kind'),
 		d: q.has('d') ? Number(q.get('d')) : null,
@@ -46,6 +49,7 @@ export function read(pathname, search, dev = false) {
 
 // The address for what's playing.
 export function write(now) {
+	if (now.loopjam) return `/room/${now.loopjam}`
 	if (now.pair && now.view === 'surface' && !now.panel && !now.game && !now.guide) return `/play/${now.pair.surface}/${now.pair.sound}`
 	const q = new URLSearchParams()
 	if (now.view === 'surface') q.set('view', now.view)

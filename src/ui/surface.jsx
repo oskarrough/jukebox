@@ -33,19 +33,34 @@ export function Surface(props) {
 		if (track) hands().focus(Number(track.dataset.track))
 		loadClip([...e.dataTransfer.files])
 	}
-	const store = untrack(() => drawing(props.song))
+	const store = untrack(() =>
+		props.loopjamId
+			? {
+					song: props.song,
+					draft: null,
+					clips: null,
+					version: () => props.song,
+					opened() {},
+					save() {},
+				}
+			: drawing(props.song),
+	)
 	let asked = false
 	let gone = false
 	let unmount
 	createEffect(
-		() => jb.view() === 'surface' || !!store.draft || !!store.clips,
+		() => {
+			if (props.loopjamId) return Boolean(props.loopjam)
+			return jb.view() === 'surface' || !!store.draft || !!store.clips
+		},
 		(needed) => {
 			if (!needed || asked) return
 			asked = true
 			starting('surface')
+			const session = untrack(() => props.loopjam)
 			import('../../tools/play.js').then(({ mountSurface }) => {
 				if (gone) return
-				unmount = mountSurface(root, jb, setHands, store)
+				unmount = mountSurface(root, jb, setHands, store, session)
 				drawn('surface')
 			})
 		},
@@ -63,7 +78,9 @@ export function Surface(props) {
 		<section class="surface" hidden={jb.view() !== 'surface'} ref={root} onDragOver={(e) => e.preventDefault()} onDrop={drop}>
 			<div class="faceplate">
 				<Show when={hands()} keyed>
-					{(ready) => <Faceplate hands={ready} pair={props.pair} onPick={props.onPick} loadClip={loadClip} error={error()} />}
+					{(ready) => (
+						<Faceplate hands={ready} pair={props.pair} loopjam={props.loopjam} onPick={props.onPick} loadClip={loadClip} error={error()} />
+					)}
 				</Show>
 				<span class="k options">
 					<button type="button" popovertarget="edit" aria-description="Drawing tools and help">

@@ -55,6 +55,24 @@ export function snapshot({ instrument, surfaces, level, muted, tones }) {
 	}
 }
 
+// One seat over the wire: only the active surface's state and params, with no `drawings` key so
+// Jam's relay (jam/sync/room.js) carries it untouched.
+export function seatSnapshot(track) {
+	const { surface, chosen, row, rows } = track.instrument
+	const { id, surface: inst, params } = track.active
+	return {
+		surface,
+		sound: chosen?.inst ?? null,
+		row,
+		rows: rows.map((v) => v.inst),
+		level: track.level,
+		muted: track.muted,
+		tones: track.tones,
+		state: id === 'scribble' ? { pts: pack(inst.state.pts) } : (inst.snapshot?.() ?? inst.state),
+		params: { ...params },
+	}
+}
+
 const int = (x, min, max) => Number.isInteger(x) && x >= min && x <= max
 const unit = (x) => Number.isFinite(x) && x >= 0 && x <= 1
 const tuple = (a, n) => Array.isArray(a) && a.length === n
@@ -171,6 +189,37 @@ function restore(track, data) {
 	track.level = level
 	track.muted = muted
 	// Drafts from before these were kept have none.
+	track.restoreTones(data.tones)
+	return true
+}
+
+export function applySeatSnapshot(track, data) {
+	if (!data || typeof data !== 'object') return false
+	const { surface, row, rows, level, muted, state, params } = data
+	if (
+		typeof surface !== 'string' ||
+		!Object.hasOwn(track.surfaces, surface) ||
+		!int(row, 0, 2) ||
+		!tuple(rows, 3) ||
+		!rows.every(sound) ||
+		!unit(level) ||
+		typeof muted !== 'boolean'
+	)
+		return false
+	const chosen = data.sound === null ? null : sound(data.sound)
+	if (chosen === undefined) return false
+	const slot = track.surfaces[surface]
+	const unpacked = surface === 'scribble' ? unpack(state?.pts) : state
+	if (!unpacked || (surface !== 'scribble' && !valid[surface](unpacked))) return false
+	for (const [key, spec] of Object.entries(slot.specs)) {
+		const x = params?.[key]
+		if (validSetting(x, spec)) slot.params[key] = x
+	}
+	if (slot.surface.restore) slot.surface.restore(unpacked)
+	else slot.surface.setState(unpacked)
+	track.instrument = createInstrument(surface, row, rows.map(sound), chosen)
+	track.level = level
+	track.muted = muted
 	track.restoreTones(data.tones)
 	return true
 }

@@ -40,7 +40,7 @@ function make() {
 export function SongSidebar() {
 	// Reveal the current song when the sidebar opens and on navigation, save or undo.
 	createEffect(
-		() => jb.songsOpen() && jb.name(),
+		() => jb.songsOpen() && !jb.loopjamId() && jb.name(),
 		(name) => {
 			if (!name) return
 			requestAnimationFrame(() => {
@@ -112,7 +112,7 @@ function SongList() {
 								>
 									<button
 										type="button"
-										class={{ song: true, on: s().name === jb.name(), unsaved: jb.unsaved(s().name) }}
+										class={{ song: true, on: !jb.loopjamId() && s().name === jb.name(), unsaved: jb.unsaved(s().name) }}
 										aria-description={s().song.about || `Play ${s().song.title}`}
 										onClick={(e) => {
 											e.currentTarget.focus()

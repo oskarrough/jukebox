@@ -122,7 +122,8 @@ svg {
 	gap: 0.5rem;
 	min-width: 0;
 }
-.top .songs-toggle button {
+.top .songs-toggle button,
+.top .loopjam-toggle button {
 	grid-auto-flow: column;
 	gap: 0.35rem;
 }

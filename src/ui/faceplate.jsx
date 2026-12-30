@@ -50,15 +50,30 @@ export function Faceplate(props) {
 	return (
 		<>
 			<Show when={tracks().length}>
-				<div class="seg moulded tracks" role="group" aria-label="Track" data-inspect="Tracks">
+				<div class="seg moulded tracks" role="group" aria-label={props.loopjam ? 'Seats' : 'Track'} data-inspect="Tracks">
 					<For each={tracks()} keyed={false}>
 						{(track, i) => (
 							<button
 								type="button"
 								data-track={i}
-								aria-label={`Track ${i + 1}: ${registry.get(track().surface).name}`}
+								disabled={Boolean(track().taken)}
+								aria-label={
+									props.loopjam
+										? track().taken
+											? `Seat ${i + 1}: ${registry.get(track().surface).name} (${track().taken})`
+											: `Seat ${i + 1}: ${registry.get(track().surface).name}`
+										: `Track ${i + 1}: ${registry.get(track().surface).name}`
+								}
 								aria-pressed={String(track().focused)}
-								aria-description={track().focused ? 'Level, mute and kept loops' : 'Play and change this track. Other tracks keep going.'}
+								aria-description={
+									track().taken
+										? `${track().taken} is sitting here.`
+										: track().focused
+											? 'Level, mute and kept loops'
+											: props.loopjam
+												? 'Sit down at this seat.'
+												: 'Play and change this track. Other tracks keep going.'
+								}
 								aria-haspopup={track().focused ? 'dialog' : undefined}
 								data-inspect={track().focused ? 'Track' : undefined}
 								onClick={(e) => (track().focused ? props.hands.inspect('Track', undefined, e.currentTarget) : props.hands.focus(i))}
@@ -68,7 +83,7 @@ export function Faceplate(props) {
 							</button>
 						)}
 					</For>
-					<Show when={tracks().length < FACEPLATE_TRACKS.length}>
+					<Show when={!props.loopjam && tracks().length < FACEPLATE_TRACKS.length}>
 						<button
 							type="button"
 							aria-label="Add track"
@@ -78,7 +93,7 @@ export function Faceplate(props) {
 							<PlusIcon />
 						</button>
 					</Show>
-					<Show when={tracks().length > 1}>
+					<Show when={!props.loopjam && tracks().length > 1}>
 						<button type="button" aria-label="Delete selected track" onClick={deleteTrack}>
 							<svg viewBox="0 0 20 20" aria-hidden="true">
 								<path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12M8.5 8v6m3-6v6" />

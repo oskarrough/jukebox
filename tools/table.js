@@ -23,7 +23,7 @@ function moduleOf(id) {
 }
 
 export function mountTable(stage, host) {
-	const { audio, clock, mine, most, held, fits, heard, focus } = host
+	const { audio, clock, mine, most, held, fits, heard, focus, loopjam } = host
 	const canvas = document.createElement('canvas')
 	canvas.className = 'machine'
 	canvas.dataset.inspect = 'Playing surface'
@@ -87,21 +87,39 @@ export function mountTable(stage, host) {
 		},
 	}
 
-	const holds = (i) => !!mine[i] && mine[i] === held()
+	const holds = (i) => (loopjam ? loopjam.mySeat() === i : !!mine[i] && mine[i] === held())
 	const view = createView(canvas, engine, {
 		stage,
 		margins: { strip: 0, bottom: 24, ...host.margins },
 		tone: false,
 		beatNow: host.beatNow,
 		occupant(i) {
+			if (loopjam) return loopjam.occupant(i)
 			if (!mine[i]) return { name: '', label: '' }
 			const name = holds(i) ? 'you' : String(i + 1)
 			return { name, label: name, me: holds(i) }
 		},
+		audience: () => (loopjam ? loopjam.audience() : []),
 		canDraw: holds,
-		canReach: (i) => !!mine[i],
-		onReach: (i) => focus(mine[i]),
+		canReach: (i) => (loopjam ? !!mine[i] && !loopjam.otherAt(i) : !!mine[i]),
+		onReach(i) {
+			if (loopjam && !loopjam.sit(i)) return
+			focus(mine[i])
+		},
 		onSit(i) {
+			if (loopjam) {
+				if (holds(i)) {
+					if (host.sheet !== false) view.setFocus(view.focus.on ? -1 : i)
+					return
+				}
+				if (loopjam.otherAt(i)) return
+				if (loopjam.sit(i)) {
+					focus(mine[i])
+					// As in Jam: sitting at a bare seat opens its sheet; one with a drawing playing stays as it is.
+					if (host.sheet !== false && !mine[i].active.count()) view.setFocus(i)
+				}
+				return
+			}
 			if (holds(i)) {
 				// A host that already shows the track flat has no use for a second sheet.
 				if (host.sheet !== false) view.setFocus(view.focus.on ? -1 : i)
@@ -121,6 +139,7 @@ export function mountTable(stage, host) {
 			const rub = alt || button === 2
 			host.draw(mine[i], { type, x, y, alt: rub, shape, w: seat.w, h: seat.h })
 			view.showCursor('me', i, x, y, '', rub)
+			loopjam?.cursor(i, x, y, type !== 'up')
 			heart.glance?.(i, 1400)
 		},
 	})

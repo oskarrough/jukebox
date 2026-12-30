@@ -1,0 +1,63 @@
+import { expect, test } from 'bun:test'
+import { trackData } from '../jam/sync/room.js'
+import { compile } from '../src/score.js'
+import { read, write } from '../src/ui/address.js'
+import { LOOPJAM_NAME, loopScore, newLoopjamId, relayUrlOf } from '../src/ui/together.js'
+import { loadBacking, whyNotLoaded, WHOLE } from '../tools/backings.js'
+
+test('loopScore compiles to a valid silent 4-bar chord loop', () => {
+	const text = loopScore()
+	const song = compile(text)
+	expect(song.errors).toEqual([])
+	expect(song.voices).toEqual([])
+	expect(song.loop.dur).toBeCloseTo((4 * 4 * 60) / 96, 6)
+	expect(whyNotLoaded(loadBacking(text, WHOLE), WHOLE)).toBe(null)
+})
+
+test('loopScore follows room tempo, meter, bar count and harmony', () => {
+	const text = loopScore({ bpm: 120, beatsPerBar: 3, bars: 4, root: 'A', scale: 'minor pent', chords: [0, 2, 3, 4] })
+	const song = compile(text)
+	expect(song.errors).toEqual([])
+	expect(song.key.name).toBe('Am')
+	expect(song.loop.sections[0].tempo).toBe(120)
+	expect(song.loop.sections[0].beats).toBe(3)
+	expect(whyNotLoaded(loadBacking(text, WHOLE), WHOLE)).toBe(null)
+
+	const eight = compile(loopScore({ bpm: 100, beatsPerBar: 4, bars: 8, root: 'C', scale: 'major pent', chords: [0, 4, 5, 3, 0, 4, 3, 4] }))
+	expect(eight.errors).toEqual([])
+	expect(eight.loop.sections[0].bars).toBe(8)
+})
+
+test('address reads and writes /room/<id> without disturbing song links', () => {
+	const id = newLoopjamId()
+	expect(LOOPJAM_NAME.test(id)).toBe(true)
+	const parsed = read(`/room/${id}`, '')
+	expect(parsed.loopjam).toBe(id)
+	expect(parsed.view).toBe('surface')
+	expect(parsed.resume).toBe(false)
+	expect(write({ loopjam: id, song: 'midnight-octet', view: 'surface' })).toBe(`/room/${id}`)
+	expect(write({ loopjam: null, song: 'midnight-octet', view: 'surface' })).toBe('/song/midnight-octet?view=surface')
+})
+
+test('relayUrlOf picks loopback dev test relay, prod ws/wss relay, or local tabs', () => {
+	expect(relayUrlOf({})).toBe(null)
+	expect(relayUrlOf({ prod: 'wss://jam.0sk.ar' })).toBe('wss://jam.0sk.ar')
+	expect(relayUrlOf({ prod: 'http://bad.example' })).toBe(null)
+	expect(relayUrlOf({ dev: true, devTest: 'ws://127.0.0.1:8789' })).toBe('ws://127.0.0.1:8789')
+	expect(relayUrlOf({ dev: true, devTest: 'wss://jam.0sk.ar' })).toBe(null)
+})
+
+test('Jam room.js trackData accepts Jukebox seat snapshots untouched', () => {
+	const seat = {
+		surface: 'steps',
+		sound: 'rhodes',
+		row: 0,
+		rows: ['akick', 'asnare', 'hat'],
+		level: 0.8,
+		muted: false,
+		tones: {},
+		state: { v: 2, len: 16, s: Array(16).fill(0) },
+		params: { swing: 0, octave: 0 },
+	}
+	expect(trackData(undefined, seat)).toEqual(seat)
+})

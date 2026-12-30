@@ -1,9 +1,8 @@
 // The top bar: songs toggle, play, volume, Listen, Surface or Score, loop one pattern, show the roll or the table, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
 // the key, download, Jam and help. On a phone the display is on top and the
 // controls just under it, the key, download, Jam, help and feedback behind ⋯.
-import { For, Show, flush } from 'solid-js'
+import { For, Show, createSignal, flush } from 'solid-js'
 import { KEY_ROOTS } from '../key.js'
-import { jamUrl } from './jam.js'
 import { jb } from './state.js'
 import { Sections } from './sections.jsx'
 import { Listen } from './listen.jsx'
@@ -51,6 +50,19 @@ function show(id) {
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 export function TopBar(props) {
+	const [copied, setCopied] = createSignal(false)
+	let copiedTimer
+	function copy(url) {
+		navigator.clipboard?.writeText(url).catch(() => {})
+		setCopied(true)
+		clearTimeout(copiedTimer)
+		copiedTimer = setTimeout(() => setCopied(false), 2000)
+	}
+	function startOrCopy() {
+		if (jb.loopjamId()) return copy(window.location.href)
+		const path = jb.startLoopjam()
+		copy(new URL(path, window.location.origin).href)
+	}
 	return (
 		<header class="top">
 			<span class="k wobbly songs-toggle">
@@ -112,6 +124,32 @@ export function TopBar(props) {
 					</button>
 				</span>
 			</Show>
+			<span class="k wobbly loopjam-toggle">
+				<button
+					type="button"
+					aria-pressed={String(Boolean(jb.loopjamId()))}
+					aria-label={jb.loopjamId() ? 'Copy loopjam link' : 'Start a loopjam with friends'}
+					onClick={startOrCopy}
+				>
+					<TogetherIcon />
+					<span>
+						{copied()
+							? 'Link copied'
+							: jb.loopjamId()
+								? jb.loopjamPeers() > 1
+									? `Loopjam (${jb.loopjamPeers()})`
+									: 'Copy link'
+								: 'Loopjam'}
+					</span>
+				</button>
+			</span>
+			<Show when={jb.loopjamId()}>
+				<span class="k wobbly loopjam-leave">
+					<button type="button" aria-label="Leave loopjam" onClick={jb.leaveLoopjam}>
+						Leave
+					</button>
+				</span>
+			</Show>
 			<span class="k wobbly piano-toggle">
 				<button
 					type="button"
@@ -146,7 +184,7 @@ export function TopBar(props) {
 			</span>
 			<Display />
 			<span class="k wobbly more-toggle">
-				<button type="button" popovertarget="more" aria-label="Open key, download, Jam, help and feedback">
+				<button type="button" popovertarget="more" aria-label="Open key, download, help and feedback">
 					<MoreIcon />
 				</button>
 			</span>
@@ -161,21 +199,6 @@ export function TopBar(props) {
 					>
 						<DownloadIcon />
 					</button>
-				</span>
-				<span class="k wobbly jam">
-					<a
-						href={jamUrl()}
-						target="_blank"
-						rel="noopener"
-						aria-label={
-							import.meta.env.DEV
-								? 'Open Jam · play together in a separate room (local: between tabs only)'
-								: 'Open Jam · play together in a separate room'
-						}
-					>
-						<TogetherIcon />
-						<span>Jam · play together</span>
-					</a>
 				</span>
 				<span class="k wobbly hello-toggle">
 					<button type="button" popovertarget="hello" aria-label="Help with what’s in front of you">

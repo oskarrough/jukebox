@@ -10,7 +10,7 @@ import { bloomChord, channelOf, createTrack, rowPitch, sounds } from './instrume
 import { createScribbleSound } from './scribble-sound.js'
 import { loadSample } from './sample-sound.js'
 import { createKeptPlayer } from './keep-play.js'
-import { recover } from './recovery.js'
+import { applySeatSnapshot, recover, seatSnapshot } from './recovery.js'
 import { onGrid } from './steps.js'
 import { createStepInHand } from './step-in-hand.js'
 import { createPalm } from './palm.js'
@@ -28,10 +28,10 @@ const QUIET = { events: [], sections: [], dur: 0 }
 
 // `root` is the pane's markup (src/ui/surface.jsx); `jb` is the page's state. `onReady` gets what
 // the shared keys need. Save moves the store to its new name, but a new pane takes over playback.
-export function mountSurface(root, jb, onReady, store) {
+export function mountSurface(root, jb, onReady, store, loopjam = null) {
 	const name = store.song
 	let gone = false
-	const here = () => !gone && jb.name() === name
+	const here = () => !gone && (loopjam ? jb.loopjamId() === loopjam.id : jb.name() === name)
 	if (!here()) return
 	const $ = (id) => root.querySelector(`#${id}`)
 	const canvas = $('surface')
@@ -143,6 +143,9 @@ export function mountSurface(root, jb, onReady, store) {
 	const beat = () => (clock.gridDur * clock.gridSteps) / (4 * clock.beats)
 	setup = recover(store, newTrack, on.song.game === 'demo' ? on.song.voices[0] : null)
 	const { mine } = setup
+	if (loopjam) {
+		while (mine.length < FACEPLATE_TRACKS.length) setup.add()
+	}
 	let { editing } = setup
 	const hasPalm = () => editing.active.id === 'strum' && editing.instrument.sound().inst === 'guitar'
 	const palm = createPalm(canvas, hasPalm, (depth) => editing.strings.damp(depth))
@@ -200,11 +203,17 @@ export function mountSurface(root, jb, onReady, store) {
 		return true
 	}
 	let resting = null
+	function publishSeat(track) {
+		if (!loopjam) return
+		const i = mine.indexOf(track)
+		if (i >= 0 && i === loopjam.mySeat()) loopjam.publish(i, seatSnapshot(track))
+	}
 	function rememberHere() {
 		clearTimeout(resting)
 		resting = null
 		if (mine.some((track) => track.preview)) return
 		setup.remember(true, editing)
+		publishSeat(editing)
 	}
 	// Not your doing: a spark died, or the page is closing.
 	function keepUp() {
@@ -221,11 +230,12 @@ export function mountSurface(root, jb, onReady, store) {
 	}
 	window.addEventListener('pagehide', leave)
 	function addTrack() {
+		if (loopjam) return
 		const track = setup.add()
 		if (track) focus(track, true)
 	}
 	function deleteTrack() {
-		if (mine.length < 2) return
+		if (loopjam || mine.length < 2) return
 		const track = editing
 		inspector.settle()
 		const i = mine.indexOf(track)
@@ -244,7 +254,17 @@ export function mountSurface(root, jb, onReady, store) {
 	}
 	// Only the canvas and inspector change hands. Neither the clock nor any sound moves.
 	function focus(track, added = false) {
-		if (track === editing || !mine.includes(track)) return
+		if (!mine.includes(track)) return
+		if (loopjam) {
+			const idx = mine.indexOf(track)
+			if (loopjam.otherAt(idx)) return
+			if (loopjam.mySeat() !== idx && !loopjam.sit(idx)) return
+		}
+		if (track === editing) {
+			table?.follow()
+			controlsChanged()
+			return
+		}
 		letGo()
 		hand.release()
 		// A setting still on its way belongs to the track you're leaving.
@@ -1131,6 +1151,7 @@ export function mountSurface(root, jb, onReady, store) {
 			mine,
 			most: FACEPLATE_TRACKS.length,
 			held: () => editing,
+			loopjam,
 			fits: (track) => !on.why && clock.fits(track.active.id),
 			heard: (track) => !silent(track),
 			focus,
@@ -1139,6 +1160,7 @@ export function mountSurface(root, jb, onReady, store) {
 			clear: () => $('clear').onclick(),
 			// The gestures are Jam's, and what they do to a drawing is the same as on the sheet.
 			draw(track, { type, alt, ...at }) {
+				if (loopjam && mine.indexOf(track) !== loopjam.mySeat()) return
 				if (type === 'down') {
 					focus(track)
 					letGo()
@@ -1169,6 +1191,42 @@ export function mountSurface(root, jb, onReady, store) {
 		guide()
 		inspector.gesture(`Cleared ${active.what}`, `${count} removed`)
 	}
+	const offLoopjam = loopjam?.subscribe({
+		onSeat(i) {
+			if (i >= 0 && mine[i]) focus(mine[i])
+			else {
+				table?.follow()
+				controlsChanged()
+			}
+		},
+		onPeers() {
+			table?.follow()
+			controlsChanged()
+		},
+		onApply({ seat, data }) {
+			const track = mine[seat]
+			if (!track) return
+			const prevSurface = track.active.id
+			if (!applySeatSnapshot(track, data)) return
+			if (prevSurface !== track.active.id || track.muted || !track.level) {
+				stopStrings(track)
+				pauseDrawing(track)
+			}
+			warm(track)
+			if (clock.playing && !on.why && !track.hand) yours(track)
+			level(track)
+			mix()
+			table?.follow()
+			controlsChanged()
+			if (track === editing) {
+				show()
+				guide()
+			}
+		},
+		onCursor({ from, seat, x, y, name }) {
+			table?.view.showCursor(`r:${from}:${seat}`, seat, x, y, name || '')
+		},
+	})
 	guide()
 	for (const track of mine) warm(track)
 	onReady?.({
@@ -1193,7 +1251,11 @@ export function mountSurface(root, jb, onReady, store) {
 		},
 		tracks() {
 			revision()
-			return mine.map((track) => ({ surface: track.active.id, focused: track === editing }))
+			return mine.map((track, i) => ({
+				surface: track.active.id,
+				focused: loopjam ? loopjam.mySeat() === i : track === editing,
+				taken: loopjam ? (loopjam.otherAt(i) ? loopjam.occupant(i).label : null) : null,
+			}))
 		},
 		focus: (i) => focus(mine[i]),
 		showTable,
@@ -1202,6 +1264,7 @@ export function mountSurface(root, jb, onReady, store) {
 	paint()
 	return () => {
 		gone = true
+		offLoopjam?.()
 		leave()
 		showTable(null)
 		hand.dispose()

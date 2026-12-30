@@ -39,9 +39,15 @@ function useAsked() {
 // One editor and transport. A song change puts away the old drawing before opening the next one.
 function Machine() {
 	const asked = useAsked()
-	const [roll, setRoll] = createSignal(!untrack(asked).resume)
-	const [table, setTable] = createSignal(false)
+	const [roll, setRoll] = createSignal(!untrack(asked).resume && !untrack(asked).loopjam)
+	const [table, setTable] = createSignal(Boolean(untrack(asked).loopjam))
 	const [scoreShown, setScoreShown] = createSignal(false)
+	createEffect(
+		() => jb.loopjamId(),
+		(id) => {
+			if (id) setTable(true)
+		},
+	)
 	createEffect(
 		() => Boolean(jb.link()) && jb.view() === 'score',
 		(isScore) => {
@@ -70,8 +76,17 @@ function Machine() {
 					<Editor />
 				</Loading>
 			</Show>
-			<Show when={jb.link()?.song} keyed>
-				{(song) => <Surface song={song} table={table()} pair={jb.pair()} onPick={jb.pickedPair} />}
+			<Show when={jb.loopjamId() ? `room:${jb.loopjamId()}` : jb.link()?.song} keyed>
+				{(key) => (
+					<Surface
+						song={jb.loopjamId() ? key : jb.link().song}
+						loopjamId={jb.loopjamId()}
+						loopjam={jb.loopjam()}
+						table={table()}
+						pair={jb.pair()}
+						onPick={jb.pickedPair}
+					/>
+				)}
 			</Show>
 			<Hello />
 			<Guide />
@@ -95,7 +110,7 @@ const Router = createRouter({
 		},
 		{
 			component: Session,
-			children: [{ path: ['/', '/song/:slug', '/play/:surface/:sound', '/jukebox', '*other'], component: Machine }],
+			children: [{ path: ['/', '/song/:slug', '/play/:surface/:sound', '/room/:room', '/jukebox', '*other'], component: Machine }],
 		},
 	],
 	explicitLinks: true,

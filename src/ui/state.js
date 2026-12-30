@@ -18,6 +18,7 @@ import { slug } from './slug.js'
 import { read } from './address.js'
 import { playingScore } from './playing-score.js'
 import { blank, draftsFor, LAST, load, persist, store } from './drafts.js'
+import { loopScore, newLoopjamId } from './together.js'
 import { drawing, forgetDrawing, moveDrawing, removeDrawing, restoreDrawing } from './surface-draft.js'
 import { kept } from '../../tools/keep-store.js'
 export { load, store } from './drafts.js'
@@ -55,7 +56,11 @@ export const jb = createRoot(() => {
 	const [texts, setTexts] = createStore({ ...SONGS, ...library.drafts })
 	const [made, setMade] = createSignal(library.made)
 	const names = createMemo(() => fileNames().concat(made()))
-	const text = () => texts[name()] ?? ''
+	const [loopjamId, setLoopjamId] = createSignal(null)
+	const [loopjam, setLoopjam] = createSignal(null)
+	const [loopjamPeers, setLoopjamPeers] = createSignal(0)
+	const [loopjamScore, setLoopjamScore] = createSignal(loopScore())
+	const text = () => (loopjamId() ? loopjamScore() : (texts[name()] ?? ''))
 	// Whether a song has changes that aren't in music/ yet.
 	const unsaved = (n) => texts[n] !== files()[n]
 	// Let the score and its identity settle together, but don't wait if the tab is closing.
@@ -96,9 +101,9 @@ export const jb = createRoot(() => {
 		if (!only) lastGood.set(n, s)
 		return s
 	}
-	const song = createMemo(() => songOf(name(), only()))
+	const song = createMemo(() => songOf(loopjamId() ? '__loopjam__' : name(), loopjamId() ? null : only()))
 	// The whole song, even while one pattern loops, and its sections in play order.
-	const whole = createMemo(() => songOf(name()))
+	const whole = createMemo(() => songOf(loopjamId() ? '__loopjam__' : name()))
 	const sections = createMemo(() => sectionsOf(text(), whole()))
 	// The arrangement a section being dragged would make, while it's held: the
 	// score with it, which the score and the tape show instead; and its song.
@@ -267,13 +272,15 @@ export const jb = createRoot(() => {
 			)
 	}
 
-	// A Jam room the score sits in, on the dev server and only when the address asks (src/ui/room.js).
+	// A Jam room the score sits in, on the dev server and only when the address asks (src/ui/room.js),
+	// or a shared loopjam room (src/ui/together.js).
 	let room = null
 	let roomAsked = null
+	const activeRoom = () => untrack(loopjam) ?? room
 	function start(s) {
 		// In a room the pattern plays on the room's bar lines, wherever Play or a seek would have put it.
 		// An edit keeps the place it has there; the slip is taken up between notes (keepTime).
-		const at = room?.anchor(context)
+		const at = activeRoom()?.anchor(context)
 		const off = adrift()
 		if (at != null && !(off !== null && Math.abs(off) < 0.005)) since = -at
 		// An edit on the same clock takes over without a seam. A seek starts afresh.
@@ -307,7 +314,7 @@ export const jb = createRoot(() => {
 	}
 	createEffect(text, cancelOpening, { defer: true })
 
-	const atStart = () => !playing && !room && backing() && from === 0
+	const atStart = () => !playing && !activeRoom() && backing() && from === 0
 
 	async function play(explicit = true) {
 		const s = song()
@@ -436,7 +443,7 @@ export const jb = createRoot(() => {
 	// How far what's playing has slipped from the room's bar lines, in seconds: the audio clock and the
 	// room's don't run at quite the same rate. Null out of a room, or when the score doesn't fit it.
 	function adrift() {
-		const at = playing && room?.anchor(context)
+		const at = playing && activeRoom()?.anchor(context)
 		const round = playing?.song.loop.dur
 		if (at == null || !round) return null
 		const off = (at - playing.start) % round
@@ -458,6 +465,42 @@ export const jb = createRoot(() => {
 		if (!room) return
 		window.jukeboxRoom = room
 		room.offer(untrack(only) ? untrack(song) : null)
+	}
+	function leaveLoopjam() {
+		const prev = untrack(loopjam)
+		if (prev) prev.close()
+		setLoopjam(null)
+		setLoopjamId(null)
+		setLoopjamPeers(0)
+		delete window.jukeboxLoopjam
+	}
+	async function enterLoopjam(id) {
+		if (untrack(loopjamId) === id && untrack(loopjam)) return
+		leaveLoopjam()
+		setLoopjamId(id)
+		setLoopjamScore(loopScore())
+		setLoopjamPeers(1)
+		setOnly(null)
+		setPair(null)
+		setView('surface')
+		const { joinLoopjam } = await import('./together.js')
+		const session = await joinLoopjam(id, {
+			resync: keepTime,
+			onLoop: (l) => setLoopjamScore(loopScore(l)),
+			onPeers: (p) => setLoopjamPeers(p.length),
+		})
+		if (!session || untrack(loopjamId) !== id) {
+			session?.close()
+			return
+		}
+		window.jukeboxLoopjam = session
+		setLoopjam(session)
+	}
+	function startLoopjam() {
+		const id = newLoopjamId()
+		setVisit((v) => v + 1)
+		enterLoopjam(id)
+		return `/room/${id}`
 	}
 
 	// Outside the music (e.g. on the title) there’s no bar or pattern to highlight.
@@ -982,6 +1025,7 @@ export const jb = createRoot(() => {
 					song: name(),
 					visit: visit(),
 					pair: pair(),
+					loopjam: loopjamId(),
 					view: view(),
 					panel: panel(),
 					guide: guide(),
@@ -995,7 +1039,7 @@ export const jb = createRoot(() => {
 	)
 
 	createEffect(
-		() => booted() && { song: name(), view: view() },
+		() => booted() && !loopjamId() && { song: name(), view: view() },
 		(last) => {
 			if (last) store(LAST, last)
 		},
@@ -1003,6 +1047,13 @@ export const jb = createRoot(() => {
 
 	// An explicit song link wins. A bare address returns to the last song and view.
 	function open(asked) {
+		if (asked.loopjam) {
+			enterLoopjam(asked.loopjam)
+			setPanel(asked.panel)
+			setGuide(asked.guide)
+			return null
+		}
+		if (untrack(loopjamId)) leaveLoopjam()
 		const last = booted() ? { song: name(), view: view() } : library.resume
 		let wanted = names().includes(asked.song) ? asked.song : null
 		if (asked.resume) {
@@ -1067,6 +1118,7 @@ export const jb = createRoot(() => {
 			window.removeEventListener('pagehide', leaving)
 			cancelOpening()
 			room?.close()
+			leaveLoopjam()
 			narrow.removeEventListener('change', fit)
 			if (playing) stop()
 		}
@@ -1169,10 +1221,22 @@ export const jb = createRoot(() => {
 		// User selection (not boot, Back, or draft recovery). The inspector may
 		// leave the song stopped for a while before Play.
 		pick(n) {
-			if (name() !== n) setVisit((v) => v + 1)
+			if (untrack(loopjamId)) {
+				leaveLoopjam()
+				setVisit((v) => v + 1)
+			} else if (name() !== n) setVisit((v) => v + 1)
 			pick(n)
 			const s = song()
 			if (s && synth && atStart()) opening = prepareOpening(synth.S, s)
+		},
+		loopjamId,
+		loopjam,
+		loopjamPeers,
+		startLoopjam,
+		leaveLoopjam() {
+			if (!untrack(loopjamId)) return
+			leaveLoopjam()
+			setVisit((v) => v + 1)
 		},
 		create,
 		drop,
