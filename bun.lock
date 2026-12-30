@@ -4,7 +4,7 @@
   "workspaces": {
     "": {
       "name": "jukebox",
-      "dependencies": {
+      "devDependencies": {
         "@codemirror/autocomplete": "^6.20.4",
         "@codemirror/commands": "^6.11.2",
         "@codemirror/lint": "^6.9.8",
@@ -14,18 +14,16 @@
         "@fontsource-variable/fraunces": "^6.0.2",
         "@fontsource-variable/inter": "^6.0.1",
         "@fontsource/ia-writer-mono": "^6.0.0",
-        "@solidjs/router": "2.0.1",
-        "@solidjs/web": "2.0.6",
-        "solid-js": "2.0.6",
-      },
-      "devDependencies": {
         "@solidjs/diagnostics": "2.0.6",
+        "@solidjs/router": "2.0.1",
         "@solidjs/vite-plugin": "3.0.1",
+        "@solidjs/web": "2.0.6",
         "cf": "^1.4.0",
         "eslint-plugin-solid": "~0.20.1",
         "node-web-audio-api": "^2.3.0",
         "oxfmt": "^0.85.0",
         "oxlint": "^1.100.0",
+        "solid-js": "2.0.6",
         "vite": "^8.4.6",
       },
     },
