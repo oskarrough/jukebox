@@ -1,0 +1,294 @@
+/// Hohner Clavinet D6 (`clavinet`): one string, struck, pinned and let go by one hand.
+///
+/// A key pushes a rubber tip onto the string and carries it the last millimetre down to a metal anvil, where it stays
+/// as long as the key is down. The string is one line in two parts that meet at the anvil: the part that sounds, to the
+/// tailpiece, and a short end wound with yarn. While the key is down the tip decides how the string moves there, so the two are
+/// apart. When it lifts, the string is whole again: it drops three semitones and its waves run into the yarn.
+/// Nothing is faded in or out: the note starts, brightens and stops because of what the tip does.
+///
+/// The gap is fixed, so a harder key can't push the string further, only faster: a shorter, taller push of the same
+/// size. Low partials barely grow and high ones do.
+///
+/// Measured or published, and used:
+/// - Gabrielli, Välimäki, Penttinen, Squartini, Bilbao, "A digital waveguide-based approach for Clavinet modeling and synthesis",
+///   EURASIP JASP 2013:103 (doi 10.1186/1687-6180-2013-103), on a D6: key speeds of 1 to 4 m/s; a string swinging 1 mm at
+///   most; three semitones down on release over the whole keyboard; the inharmonicity in Table 1 (`clav_stiff`); an
+///   amplifier 3 dB down at 130 Hz and 3 up at 4 kHz; pickups flat within 1 dB.
+/// - Remaggi, Gabrielli, de Paiva, Välimäki, Squartini, "A pickup model for the Clavinet", DAFx-12: one pickup 4 cm from the end of the
+///   string, the other 18.5 cm at the lowest key to 6.5 at the highest, poles 5 mm wide, a 67.8 cm string at 161 Hz, and the
+///   magnet's curve (Table 2), whose slope falls to 1/e in about 4.2 mm. That curve is their simulation, not a measurement.
+/// - The Pure Data patch beside "Real-time emulation of the Clavinet" (Gabrielli, Välimäki, Bilbao, ICMC 2011): where the pickups sit as a
+///   share of the string, 0.198 and 0.0428 at F1, 0.464 and 0.285 at E6, which makes those strings 93.5 and 14 cm long. Its pulses, fitted to
+///   recordings, shrink from about 1.7 ms to 0.4 between 1 and 4 m/s and all have the same area: a gap of about 1.7 mm (`CLAV_GAP`).
+///   They put 16 dB of peak between the hardest key and the softest. The push alone gives about 10; `CLAV_SHY` is the rest, cause unknown.
+/// Measured here, on the D6 tones and the knock the first authors put beside their ICMC 2011 paper
+/// (research.spa.aalto.fi/publications/papers/icmc11-clavinet; nothing copied):
+/// - How long partials ring (`clav_ring`), on A#1, A#2, E4 and F#5.
+/// - The box the anvil sits on: its loudest modes, and how loud the knock is under F#5.
+/// Assumed: the key's way up, straight lines between those lengths, that the knock reaches the pickups through the box.
+/// Tuned: how much louder thick strings are (without it the bass is 3 dB an octave weaker than the treble), the shape of the
+/// push within its length, how much the yarn swallows, the scatter from one stroke to the next.
+/// Left out: partials that beat (up to 15 dB on some notes below E4, not understood by the authors either), the amplifier's 1% distortion, the
+/// tone tabs, the mute slider, bending a held note by leaning on the key.
+namespace jukebox.dsp
+
+const CLAV_LOW: f64 = 43.6535 // F1, the lowest key
+const CLAV_GAP: f64 = 0.0017 // m, string to anvil
+const CLAV_SPEED: f64 = 3.75 // m/s at strength 1: the paper’s 1 to 4 run from a whisper to an accent
+const CLAV_UP: f64 = 0.6 // m/s, the key's way back
+const CLAV_END: f64 = 0.189207 // the yarn's end over the sounding part: three semitones
+const CLAV_YARN: f64 = 0.65 // of a slow wave that comes back out of the yarn
+const CLAV_SOAK: f64 = 250.0 // Hz, above which it swallows more
+const CLAV_EASE: f64 = 0.75 // of the way down spent gathering speed or stopping
+const CLAV_NEAR: f64 = 0.04 // m from the tailpiece, the bridge pickup
+const CLAV_POLE: f64 = 0.005 // m
+const CLAV_MAGNET: f64 = 0.00425 // m
+const CLAV_KNOCK: f64 = 0.3 // of the tip's speed, as the pickups hear it
+const CLAV_OUT: f64 = 0.11
+const CLAV_SHY: f64 = 6.0 // dB a 1 m/s key loses besides
+const CLAV_THICK: f64 = 0.35 // low strings are thicker, so they stir the magnet more
+
+priv fn clav_line(x: f64, x0: f64, y0: f64, x1: f64, y1: f64) -> f64 {
+    y0 + (y1 - y0) * ((x - x0) / (x1 - x0)).clamp(0.0, 1.0)
+}
+
+/// Keys above the lowest.
+priv fn clav_key(f: f64) -> f64 {
+    (12.0 * (f / CLAV_LOW).log2()).clamp(0.0, 59.0)
+}
+
+/// Sounding length in m.
+priv fn clav_length(key: f64) -> f64 {
+    if key < 22.6 { clav_line(key, 0.0, 0.935, 22.6, 0.678) } else { clav_line(key, 22.6, 0.678, 59.0, 0.14) }
+}
+
+/// Inharmonicity, B.
+priv fn clav_stiff(key: f64) -> f64 {
+    if key < 4.0 { return clav_line(key, 0.0, 5.0e-4, 4.0, 2.0e-4) }
+    if key < 21.0 { return clav_line(key, 4.0, 2.0e-4, 21.0, 9.0e-5) }
+    if key < 48.0 { return clav_line(key, 22.0, 1.0e-4, 48.0, 9.0e-5) }
+    clav_line(key, 48.0, 9.0e-5, 59.0, 8.0e-5)
+}
+
+/// Seconds to fall 60 dB, for the first partial and the twelfth.
+priv fn clav_ring(key: f64) -> (f64, f64) {
+    if key < 17.0 { return (clav_line(key, 5.0, 19.0, 17.0, 17.0), clav_line(key, 5.0, 5.6, 17.0, 2.8)) }
+    if key < 35.0 { return (clav_line(key, 17.0, 17.0, 35.0, 7.0), clav_line(key, 17.0, 2.8, 35.0, 1.8)) }
+    (clav_line(key, 35.0, 7.0, 49.0, 3.3), clav_line(key, 35.0, 1.8, 49.0, 1.2))
+}
+
+/// The tip's speed over its way, as a share of its average: `u` 0 to 1. Rubber eases it on; the anvil stops it sooner. `ease` is how much
+/// of the way that takes.
+@inline
+priv fn clav_push(u: f64, ease: f64) -> f64 {
+    if u <= 0.0 || u >= 1.0 { return 0.0 }
+    let on = 0.6 * ease
+    let off = 0.4 * ease
+    let y = if u < on { 0.5 - 0.5 * (std.f64.PI * u / on).cos() } else if u > 1.0 - off { 0.5 - 0.5 * (std.f64.PI * (1.0 - u) / off).cos() } else { 1.0 }
+    y / (1.0 - 0.5 * ease)
+}
+
+/// Speed of the string over a pole at `x` samples from the end, `n` from the anvil to the end, averaged over the pole's width.
+@inline
+priv fn clav_tap(wave: Vec<f64>, w_idx: u64, n: f64, x: f64, wide: f64) -> f64 {
+    let a = n - x
+    let b = n + x
+    (eguitar_tap(wave, w_idx, (a - wide).max(1.0)) + eguitar_tap(wave, w_idx, a) + eguitar_tap(wave, w_idx, a + wide)
+        - eguitar_tap(wave, w_idx, b - wide) - eguitar_tap(wave, w_idx, b) - eguitar_tap(wave, w_idx, b + wide)) / 3.0
+}
+
+priv fn render_clavinet_into(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32) -> u32 {
+    let max_frames = out.len()
+    if max_frames == 0 { return 0 }
+    let sr64 = sr.to_f64().clamp(8000.0, 192000.0)
+    let over: u64 = if sr64 > 50000.0 { 1 } else { 2 }
+    let fs = sr64 * over.to_f64()
+    let f = freq.to_f64().clamp(CLAV_LOW, 2100.0)
+    let key = clav_key(f)
+    let dur_t = dur.to_f64().clamp(0.02, 18.0)
+    let want = ((dur_t + 0.25) * sr64).ceil().to_u64()
+    let frames = if want < max_frames { want } else { max_frames }
+
+    // The string.
+    let length = clav_length(key)
+    let (ring_lo, ring_hi) = clav_ring(key)
+    let (g, b_loss) = solve_iir_loss(fs, f, 12.0 * f, ring_lo, ring_hi, 0.9)
+    let om_b = 1.0 - b_loss
+    let stiff: u64 = 4
+    let disp_c = solve_dispersion_c(clav_stiff(key), stiff, f, fs)
+    let ap: Vec<Allpass1> = Vec.new()
+    for _k in 0..stiff { ap.push(allpass1_new(disp_c)) }
+    let w0 = std.f64.TAU * f / fs
+    let d = (fs / f - 1.0 - iir1_phase_delay(b_loss, w0) - stiff.to_f64() * allpass1_phase_delay(disp_c, w0)).max(6.0)
+    let soak_f = CLAV_SOAK.max(1.5 * f)
+    let soak_b = (-std.f64.TAU * soak_f / fs).exp()
+    let d_end = (CLAV_END * fs / f - 1.0 - iir1_phase_delay(soak_b, w0 / (1.0 + CLAV_END))).max(2.0)
+    let wave: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let wound: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let w_idx: u64 = DELAY_LEN - 1
+    let lp = 0.0
+    let soak = 0.0
+
+    // The hand.
+    let j1 = ((seed & 255u32).to_f64() / 255.0) - 0.5
+    let j2 = (((seed >> 8u32) & 255u32).to_f64() / 255.0) - 0.5
+    let speed = CLAV_SPEED * vel.to_f64().clamp(0.05, 1.5) * (1.0 + 0.06 * j1)
+    let gap = CLAV_GAP * (1.0 + 0.04 * j2)
+    let down = gap / speed
+    let up = gap / CLAV_UP
+    // Old, hard tips are brighter than fresh rubber.
+    let ease = (CLAV_EASE / bright.to_f64().clamp(0.25, 4.0)).clamp(0.2, 1.0)
+    let land = down * (1.0 - 0.2 * ease)
+
+    // The box under the anvil. The pickups are screwed to it, so they hear it move under a string that stays where it is; sent
+    // into the string instead, it pumps up every partial near one of these modes. Frequency, share, seconds to fall to 1/e.
+    let modes: [f64; 5] = [207.0, 248.0, 343.0, 461.0, 628.0]
+    let shares: [f64; 5] = [0.3, 0.3, 1.0, 0.28, 0.18]
+    let box_c: Vec<f64> = Vec.filled(5, 0.0)
+    let box_1: Vec<f64> = Vec.filled(5, 0.0)
+    let box_2: Vec<f64> = Vec.filled(5, 0.0)
+    let box_r = (-1.0 / (0.035 * fs)).exp()
+    for k in 0..5u64 {
+        box_c[k] = 2.0 * box_r * (std.f64.TAU * modes[k] / fs).cos()
+        shares[k] *= (std.f64.TAU * modes[k] / fs).sin()
+    }
+    let landed = false
+
+    // The pickups, both tabs down: added in phase.
+    let n = 0.5 * fs / f
+    let near = n * CLAV_NEAR / length
+    let far = n * (0.185 - 0.12 * key / 59.0) / length
+    let wide = n * CLAV_POLE / length / 3.0
+    let near_m = 0.0
+    let far_m = 0.0
+    let leak = 1.0 - std.f64.TAU * 5.0 / fs
+    // The amplifier's two shelves.
+    let low_a = 1.0 - (-std.f64.TAU * 184.0 / fs).exp()
+    let high_a = 1.0 - (-std.f64.TAU * 5657.0 / fs).exp()
+    let low = 0.0
+    let high = 0.0
+    let prev = 0.0
+    let shy = (-0.1151292546497023 * CLAV_SHY * ((4.0 - speed) / 3.0).clamp(0.0, 1.3)).exp()
+    let loud = CLAV_OUT * shy * (261.63 / f).pow(CLAV_THICK)
+
+    for i in 0..frames {
+        let t = i.to_f64() / sr64
+        let mix = 0.0
+        for s in 0..over {
+            let now = t + s.to_f64() / fs
+            // What arrives at the anvil from either side.
+            let y = read_cubic(wave, w_idx, d)
+            lp = om_b * y + b_loss * lp
+            let x = g * lp
+            for k in 0..stiff { x = allpass1_tick(mut ap[k], x) }
+            let from_end = -x
+            soak += (1.0 - soak_b) * (read_cubic(wound, w_idx, d_end) - soak)
+            let from_yarn = -CLAV_YARN * soak
+            let next_w = (w_idx + 1) & DELAY_MASK
+            let lift = now - dur_t
+            if lift < up {
+                let tip = if lift > 0.0 { -CLAV_UP * clav_push(lift / up, 1.0) } else { speed * clav_push(now / down, ease) }
+                wave[next_w] = tip - from_end
+                wound[next_w] = tip - from_yarn
+            } else {
+                wave[next_w] = from_yarn
+                wound[next_w] = from_end
+            }
+            w_idx = next_w
+            let kick = if !landed && now >= land { CLAV_KNOCK * speed } else { 0.0 }
+            if kick > 0.0 { landed = true }
+            let knock = 0.0
+            for k in 0..5u64 {
+                let z = kick * shares[k] + box_c[k] * box_1[k] - box_r * box_r * box_2[k]
+                box_2[k] = box_1[k]
+                box_1[k] = z
+                knock += z
+            }
+
+            let v_near = clav_tap(wave, w_idx, n, near, wide)
+            let v_far = clav_tap(wave, w_idx, n, far, wide)
+            near_m = near_m * leak + v_near / fs
+            far_m = far_m * leak + v_far / fs
+            // One pickup above the strings, the other below.
+            let sig = v_near * (-near_m / CLAV_MAGNET).exp() + v_far * (far_m / CLAV_MAGNET).exp() + knock
+            low += low_a * (sig - low)
+            let cut = sig - 0.5 * low
+            high += high_a * (cut - high)
+            let amped = 2.0 * cut - high
+            mix += 0.5 * (amped + prev)
+            prev = amped
+        }
+        let rem = (frames - 1 - i).to_f64() / sr64
+        out[i] = (loud * mix / over.to_f64() * (rem / 0.01).clamp(0.0, 1.0)).to_f32()
+    }
+    frames.to_u32()
+}
+
+/// Clavinet (`clavinet`): `dur` is how long the key pins the string to its anvil.
+@export("dsp_clavinet_note")
+pub fn dsp_clavinet_note(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32) -> u32 {
+    render_clavinet_into(mut out, sr, freq, dur, vel, bright, seed)
+}
+
+priv fn clav_note(f: f64, dur: f32, vel: f32) -> Vec<f32> {
+    let buf: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let _ = render_clavinet_into(mut buf.slice_mut(0, 44100), 44100.0f32, f.to_f32(), dur, vel, 1.0f32, 7u32)
+    buf
+}
+
+priv fn clav_fizz(xs: Vec<f32>, from: u64, to: u64) -> f64 {
+    let sum = 0.0
+    for i in from..to {
+        let v = (xs[i] - xs[i - 1]).to_f64()
+        sum += v * v
+    }
+    (sum / (to - from).to_f64()).sqrt()
+}
+
+test "the clavinet is in tune from its lowest key to its highest" {
+    let targets: [f64; 7] = [43.654, 58.27, 116.54, 220.0, 440.0, 739.99, 1318.51]
+    for k in 0..7u64 {
+        let f = targets[k]
+        let buf = clav_note(f, 1.0f32, 0.8f32)
+        let lag = (44100.0 / f).round().to_u64()
+        let est = estimate_freq(buf, 44100.0, 22050, 14000, (lag * 8) / 10, (lag * 12) / 10 + 1)
+        // Once the knock is gone. Stiff low strings still read a few cents sharp this way.
+        assert (est - f).abs() / f < (if f < 50.0 { 0.02 } else if f < 100.0 { 0.012 } else { 0.004 })
+    }
+}
+
+test "a harder key is brighter as well as louder" {
+    let keys: [f64; 4] = [98.0, 196.0, 392.0, 587.33]
+    for k in 0..4u64 {
+        let soft = clav_note(keys[k], 0.5f32, 0.42f32)
+        let hard = clav_note(keys[k], 0.5f32, 1.05f32)
+        let louder = rms_slice(hard, 1, 4410) / rms_slice(soft, 1, 4410)
+        assert louder > 1.4
+        assert clav_fizz(hard, 1, 4410) / clav_fizz(soft, 1, 4410) > 1.4 * louder
+    }
+}
+
+test "the note lasts as long as the key is down, and no longer" {
+    let keys: [f64; 4] = [65.41, 196.0, 392.0, 784.0]
+    for k in 0..4u64 {
+        let held = clav_note(keys[k], 0.8f32, 0.8f32)
+        let short = clav_note(keys[k], 0.1f32, 0.8f32)
+        assert rms_slice(held, 17640, 22050) > 0.4 * rms_slice(held, 2205, 4410)
+        assert rms_slice(short, 7497, 9702) < 0.12 * rms_slice(held, 7497, 9702)
+    }
+}
+
+test "let go, the whole string sounds three semitones down on its way into the yarn" {
+    let buf = clav_note(110.0, 0.3f32, 1.0f32)
+    let est = estimate_freq(buf, 44100.0, 13450, 800, 420, 540)
+    assert (est / 110.0 - 0.8409).abs() < 0.03
+}
+
+test "a key's push is as far as the gap however fast it goes" {
+    let ease: [f64; 3] = [0.2, 0.75, 1.0]
+    for k in 0..3u64 {
+        let sum = 0.0
+        for i in 0..1000u64 { sum += clav_push((i.to_f64() + 0.5) / 1000.0, ease[k]) }
+        assert (sum / 1000.0 - 1.0).abs() < 1.0e-3
+    }
+}

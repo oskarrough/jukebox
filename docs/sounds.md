@@ -10,7 +10,7 @@ For adding an instrument or making one more playable or believable. Which ones a
 - Verify with `cd dsp && PATH="$HOME/.blood/bin:$PATH" sh -c 'blood test && blood check && blood lint'` (the installer doesn't put `blood` on `PATH`), then run `bun run build:dsp`. All instruments share `src/dsp.wasm`, so combine changes to the physics before building it once.
 - For a physical voice, follow `dsp/trumpet.blood` (model, tests and export) and `src/trumpet.js` (mix, cache key, tail and render). That keeps tuning changes out of the shared files. Move existing voices to this layout only when you're working on them anyway. Add the voice to `PHYSICAL` in `src/dsp.js` and its mix and `physicalVoice` to `INST` in `src/synth.js`. Drums use `PHYSICAL_DRUMS` and `DRUM`.
 - Blood 0.0.26 keeps every `@export("dsp_*")` by itself. Don't add a wrapper or a call in `dsp/exports.blood`. A plain function can't call an export (`service_wiring`); only `dsp_root`, a test or `main` can. If changing an existing signature, check for an old call in `dsp_root`.
-- Keep WASM loading lazy in `src/dsp.js`, so non-physical songs pay nothing at startup. Refresh `Float32Array(e.memory.buffer, ...)` after every WASM call. Check pitch across the register in `blood test`.
+- Keep WASM loading lazy in `src/dsp.js`, so non-physical songs pay nothing at startup. Refresh `Float32Array(e.memory.buffer, ...)` after every WASM call. Check pitch across the register in `blood test`, and level key by key: a resonance fed into a string can make one key 8 dB louder than its neighbour while every other test passes.
 
 ### Private builds
 
@@ -47,6 +47,7 @@ ElevenLabs terms checked 30 December 2026:
 ### Papers
 
 - For multiple copies of a paper, fetch in parallel with a short timeout (`curl -fsSL --max-time 8`). Use the first valid PDF of the right paper; cancel the other downloads and don't retry a stalled copy.
+- If a publisher's PDF is blocked or stalls, try `https://web.archive.org/web/2019id_/<pdf address>`. Look for the authors' own page too: the Clavinet's had recordings to measure and a patch whose tables gave the sizes the papers leave out.
 - Zenodo answers range requests, so read a big zip's index over HTTP and fetch only the recordings you need, not the gigabyte. Many sets forbid derivatives: measure those, and copy nothing into the repo.
 - If `pdftotext` is missing, check `~/.bun/install/cache/unpdf@3.*/dist/index.mjs` before installing anything. In Node, import `extractText` from that absolute path; `(await extractText(new Uint8Array(readFileSync(file)))).text` gives one string per PDF page, starting at index 0.
 

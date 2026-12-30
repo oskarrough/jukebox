@@ -1,0 +1,57 @@
+title    Hot Stove
+about    Reggae-funk for two hands on a clavinet that touch every key as if it were hot. The holes do the dancing, until one finger forgets to let go.
+tags     physical
+key      Am
+tempo    104
+beats    4
+steps    4
+swing    0.22
+reverb   0.16
+
+# One player. gate= is how soon the finger is off again: about 65 ms on a short note. The thumb is the one that stays.
+voice left  clavinet vol=1.15 pan=-0.12 gate=0.45
+voice right clavinet vol=1.05 pan=0.22  gate=0.36
+voice thumb clavinet vol=1.1 pan=-0.12
+voice bass  upright  vol=1.05 pan=0.04 gate=0.8 rel=0.10 rev=0.03
+voice kick  akick    vol=0.54 rev=0.03
+voice snare asnare   vol=0.46 pan=-0.04 spot=0.1 rev=0.10
+voice rim   asnare   vol=0.62 pan=-0.16 spot=0.95 rev=0.08
+voice hat   hat      vol=0.52 pan=0.26 rev=0.04
+voice conga conga    vol=0.55 pan=-0.32 rev=0.08
+
+# 0:00.0, two bars: the hands alone. Loud ones are the riff, ?? are fingers only brushing past.
+part alone
+left  | A2! . A2?? G2? . A2! . C3? . D3! . A2?? C3! A2?? G2 . | . . A2?? A2! . G2?? C3 . . D3! D#3? E3! . . G2?? . |
+right | .... E4+G4+C5! .. E4+G4?? .. E4+G4?? . . E4+G4+C5!? .. | F#4+A4+C5! ... .... E4+G4?? ... .. F#4+A4+C5!? . |
+rim   | _ | .... .... .... ...o |
+
+# 0:04.6, four bars: the band leaves beat one alone. Kick and rim drop on three.
+part band
+left  | A2! . A2?? G2? . A2! . C3? . D3! . A2?? C3! A2?? G2 . | . . A2?? A2! . G2?? C3 . . D3! D#3? E3! . . G2?? . | A2! . A2?? G2? . A2! . C3? . D3! . A2?? C3! A2?? G2 . | . . A2?? A2! . G3! . E3? . D3! C3? A2! .... |
+right | .... E4+G4+C5! .. E4+G4?? .. E4+G4?? . . E4+G4+C5!? .. | F#4+A4+C5! ... .... E4+G4?? ... .. F#4+A4+C5!? . | .... E4+G4+C5! .. E4+G4?? .. E4+G4?? . . E4+G4+C5!? .. | F#4+A4+C5! ... .... E4+G4?? ... F#4+A4+C5! . F#4+A4+C5?? . |
+bass  | .. A1!- . C2? D2- .... A1? . G1? . | A1!- .. E2?- D2- .... C2? . D2? . | .. A1!- . C2? D2- .... A1? . G1? . | A1!- .. E2?- D2- .. A1? . .... |
+kick  | .... .... X... .... | .... ...o X... .... | .... .... X... .... | .... ...o X... ..o. |
+rim   | .... .... X... ...o | .... .... X..o .... | .... .... X... ...o | .... .... X..o ..o. |
+hat   | x.o. x.o. x.o. x.o. | x.o. x.o. x.o. O.p. | x.o. x.o. x.o. x.o. | x.o. x.o. x.o. O.p. |
+
+# 0:13.8, four bars: not a note of the hands changes. The floor does: kick on every beat, snare on two and four.
+part lift from band
+bass  | A1! . A2? . A1- C2? D2- . E2? . D2- C2 . | D2! . D3? . D2- C2? A1- . C2? . D2- D#2 . | A1! . A2? . A1- C2? D2- . E2? . D2- C2 . | D2! . D3? . D2- E2? G2- . E2? D2 . C2 G1 . |
+kick  | X... x..o X... x... | X... x... X..o x... | X... x..o X... x... | X... x... X..o x... |
+snare | .... X..o .o.. X... | .... X..o .o.. X..o | .... X..o .o.. X... | .... X..o .o.. X.oX |
+hat   | x.x. x.x. x.x. x.O. | p.x. x.x. x.x. x.O. | p.x. x.x. x.x. x.O. | p.x. x.x. x.x. O.p. |
+conga | ..o. ..x. .o.. x.x. | ..o. ..x. .o.. x.X. | ..o. ..x. .o.. x.x. | ..o. ..x. .o.. x.X. |
+mute  rim
+
+# 0:23.1, two bars: everyone off the stove. Then the thumb stays on the low A, digs in, and lets go into nothing.
+part burnt
+left  | A2!! ... .... . A2?? . G2?? A2! C3! D#3! . | _ |
+right | E4+G4+C5!! ... .... .... .... | .... .... .... E4+G4?? . E4+G4+C5! . |
+thumb | _ | A1!!------- .... .... |
+bass  | A1!! ... .... .... .... | _ |
+kick  | X... .... .... .... | X... .... .... ..o. |
+snare | X... .... .... .... | .... .... .... ...x |
+hat   | X... .... .... .... | _ |
+
+play alone
+order band lift burnt

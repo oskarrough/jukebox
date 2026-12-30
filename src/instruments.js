@@ -15,6 +15,7 @@ export const GROUPS = [
 		'Keys and mallets',
 		[
 			['rhodes', 'tine electric piano with tremolo, growls hit hard', sliding],
+			['clavinet', 'funky struck string, dry, stops as you let go', plucked],
 			['piano', 'concert grand piano, felt hammer and warm spruce', damped],
 			['organ', 'electric organ with a quick vibrato'],
 			['pipe', 'pipe organ with an octave below, big room'],

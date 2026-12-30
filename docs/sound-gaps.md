@@ -81,6 +81,7 @@ Improved in December 2026; the knock is there now, still quieter than recorded w
 
 ## Not ranked
 
+- Clavinet (December 2026, nobody has judged it by ear yet): checked against the four D6 tones beside the [ICMC 2011 paper](https://research.spa.aalto.fi/publications/papers/icmc11-clavinet/), played at an unknown strength through an unknown pickup setting. The edge of the first 40 ms is −13, −14, −16 and −13 dB at A♯1, A♯2, E4 and F♯5, against −17, −16, −13 and −16 recorded. Partials 1 to 12 are a mean 7, 6, 9 and 11 dB from them, worst up high, where the recorded F♯5 is nearly all fundamental and ours has a strong second partial. The knock at 100 ms is 9 to 14 dB weaker than recorded. Beating partials aren't modelled. What was measured, assumed and tuned is at the top of `dsp/clavinet.blood`.
 - Conga: ours gains 4.9 dB of edge in the attack, then soft and hard are nearly identical by 40–140 ms. Four real pairs changed by −7 to +8 dB with no pattern, on drums tuned to 161 and 215 Hz against our 340. No reason to change its response to force yet. Open tones only; slaps weren't measured.
 - Marimba responds to force much like the recordings (edge +26 against their +30 dB), though our C5 dies sooner.
 - Crash and ride behave alike: a hard crash blooms, a ride ping loses its highs.

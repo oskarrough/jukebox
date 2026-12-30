@@ -3,6 +3,7 @@
 // Ours now: change it to whatever the game needs.
 
 import { cleanguitar } from './cleanguitar.js'
+import { clavinet } from './clavinet.js'
 import { trumpet } from './trumpet.js'
 import { upcoming } from './sequence.js'
 import { crush, push } from './crush.js'
@@ -297,6 +298,7 @@ const INST = {
 		level: 0.9,
 		play: physicalVoice('rhodes'),
 	},
+	clavinet: { ...clavinet.mix, play: physicalVoice('clavinet') },
 	vibes: {
 		rev: 0.35,
 		level: 0.62,

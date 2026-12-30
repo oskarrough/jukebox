@@ -2,6 +2,7 @@
 // See docs/sounds.md for adding a sound.
 import { quant, riseAndFall } from './physical-note.js'
 import { cleanguitar } from './cleanguitar.js'
+import { clavinet } from './clavinet.js'
 import { trumpet } from './trumpet.js'
 import { sequence, upcoming } from './sequence.js'
 import { RingingDrum } from './hat.js'
@@ -421,6 +422,7 @@ const PHYSICAL = {
 		},
 	},
 	cleanguitar,
+	clavinet,
 	trumpet,
 	drip: {
 		key(sr, f, d, v) {

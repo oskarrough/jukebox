@@ -1,0 +1,13 @@
+title    Clavinet
+about    One key, soft to hard. Then the same key held shorter and shorter, until there's more hole than note.
+tags     demo physical
+game     demo
+key      Am
+tempo    100
+
+voice hand clavinet vol=0.9
+
+part A
+hand | A2??-- . A2?-- . A2-- . A2!-- . | A2!!------- .... G2? A2! .. | A2!--- A2!-- . A2!- .. A2! ... | A2! . A2?? A2? . A2! . C3 . D3! .. [Am7]! ... |
+
+order A

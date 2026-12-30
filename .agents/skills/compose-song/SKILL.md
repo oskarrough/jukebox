@@ -95,6 +95,7 @@ low  | E2--------------- |
 | Cumbia, reggaeton                  | `doble-fila`                                  |
 | Boom bap                           | `same-hand`                                   |
 | Maqam: Turkish, Arabic             | `maybachufer`, `karl-marx-strasse`            |
+| Reggae-funk, riffs made of holes   | `hot-stove`                                   |
 | Jazz-funk, samba                   | `overthrow`, `flagfall`, `dodgethis-theme`    |
 | Spy jazz, woodwind articulation    | `the-fourth-tumbler`                          |
 | Technopop over half-time weight    | `close-shave`                                 |
