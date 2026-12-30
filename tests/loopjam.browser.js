@@ -51,7 +51,10 @@ try {
 		const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' })
 		const page = await ctx.newPage()
 		page.setDefaultTimeout(20000)
-		page.on('pageerror', (e) => errors.push(e))
+		page.on('pageerror', (e) => {
+			console.error(e)
+			errors.push(e)
+		})
 		return { ctx, page }
 	}
 
@@ -92,8 +95,20 @@ try {
 
 	// Tab B opens the shared link, hears the same loop, gets the existing drawings and takes a free ring.
 	const b = await makePage()
+	// Lose the table download once. The guest should recover without reloading the page.
+	const tableScript = '**/src/table/table.js'
+	let dropped = false
+	await b.page.route(
+		tableScript,
+		(route) => {
+			dropped = true
+			return route.abort('connectionreset')
+		},
+		{ times: 1 },
+	)
 	await b.page.goto(roomUrl)
 	await b.page.locator('#table .machine').waitFor()
+	assert.ok(dropped, 'the guest lost the first table download')
 	await b.page.waitForFunction(() => window.jukeboxLoopjam?.status().welcomed && window.jukeboxLoopjam?.mySeat() === 1)
 	await b.page.waitForFunction(() => window.jukeboxLoopjam?.status().peers === 2)
 	await a.page.waitForFunction(() => window.jukeboxLoopjam?.status().peers === 2)
@@ -160,9 +175,16 @@ try {
 	const soloKeys = await b.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('jukebox:surface:')))
 	assert.deepEqual(soloKeys, [], 'loopjam must not write solo surface drafts to localStorage')
 
-	// A broken connection must not silently open a room that only this browser can see.
 	const table = b.page.locator('#table')
 	const beforeDisconnect = await table.boundingBox()
+	// A persistent download failure must not take up a seat at an invisible table.
+	await b.page.route(tableScript, (route) => route.abort('connectionreset'))
+	await b.page.reload()
+	await b.page.getByText('The table didn’t load. Reload the page to try again.').waitFor()
+	assert.equal(await b.page.evaluate(() => Boolean(window.jukeboxLoopjam)), false)
+	await b.page.unroute(tableScript)
+
+	// A broken connection must not silently open a room that only this browser can see.
 	await b.ctx.routeWebSocket('**/sync/ws?*', (socket) => socket.close())
 	await b.page.reload()
 	await b.page.getByText('Can’t connect to the loopjam.', { exact: false }).waitFor()

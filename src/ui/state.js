@@ -17,6 +17,7 @@ import { addPad, barsIn, followers, harmonyVoice, writeChord } from './pad.js'
 import { roll } from './dice.js'
 import { slug } from './slug.js'
 import { read } from './address.js'
+import { drawn, starting } from './ready.js'
 import { playingScore } from './playing-score.js'
 import { blank, draftsFor, LAST, load, persist, store } from './drafts.js'
 import { applyTempo, checkOpenRoom, joinLoopjam, loopScore, newLoopjamId, OPEN_ROOM, shareablePart } from '../loopjam/loopjam.js'
@@ -462,7 +463,10 @@ export const jb = createRoot(() => {
 		playing.start += off
 		since = -playing.start
 	}
+	let joining = null
 	function leaveLoopjam() {
+		joining = null
+		drawn('loopjam')
 		const prev = untrack(loopjam)
 		if (prev) prev.close()
 		setLoopjam(null)
@@ -485,7 +489,25 @@ export const jb = createRoot(() => {
 		setPair(null)
 		setTool(null)
 		setView('surface')
-		const session = await joinLoopjam(id, {
+		// Fetch all three before claiming a seat. A dropped download used to leave a friend
+		// in the room with a blank table. Retry just the imports, never the connection.
+		starting('loopjam')
+		const loadRoom = () => Promise.all([import('../loopjam/client.js'), import('../play/play.js'), import('../table/table.js')])
+		const request = loadRoom().catch(loadRoom)
+		joining = request
+		const modules = await request.catch((error) => {
+			console.error(error)
+			return null
+		})
+		if (joining !== request) return
+		joining = null
+		drawn('loopjam')
+		if (!modules) {
+			setLoopjamNotice('The table didn’t load. Reload the page to try again.')
+			return
+		}
+		const session = joinLoopjam(id, {
+			createClient: modules[0].createClient,
 			name: untrack(playerName),
 			initial,
 			resync: keepTime,
@@ -500,10 +522,7 @@ export const jb = createRoot(() => {
 			},
 			onNotice: setLoopjamNotice,
 		})
-		if (!session || untrack(loopjamId) !== id) {
-			session?.close()
-			return
-		}
+		if (!session) return
 		window.jukeboxLoopjam = session
 		setLoopjam(session)
 	}

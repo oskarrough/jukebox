@@ -112,14 +112,13 @@ export function shareablePart(text, pattern) {
 }
 
 // Joins a loopjam room. Returns a controller for the table, clock anchor, seats, cursors and cleanup.
-export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, onBacking, onPeers, onNotice } = {}) {
+export function joinLoopjam(roomId, { createClient, name = '', initial, resync, onLoop, onBacking, onPeers, onNotice }) {
 	if (!LOOPJAM_NAME.test(roomId)) return null
 	const url = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/sync/ws`
 	const room = `jb:${roomId}`
 	let myName = String(name || '')
 		.trim()
 		.slice(0, 24)
-	const { createClient } = await import('./client.js')
 	const client = createClient({ url, room, name: myName, seat: 'out' })
 
 	const { clock } = client
