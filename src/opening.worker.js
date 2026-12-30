@@ -7,9 +7,14 @@ function transferOf(samples) {
 	return samples?.buffer ? [samples.buffer] : []
 }
 
+let ready = false
+
 self.onmessage = async ({ data }) => {
 	if (data?.pageDsp) return
-	await ensureDspReady()
+	if (!ready) {
+		await ensureDspReady()
+		ready = true
+	}
 	if (data && !Array.isArray(data)) {
 		if (!data.key) return
 		const samples = renderPhysical(...data.args)

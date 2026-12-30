@@ -21,6 +21,8 @@ const MAX_NOTE_SEC = 18
 const MOTOR_STEPS = 12
 
 let wasmBytes = null
+let drumModule = null
+let modulePromise = null
 let wasmExports = null
 let wasmReady = null
 let seedCounter = 1
@@ -62,28 +64,36 @@ function initExports(instance) {
 	return e
 }
 
-async function loadWasm() {
-	if (drumModule) {
-		const instance = await WebAssembly.instantiate(drumModule, {})
-		return { module: drumModule, instance }
-	}
-	if (wasmBytes) return WebAssembly.instantiate(wasmBytes, {})
+async function compileWasm() {
+	if (drumModule) return drumModule
+	if (wasmBytes) return (drumModule = await WebAssembly.compile(wasmBytes))
 	const local = readLocalWasm()
 	if (local) {
 		wasmBytes = local
-		return WebAssembly.instantiate(local, {})
+		return (drumModule = await WebAssembly.compile(local))
 	}
 	const res = await fetch(DSP_WASM_URL)
 	if (!res.ok) throw new Error(`Failed to load DSP WASM (${res.status})`)
-	if (WebAssembly.instantiateStreaming && res.headers.get('content-type')?.includes('wasm')) {
+	if (WebAssembly.compileStreaming && res.headers.get('content-type')?.includes('wasm')) {
 		try {
-			return await WebAssembly.instantiateStreaming(res.clone(), {})
+			return (drumModule = await WebAssembly.compileStreaming(res.clone()))
 		} catch {
-			// Fall back to arrayBuffer instantiation when streaming fails (e.g. proxy headers).
+			// Fall back to arrayBuffer compilation when streaming fails (e.g. proxy headers).
 		}
 	}
 	const bytes = new Uint8Array(await res.arrayBuffer())
-	return WebAssembly.instantiate(bytes, {})
+	return (drumModule = await WebAssembly.compile(bytes))
+}
+
+export function ensureModule() {
+	if (drumModule) return Promise.resolve(drumModule)
+	if (!modulePromise) {
+		modulePromise = compileWasm().catch((err) => {
+			modulePromise = null
+			throw err
+		})
+	}
+	return modulePromise
 }
 
 // Lazily start async compilation when a physical instrument is first warmed or used,
@@ -91,11 +101,9 @@ async function loadWasm() {
 function ensureReady() {
 	if (wasmExports) return Promise.resolve(wasmExports)
 	if (!wasmReady) {
-		wasmReady = loadWasm()
-			.then(({ module, instance }) => {
-				drumModule ??= module
-				return initExports(instance)
-			})
+		wasmReady = ensureModule()
+			.then((mod) => WebAssembly.instantiate(mod, {}))
+			.then((instance) => initExports(instance))
 			.catch(() => {
 				wasmReady = null
 				return null
@@ -105,11 +113,6 @@ function ensureReady() {
 }
 
 export const ensureDspReady = ensureReady
-
-export function ensureModule() {
-	if (drumModule) return Promise.resolve(drumModule)
-	return ensureReady().then(() => (drumModule ??= new WebAssembly.Module(getBytes())))
-}
 
 function getWasm() {
 	if (wasmExports) return wasmExports
@@ -557,7 +560,6 @@ export const isRingingDrum = (name) => isHat(name) || name === 'ride' || name ==
 const live = { hat: new WeakMap(), ride: new WeakMap(), conga: new WeakMap(), crash: new WeakMap() }
 const worklets = new WeakMap()
 const offline = new WeakMap()
-let drumModule
 const seeds = { hat: 981273, ride: 736871, conga: 78871, crash: 27119 } // the landings from the auditions
 
 // Only --voices opts in. A mix and its solo can share one complete, unprocessed
@@ -651,7 +653,7 @@ function liveRingingDrum(ctx, out, kind) {
 function warmRingingDrums(ctx, song) {
 	if (!ctx?.audioWorklet || ctx.startRendering) return
 	if (!song.voices.some((v) => isRingingDrum(v.inst))) return
-	ensureReady()
+	ensureModule().catch(() => {})
 	if (!worklets.has(ctx)) worklets.set(ctx, ctx.audioWorklet.addModule(new URL('./hat.js', import.meta.url)))
 }
 
@@ -1268,65 +1270,85 @@ function runMainSliced(S, todo, budgetMs = 12) {
 	})
 }
 
+// Keep the worker fed without main-thread frame round-trips between consecutive notes,
+// while bounding queued heavy notes so a scene switch isn't stuck behind an old song.
+const MAX_IN_FLIGHT_WEIGHT = 24
+const jobWeight = (args) => {
+	const name = args[0]
+	if (name === 'roof') return args[5]?.hit?.kind === 'rain' || args[5]?.hit?.kind === 'bough' ? 4 : 1
+	return name === 'asnare' || name === 'akick' || name === 'atom' || name === 'howl' ? 4 : 1
+}
+
 function ensureWorker(S, work) {
-	if (work.worker) return true
-	if (!drumModule) {
-		if (!work.loading) {
-			work.loading = true
-			ensureModule()
-				.then(() => {
-					work.loading = false
-					pumpWorker(S)
-				})
-				.catch(() => {
-					work.loading = false
-					work.noWorker = true
-					failWorker(S, work)
-				})
+	if (!work.worker) {
+		try {
+			work.worker = new Worker(new URL('./opening.worker.js', import.meta.url), { type: 'module' })
+			work.moduleSent = false
+			work.worker.onmessage = ({ data }) => {
+				if (!data) return
+				const done = work.inFlight.get(data.job)
+				if (!done) return
+				work.inFlight.delete(data.job)
+				work.inFlightKeys.delete(done.key)
+				work.inFlightWeight -= done.weight
+				storePhysical(S, data.key, data.samples)
+				done.wait?.(true)
+				pumpWorker(S)
+			}
+			work.worker.onerror = work.worker.onmessageerror = () => failWorker(S, work)
+		} catch {
+			work.noWorker = true
+			failWorker(S, work)
+			return false
 		}
-		return false
 	}
-	try {
-		work.worker = new Worker(new URL('./opening.worker.js', import.meta.url), { type: 'module' })
-		work.worker.onmessage = ({ data }) => {
-			if (!data || work.active?.job !== data.job) return
-			const done = work.active
-			work.active = null
-			storePhysical(S, data.key, data.samples)
-			done.wait?.(true)
-			pumpWorker(S)
+	if (!work.moduleSent) {
+		if (!drumModule) {
+			if (!work.loading) {
+				work.loading = true
+				ensureModule()
+					.then(() => {
+						work.loading = false
+						pumpWorker(S)
+					})
+					.catch(() => {
+						work.loading = false
+						work.noWorker = true
+						failWorker(S, work)
+					})
+			}
+			return false
 		}
-		work.worker.onerror = work.worker.onmessageerror = () => failWorker(S, work)
+		work.moduleSent = true
 		sameSounds(work.worker)
-		return true
-	} catch {
-		work.noWorker = true
-		failWorker(S, work)
-		return false
 	}
+	return true
 }
 
 function failWorker(S, work) {
 	const rest = []
-	if (work.active) {
-		work.active.wait?.(false)
-		rest.push([work.active.key, work.active.args])
+	for (const item of work.inFlight.values()) {
+		item.wait?.(false)
+		rest.push([item.key, item.args])
 	}
+	work.inFlight.clear()
+	work.inFlightKeys.clear()
+	work.inFlightWeight = 0
 	while (work.queue.length) {
 		const q = work.queue.shift()
 		q.wait?.(false)
 		rest.push([q.key, q.args])
 	}
 	work.queued.clear()
-	work.active = null
 	work.worker?.terminate()
 	work.worker = null
+	work.moduleSent = false
 	runMainSliced(S, rest)
 }
 
 function pumpWorker(S) {
 	const work = S.dspWork
-	if (!work || work.active || work.noWorker) return
+	if (!work || work.noWorker) return
 	while (work.queue.length) {
 		const item = work.queue[0]
 		if (S.dsp?.has(item.key)) {
@@ -1335,6 +1357,8 @@ function pumpWorker(S) {
 			item.wait?.(true)
 			continue
 		}
+		const weight = jobWeight(item.args)
+		if (!item.urgent && work.inFlight.size > 0 && work.inFlightWeight + weight > MAX_IN_FLIGHT_WEIGHT) break
 		if (!ensureWorker(S, work)) return
 		work.queue.shift()
 		work.queued.delete(item.key)
@@ -1343,16 +1367,19 @@ function pumpWorker(S) {
 			work.idleTimer = null
 		}
 		const job = ++work.job
-		work.active = { job, key: item.key, args: item.args, owner: item.owner, wait: item.wait }
+		const entry = { job, key: item.key, args: item.args, owner: item.owner, wait: item.wait, weight }
+		work.inFlight.set(job, entry)
+		work.inFlightKeys.set(item.key, entry)
+		work.inFlightWeight += weight
 		work.worker.postMessage({ job, key: item.key, args: item.args })
-		return
 	}
-	if (work.worker && !work.idleTimer) {
+	if (work.worker && !work.inFlight.size && !work.queue.length && !work.idleTimer) {
 		work.idleTimer = setTimeout(() => {
 			work.idleTimer = null
-			if (!work.active && !work.queue.length) {
+			if (!work.inFlight.size && !work.queue.length) {
 				work.worker?.terminate()
 				work.worker = null
+				work.moduleSent = false
 			}
 		}, WORKER_IDLE_MS)
 	}
@@ -1361,9 +1388,12 @@ function pumpWorker(S) {
 function getWork(S) {
 	return (S.dspWork ??= {
 		worker: null,
+		moduleSent: false,
 		queue: [],
 		queued: new Set(),
-		active: null,
+		inFlight: new Map(),
+		inFlightKeys: new Map(),
+		inFlightWeight: 0,
 		job: 0,
 		idleTimer: null,
 		loading: false,
@@ -1378,7 +1408,7 @@ function enqueueWork(S, notes, owner, budgetMs = 12) {
 	}
 	const work = getWork(S)
 	for (const [key, args] of notes) {
-		if (S.dsp?.has(key) || work.queued.has(key) || work.active?.key === key) continue
+		if (S.dsp?.has(key) || work.queued.has(key) || work.inFlightKeys.has(key)) continue
 		work.queued.add(key)
 		work.queue.push({ key, args, owner })
 	}
@@ -1415,27 +1445,31 @@ export function prepareBatch(S, notes, timeoutMs = 2000) {
 				wait(true)
 				continue
 			}
-			if (work.active?.key === key) {
-				const prev = work.active.wait
-				work.active.wait = (ok) => {
+			const active = work.inFlightKeys.get(key)
+			if (active) {
+				const prev = active.wait
+				active.wait = (ok) => {
 					prev?.(ok)
 					wait(ok)
 				}
 				continue
 			}
 			if (work.queued.has(key)) {
-				const existing = work.queue.find((q) => q.key === key)
-				if (existing) {
+				const idx = work.queue.findIndex((q) => q.key === key)
+				if (idx >= 0) {
+					const [existing] = work.queue.splice(idx, 1)
 					const prev = existing.wait
 					existing.wait = (ok) => {
 						prev?.(ok)
 						wait(ok)
 					}
+					existing.urgent = true
+					urgent.push(existing)
 					continue
 				}
 			}
 			work.queued.add(key)
-			urgent.push({ key, args, owner, wait })
+			urgent.push({ key, args, owner, wait, urgent: true })
 		}
 		if (urgent.length) {
 			work.queue.unshift(...urgent)
@@ -1455,7 +1489,10 @@ export function openingNotes(S, song, mtof) {
 		events.slice(0, end).map((ev) => ({ ev, t: null })),
 		mtof,
 	)
-	if (missing.length) ensureReady()
+	if (missing.length) {
+		if (typeof S.ctx.startRendering === 'function' || typeof Worker !== 'function') ensureReady()
+		else ensureModule().catch(() => {})
+	}
 	return missing
 }
 
@@ -1519,8 +1556,14 @@ export function sameSounds(worker) {
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
 	self.addEventListener('message', (e) => {
 		if (!e.data?.pageDsp) return
-		if (e.data.pageDsp instanceof WebAssembly.Module) drumModule = e.data.pageDsp
-		else wasmBytes = e.data.pageDsp
+		if (e.data.pageDsp instanceof WebAssembly.Module) {
+			drumModule = e.data.pageDsp
+			modulePromise = null
+		} else {
+			wasmBytes = e.data.pageDsp
+			drumModule = null
+			modulePromise = null
+		}
 		// Not one of the notes the worker itself waits for.
 		e.stopImmediatePropagation()
 	})

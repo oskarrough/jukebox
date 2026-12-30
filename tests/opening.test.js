@@ -143,6 +143,8 @@ test('streaming lookahead keeps Rain Check (including motor vibes and roof) off 
 		const place = join(compiled, 0, 0.05)
 		const p = { song: compiled, session: synth.session(compiled), ...place }
 		p.session.prepare(compiled, place.start, place.cue, 0)
+		// Multiple upcoming notes are pipelined into the worker without waiting on main-thread round-trips.
+		expect(jobs.length).toBeGreaterThan(1)
 		flush()
 		let misses = 0
 		let peakBytes = 0
