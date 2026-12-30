@@ -30,11 +30,42 @@ pattern alzapua
 hand  | F#2!:thumb- G3+B3!?:thumb G3+B3!?:up  C#3:thumb- G3+B3!?:thumb G3+B3!?:up  E3!:thumb- G3+B3!?:thumb G3+B3!?:up  D3:thumb- G3+B3!?:thumb G3+B3!?:up  G2!:thumb- G3+B3!?:thumb G3+B3!?:up  B2:thumb- G3+B3!?:thumb G3+B3!?:up  A2:thumb- G3+B3!?:thumb G3+B3!?:up  F#2+C#3+F#3+G3+B3+E4!!:down-----------  ........ |
 golpe | x.......  x.......  x...........  X...........  ....o... |
 
-# The same G held for two compases while the chords change under it: Em A7 C, G F#
+# The strumming catches fire under the held G and doesn't let go. The tune is the top note of each chord,
+# and the nail catches that string alone on its way back up, or the chord would bury it. It climbs to B and falls back, then
+# climbs again, higher. At the top the guitar holds that G too, an octave up, the only way it can: by striking it again and
+# again. There the bow comes back to it, and the two burn down together.
 pattern debajo
-hand  | F#2!:thumb---  F#2:picado G2!?:picado A2!?:picado G2!?:picado  F#2:picado E2!?:picado F#2!?:picado G2!?:picado  A2:picado B2!?:picado C#3!?:picado D3!?:picado  E3:picado F#3!?:picado G3!?:picado A3!?:picado  B3:picado C#4!?:picado D4!?:picado E4!?:picado  F#4:picado D4!?:picado E4!?:picado F#4!?:picado  G4!!:picado------------------- | E2+B2+E3+G3+B3+E4?:down-------  E2+B2+E3+G3+B3+E4??:up- E2+B2+E3+G3+B3+E4?:down-----  A2+E3+G3+C#4+E4!?:down------- A2+E3+G3+C#4+E4?:up---  C3+E3+G3+B3+E4!?:down-----------  C3+E3+G3+B3+E4?:up- C3+E3+G3+B3+E4!?:down----- | G2+B2+D3+G3+B3+E4:down-------  G2+B2+D3+G3+B3+E4?:up- G2+B2+D3+G3+B3+E4!?:down- G2+B2+D3+G3+B3+E4:down---  G2+B2+D3+G3+B3+E4!:down--- G2+B2+D3+G3+B3+E4??:up G2+B2+D3+G3+B3+E4??:down G2+B2+D3+G3+B3+E4?:up G2+B2+D3+G3+B3+E4?:down G2+B2+D3+G3+B3+E4!?:up G2+B2+D3+G3+B3+E4!?:down G2+B2+D3+G3+B3+E4:up G2+B2+D3+G3+B3+E4:down  F#2+C#3+F#3+G3+B3+E4!!:down-----------  ........ |
-bow   | ............................ G4<------------------- | ------------------------------------------------ | ---------------------------- ~F#4>--------------- .... |
-golpe | x.......  ........  ............  x...........  ........ | ........  ........  ............  o...........  ........ | o.......  ........  x...........  X...........  ........ |
+hand  | F#2!:thumb---  F#2:picado G2!?:picado A2!?:picado G2!?:picado  F#2:picado E2!?:picado F#2!?:picado G2!?:picado  A2:picado B2!?:picado C#3!?:picado D3!?:picado  E3:picado F#3!?:picado G3!?:picado A3!?:picado  B3:picado C#4!?:picado D4!?:picado E4!?:picado  F#4:picado D4!?:picado E4!?:picado F#4!?:picado  G4!!:picado------------------- |
+bow   | ............................ G4<------------------- |
+golpe | x.......  ........  ............  x...........  ........ |
+
+hand  | E2+B2+E3+G3+B3+E4?:down--- E4??:up---  E2+B2+E3+G3+B3+F#4?:down- F#4?:up- E2+B2+E3+G3+B3+G4?:down- G4?:up-  A2+E3+G3+C#4+A4!?:down- A4??:up- A2+E3+G3+C#4+A4??:down- A4??:up- A2+E3+G3+C#4+A4??:down- A4??:up-  D3+A3+D4+F#4?:down- F#4??:up- D3+A3+D4+F#4??:down- F#4??:up- D3+A3+D4+F#4??:down- F#4??:up-  D3+A3+D4+G4?:down- G4??:up- D3+A3+D4+A4?:down- A4??:up- |
+bow   | ------------------------------------------------ |
+golpe | o.......  ........  o...........  o...........  ........ |
+
+hand  | D3+G3+D4+G4+B4!?:down- B4?:up- D3+G3+D4+G4+B4?:down- B4?:up-  D3+G3+D4+G4+A4!?:down- A4?:up- G2+B2+D3+G3+B3+G4!?:down- G4?:up-  C3+E3+G3+B3+G4!?:down- G4?:up- C3+E3+G3+B3+G4?:down- G4?:up- C3+E3+G3+B3+G4?:down- G4?:up-  F#2+C#3+F#3+G3+B3+F#4:down- F#4?:up B3+F#4?:down F#2+C#3+F#3+G3+B3+F#4?:down- F#4?:up B3+F#4?:down F#2+C#3+F#3+G3+B3+F#4?:down- F#4?:up B3+F#4?:down  F#2+C#3+F#3+G3+B3+F#4?:down- F#4?:up- F#2+C#3+F#3+G3+B3+F#4?:down- F#4?:up- |
+bow   | ---------------------------- ~F#4>--------------- .... |
+golpe | o.......  o.......  o...........  x...........  o....... |
+
+hand  | E2+B2+E3+G3+B3+G4:down- G4?:up B3+G4?:down E2+B2+E3+G3+B3+G4?:down- G4?:up B3+G4?:down  E2+B2+E3+G3+B3+A4:down- A4?:up- E2+E3+B3+E4+G4+B4:down- B4?:up-  A2+A3+E4+G4+D5:down- D5?:up- A2+A3+E4+G4+C#5:down- C#5?:up G4+C#5?:down A2+A3+E4+G4+C#5?:down- C#5?:up G4+C#5?:down  D3+A3+D4+F#4+A4:down- A4?:up F#4+A4?:down D3+A3+D4+F#4+A4?:down- A4?:up F#4+A4?:down D3+A3+D4+F#4+A4?:down- A4?:up F#4+A4?:down  D3+A3+D4+F#4+B4:down- B4!?:up- D3+A3+D4+F#4+C#5:down- C#5!?:up- |
+bow   | _ |
+golpe | x.......  o.......  x...........  x...........  o...o... |
+
+hand  | F#3+B3+D4+F#4+D5!:down- D5!?:up F#4+D5!?:down F#3+B3+D4+F#4+D5!?:down- D5!?:up F#4+D5!?:down  F#3+B3+D4+F#4+C#5:down- C#5!?:up- F#3+B3+D4+F#4+B4:down- B4!?:up-  D3+G3+D4+G4+B4:down- B4!?:up- D3+G3+D4+G4+A4:down- A4!?:up G4+A4!?:down D3+G3+D4+G4+A4!?:down- A4!?:up G4+A4!?:down  C#3+F#3+C#4+F#4+A#4!:down- A#4!?:up F#4+A#4!?:down C#3+F#3+C#4+F#4+A#4!?:down- A#4!?:up F#4+A#4!?:down C#3+F#3+C#4+F#4+A#4!?:down- A#4!?:up F#4+A#4!?:down  F#3+B3+D4+F#4+B4:down- B4!?:up- F#3+B3+D4+F#4+C#5:down- C#5!?:up- |
+bow   | _ |
+golpe | x.......  o.......  x...........  x...........  o...o... |
+
+hand  | F#3+B3+D4+F#4+D5!:down- D5!?:up F#4+D5!?:down F#3+B3+D4+F#4+D5!?:down- D5!?:up F#4+D5!?:down  A2+E4+A4+C#5+E5!:down- E5!?:up C#5+E5!?:down A2+E4+A4+C#5+E5!?:down- E5!?:up C#5+E5!?:down  D3+A4+D5+F#5!:down- F#5:up D5+F#5:down D3+A4+D5+F#5:down- F#5:up D5+F#5:down D3+A4+D5+F#5:down- F#5:up D5+F#5:down  G3+D4+G4+B4+G5!!:down G5:up B4+G5:down G5:up G3+D4+G4+B4+G5:down G5:up B4+G5:down G5:up G3+D4+G4+B4+G5:down G5:up B4+G5:down G5:up  G3+D4+G4+B4+G5!:down G5:up B4+G5:down G5:up G3+D4+G4+B4+G5:down G5:up B4+G5:down G5:up |
+bow   | ............................ G4<------------------- |
+golpe | x.......  x.......  x...........  X...........  x....... |
+
+hand  | D3+A4+D5+F#5!:down- F#5!?:up D5+F#5!?:down A2+E4+A4+C#5+E5!:down- E5!?:up C#5+E5!?:down  F#3+B3+D4+F#4+D5:down- D5!?:up F#4+D5!?:down A2+A3+E4+G4+C#5:down- C#5!?:up G4+C#5!?:down  D3+G3+D4+G4+B4:down- B4?:up G4+B4?:down D3+G3+D4+G4+B4?:down- B4?:up G4+B4?:down D3+G3+D4+G4+A4:down- A4?:up-  C3+E3+G3+B3+G4:down- G4?:up B3+G4?:down C3+E3+G3+B3+G4?:down- G4?:up B3+G4?:down C3+E3+G3+B3+G4?:down- G4?:up B3+G4?:down  E2+B2+E3+G3+B3+G4!?:down- G4?:up- E2+B2+E3+G3+B3+G4?:down- G4?:up- |
+bow   | ------------------------------------------------ |
+golpe | x.......  o.......  x...........  o...........  ........ |
+
+hand  | G2+B2+D3+G3+B3+G4!?:down- G4??:up- G2+B2+D3+G3+B3+G4??:down- G4??:up-  G2+B2+D3+G3+B3+G4?:down--- G4??:up---  G2+B2+D3+G3+B3+G4?:down------- G4??:up---  F#2+C#3+F#3+G3+B3+F#4!?:down------------------- |
+bow   | ---------------------------- ~F#4>--------------- .... |
+golpe | o.......  ........  ............  o...........  ........ |
 
 # The first run again. Nobody takes the note; the nail keeps the compás as far as the fourth step, and leaves that one out.
 pattern sola
