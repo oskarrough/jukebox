@@ -239,7 +239,7 @@
 	margin-block: 0.6rem;
 	font-weight: 550;
 }
-/* Leave space to draw when the controls wrap. */
+/* Leave space to draw on small screens. */
 @media (max-width: 940px) {
 	.surface {
 		display: flex;

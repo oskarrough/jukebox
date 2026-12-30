@@ -239,8 +239,7 @@ svg {
 	border-radius: 4px;
 	background: transparent;
 	color: var(--c-white);
-	font: inherit;
-	font-weight: 700;
+	font: 700 0.85rem var(--sans);
 	text-overflow: ellipsis;
 	cursor: text;
 }

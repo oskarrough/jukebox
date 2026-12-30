@@ -88,7 +88,6 @@ console.log(
 		await page.waitForTimeout(800)
 		await page.keyboard.press('Escape')
 		await page.waitForTimeout(800)
-		// The faceplate can wrap for this track's controls, and the dial with it.
 		ring = await rings(page)
 		await page.mouse.click(...ring.on(2, 0.1, 0.2))
 		assert.ok((await saved(page, 'midnight-octet')).tracks[2].drawings.drums.state.hits.some(Boolean))
