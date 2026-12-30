@@ -24,7 +24,7 @@ For NK GTA, Ekko or anything a game plays, read [games.md](games.md) too: its le
 
 At most four short lines, no tour of the sections:
 
-- hash and `https://jukebox.0sk.ar/song/<name>` (pushing to main puts it there within a few minutes; no preview server for finished songs)
+- hash and `https://jukebox.0sk.ar/song/<name>` (say it's for after deploy; no preview server for finished songs)
 - duration and one second to listen at, with a specific question for the listener
 - what you wanted to play but couldn't write, if anything
 - measured levels and clipping, not a verdict by ear

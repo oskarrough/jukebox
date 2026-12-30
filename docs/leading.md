@@ -24,7 +24,7 @@ The cello's bow, conga, guitar, electric guitar with its amp, upright, marimba a
 
 ## Briefs
 
-One or two sentences: the wish in the person's own words and what's special this time (size, constraints, a preview instead of landing). Leave the method to the worker. [AGENTS.md](../AGENTS.md) covers checks, pushing, that pushing goes live, and what to hand back.
+One or two sentences: the wish in the person's own words and what's special this time (size, constraints, a preview instead of landing). Leave the method to the worker. [AGENTS.md](../AGENTS.md) covers checks, pushing, who deploys and what to hand back.
 
 - Feedback on a song means polish that song. Keep what the listener liked; write a new song only when asked.
 - Name the feeling, the place or the meeting of styles, not the notes. If nobody said how long, start small and extend only when the music earns it.
