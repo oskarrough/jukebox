@@ -15,6 +15,7 @@ voice horn   trumpet vol=0.54  pan=-0.12 bright=0.95 rel=0.1  rev=0.26
 voice sax    sax     vol=0.54  pan=0.16  bright=0.95 rel=0.12 rev=0.24
 voice keys   rhodes  vol=0.4  pan=-0.24 center=C4   rel=0.14 rev=0.18
 voice mar    marimba vol=0.66  pan=0.3   rev=0.18
+voice whistle marimba vol=1.3 pan=0.3 rev=0.18
 voice vibes  vibes   vol=0.5  pan=0.12  motor=3.5   rel=0.9  rev=0.42
 voice cello  cello   vol=0.5  pan=-0.2  rel=0.4     rev=0.4
 voice kick   akick   vol=0.75 rev=0.03
@@ -56,17 +57,16 @@ pattern B
 chords | F6 | C/E | Dm7 G7 | C C9 | F6 | Fm6 | C Am7 | Dm7 G9sus4 |
 horn   | . E5- E5 D5- C5- A4<>----- .. | . G4- G4 A4- C5- G4--- .... | . E5- E5 D5- C5- D5<>----- .. | . G4- A4 C5- D5- E5<>------- |
 horn   | G5!-- G5 E5- D5- C5<>----- .. | . D5- D5 C5- Ab4- C5<>----- .. | . G4- A4 C5- E5- D5-- C5---- | _ |
-gl     | . A3 F4 . . C4 . F4 A4 . . F4 . C4 . . | . G3 E4 . . C4 . E4 G4 . . E4 . C4 . . | . A3 F4 . . C4 . F4 G4 . . F4 . B3 . . | . G3 E4 . . C4 . E4 G4 . . E4 . Bb3 . . |
-gl     | . A3 F4 . . C4 . F4 A4 . . F4 . C4 . . | . Ab3 F4 . . C4 . D4 Ab4 . . F4 . C4 . . | . G3 E4 . . C4 . E4 A4 . . E4 . C4 . . | . A3 F4 . . C4 . F4 G4 . . F4 . D4 . . |
+gl     | . . F4 . . C4 . F4 . . . F4 . C4 . . | . . E4 . . C4 . E4 . . . E4 . C4 . . | . . F4 . . C4 . F4 . . . F4 . B3 . . | . . E4 . . C4 . E4 . . . E4 . Bb3 . . |
+gl     | . . F4 . . C4 . F4 . . . F4 . C4 . . | . . F4 . . C4 . D4 . . . F4 . C4 . . | . . E4 . . C4 . E4 . . . E4 . C4 . . | . A3 F4 . . C4 . F4 G4 . . F4 . D4 . . |
 gr     | _ | .... .... .... E5 G5 E5 C5 | _ | .... .... .. G4 C5 E5- C5 . | _ | _ | _ | . A4+C5 . A4+C5 C5+E5 . D5+F5 . . C5+E5 . B4+D5 G4+B4 . . . |
 bass   | F2-- A2 C3- . D3 C3-- A2 F2- G2- | E2-- G2 C3- . D3 C3-- G2 E2- Eb2- | D2-- F2 A2- . C3 G2-- D3 B2- G2- | C2-- E2 G2- . A2 Bb2-- G2 E2- C2- |
 bass   | F2-- A2 C3- . F3 E3-- D3 C3- A2- | F2-- Ab2 C3- . F3 D3-- C3 Ab2- F2- | C3-- G2 E2- . G2 A2-- E2 A1- C2- | D2-- F2 A2- . A2 G2 . G2 . G2- A2 B2 |
 keys   | x--. ..x- ...x --.. | % | % | % | % | % | % | x--. .... .... .... |
-kick   | x..o x..o x..o x..o | % | % | % | % | % | % | x..o x... x.x. x... |
-snare  | ..o. X..o .o.o X..o | % | % | % | % | % | % | ..o. X..o .oox .oXx |
+kick   | x... x... x... x... | % | % | % | % | % | % | x..o x... x.x. x... |
+snare  | .... X... .... X... | % | % | % | % | % | % | ..o. X..o .oox .oXx |
 surdo  | .... x... .... x.o. | % | % | % | % | % | % | .... x... .... x.xX |
 hat    | xoXo xoOp xoXo xoOp | % | % | % | % | % | % | % |
-bell   | b..b ..O. ..b. O... | % | % | % | % | % | % | % |
 conga  | o.o. X.oo ..o. X.xx | % | % | % | % | % | % | % |
 crash  | x... .... .... .... | _ | _ | _ | _ | _ | _ | _ |
 
@@ -76,14 +76,11 @@ gl@1   | _ | _ | _ | _ |
 gr@1   | _ | _ | _ | _ | . E5+G5 . E5+G5 D5+F5 . C5+E5 . . D5+F5 . E5+G5- ... | . C5+E5 . C5+E5 B4+D5 . A4+C5 . . B4+D5 . C5+E5- ... | . A4+C5 . A4+C5 C5+E5 . A4+C5 . . B4+D5 . D5+F5- ... | E5+G5- . .... . C5+E5 . D5+F5 E5+G5 . C5+E5 . . |
 bass@1 | C3! . C3 A2 G2- E2 G2 . A2 C3- D3 . ~E3 . | D3- . C3 A2- F2 A2 . C3 D3- ~F3- E3 . | C3- . A2 F2- A2 C3 . D3 C3- A2- F2 . | G2! G2? . B2 D3- ~F3- . E3 D3 C3 B2 . G2 . |
 keys   | ..x- .... ...x -... | % | % | % | ..x- .... .... .... | % | % | % |
-bell   | .... ..O. .... ..O. | % | % | % | b..b ..O. ..b. O... | % | % | b... .... .... .... |
-sax    | _ | _ | _ | _ | .... .... .... G4 A4 . . | .... .... .... E4 G4 . . | .... .... .... A4 B4 . . | C5- . .... . .... .... |
 
-# Second time round the tenor knows the words, and the vibes lean one long line across the chords.
+# Second time round the tenor knows the words. The vibes stay silent until the station.
 pattern B2 from B
 sax    | . C5- C5 A4- A4- F4----- .. | . E4- E4 F4- G4- E4--- .... | . C5- C5 A4- A4- B4----- .. | . E4- F4 G4- Bb4- C5------- |
 sax    | E5-- E5 C5- A4- A4----- .. | . Ab4- Ab4 F4- D4- Ab4----- .. | . E4- F4 G4- C5- A4-- G4---- | _ |
-vibes  | .... .... C5------- | .... .... B4------- | .... .... F5------- | .... .... Bb4------- | .... .... A4------- | .... .... Ab4------- | .... .... G4------- | _ |
 hat@8  | xoXo xoOp x... x... |
 kick@8 | x..o x... x... x... |
 snare@8 | ..o. X... x..x ..x. |
@@ -126,12 +123,14 @@ conga  | o..o ..o. o... .... | _ | .... .... o..o ..o. | o.o. X.oo x.xo xxXX |
 kick   | _ | _ | _ | x..o ..x. x..o x... |
 snare  | _ | _ | _ | .... o.oo oxox xxXX |
 
-# Out of the station a whole tone higher (the loop line does it), with the marimba whistling along.
+# Out of the station a whole tone higher (the loop line does it). The horns ask, the marimba
+# whistles back, the horns ask again, and all three meet only for bar 7.
 # The last bar turns D into the fifth of G, so the line runs back into C without a buffer stop.
 pattern B3 from B2
 chords@8 | F9sus4 F9 |
-mar    | . E6- E6 D6- C6- A5----- .. | . G5- G5 A5- C6- G5--- .... | . E6- E6 D6- C6- D6----- .. | . G5- A5 C6- D6- E6------- |
-mar    | G6-- G6 E6- D6- C6----- .. | . D6- D6 C6- Ab5- C6----- .. | . G5- A5 C6- E6- D6-- C6---- | _ |
+horn@3 | _ | _ |
+sax@3  | _ | _ |
+whistle | _ | _ | . E6- E6 D6- C6- D6----- .. | . G5- A5 C6- D6- E6------- | _ | _ | . G5- A5 C6- E6- D6-- C6---- | _ |
 gl@8   | . Bb3 Eb4 . . C4 . Eb4 F4 . . Eb4 . A3 . . |
 gr@8   | .... .... F5 . Eb5 . C5 . A4 . |
 bass@8 | F2-- F2 C3- . Eb3 F2 . F2 . F2- G2 A2 |
