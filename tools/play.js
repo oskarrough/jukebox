@@ -1153,6 +1153,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			most: FACEPLATE_TRACKS.length,
 			held: () => editing,
 			loopjam,
+			hasBacking: () => Boolean(jb.loopjamBacking()),
 			fits: (track) => !on.why && clock.fits(track.active.id),
 			heard: (track) => !silent(track),
 			focus,

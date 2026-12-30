@@ -138,8 +138,14 @@ export function createHarmony({ canvas, view, transport, heart, engine, readOnly
 	const angOf = (phase) => -Math.PI / 2 + phase * Math.PI * 2
 
 	let held = null
-	function eye(e) {
+	function centerInViewport() {
 		const c = view.center()
+		if (!c) return null
+		const rect = canvas.getBoundingClientRect()
+		return { ...c, x: c.x + rect.left, y: c.y + rect.top }
+	}
+	function eye(e) {
+		const c = centerInViewport()
 		if (!c || view.focus.on || view.moving) return null
 		const dx = e.clientX - c.x,
 			dy = e.clientY - c.y
@@ -147,41 +153,38 @@ export function createHarmony({ canvas, view, transport, heart, engine, readOnly
 		const phase = ((((Math.atan2(dy, dx) + Math.PI / 2) / (Math.PI * 2)) % 1) + 1) % 1
 		return { c, phase }
 	}
-	canvas.addEventListener(
-		'pointerdown',
-		(e) => {
-			if (readOnly || held || e.button > 0) return
-			const h = eye(e)
-			if (!h) return
-			e.stopImmediatePropagation()
-			const l = clock.latestLoop()
-			const start = { id: e.pointerId, y0: e.clientY, moved: false, steps: 0 }
-			// the key label wins its own presses: a ladder of keys, never a chord
-			const k = keyTag.getBoundingClientRect()
-			if (
-				e.clientX > k.left - 6 &&
-				e.clientX < k.right + 6 &&
-				e.clientY > k.top - 6 &&
-				e.clientY < k.bottom + 6
-			) {
-				const from = Math.max(0, KEYS.indexOf(l.root ?? 'A'))
-				const mood = moodOf(l.scale)
-				held = { ...start, kind: 'key', from, idx: from, mood, mood0: mood, x0: e.clientX }
-				place(held, e)
-				canvas.setPointerCapture(e.pointerId)
-				return
-			}
-			const bar = Math.floor(h.phase * l.bars)
-			const from = chordOf(l, bar).deg
-			held = { ...start, kind: 'chord', bar, from, idx: from }
+	const down = (e) => {
+		if (readOnly || held || e.button > 0) return
+		const h = eye(e)
+		if (!h) return
+		e.stopImmediatePropagation()
+		const l = clock.latestLoop()
+		const start = { id: e.pointerId, y0: e.clientY, moved: false, steps: 0 }
+		// the key label wins its own presses: a ladder of keys, never a chord
+		const k = keyTag.getBoundingClientRect()
+		if (
+			e.clientX > k.left - 6 &&
+			e.clientX < k.right + 6 &&
+			e.clientY > k.top - 6 &&
+			e.clientY < k.bottom + 6
+		) {
+			const from = Math.max(0, KEYS.indexOf(l.root ?? 'A'))
+			const mood = moodOf(l.scale)
+			held = { ...start, kind: 'key', from, idx: from, mood, mood0: mood, x0: e.clientX }
 			place(held, e)
 			canvas.setPointerCapture(e.pointerId)
-			const a = angOf((bar + 0.5) / l.bars)
-			heart?.look?.(Math.cos(a), Math.sin(a))
-		},
-		{ capture: true },
-	)
-	canvas.addEventListener('pointermove', (e) => {
+			return
+		}
+		const bar = Math.floor(h.phase * l.bars)
+		const from = chordOf(l, bar).deg
+		held = { ...start, kind: 'chord', bar, from, idx: from }
+		place(held, e)
+		canvas.setPointerCapture(e.pointerId)
+		const a = angOf((bar + 0.5) / l.bars)
+		heart?.look?.(Math.cos(a), Math.sin(a))
+	}
+	canvas.addEventListener('pointerdown', down, { capture: true })
+	const move = (e) => {
 		if (!held || e.pointerId !== held.id) return
 		if (Math.abs(e.clientY - held.y0) > 6 || Math.abs(e.clientX - (held.x0 ?? e.clientX)) > 6)
 			held.moved = true
@@ -209,7 +212,8 @@ export function createHarmony({ canvas, view, transport, heart, engine, readOnly
 		if (idx !== held.idx) hear(l, idx)
 		held.idx = idx
 		held.steps = steps
-	})
+	}
+	canvas.addEventListener('pointermove', move)
 	// key and chords always travel together: a patch lands on the playing loop, so sending one alone
 	// would drop the other if it was changed this bar and hasn't landed yet
 	const commit = (l, patch) =>
@@ -241,9 +245,10 @@ export function createHarmony({ canvas, view, transport, heart, engine, readOnly
 	canvas.addEventListener('pointercancel', up)
 
 	let shown = null
+	let raf = 0
 	function frame() {
-		requestAnimationFrame(frame)
-		const c = view.center()
+		raf = requestAnimationFrame(frame)
+		const c = centerInViewport()
 		const p = clock.pos()
 		if (!c || !p || view.focus.on || view.moving || c.r < 30) {
 			if (shown) box.style.display = 'none'
@@ -466,5 +471,15 @@ export function createHarmony({ canvas, view, transport, heart, engine, readOnly
 		g.font = `italic 500 11px ${SERIF}`
 		g.fillText(Array.from({ length: 7 }, (_, r) => letterOf(lit, r)).join(' '), x, bot - 12)
 	}
-	requestAnimationFrame(frame)
+	raf = requestAnimationFrame(frame)
+	return {
+		destroy() {
+			cancelAnimationFrame(raf)
+			canvas.removeEventListener('pointerdown', down, { capture: true })
+			canvas.removeEventListener('pointermove', move)
+			canvas.removeEventListener('pointerup', up)
+			canvas.removeEventListener('pointercancel', up)
+			box.remove()
+		},
+	}
 }

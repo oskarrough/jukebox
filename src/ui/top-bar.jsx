@@ -158,6 +158,17 @@ export function TopBar(props) {
 				</output>
 			</Show>
 			<Show when={jb.loopjamId()}>
+				<span class="seg moulded loopjam-tempo" role="group" aria-label="Loopjam tempo">
+					<button type="button" aria-label="Slower" onClick={() => jb.setLoopjamTempo(-4)}>
+						−
+					</button>
+					<span class="bpm" aria-live="off">
+						{jb.loopjamBpm()}
+					</span>
+					<button type="button" aria-label="Faster" onClick={() => jb.setLoopjamTempo(4)}>
+						+
+					</button>
+				</span>
 				<span class="k wobbly loopjam-fresh">
 					<button type="button" aria-label="Start a fresh empty loopjam" onClick={() => startOrCopy(true)}>
 						Fresh

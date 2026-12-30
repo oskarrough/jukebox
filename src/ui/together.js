@@ -1,7 +1,7 @@
 // Shared loopjam over Jam's own sync protocol (jam/sync/sync.js, jam/src/transport/local.js).
 // Four open seats (seat1..seat4) round the table: anyone can sit at a free ring, draw with their own
 // surface and sound, move to another free ring, or leave with their drawing still playing.
-import { triadOf } from '../../jam/src/instruments/lib/kit.js'
+import { chordOf, triadOf } from '../../jam/src/instruments/lib/kit.js'
 import { loadBacking, whyNotLoaded } from '../../tools/backings.js'
 import { fromMidi } from '../key.js'
 
@@ -40,19 +40,18 @@ function chordSymbol(root, scale, deg) {
 }
 
 // A silent chord loop derived from the room's shared loop: tunes Strum and Bloom and sets
-// key, tempo and meter with zero backing voices.
+// key, tempo and meter with zero backing voices. Always matches what Jam's eye (harmony.js) shows.
 export function loopScore(loop = DEFAULT_LOOP) {
 	const bpm = Math.round(loop?.bpm || DEFAULT_LOOP.bpm)
 	const beats = loop?.beatsPerBar === 3 ? 3 : 4
 	const bars = Math.max(1, Math.round(loop?.bars || loop?.chords?.length || DEFAULT_LOOP.bars))
-	const hasHarmony = loop?.root && Array.isArray(loop?.chords) && loop.chords.length >= bars
-	const key = hasHarmony ? `${loop.root}${loop.scale?.includes('minor') ? 'm' : ''}` : 'Dm'
-	const chords = hasHarmony
-		? loop.chords
-				.slice(0, bars)
-				.map((d) => chordSymbol(loop.root, loop.scale, d))
-				.join(' | ')
-		: 'Dm9 | Gm9 | C13 | Fmaj9 A7b9'
+	const root = loop?.root || 'A'
+	const scale = loop?.scale || 'minor pent'
+	const minor = scale === 'minor pent' || scale === 'dorian'
+	const key = `${root}${minor ? 'm' : ''}`
+	const chords = Array.from({ length: bars }, (_, b) =>
+		chordSymbol(root, scale, chordOf({ root, scale, chords: loop?.chords }, b).deg),
+	).join(' | ')
 	const meter = beats === 4 ? '' : `beats ${beats}\n`
 	return `title Loopjam
 key ${key}
@@ -64,6 +63,19 @@ chords | ${chords} |
 
 loop A
 `
+}
+
+// Rewrites the tempo of a shared song-part backing score so everyone hears the shared room BPM.
+export function applyTempo(text, pattern, bpm) {
+	if (!text || !Number.isFinite(bpm)) return text
+	const next = Math.round(bpm)
+	let out = text.replace(/^tempo\s+\d+(?:\.\d+)?/m, `tempo ${next}`)
+	if (!/^tempo\s+/m.test(out)) out = `tempo ${next}\n${out}`
+	if (pattern) {
+		const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+		out = out.replace(new RegExp(`^(pattern\\s+${escaped}\\b[^\\n]*?)\\btempo=\\d+(?:\\.\\d+)?`, 'm'), `$1tempo=${next}`)
+	}
+	return out
 }
 
 // Probes the current origin for a roughjam relay (/sync/relay returning x-roughjam-relay: 1),
@@ -309,10 +321,17 @@ export async function joinLoopjam(roomId, { initial, resync, onLoop, onBacking, 
 		notify('onCursor', { ...c, seat: i })
 	})
 
-	transport.on('loop', ({ loop }) => {
-		onLoop?.(loop)
+	transport.on('loop', () => {
+		onLoop?.(clock.latestLoop())
 		resync?.()
 	})
+
+	function setTempo(bpm) {
+		if (closed) return
+		const next = Math.max(50, Math.min(180, Math.round(bpm)))
+		transport.setLoop({ bpm: next })
+		return next
+	}
 
 	return {
 		id: roomId,
@@ -320,6 +339,7 @@ export async function joinLoopjam(roomId, { initial, resync, onLoop, onBacking, 
 		transport,
 		sit,
 		stand,
+		setTempo,
 		mySeat: () => mySeat,
 		otherAt,
 		occupant,

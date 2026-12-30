@@ -18,7 +18,7 @@ import { slug } from './slug.js'
 import { read } from './address.js'
 import { playingScore } from './playing-score.js'
 import { blank, draftsFor, LAST, load, persist, store } from './drafts.js'
-import { loopScore, newLoopjamId, shareablePart } from './together.js'
+import { applyTempo, loopScore, newLoopjamId, shareablePart } from './together.js'
 import { drawing, forgetDrawing, moveDrawing, removeDrawing, restoreDrawing } from './surface-draft.js'
 import { kept } from '../../tools/keep-store.js'
 export { load, store } from './drafts.js'
@@ -61,7 +61,12 @@ export const jb = createRoot(() => {
 	const [loopjamPeers, setLoopjamPeers] = createSignal(0)
 	const [loopjamScore, setLoopjamScore] = createSignal(loopScore())
 	const [loopjamBacking, setLoopjamBacking] = createSignal(null)
-	const text = () => (loopjamId() ? (loopjamBacking()?.text ?? loopjamScore()) : (texts[name()] ?? ''))
+	const [loopjamBpm, setLoopjamBpm] = createSignal(96)
+	const text = () => {
+		if (!loopjamId()) return texts[name()] ?? ''
+		const b = loopjamBacking()
+		return b ? applyTempo(b.text, b.pattern, loopjamBpm()) : loopjamScore()
+	}
 	// Whether a song has changes that aren't in music/ yet.
 	const unsaved = (n) => texts[n] !== files()[n]
 	// Let the score and its identity settle together, but don't wait if the tab is closing.
@@ -476,6 +481,7 @@ export const jb = createRoot(() => {
 		setLoopjamId(null)
 		setLoopjamPeers(0)
 		setLoopjamBacking(null)
+		setLoopjamBpm(96)
 		delete window.jukeboxLoopjam
 	}
 	async function enterLoopjam(id, initial = null) {
@@ -484,6 +490,7 @@ export const jb = createRoot(() => {
 		setLoopjamId(id)
 		setLoopjamScore(loopScore(initial?.loop))
 		setLoopjamBacking(initial?.backing ?? null)
+		setLoopjamBpm(Math.round(initial?.loop?.bpm || 96))
 		setLoopjamPeers(1)
 		setOnly(null)
 		setPair(null)
@@ -492,7 +499,10 @@ export const jb = createRoot(() => {
 		const session = await joinLoopjam(id, {
 			initial,
 			resync: keepTime,
-			onLoop: (l) => setLoopjamScore(loopScore(l)),
+			onLoop: (l) => {
+				if (l?.bpm) setLoopjamBpm(Math.round(l.bpm))
+				setLoopjamScore(loopScore(l))
+			},
 			onBacking: (b) => setLoopjamBacking(b),
 			onPeers: (p) => setLoopjamPeers(p.length),
 		})
@@ -502,6 +512,12 @@ export const jb = createRoot(() => {
 		}
 		window.jukeboxLoopjam = session
 		setLoopjam(session)
+	}
+	function setLoopjamTempo(delta) {
+		const session = untrack(loopjam)
+		if (!session) return
+		const next = session.setTempo(untrack(loopjamBpm) + delta)
+		if (next) setLoopjamBpm(next)
 	}
 	function startLoopjam({ fresh = false } = {}) {
 		if (!fresh && !untrack(loopjamId)) {
@@ -1254,6 +1270,8 @@ export const jb = createRoot(() => {
 		loopjam,
 		loopjamPeers,
 		loopjamBacking,
+		loopjamBpm,
+		setLoopjamTempo,
 		startLoopjam,
 		leaveLoopjam() {
 			if (!untrack(loopjamId)) return

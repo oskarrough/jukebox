@@ -2,6 +2,7 @@
 // they are, fed by the tracks on Surface and the song's clock. A ring is a track, so nothing here holds a drawing.
 // Jam's seat says who plays a track; here they're all yours, and the one in hand is where you sit. A seat past your
 // last track is empty.
+import { createHarmony } from '../jam/src/harmony.js'
 import { createHeart } from '../jam/src/heart.js'
 import { MIX } from '../jam/src/engine.js'
 import { registry } from '../jam/src/instruments/index.js'
@@ -65,6 +66,7 @@ export function mountTable(stage, host) {
 	const samples = new Float32Array(256)
 	const engine = {
 		audio,
+		master: audio.destination,
 		seats,
 		solo: -1,
 		loop,
@@ -152,6 +154,16 @@ export function mountTable(stage, host) {
 			return center
 		},
 	})
+	const harmony = loopjam
+		? createHarmony({
+				canvas,
+				view,
+				transport: loopjam.transport,
+				heart,
+				engine,
+				readOnly: Boolean(host.hasBacking?.()),
+			})
+		: null
 
 	// The track in hand, or which tracks there are, changed.
 	function follow() {
@@ -175,6 +187,7 @@ export function mountTable(stage, host) {
 		dispose() {
 			window.removeEventListener('keydown', back)
 			for (const track of mine) track.tap.disconnect()
+			harmony?.destroy()
 			heart.destroy?.()
 			view.dispose()
 			canvas.remove()
