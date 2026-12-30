@@ -7,10 +7,10 @@ export default defineConfig({
 		compatibilityDate: '2026-10-10',
 		entrypoint: 'src/sync/worker.js',
 		// The build has one page; the app reads /song/…, /play/… and /room/… from the address itself.
-		// Only /sync/relay and /sync/ws invoke the Worker; every other request goes straight to static assets.
+		// Only /sync/ws invokes the Worker; every other request goes straight to static assets.
 		assets: {
 			notFoundHandling: 'single-page-application',
-			runWorkerFirst: ['/sync/relay', '/sync/ws'],
+			runWorkerFirst: ['/sync/ws'],
 		},
 		domains: ['jukebox.0sk.ar'],
 		env: {

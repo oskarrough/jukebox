@@ -105,7 +105,8 @@ svg {
 	grid-area: editor;
 }
 
-/* a row of its own under the machine's parts, on a plain http address */
+/* Connection notices get a row below the machine. */
+.loopjam-notice,
 .needs-https {
 	grid-column: 1 / -1;
 	margin: 0;

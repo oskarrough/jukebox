@@ -60,11 +60,17 @@ let server
 const browsers = []
 
 try {
-	process.env.VITE_JAM_TEST_RELAY = relayUrl
 	server = await createServer({
 		cacheDir,
 		logLevel: 'error',
-		server: { host: '127.0.0.1', port: 0, strictPort: true, hmr: false, watch: null },
+		server: {
+			host: '127.0.0.1',
+			port: 0,
+			strictPort: true,
+			hmr: false,
+			watch: null,
+			proxy: { '/sync/ws': { target: relayUrl, ws: true } },
+		},
 	})
 	await server.listen()
 	const base = `http://127.0.0.1:${server.httpServer.address().port}`
@@ -91,7 +97,7 @@ try {
 	await a.page.locator('#table .machine').waitFor()
 	await a.page.waitForFunction(() => window.jukeboxLoopjam?.status().welcomed && window.jukeboxLoopjam?.mySeat() === 0)
 	const roomUrl = a.page.url()
-	assert.equal(await a.page.evaluate(() => window.jukeboxLoopjam.relay), relayUrl)
+	assert.equal(await a.page.evaluate(() => window.jukeboxLoopjam.relay), `${base.replace('http:', 'ws:')}/sync/ws`)
 
 	// Press Play on Tab A.
 	await a.page.locator('.play button').click()
@@ -172,6 +178,16 @@ try {
 	// Solo localStorage was never touched.
 	const soloKeys = await b.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('jukebox:surface:')))
 	assert.deepEqual(soloKeys, [], 'loopjam must not write solo surface drafts to localStorage')
+
+	// A broken connection must not silently open a room that only this browser can see.
+	await b.ctx.routeWebSocket('**/sync/ws?*', (socket) => socket.close())
+	await b.page.reload()
+	await b.page.getByText('Can’t connect to the loopjam.', { exact: false }).waitFor()
+	assert.equal(await b.page.evaluate(() => window.jukeboxLoopjam.status().welcomed), false)
+	await b.page.getByRole('button', { name: 'Leave loopjam' }).click()
+	await b.page.locator('.loopjam-notice').waitFor({ state: 'detached' })
+	await b.page.locator('.play button').click()
+	await b.page.waitForFunction(async () => (await import('/src/ui/state.js')).jb.live())
 
 	await b.ctx.close()
 	if (errors.length) throw errors[0]

@@ -91,6 +91,11 @@ function Machine() {
 			<Hello />
 			<Guide />
 			<Feedback />
+			<Show when={jb.loopjamNotice()}>
+				<p class="loopjam-notice" role="status">
+					{jb.loopjamNotice()}
+				</p>
+			</Show>
 			<NeedsHttps />
 		</>
 	)

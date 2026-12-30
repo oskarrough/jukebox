@@ -3,7 +3,7 @@ import { trackData } from '../src/room-protocol.js'
 import { compile } from '../src/score.js'
 import { createUndo } from '../src/undo.js'
 import { read, write } from '../src/ui/address.js'
-import { LOOPJAM_NAME, loopScore, newLoopjamId, relayUrlOf, shareablePart } from '../src/ui/together.js'
+import { LOOPJAM_NAME, loopScore, newLoopjamId, shareablePart } from '../src/ui/together.js'
 import { loadBacking, whyNotLoaded, WHOLE } from '../tools/backings.js'
 
 test('loopScore compiles to a valid silent 4-bar chord loop', () => {
@@ -38,14 +38,6 @@ test('address reads and writes /room/<id> without disturbing song links', () => 
 	expect(parsed.resume).toBe(false)
 	expect(write({ loopjam: id, song: 'midnight-octet', view: 'surface' })).toBe(`/room/${id}`)
 	expect(write({ loopjam: null, song: 'midnight-octet', view: 'surface' })).toBe('/song/midnight-octet?view=surface')
-})
-
-test('relayUrlOf picks loopback dev test relay, explicit ws/wss relay, or null', () => {
-	expect(relayUrlOf({})).toBe(null)
-	expect(relayUrlOf({ prod: 'wss://jukebox.0sk.ar/sync/ws' })).toBe('wss://jukebox.0sk.ar/sync/ws')
-	expect(relayUrlOf({ prod: 'http://bad.example' })).toBe(null)
-	expect(relayUrlOf({ dev: true, devTest: 'ws://127.0.0.1:8789' })).toBe('ws://127.0.0.1:8789')
-	expect(relayUrlOf({ dev: true, devTest: 'wss://jukebox.0sk.ar/sync/ws' })).toBe(null)
 })
 
 test('Jam room.js trackData accepts Jukebox seat snapshots untouched', () => {

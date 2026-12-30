@@ -75,12 +75,6 @@ export class JukeboxRoom extends DurableObject {
 export default {
 	async fetch(req, env) {
 		const url = new URL(req.url)
-		if (url.pathname === '/sync/relay') {
-			return new Response(null, {
-				status: 204,
-				headers: { 'x-roughjam-relay': '1', 'cache-control': 'no-store' },
-			})
-		}
 		if (req.headers.get('upgrade') === 'websocket' && url.pathname === '/sync/ws') {
 			const room = (url.searchParams.get('room') || 'open').slice(0, 64)
 			return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(req)

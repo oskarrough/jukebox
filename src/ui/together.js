@@ -1,4 +1,4 @@
-// Shared loopjam over Jam's own sync protocol (jam/sync/sync.js, jam/src/transport/local.js).
+// Shared loopjam over Jam's own sync protocol (jam/sync/sync.js).
 // Four open seats (seat1..seat4) round the table: anyone can sit at a free ring, draw with their own
 // surface and sound, move to another free ring, or leave with their drawing still playing.
 import { chordOf, triadOf } from '../../jam/src/instruments/lib/kit.js'
@@ -11,8 +11,6 @@ export const SEATS = ['seat1', 'seat2', 'seat3', 'seat4']
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 const PALETTE = ['#e0607e', '#f2a541', '#5fb49c', '#6c8ead', '#b07cc6', '#e9d758', '#ef8354', '#7fc8f8']
 const DEFAULT_LOOP = { bpm: 96, beatsPerBar: 4, bars: 4 }
-const WS_URL = /^wss?:\/\/[^/\s?#]+(\/[^\s?#]*)?$/
-const LOOPBACK = /^ws:\/\/(localhost|127\.0\.0\.1):\d{2,5}\/?$/
 
 export function newLoopjamId() {
 	const bytes = new Uint8Array(8)
@@ -21,13 +19,6 @@ export function newLoopjamId() {
 }
 
 const hue = (id) => PALETTE[[...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PALETTE.length]
-
-// Resolves which relay URL to use from env overrides, or null to probe the current origin.
-export function relayUrlOf({ prod, devTest, dev = false } = {}) {
-	if (dev && devTest) return LOOPBACK.test(devTest) ? devTest : null
-	if (prod) return WS_URL.test(prod) ? prod : null
-	return null
-}
 
 function chordSymbol(root, scale, deg) {
 	const [r, third, fifth] = triadOf({ root, scale }, deg)
@@ -78,23 +69,6 @@ export function applyTempo(text, pattern, bpm) {
 	return out
 }
 
-// Probes the current origin for a roughjam relay (/sync/relay returning x-roughjam-relay: 1),
-// so jukebox.0sk.ar and local previews connect to their own WebSocket relay on /sync/ws.
-async function probeOriginRelay() {
-	if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return null
-	const controller = new AbortController()
-	const timer = setTimeout(() => controller.abort(), 800)
-	try {
-		const res = await fetch('/sync/relay', { method: 'HEAD', cache: 'no-store', signal: controller.signal })
-		if (res.headers.get('x-roughjam-relay') !== '1') return null
-		return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/sync/ws`
-	} catch {
-		return null
-	} finally {
-		clearTimeout(timer)
-	}
-}
-
 // Checks whether a song's pattern can be shared as a loopjam backing, and returns either
 // { ok: true, backing: { text, pattern, title }, loop: { bpm, beatsPerBar, bars } }
 // or { ok: false, why } in plain words.
@@ -125,21 +99,15 @@ export function shareablePart(text, pattern) {
 }
 
 // Joins a loopjam room. Returns a controller for the table, clock anchor, seats, cursors and cleanup.
-export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, onBacking, onPeers } = {}) {
+export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, onBacking, onPeers, onNotice } = {}) {
 	if (!LOOPJAM_NAME.test(roomId)) return null
-	const url =
-		relayUrlOf({
-			prod: import.meta.env?.VITE_JUKEBOX_RELAY,
-			devTest: import.meta.env?.VITE_JAM_TEST_RELAY,
-			dev: import.meta.env?.DEV,
-		}) ?? (await probeOriginRelay())
+	const url = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/sync/ws`
 	const room = `jb:${roomId}`
 	let myName = String(name || '')
 		.trim()
 		.slice(0, 24)
-	const transport = url
-		? (await import('../../jam/sync/sync.js')).createTransport({ url, room, name: myName, seat: 'out' })
-		: (await import('../../jam/src/transport/local.js')).createLocalTransport({ room, name: myName, seat: 'out' })
+	const { createTransport } = await import('../../jam/sync/sync.js')
+	const transport = createTransport({ url, room, name: myName, seat: 'out' })
 
 	const { clock } = transport
 	let welcomed = false
@@ -253,14 +221,25 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		}))
 	}
 
+	// A socket isn't a seat. Wait for welcome before sending any changes, including on reconnect.
+	let needsReload = false
+	transport.on('reload', () => {
+		needsReload = true
+		connected = false
+		if (!closed) onNotice?.('Reload the page to join this loopjam.')
+	})
 	transport.on('status', (s) => {
-		connected = !!s.connected
-		notify('onStatus', { connected })
+		if (closed || s.connected || needsReload) return
+		connected = false
+		onPeers?.([])
+		onNotice?.('Can’t connect to the loopjam. Trying again… Leave to play on your own.')
 	})
 
 	transport.on('welcome', ({ loop, seats }) => {
+		if (closed) return
 		welcomed = true
 		connected = true
+		onNotice?.('')
 		const existingBacking = seats?.backing?.data
 		if (existingBacking?.text && existingBacking?.pattern) {
 			seeded = true
@@ -301,6 +280,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 	})
 
 	transport.on('peers', (peers) => {
+		if (closed) return
 		// If someone else's seat collided with ours on a race, the earlier arrival keeps it.
 		if (mySeat >= 0) {
 			const me = peers.find((p) => p.id === transport.id)

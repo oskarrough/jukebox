@@ -19,7 +19,7 @@ import { slug } from './slug.js'
 import { read } from './address.js'
 import { playingScore } from './playing-score.js'
 import { blank, draftsFor, LAST, load, persist, store } from './drafts.js'
-import { applyTempo, loopScore, newLoopjamId, shareablePart } from './together.js'
+import { applyTempo, joinLoopjam, loopScore, newLoopjamId, shareablePart } from './together.js'
 import { drawing, forgetDrawing, moveDrawing, removeDrawing, restoreDrawing } from './surface-draft.js'
 import { kept } from '../../tools/keep-store.js'
 export { load, store } from './drafts.js'
@@ -59,6 +59,7 @@ export const jb = createRoot(() => {
 	const names = createMemo(() => fileNames().concat(made()))
 	const [loopjamId, setLoopjamId] = createSignal(null)
 	const [loopjam, setLoopjam] = createSignal(null)
+	const [loopjamNotice, setLoopjamNotice] = createSignal('')
 	const [loopjamPeers, setLoopjamPeers] = createSignal(0)
 	const [loopjamScore, setLoopjamScore] = createSignal(loopScore())
 	const [loopjamBacking, setLoopjamBacking] = createSignal(null)
@@ -481,6 +482,7 @@ export const jb = createRoot(() => {
 		if (prev) prev.close()
 		setLoopjam(null)
 		setLoopjamId(null)
+		setLoopjamNotice('')
 		setLoopjamPeers(0)
 		setLoopjamBacking(null)
 		setLoopjamBpm(96)
@@ -493,11 +495,10 @@ export const jb = createRoot(() => {
 		setLoopjamScore(loopScore(initial?.loop))
 		setLoopjamBacking(initial?.backing ?? null)
 		setLoopjamBpm(Math.round(initial?.loop?.bpm || 96))
-		setLoopjamPeers(1)
+		setLoopjamNotice('Connecting to the loopjam…')
 		setOnly(null)
 		setPair(null)
 		setView('surface')
-		const { joinLoopjam } = await import('./together.js')
 		const session = await joinLoopjam(id, {
 			name: untrack(playerName),
 			initial,
@@ -508,6 +509,7 @@ export const jb = createRoot(() => {
 			},
 			onBacking: (b) => setLoopjamBacking(b),
 			onPeers: (p) => setLoopjamPeers(p.length),
+			onNotice: setLoopjamNotice,
 		})
 		if (!session || untrack(loopjamId) !== id) {
 			session?.close()
@@ -1280,6 +1282,7 @@ export const jb = createRoot(() => {
 		},
 		loopjamId,
 		loopjam,
+		loopjamNotice,
 		loopjamPeers,
 		loopjamBacking,
 		loopjamBpm,
