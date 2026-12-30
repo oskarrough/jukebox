@@ -77,12 +77,19 @@ try {
 	await mix.getByRole('heading', { name: 'Around the table' }).waitFor()
 	await mix.locator('.fader small', { hasText: /^robot · / }).waitFor()
 	await mix.locator('.fader small', { hasText: /^you · / }).waitFor()
-	await mix.getByRole('button', { name: 'Mute Track 1' }).click()
-	await mix.locator('[aria-label="Mute Track 1"][aria-pressed=true]').waitFor()
+	const mute = (i) => mix.getByRole('button', { name: `Mute Track ${i}` })
+	const muted = (i, is) => mix.locator(`[aria-label="Mute Track ${i}"][aria-pressed=${is}]`).waitFor()
+	await mute(1).click()
+	await muted(1, true)
 	if (process.env.SHOTS) await mix.screenshot({ path: `${process.env.SHOTS}/mix.png` })
 	assert.equal((await seat(b, 0)).muted, false)
-	await mix.getByRole('button', { name: 'Mute Track 1' }).click()
-	await a.keyboard.press('Escape')
+	// The friend draws, and stays muted for you.
+	await mute(3).click()
+	await muted(3, true)
+	await example(b)
+	await a.waitForFunction(() => window.jukeboxLoopjam.client.seatAt('seat3')?.surface)
+	await a.waitForTimeout(300)
+	await muted(3, true)
 
 	// The friend takes its seat and keeps the part, then leaves, and it goes on without the robot.
 	await b.locator('[data-track="0"]').click()
@@ -90,6 +97,11 @@ try {
 	const taken = await seat(a, 0)
 	assert.equal(taken.surface, asked.surface)
 	assert.ok(taken.state.marbles ?? taken.state.riff.replaceAll('.', ''), 'its part is still there')
+	// You muted the robot and the friend. The friend took the robot's seat, and is still muted there.
+	await muted(1, true)
+	await mute(1).click()
+	await muted(1, false)
+	await a.keyboard.press('Escape')
 
 	// Either of them can send one away.
 	await robots(a).click()

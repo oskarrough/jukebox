@@ -1049,7 +1049,7 @@ export function mountInspector(root, model) {
 				</h2>
 				<h3>{model.loopjam ? 'Around the table' : 'Your tracks'}</h3>
 				<Show when={model.loopjam}>
-					<p>Everyone hears your level. You can change the others just for yourself, until their seat changes.</p>
+					<p>Everyone hears your level. The others you change just for yourself.</p>
 				</Show>
 				<For each={mine().filter((_, i) => !model.loopjam || !mix().seats[i]?.free)}>{(p) => <Fader track={p} link />}</For>
 				<Show when={backing().length}>

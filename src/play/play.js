@@ -7,6 +7,7 @@ import { kit, ROOTS } from '../surfaces/lib/kit.js'
 import { fromMidi, prefersFlats } from '../key.js'
 import { drawingTime, loadBacking, placeAt, stepDrawing, WHOLE, whyNotLoaded } from './backings.js'
 import { createClock, POLL_MS } from './clock.js'
+import { createEars } from './ears.js'
 import { cutContour, playContour } from '../track/contour.js'
 import { bloomChord, channelOf, createTrack, rowPitch, sounds } from '../track/instrument.js'
 import { createScribbleSound } from '../track/scribble-sound.js'
@@ -208,7 +209,8 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		const prevSurface = track.active.id
 		if (!applySeatSnapshot(track, data)) return false
 		track.turn = null
-		if (prevSurface !== track.active.id || track.muted || !track.level) {
+		whoSits()
+		if (prevSurface !== track.active.id || !audible(track)) {
 			stopStrings(track)
 			pauseDrawing(track)
 		}
@@ -394,7 +396,9 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 	function seatRobot(track, data) {
 		if (loopjam) return loopjam.publishRobot(mine.indexOf(track), data)
 		history.clear(track)
-		if (!applyTrackSnapshot(track, data)) return false
+		// The same robot with a new motif stays as loud as you left it.
+		const { level, muted } = track.robot && data.robot ? track : data
+		if (!applyTrackSnapshot(track, { ...data, level, muted })) return false
 		rememberHere()
 		return true
 	}
@@ -506,7 +510,21 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 
 	// A kept loop, heard from the inspector: while the song plays it takes the place of its track's drawing.
 	const keptPlayer = createKeptPlayer({ audio, playAlong, changed: () => mix() })
-	const silent = (track) => track.muted || !track.level || keptPlayer.holds(track)
+	const ears = createEars()
+	const audible = (track) => !ears.muted(track) && ears.level(track) > 0
+	const silent = (track) => !audible(track) || keptPlayer.holds(track)
+	// Each time a robot sits down it's a new one.
+	const robotIds = new Map()
+	function whoSits() {
+		mine.forEach((track, i) => {
+			if (!track.robot) robotIds.delete(track)
+			else if (!robotIds.has(track)) robotIds.set(track, {})
+			// Your own seat, and everything when you're alone, is changed for good and not just for your ears.
+			const yours = !loopjam || loopjam.mySeat() === i
+			ears.sits(track, yours ? {} : (loopjam.otherAt(i)?.id ?? robotIds.get(track) ?? null))
+		})
+	}
+	whoSits()
 
 	for (const track of mine) track.quiet = silent(track)
 
@@ -525,7 +543,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 	}
 	function level(track, initial = false) {
 		for (const { input, def, v } of track.hand?.session.ch ?? []) {
-			const gain = silent(track) ? 0 : track.level * def.level * track.instrument.gain(v)
+			const gain = silent(track) ? 0 : ears.level(track) * def.level * track.instrument.gain(v)
 			if (initial) input.gain.value = gain
 			else input.gain.setTargetAtTime(gain, audio.currentTime, 0.01)
 		}
@@ -585,7 +603,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		if (track.preview) note.preview = track.preview
 		// Steps keeps a page per meter. Which one this came from.
 		note.beats = clock.beats
-		if (note.surface === 'strum' && note.inst === 'guitar' && (track.muted || !track.level)) return
+		if (note.surface === 'strum' && note.inst === 'guitar' && !audible(track)) return
 		const session = yours(track)
 		if (note.surface === 'scribble') {
 			// Scan the sound, never retrigger the instrument. A drum grain still has pitch.
@@ -625,7 +643,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		track.listen = null
 		if (gesture.surface === 'contour' && (clock.playing || on.why)) return
 		if (track.active.cutOnChange && (on.why || silent(track))) return
-		if (track.muted || !track.level || !clock.fits(gesture.surface) || (on.why && gesture.surface === 'embers')) return
+		if (!audible(track) || !clock.fits(gesture.surface) || (on.why && gesture.surface === 'embers')) return
 		const note = track.note(gesture, on.song.key)
 		// A nail reaches each string a little after the last.
 		play(track, note, (gesture.stroke ? Math.max(clock.now(), gesture.time) : clock.now()) + 0.005)
@@ -634,7 +652,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 		if (editing.active.id === 'scribble') return // after the new source is ready, in warm()
 		// On the faceplate choosing a sound also auditions it. A running line already does that.
 		if (clock.playing && (editing.active.id === 'contour' || editing.active.cutOnChange) && editing.active.count()) return
-		if (editing.muted || !editing.level) return
+		if (!audible(editing)) return
 		const recent = on.recent.find((n) => n.track === editing && n.surface === editing.active.id)
 		play(editing, editing.audition(on.song.key, sound, recent), clock.now() + 0.005)
 	}
@@ -667,7 +685,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			seats: robots().seats,
 			channels: [...on.tracks, ...mine].map((track) =>
 				track.instrument
-					? { level: track.level, muted: track.muted }
+					? { level: ears.level(track), muted: ears.muted(track) }
 					: { level: jb.levelOf(track.name) ?? track.voice.vol, muted: jb.isMuted(track.name) },
 			),
 		}),
@@ -683,9 +701,12 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 	// The song's own tracks are the page's to mix: a fader here is for now, never written into the score.
 	function adjust(track, changes) {
 		if (track.instrument) {
-			Object.assign(track, changes)
-			if (track.muted || !track.level) stopStrings(track)
-			rememberHere()
+			if (loopjam && mine.indexOf(track) !== loopjam.mySeat()) ears.adjust(track, changes)
+			else {
+				Object.assign(track, changes)
+				rememberHere()
+			}
+			if (!audible(track)) stopStrings(track)
 		} else {
 			if ('level' in changes) jb.setLevel(track.name, changes.level)
 			if ('muted' in changes && changes.muted !== jb.isMuted(track.name)) jb.toggleVoice(track.name)
@@ -806,7 +827,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			if (n.event || n.fired || n.time < now - 0.02) continue
 			if (
 				n.surface === 'embers' &&
-				(!clock.playing || n.track.muted || !n.track.level || (n.ember != null && !n.track.surfaces.embers.surface.hasEmber(n.ember)))
+				(!clock.playing || !audible(n.track) || (n.ember != null && !n.track.surfaces.embers.surface.hasEmber(n.ember)))
 			)
 				continue
 			if (n.noise) {
@@ -1267,6 +1288,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 			hasBacking: () => Boolean(jb.loopjamBacking()),
 			fits: (track) => !on.why && clock.fits(track.active.id),
 			heard: (track) => !silent(track),
+			mixOf: (track) => ({ level: ears.level(track), muted: ears.muted(track) }),
 			focus,
 			addTrack,
 			adjust,
@@ -1314,12 +1336,14 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 				table?.follow()
 				controlsChanged()
 			}
-			inspector.mix()
+			whoSits()
+			mix()
 		},
 		onPeers() {
 			table?.follow()
 			controlsChanged()
-			inspector.mix()
+			whoSits()
+			mix()
 		},
 		onApply({ seat, data }) {
 			const track = mine[seat]

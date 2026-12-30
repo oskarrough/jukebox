@@ -15,6 +15,8 @@ const nothing = openSurface(empty, { theme: INK_THEME }).surface
 
 export function mountTable(stage, host) {
 	const { audio, clock, mine, most, held, fits, heard, focus, loopjam } = host
+	// What you hear, which in a loopjam isn't always how the seat has it.
+	const mixOf = host.mixOf ?? ((track) => track)
 	const canvas = document.createElement('canvas')
 	canvas.className = 'machine'
 	canvas.dataset.inspect = 'Playing surface'
@@ -48,7 +50,9 @@ export function mountTable(stage, host) {
 				return track() && !fits(track()) ? { ...clock, ...resting } : clock
 			},
 			get mix() {
-				return track() ? { level: track().level * TOP, mute: track().muted } : { ...MIX, mute: false }
+				if (!track()) return { ...MIX, mute: false }
+				const { level, muted } = mixOf(track())
+				return { level: level * TOP, mute: muted }
 			},
 		}
 	})
@@ -131,7 +135,7 @@ export function mountTable(stage, host) {
 			view.setFocus(mine.indexOf(held()))
 		},
 		onWipe: host.clear,
-		onMute: (i) => host.adjust(mine[i], { muted: !mine[i].muted }),
+		onMute: (i) => host.adjust(mine[i], { muted: !mixOf(mine[i]).muted }),
 		onMix: (i, { level }) => host.adjust(mine[i], { level: Math.min(1, level / TOP) }),
 		onBars: host.setBars ? (i, n) => host.setBars(mine[i], n) : undefined,
 		onPointer(i, { type, x, y, alt, button }) {
