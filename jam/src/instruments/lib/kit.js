@@ -117,9 +117,6 @@ export function triadOf(l, r) {
 // what a key is called: its root as written and its mood ('A minor' for minor pent, 'C♯ dorian')
 export const keyOf = (l) => `${spell(l)} ${MOODS[moodOf(l?.scale)].name}`
 
-export const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12)
-export const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
-
 const kits = new WeakMap()
 export function kit(audio) {
 	let k = kits.get(audio)

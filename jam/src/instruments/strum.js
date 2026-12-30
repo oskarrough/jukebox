@@ -4,7 +4,7 @@
 //   stepSlots: write one strum slot per clock step instead of Jam’s 64 slots
 //   strings(step) -> { chord, midi: [6, low to high], left: steps until it changes }, or null for silence
 //   playNote(note) for scheduled hits, previewNote(note) for the ones under your hand
-import { kit, mtof } from './lib/kit.js'
+import { kit } from './lib/kit.js'
 import {
 	withPointer,
 	view,
@@ -16,6 +16,7 @@ import {
 	subSlots,
 	SLOTS,
 	clamp,
+	mtof,
 } from './lib/util.js'
 import { line } from './lib/demo.js'
 

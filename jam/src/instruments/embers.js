@@ -15,7 +15,7 @@
 // A hosted setState takes what snapshot() gave.
 import { GROUNDS, SEAT_COLORS } from '../palette.js'
 import { rub } from './lib/erase.js'
-import { kit, mtof } from './lib/kit.js'
+import { kit } from './lib/kit.js'
 import {
 	withPointer,
 	view,
@@ -27,6 +27,7 @@ import {
 	dist,
 	TAU,
 	isStrip,
+	mtof,
 } from './lib/util.js'
 import { tap, line } from './lib/demo.js'
 

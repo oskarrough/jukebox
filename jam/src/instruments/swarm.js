@@ -2,7 +2,7 @@
 // Draw wires across their paths; a firefly crossing one plays a note set by its height.
 // Tap the dark to let a firefly go from under your finger; tap one to catch it.
 import { rub } from './lib/erase.js'
-import { kit, mtof } from './lib/kit.js'
+import { kit } from './lib/kit.js'
 import { SEAT_COLORS } from '../palette.js'
 import {
 	withPointer,
@@ -18,6 +18,7 @@ import {
 	tint,
 	isStrip,
 	TAU,
+	mtof,
 } from './lib/util.js'
 import { line } from './lib/demo.js'
 

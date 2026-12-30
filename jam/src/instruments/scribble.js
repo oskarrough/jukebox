@@ -1,6 +1,6 @@
 // 06 Scribble: scribble anywhere; it replays in stroke order once per loop.
 // x picks the vowel (oo, ah, ee), y the pitch, and the stroke's speed its grain: fast scribbles crackle fine, slow ones swell.
-import { kit, mtof } from './lib/kit.js'
+import { kit } from './lib/kit.js'
 import {
 	withPointer,
 	view,
@@ -12,6 +12,7 @@ import {
 	flashes,
 	TAU,
 	tint,
+	mtof,
 } from './lib/util.js'
 
 const MAX_PTS = 400

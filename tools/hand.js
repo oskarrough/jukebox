@@ -5,6 +5,7 @@
 //   mouse button, the mouse's second finger. Strum under it for a dry chuck.
 // - The wood below the strings: a knock, nail or fingertip. Drag up from it to knock and strum in one stroke.
 // All of it is live, like the palm on the blue strip: nothing here is drawn.
+import { clamp } from '../jam/src/instruments/lib/util.js'
 import { createRasgueado } from './rasgueado.js'
 
 const STRINGS = 6
@@ -14,7 +15,6 @@ const REST = 90 // ms of stillness that make it a hand
 const GLOW = 0.35 // seconds a nail or a knock stays in view
 
 const wood = (h) => Math.min(80, Math.max(44, h * 0.11))
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
 // `host` is the player (play.js): `enabled()`, `press()`, the swipe under way if any, `begin(e)`, `takeOver()`, which
 // ends that swipe as if it never landed, `end(e)`, `strike(hit, x)`, `knock(spot)` and `now()`, the audio clock.

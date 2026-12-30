@@ -1,6 +1,7 @@
 // Plugs Strum's guitar into the track's channel, for its level, reverb, fader and Mute.
 // Until the guitar has loaded, Jam's pluck stands in for it, cut short.
-import { kit, mtof } from '../jam/src/instruments/lib/kit.js'
+import { kit } from '../jam/src/instruments/lib/kit.js'
+import { mtof } from '../jam/src/instruments/lib/util.js'
 import { renderKnock, warmKnock } from '../src/dsp.js'
 import { createLiveStrum } from './live-blood/strum.js'
 

@@ -1,44 +1,13 @@
 // Phrases: an instrument-neutral part, so a motif can pass from one instrument to a robot on another.
 // phrase = { n steps, drums, notes: [{ s onset in steps (fractional ok), p degree (5/octave) or drum row 0 kick 1 snare 2 hat, v 0..1 }] }
 
-import { adapters as labAdapters } from './instruments/lib/phrases.js'
+import { adapters as labAdapters, drumRows, fit, melody } from './instruments/lib/phrases.js'
 import { riffOf } from './instruments/bass.js'
 import { parseTide, tideOf, through, W } from './instruments/tide.js'
 import { parseMarbles, marblesOf, strikes } from './instruments/bell.js'
 
-export const OCT = 5
-
 const sortNotes = (ns) => ns.sort((a, b) => a.s - b.s || a.p - b.p)
 const mod = (a, n) => ((a % n) + n) % n
-
-export function fitRange(notes, lo, hi) {
-	if (!notes.length) return notes
-	const ps = notes.map((x) => x.p).sort((a, b) => a - b)
-	const mid = ps[Math.floor(ps.length / 2)]
-	const shift = Math.round(((lo + hi) / 2 - mid) / OCT) * OCT
-	return notes.map((x) => {
-		let p = x.p + shift
-		while (p > hi && p - OCT >= lo) p -= OCT
-		while (p < lo && p + OCT <= hi) p += OCT
-		return { ...x, p: Math.max(lo, Math.min(hi, p)) }
-	})
-}
-
-function asDrums(ph) {
-	if (ph.drums) return ph
-	const ps = ph.notes.map((x) => x.p).sort((a, b) => a - b)
-	const lo = ps[Math.floor(ps.length / 3)] ?? 0,
-		hi = ps[Math.floor((ps.length * 2) / 3)] ?? 0
-	return {
-		n: ph.n,
-		drums: true,
-		notes: ph.notes.map((x) => ({ ...x, p: x.p <= lo ? 0 : x.p >= hi && hi > lo ? 2 : 1 })),
-	}
-}
-function asMelody(ph) {
-	if (!ph.drums) return ph
-	return { n: ph.n, drums: false, notes: ph.notes.map((x) => ({ ...x, p: [0, 2, 4][x.p] ?? 0 })) }
-}
 
 function retime(ph, n) {
 	if (ph.n === n) return ph
@@ -61,7 +30,7 @@ const bass = {
 	},
 	from(ph, n) {
 		const cells = new Array(n).fill(-1)
-		for (const x of fitRange(asMelody(retime(ph, n)).notes, 0, 7)) {
+		for (const x of fit(melody(retime(ph, n)), 0, 7)) {
 			const s = mod(Math.round(x.s), n)
 			if (cells[s] < 0) cells[s] = x.p
 		}
@@ -84,7 +53,7 @@ const tide = {
 		return { n, drums: false, notes }
 	},
 	from(ph, n) {
-		const ns = fitRange(asMelody(retime(ph, n)).notes, 0, 10)
+		const ns = fit(melody(retime(ph, n)), 0, 10)
 		return {
 			tide: tideOf(
 				through(
@@ -110,7 +79,7 @@ const bell = {
 		return { n, drums: false, notes }
 	},
 	from(ph, n) {
-		const ns = fitRange(asMelody(retime(ph, n)).notes, 0, 9).slice(0, 32)
+		const ns = fit(melody(retime(ph, n)), 0, 9).slice(0, 32)
 		return {
 			marbles: marblesOf(ns.map((x) => ({ t: mod(Math.round(x.s), n) / n, y: x.p / 9, h: 0 }))),
 		}
@@ -132,7 +101,7 @@ const drums = {
 	from(ph, n) {
 		const hits = new Array(n).fill(0),
 			vel = Array.from({ length: n }, () => [6, 6, 6])
-		for (const x of asDrums(retime(ph, n)).notes) {
+		for (const x of drumRows(retime(ph, n))) {
 			const s = mod(Math.round(x.s), n)
 			hits[s] |= 1 << x.p
 			vel[s][x.p] = Math.max(1, Math.min(9, Math.round((x.v ?? 0.67) * 9)))

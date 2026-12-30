@@ -1,4 +1,4 @@
-import { mtof } from '../../jam/src/instruments/lib/kit.js'
+import { mtof } from '../../jam/src/instruments/lib/util.js'
 import { STROKES } from '../../src/guitar-hand.js'
 import { reachOf } from '../string-length.js'
 import { INK } from '../strum.js'

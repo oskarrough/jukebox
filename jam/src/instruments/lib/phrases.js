@@ -9,8 +9,8 @@ const OCT = 5
 const mod = (a, n) => ((a % n) + n) % n
 const P = (m, params, k) => params?.[k] ?? m?.params?.[k]?.value
 
-// melodic notes into [lo, hi] by whole octaves (same as phrase.fitRange, kept local to avoid a cycle)
-function fit(notes, lo, hi) {
+// melodic notes into [lo, hi] by whole octaves
+export function fit(notes, lo, hi) {
 	if (!notes.length) return notes
 	const ps = notes.map((x) => x.p).sort((a, b) => a - b)
 	const shift = Math.round(((lo + hi) / 2 - ps[Math.floor(ps.length / 2)]) / OCT) * OCT
@@ -21,9 +21,9 @@ function fit(notes, lo, hi) {
 		return { ...x, p: clamp(p, lo, hi) }
 	})
 }
-const melody = (ph) =>
+export const melody = (ph) =>
 	ph.drums ? ph.notes.map((x) => ({ ...x, p: [0, 2, 4][x.p] ?? 0 })) : ph.notes
-const drumRows = (ph) => {
+export const drumRows = (ph) => {
 	if (ph.drums) return ph.notes
 	const ps = ph.notes.map((x) => x.p).sort((a, b) => a - b)
 	const lo = ps[Math.floor(ps.length / 3)] ?? 0,
