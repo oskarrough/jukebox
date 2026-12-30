@@ -1,6 +1,6 @@
 # Agents
 
-See README.md for what the jukebox is and where the code lives.
+See README.md for what the jukebox is and docs/code.md for where the code lives. Keep the README to about one screen: details go in the doc it links to.
 
 - Oskar values speed over certainty: verify once and stop.
 - Before building around a limit, find out who controls it and try the direct way once. If it's ours (the chat, the dev server, another of our repos), fix it there or ask. If a workaround has to stay, write down why beside it.

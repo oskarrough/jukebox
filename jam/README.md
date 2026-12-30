@@ -2,6 +2,8 @@ A live loop machine for a few friends and some strange instruments.
 
 Try it on https://jam.0sk.ar
 
+Jam is the multiplayer part of the [jukebox](../README.md): the same playing surfaces and many of the same sounds, on one loop you all share. It's a site of its own for now and can't open the jukebox's songs.
+
 ---
 
 Everyone sits at one dial. A seat is a ring, a ring is an instrument. You draw and the drawing plays. The hand sweeps round them all on one shared clock. Robots are off unless you want help.

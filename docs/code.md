@@ -1,0 +1,38 @@
+# The code
+
+What the parts are and how to run them. The words for what's on the page are in [music.md](music.md).
+
+## Where it lives
+
+- `src/score.js`: parses a `.song` text into a song: voices, a timeline of notes for the intro and the loop, and any errors. `compile(text)`.
+- `src/synth.js`: the Web Audio synth that plays them. `createSynth(context, destination)` plays songs; `playSound` plays one note without a song, which is how Jam uses it.
+- `dsp/`, `src/dsp.js`, `src/dsp.wasm`: physical sounds (`bun scripts/physical-sounds.js` lists the score names) written in [Blood](https://github.com/anomalyco/blood) and compiled into one zero-import WebAssembly module (`bun run build:dsp`).
+- `src/player.js`: plays a compiled song as a source of some kind at some distance, picked up wherever it has got to: `begin`, `feed`, `tune`, `shape`, `end`, `synthFor`.
+- `src/effects.js`: the Ableton-style device chain (Source, Distance, Inferno). `runChain(state)` is what `shape()` uses; add a device by appending to `EFFECTS`.
+- `src/key.js`: song key, transposing a score, and naming a new song.
+- `src/roll.js`: draws the score and the live take together. `src/ui/roll.jsx` sends clicks on your take to the inspector and score edits to the editor.
+- `src/bricks.js`: the loop bricks, and `addBrick(text, brick)`, which adds one to a song's text in the song's key.
+- `jam/`: [Jam](../jam/README.md), a site of its own at https://jam.0sk.ar, with its own pnpm packages, checks and deploy. Jam uses the jukebox synth; the jukebox imports playing surfaces from `jam/src/instruments/`.
+- `tools/`: `src/ui/surface.jsx` loads `play.js` under the roll. `surfaces.js` takes gestures from Jam’s surfaces, `instrument.js` pairs them with sounds, `take.js` keeps what played for the roll, and `inspector.jsx` traces it back to the gesture. `backings.js` checks which songs and patterns fit. Only the separate HTML tools are development pages.
+- `src/songs.js`: every song in `music/` as text, via Vite's `import.meta.glob`.
+- `src/app.jsx`, `src/document.jsx`, `src/app.css` and `src/ui/`: the jukebox page, in [Solid 2](https://v2.solidjs.com) through `@solidjs/vite-plugin`'s start mode (no `index.html`). `src/ui/state.js` holds the page's state and actions; each part of the page is a component beside it: `TopBar`, `SongList`, `Roll`, `Surface`, `ChordPad`, `Bricks`, `Editor`, `Listen`, `Guide`. The score (`Editor`) is CodeMirror: `cm/look.js` draws it and `cm/controls.js` finds the numbers to drag and what the pointer is over; `paint.js` colours the score, `lint.js` places its mistakes, `link.js` ties it to the roll, `nudge.js` nudges notes, numbers and drum steps, `complete.js` suggests names, `keyboard.js` makes the keyboard a piano. After Teenage Engineering, Ableton, Logic and Dance eJay: the songs on the left, filtered by tag; a black screen with the piano roll, and under it the chord pad or the loop bricks, one at a time like the OP-1's modes; the surface or score below; Listen and the guide a click away.
+
+The page depends on `solid-js` and `@solidjs/web`; what games import (`score`, `synth`, `player`, `roll`, `songs`) depends on nothing. Vite, oxlint, oxfmt and the offline audio renderer are dev tools.
+
+## Songs on disk
+
+A `.song` file put in `music/` shows up on its own. On the dev server, Save in the page writes it there; the built site downloads the file instead. `bun run render` also takes a path to a `.song` file elsewhere, and stops at ten minutes; its options are in the [compose-song skill](../.agents/skills/compose-song/SKILL.md#check-it).
+
+## Browser tests
+
+`tests/*.browser.js` need a browser, so `bun test` leaves them out. Each says at its top how to run it, for example `node tests/hand.browser.js`.
+
+## Other devices
+
+Open the dev server over https. On a plain http address, browsers switch off low-latency audio: hi-hats, ride, crash and conga are silent, Strum’s guitar is only a stand-in, and the page says so. On a Tailscale network with HTTPS certificates on, run this once:
+
+```sh
+sudo tailscale serve --bg --https=8443 http://127.0.0.1:5173
+```
+
+`node scripts/address.js` then prints the address. Browser drafts belong to the address they were made at, so ones from an http address stay there.

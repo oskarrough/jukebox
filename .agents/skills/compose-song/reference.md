@@ -16,8 +16,8 @@ One setting a line, before the first pattern.
 - `beats 4`: beats to a bar, 1 to 16. `steps 4`: steps to a beat, 1 to 12. A bar is beats × steps steps (16 by default; `beats 3` `steps 2` is 6).
 - `swing 0.1`: 0 to 0.75, delays every other step. Only with an even `steps`.
 - `reverb 0.3`: how loud the shared room is, 0 to 1.
-- `tags nkgta wip`: any words, to find the song by in the list.
-- `game ekko`: which game it's for; none means NK GTA.
+- `tags nkgta wip`: any words, to find the song by in the list. The first names its folder.
+- `game ekko`: which game it's for; none means NK GTA. A four-bar solo for the `demo` folder takes `game demo`, which keeps it off NK GTA's radios, with `tags demo`, or `tags demo physical` for a physical model.
 - `street Sonnenallee`, `at bar cafe`: where it plays in NK GTA (see [games.md](games.md)).
 
 ## Tracks
