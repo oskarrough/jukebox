@@ -156,9 +156,10 @@ export default function About() {
 				</figure>
 				<figure class="round">
 					<div id="table" ref={stage} />
-					<h2>Table</h2>
+					<h2>Loopjam</h2>
 					<figcaption>
-						Your tune in a circle, four times round. Draw here or on the surface and both change. Each track you draw gets its own ring.
+						The song, with your tune going round on top. Draw here or on the surface and both change. To play with friends, open{' '}
+						<a href="https://jam.0sk.ar/">Jam</a> and start a new loop. You all sit round one table, and everyone gets their own ring.
 					</figcaption>
 				</figure>
 				<figure class="notes">
@@ -191,6 +192,19 @@ export default function About() {
 			<footer>
 				<section>
 					<div>
+						<h2>Music for games</h2>
+						<p>
+							Games can play these scores too, for example <a href="https://ekko.0sk.ar/">Ekko</a>. Listen to{' '}
+							<a href="/song/rain-check">Rain Check</a>, where the rain on the roof turns out to be the drummer.
+						</p>
+					</div>
+					<img src={game} alt="" />
+				</section>
+				<section class="friends">
+					<img src={friends} alt="" />
+				</section>
+				<section>
+					<div>
 						<h2>Simulated, not recorded</h2>
 						<p>
 							Lots of music programs play back recordings of real instruments. The four sounds above are worked out from physics instead:
@@ -199,26 +213,6 @@ export default function About() {
 						</p>
 					</div>
 					<img src={string} alt="" />
-				</section>
-				<section>
-					<div>
-						<h2>Play together</h2>
-						<p>
-							Open <a href="https://jam.0sk.ar/">Jam</a> with your friends. You all sit round one table, everyone draws on their own ring,
-							and you hear the whole loop together. Jam is a separate site, so you start a new loop there.
-						</p>
-					</div>
-					<img src={friends} alt="" />
-				</section>
-				<section>
-					<div>
-						<h2>Music for games</h2>
-						<p>
-							Games can play these text files too, for example <a href="https://ekko.0sk.ar/">Ekko</a>. Listen to{' '}
-							<a href="/song/rain-check">Rain Check</a>, where the rain on the roof turns out to be the drummer.
-						</p>
-					</div>
-					<img src={game} alt="" />
 				</section>
 			</footer>
 		</main>
