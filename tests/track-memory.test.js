@@ -32,12 +32,12 @@ test('a switch and a mute on one bar: only the switch carries drawings, but the 
 		expect(edit({ ...bass, drawings: { steps } }).drawings).toEqual({ steps })
 		expect(edit({ ...bass, mute: true })).not.toHaveProperty('drawings')
 		const full = { ...bass, mute: true, drawings: { steps } }
-		expect(history.snapshot()[seat].data).toEqual(full)
+		expect(history.seatAt(seat, 1_002_500)).toEqual(full)
 		room.message('late', { t: 'hello', protocol: PROTOCOL })
 		expect(sent.find((m) => m.t === 'welcome' && m.id === 'late').seats[seat].data).toEqual(full)
 		edit({ ...bass, drawings: {} })
 		edit(bass)
-		expect(history.snapshot()[seat].data.drawings).toEqual({})
+		expect(history.seatAt(seat, 1_002_500).drawings).toEqual({})
 		expect(room.state.seats[seat].data.drawings).toEqual({})
 	} finally {
 		history.close()

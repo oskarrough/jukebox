@@ -3,19 +3,19 @@
 //   t.on('apply', ({ seat, data, at }) => ...)   // fires LOOKAHEAD ms before `at` (server ms)
 //   const at = t.edit('bass', state)             // quantized to next bar, returns server ms
 //   t.seatAt('bass', serverMs)                   // what an audio scheduler should play at that time
-//   t.clock.now() / toLocal() / toAudio(ctx, t) / pos() / nextBar()
+//   t.clock.now() / toLocal() / pos() / nextBar()
 //   t.debug()                                    // {connected, peers, rtt, offset, drift, jitter, ...}
 // Every timestamp on the wire is server ms. Local time is performance.timeOrigin + performance.now(),
 // which is monotonic, unlike Date.now().
 
 import { PROTOCOL, trackData } from '../room-protocol.js'
 
-export const LOOKAHEAD = 120 // ms before `at` that 'apply' fires, so audio can schedule exactly on the bar
+const LOOKAHEAD = 120 // ms before `at` that 'apply' fires, so audio can schedule exactly on the bar
 const SAMPLES = 24
 
 const localNow = () => performance.timeOrigin + performance.now()
 
-export function loopTimeline(now) {
+function loopTimeline(now) {
 	const loops = []
 	function setLoop(loop, from = -Infinity) {
 		loops.push({ loop, from })
@@ -28,7 +28,6 @@ export function loopTimeline(now) {
 	}
 	const beatMs = (l) => 60000 / l.bpm
 	const barMs = (l) => beatMs(l) * l.beatsPerBar
-	const loopMs = (l) => barMs(l) * l.bars
 
 	function pos(t = now()) {
 		const l = loopAt(t)
@@ -44,9 +43,9 @@ export function loopTimeline(now) {
 			loop: l,
 		}
 	}
-	function next(t, duration) {
+	function nextBar(t = now()) {
 		const l = loopAt(t)
-		const unit = duration(l)
+		const unit = barMs(l)
 		return l.origin + Math.ceil((t - l.origin) / unit) * unit
 	}
 
@@ -54,21 +53,13 @@ export function loopTimeline(now) {
 		setLoop,
 		loopAt,
 		pos,
-		beatMs,
 		barMs,
-		loopMs,
-		resetLoop(loop) {
-			loops.length = 0
-			setLoop(loop)
-		},
-		nextBar: (t = now()) => next(t, barMs),
-		nextLoop: (t = now()) => next(t, loopMs),
+		nextBar,
 		latestLoop: () => loops.at(-1)?.loop,
-		pending: (t = now()) => loops.filter((l) => l.from > t).map((l) => l.loop),
 	}
 }
 
-export function createClock() {
+function createClock() {
 	const samples = []
 	let offset = 0
 	let locked = false
@@ -91,7 +82,6 @@ export function createClock() {
 
 	const now = () => localNow() + offset
 	const toLocal = (serverMs) => serverMs - offset - performance.timeOrigin
-	const toAudio = (ctx, serverMs) => ctx.currentTime + (toLocal(serverMs) - performance.now()) / 1000
 
 	function stats() {
 		const rtts = samples.map((x) => x.rtt)
@@ -123,10 +113,10 @@ export function createClock() {
 	}
 
 	const timeline = loopTimeline(now)
-	return { ...timeline, addSample, now, toLocal, toAudio, stats }
+	return { ...timeline, addSample, now, toLocal, stats }
 }
 
-// Shared by the relay and local tabs. Only the latest edit for a seat on a bar may fire.
+// Only the latest edit for a seat on a bar may fire.
 export function seatHistory(clock, isLocal) {
 	const seats = Object.create(null)
 	const timers = new Set()
@@ -173,14 +163,6 @@ export function seatHistory(clock, isLocal) {
 		record,
 		seatAt,
 		schedule,
-		seats: () => Object.fromEntries(Object.keys(seats).map((k) => [k, seatAt(k)])),
-		snapshot: () =>
-			Object.fromEntries(
-				Object.entries(seats).map(([seat, entries]) => {
-					const { at, data, rev, from } = entries.at(-1)
-					return [seat, { at, data, rev, owner: from }]
-				}),
-			),
 		forget(seat, entry) {
 			const entries = seats[seat]
 			const i = entries?.indexOf(entry) ?? -1
@@ -316,7 +298,6 @@ export function createTransport({ url, room = 'open', name = '', seat = null, co
 		on,
 		edit,
 		seatAt,
-		seats: history.seats,
 		cursor: (x, y, down = false, seat = me.seat, name) => tx({ t: 'cursor', x, y, down, seat, name }),
 		setLoop: (loop) => tx({ t: 'loop', ...loop }),
 		setMe: (patch) => {

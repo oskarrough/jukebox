@@ -198,14 +198,14 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		return origin
 	}
 
-	function publish(i, data, opts) {
+	function publish(i, data) {
 		if (closed || i !== mySeat) return
 		if (!connected) {
 			dirtySnapshot = { seat: i, data }
 			return
 		}
 		dirtySnapshot = null
-		transport.edit(SEATS[i], data, opts)
+		transport.edit(SEATS[i], data)
 	}
 
 	// Asks a robot to a seat nobody's in, gives it a new motif or sends it away: `data.robot` says which.
@@ -280,7 +280,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		} else if (initial?.backing && !seeded) {
 			seeded = true
 			if (initial.loop) transport.setLoop(initial.loop)
-			transport.edit('backing', initial.backing, { now: true })
+			transport.edit('backing', initial.backing)
 			onBacking?.(initial.backing)
 		}
 		onLoop?.(initial?.loop && !existingBacking ? { ...loop, ...initial.loop } : loop)
@@ -290,7 +290,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 			if (i < 0 || !entry?.data) continue
 			if (dirtySnapshot && dirtySnapshot.seat === i && !otherAt(i)) continue
 			latestSeats.set(i, entry.data)
-			notify('onApply', { seat: i, data: entry.data, immediate: true })
+			notify('onApply', { seat: i, data: entry.data })
 		}
 		// Sit down at our previous seat if still free, else take the first free ring.
 		if (mySeat >= 0 && !otherAt(mySeat)) {
@@ -341,7 +341,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		if (i < 0 || !data) return
 		latestSeats.set(i, data)
 		if (local && !Object.hasOwn(data, 'robot')) return
-		notify('onApply', { seat: i, data, immediate: false })
+		notify('onApply', { seat: i, data })
 	})
 
 	transport.on('cursor', (c) => {
@@ -386,7 +386,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 			if (welcomed) {
 				for (let i = 0; i < SEATS.length; i++) {
 					const data = latestSeats.get(i) ?? transport.seatAt(SEATS[i])
-					if (data) handlers.onApply?.({ seat: i, data, immediate: true })
+					if (data) handlers.onApply?.({ seat: i, data })
 				}
 				handlers.onSeat?.(mySeat)
 				handlers.onPeers?.(transport.peers)
