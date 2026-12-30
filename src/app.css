@@ -140,6 +140,17 @@ svg {
 	font-variant-numeric: tabular-nums;
 	min-width: 2.2rem;
 }
+.top .loopjam-name {
+	width: 6.5rem;
+	height: var(--face);
+	padding: 0 0.5rem;
+	border: var(--rim);
+	border-radius: var(--corners);
+	background: var(--c-snow-white);
+	color: var(--ink);
+	font: inherit;
+	font-size: 0.8rem;
+}
 /* the volume dial: a key's face with a hand that turns, black while its fader is open */
 .volume > div {
 	box-sizing: border-box;

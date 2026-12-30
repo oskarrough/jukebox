@@ -124,7 +124,7 @@ export function shareablePart(text, pattern) {
 }
 
 // Joins a loopjam room. Returns a controller for the table, clock anchor, seats, cursors and cleanup.
-export async function joinLoopjam(roomId, { initial, resync, onLoop, onBacking, onPeers } = {}) {
+export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, onBacking, onPeers } = {}) {
 	if (!LOOPJAM_NAME.test(roomId)) return null
 	const url =
 		relayUrlOf({
@@ -133,9 +133,12 @@ export async function joinLoopjam(roomId, { initial, resync, onLoop, onBacking, 
 			dev: import.meta.env?.DEV,
 		}) ?? (await probeOriginRelay())
 	const room = `jb:${roomId}`
+	let myName = String(name || '')
+		.trim()
+		.slice(0, 24)
 	const transport = url
-		? (await import('../../jam/sync/sync.js')).createTransport({ url, room, name: '', seat: 'out' })
-		: (await import('../../jam/src/transport/local.js')).createLocalTransport({ room, name: '', seat: 'out' })
+		? (await import('../../jam/sync/sync.js')).createTransport({ url, room, name: myName, seat: 'out' })
+		: (await import('../../jam/src/transport/local.js')).createLocalTransport({ room, name: myName, seat: 'out' })
 
 	const { clock } = transport
 	let welcomed = false
@@ -212,17 +215,27 @@ export async function joinLoopjam(roomId, { initial, resync, onLoop, onBacking, 
 		transport.edit(SEATS[i], data, opts)
 	}
 
+	function setName(next) {
+		myName = String(next || '')
+			.trim()
+			.slice(0, 24)
+		if (closed) return myName
+		transport.setMe({ name: myName })
+		notify('onPeers', transport.peers)
+		return myName
+	}
+
 	function cursor(i, x, y, down) {
 		if (closed || i !== mySeat) return
-		transport.cursor(x, y, down, SEATS[i])
+		transport.cursor(x, y, down, SEATS[i], myName)
 	}
 
 	function occupant(i) {
 		const p = holderAt(i)
 		if (!p) return { name: '', label: 'sit', me: false }
 		const me = p.id === transport.id
-		const name = me ? 'you' : p.name || `player ${i + 1}`
-		return { name, label: name, me }
+		const label = p.name || (me ? 'you' : `player ${i + 1}`)
+		return { name: label, label, me }
 	}
 
 	function audience() {
@@ -230,7 +243,7 @@ export async function joinLoopjam(roomId, { initial, resync, onLoop, onBacking, 
 		if (all.length < 2) return []
 		return all.map((p) => ({
 			id: p.id,
-			name: p.id === transport.id ? 'you' : p.name || 'friend',
+			name: p.name || (p.id === transport.id ? 'you' : 'friend'),
 			color: hue(p.id),
 			seat: seatIndex(p.seat),
 			near: -1,
@@ -339,6 +352,7 @@ export async function joinLoopjam(roomId, { initial, resync, onLoop, onBacking, 
 		transport,
 		sit,
 		stand,
+		setName,
 		setTempo,
 		mySeat: () => mySeat,
 		otherAt,

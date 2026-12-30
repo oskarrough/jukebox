@@ -62,6 +62,7 @@ export const jb = createRoot(() => {
 	const [loopjamScore, setLoopjamScore] = createSignal(loopScore())
 	const [loopjamBacking, setLoopjamBacking] = createSignal(null)
 	const [loopjamBpm, setLoopjamBpm] = createSignal(96)
+	const [playerName, setPlayerNameSignal] = createSignal(String(load('jukebox:name', '') || ''))
 	const text = () => {
 		if (!loopjamId()) return texts[name()] ?? ''
 		const b = loopjamBacking()
@@ -497,6 +498,7 @@ export const jb = createRoot(() => {
 		setView('surface')
 		const { joinLoopjam } = await import('./together.js')
 		const session = await joinLoopjam(id, {
+			name: untrack(playerName),
 			initial,
 			resync: keepTime,
 			onLoop: (l) => {
@@ -512,6 +514,14 @@ export const jb = createRoot(() => {
 		}
 		window.jukeboxLoopjam = session
 		setLoopjam(session)
+	}
+	function setPlayerName(next) {
+		const clean = String(next || '')
+			.trim()
+			.slice(0, 24)
+		setPlayerNameSignal(clean)
+		store('jukebox:name', clean)
+		untrack(loopjam)?.setName(clean)
 	}
 	function setLoopjamTempo(delta) {
 		const session = untrack(loopjam)
@@ -1272,6 +1282,8 @@ export const jb = createRoot(() => {
 		loopjamBacking,
 		loopjamBpm,
 		setLoopjamTempo,
+		playerName,
+		setPlayerName,
 		startLoopjam,
 		leaveLoopjam() {
 			if (!untrack(loopjamId)) return

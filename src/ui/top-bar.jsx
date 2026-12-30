@@ -169,6 +169,18 @@ export function TopBar(props) {
 						+
 					</button>
 				</span>
+				<input
+					class="loopjam-name"
+					type="text"
+					maxlength="24"
+					aria-label="Your name at the table"
+					placeholder="Your name"
+					value={jb.playerName()}
+					onKeyDown={(e) => {
+						if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
+					}}
+					onBlur={(e) => jb.setPlayerName(e.currentTarget.value)}
+				/>
 				<span class="k wobbly loopjam-fresh">
 					<button type="button" aria-label="Start a fresh empty loopjam" onClick={() => startOrCopy(true)}>
 						Fresh
