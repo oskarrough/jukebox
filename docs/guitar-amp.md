@@ -1,4 +1,4 @@
-# The electric guitar's amp
+# The electric guitars' amps
 
 `eguitar` is a string up to its pickup (`dsp/eguitar.blood`) and one amp for the whole track (`src/amp.js`, native Web Audio nodes). A person approved both by ear in December 2026: change a number only when asked, and compare with this version.
 
@@ -25,6 +25,18 @@
 - **Which note, C power chord struck `!!`:** 1 m favours G3 but still fades, 0.75 m G4, 0.65 m a flat B♭4 (the seventh partial of C2), 0.5 m B4.
 - **CPU:** about 3.3 % of a desktop core for three strings and 6 % for six, plus the amp you hear. A score renders the chord ahead of time. The model takes a new distance in every block, so it can run live, but no surface plays it yet.
 
+## The clean one
+
+`cleanguitar` is a string up to two single coils (`dsp/cleanguitar.blood`) and a clean amp of its own (`cleanAmp` in `src/amp.js`). It shares nothing with `eguitar` that could change it. Nobody has judged it by ear yet.
+
+- **Chain:** strings (summed) → pickups' resonance → tube stage → tone controls → output stage → speaker. `drive=` is the gain before the output stage.
+- **Published:** the coils' distance from the bridge, 41 and 98 mm; how a single coil's magnet bends the signal (Novak, below); the tube; the tone circuit with its parts ([Yeh & Smith, DAFx-06](https://ccrma.stanford.edu/~dtyeh/papers/yeh06_dafx.pdf)), checked against the circuit solved node by node; the speaker, a [Jensen C12N](https://www.jensentone.com/vintage-ceramic/c12n), whose published curve ours follows within 0.5 dB rms from 60 Hz to 9.5 kHz.
+- **Fitted** to 24 notes from the strings of a Stratocaster, bridge and middle pickup, no amp (EGFxSet, below): how long it rings, how fast the treble dies, where the pick is and how fast it lets go, and the pickups' resonance at 4.5 kHz. [GuitMod](https://guitmod.wordpress.com/2016/09/26/fender-squier-stratocaster-single-coil-pickups-frequency-response/) measured about 5.5 for two in parallel; a longer cable lowers it.
+- **Against those notes:** the level over two seconds is within 1.2 dB on plain strings (median). On wound ones it is within 1.5 dB for a second, then 5 dB low at two. Bands from 250 Hz to 6 kHz are mostly within 4 dB in the attack.
+- **Clean:** a hard note is 41 dB over the amp's distortion, a hard four-string chord 26.
+- **Assumed:** 3.5 ms from string to string in a strum, how hard each is hit, a hand that stops them in about 15 ms (`rel`), and how dead they are under `:mute`.
+- **Still off:** the wound strings have 8 dB too much at 1–2 kHz in the attack and 6 too much at 4–6. Plain strings lack 4 dB at 2–4 kHz. The pick makes no scrape, and nothing recorded was found of a chop or a scratch to compare with, so both rest on the single notes.
+
 ## Sources
 
 What the model rests on, and what to reach for if it changes. The full research from before it was built is in this file's history, at `c3295c3`.
@@ -34,5 +46,5 @@ What the model rests on, and what to reach for if it changes. The full research 
 - **Pickup:** [Paiva, Pakarinen & Välimäki 2012](https://aaltodoc.aalto.fi/server/api/core/bitstreams/92759095-3b64-4a0f-bf29-8a3617b9d92c/content) for position, width and resonance; [Horton & Moore 2009](https://users.manchester.edu/facstaff/gwclark/PHYS301/AJP%20Articles/AJP%20Electric%20Guitar%20pickup.pdf): vertical motion dominates. [Novak et al. 2017](https://www.mdpi.com/2076-3417/7/1/50) measured its distortion, 2nd harmonic about −21 dB for a 1 mm sine: mild next to the amp, and left out.
 - **Power stage:** [Macak & Schimmel, DAFx-10](http://dafx10.iem.at/papers/MacakSchimmel_DAFx10_P12.pdf), a simulation, not a measured amp.
 - **Aliasing:** [Yeh §1.5.1](https://ccrma.stanford.edu/~dtyeh/papers/DavidYehThesissinglesided.pdf) finds 8× enough even near hard clipping. [Parker et al., DAFx-16](http://dafx16.vutbr.cz/dafxpapers/20-DAFx-16_paper_41-PN.pdf) get there with less, by antiderivatives.
-- **Recordings,** all CC BY 4.0: [EG-IPT](https://zenodo.org/records/15205644), a Gibson SG clean and through six microphones at once, single notes; [Guitar-TECHS](https://zenodo.org/records/14963133), clean and amp, with palm mutes and chords; [EGFxSet](https://zenodo.org/records/7044411), pedals, no amp.
+- **Recordings,** all CC BY 4.0: [EG-IPT](https://zenodo.org/records/15205644), a Gibson SG clean and through six microphones at once, single notes; [Guitar-TECHS](https://zenodo.org/records/14963133), clean and amp, with palm mutes and chords; [EGFxSet](https://zenodo.org/records/7044411), a Stratocaster through pedals and clean, each fret and pickup setting, no amp.
 - **The sound it's after:** Josh Homme's isn't high gain ([Guitar World 2026](https://www.guitarworld.com/artists/guitarists/josh-homme-qotsa-tone-peavey-decade-too), [Reverb](https://reverb.com/news/tones-for-the-deaf-nailing-josh-hommes-sound)). Nothing measured was found on his amps.

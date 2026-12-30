@@ -111,6 +111,11 @@ export function Guide() {
 				.
 			</p>
 			<p>
+				<code>cleanguitar</code> is an electric guitar through a clean amp. A chord on a short step is a chop, and a held note rings. It
+				takes <code>:down</code>, <code>:up</code> and <code>:mute</code>, played with a pick:{' '}
+				<code>G3+Bb3+D4!:up . G3+Bb3+D4?:down:mute .</code> is a chop and its scratch. <code>drive=</code> pushes the amp.
+			</p>
+			<p>
 				<code>action=low</code> on a <code>guitar</code> voice makes it a flamenco one: dry, with its strings so low that they buzz on the
 				frets when you strike them hard.
 			</p>
@@ -150,8 +155,9 @@ export function Guide() {
 				<code>glide</code> seconds a <code>~</code> slide takes (0.07); <code>bright</code> 0.1 dark to 4 bright (1); <code>att</code> and
 				<code>rel</code> attack and release in seconds; <code>center=E4</code> where chords are voiced; <code>part</code> the chord role;{' '}
 				<code>drive</code> 0 to 4, dirt for
-				<code>808</code>, <code>logdrum</code> and <code>drive</code>, gain for the <code>eguitar</code> amp. <code>echo=3</code> repeats
-				the sound every 3 steps, in time with the song; <code>tail</code> 0 to 0.9 (0.5) is how much of each repeat comes back.
+				<code>808</code>, <code>logdrum</code> and <code>drive</code>, gain for the <code>eguitar</code> and <code>cleanguitar</code> amps.{' '}
+				<code>echo=3</code> repeats the sound every 3 steps, in time with the song; <code>tail</code> 0 to 0.9 (0.5) is how much of each
+				repeat comes back.
 				<code>pump=0.6</code> ducks the voice on every kick and lets it swell back over a beat, 0 to 1 (off).
 				<code>crush=0.6</code> drives the voice into one dirty channel with every other crushed voice, so loud hits squash what’s under
 				them, 0 to 1 (off).

@@ -1,5 +1,5 @@
 // The right hand of a flamenco guitarist: which string each note is on, and when each finger reaches it. The strings
-// themselves are dsp/strings.blood. Only guitar notes marked :picado, :thumb, :down or :up come here.
+// themselves are dsp/strings.blood. Only notes marked :picado, :thumb, :down or :up come here: guitar's, and cleanguitar's :down and :up, played with a pick.
 import { dice } from './roof.js'
 
 export const STROKES = ['picado', 'thumb', 'down', 'up']
@@ -9,6 +9,8 @@ const OPEN = [40, 45, 50, 55, 59, 64]
 // Seconds between one string and the next, at a plain stroke. Measured at 5 to 12.5 ms for a pick on a nylon guitar at
 // moderate tempo (Freire et al., Sound and Music Computing 2018, Table 6). Fingers flung out are assumed to be at the quick end.
 export const SWEEP = { thumb: 0.009, down: 0.0055, up: 0.005 }
+// A pick on an electric's light strings, and how hard it hits each of them in a strum: assumed, quicker than Freire's.
+const PICK = { sweep: 0.0035, down: 0.9, up: 0.8 }
 // How long a finger rests on a string before it lets go: assumed.
 const TOUCH = { picado: 0.012, thumb: 0.012, down: 0.002, up: 0.002 }
 // How hard each string is hit in a sweep, against a single note: tuned. The nail on its way back is lighter.
@@ -84,7 +86,7 @@ const tidy = (x) => Math.round(x * 50) / 50
 // Adds to every marked event of one track, in order, what its fingers do: `hand` is a list of
 // { m, at, d, vel, hand }, `at` in seconds after the event and `hand` what the string needs to know. A string rings until the next finger lands on it, or until its
 // written end, whichever comes first.
-export function playHands(events, capo, low = false) {
+export function playHands(events, capo, low = false, pick = false) {
 	const slurs = [] // the notes of each ligado, and the string they are on
 	const last = [] // by string: the note ringing there, and the event it belongs to
 	events.forEach((ev, n) => {
@@ -106,7 +108,7 @@ export function playHands(events, capo, low = false) {
 		const end = left ? slurred.at(-1) : ev
 		const rings = end.t + end.d - ev.t
 		const single = notes.length === 1
-		const gap = single ? 0 : SWEEP[ev.stroke] / (0.55 + 0.5 * ev.vel)
+		const gap = single ? 0 : (pick ? PICK.sweep : SWEEP[ev.stroke]) / (0.55 + 0.5 * ev.vel)
 		const order = notes.map((m, i) => ({ m, s: strings[i] }))
 		if (ev.stroke === 'up') order.reverse()
 		// No hand is a machine: a few milliseconds late, a shade harder or softer. Freire's players strayed by 11 ms or more on
@@ -115,7 +117,7 @@ export function playHands(events, capo, low = false) {
 		const touch = 0.96 + 0.08 * r()
 		ev.hand = order.map(({ m, s }, i) => {
 			if (i) at += gap * Math.abs(s - order[i - 1].s) * (0.85 + 0.3 * r())
-			const share = single ? 1 : SHARE[ev.stroke] * (ev.stroke === 'up' ? 1 - 0.08 * i : 1)
+			const share = single ? 1 : (pick ? PICK : SHARE)[ev.stroke] * (ev.stroke === 'up' ? 1 - 0.08 * i : 1)
 			const note = {
 				m,
 				at,

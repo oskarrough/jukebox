@@ -183,6 +183,9 @@ function singleReed(name) {
 	}
 }
 
+// Strings that meet in an amp aren't turned down for being in a chord: it has to feel the whole strum.
+const AMPED = new Set(['eguitar', 'cleanguitar'])
+
 const PHYSICAL = {
 	cello: {
 		key(sr, f, d, v, p) {
@@ -429,6 +432,48 @@ const PHYSICAL = {
 					p.bright || 1,
 					p.rel || 0.03,
 					p.palm ? 1 : 0,
+					seed,
+				) >>> 0
+			)
+		},
+	},
+	cleanguitar: {
+		variants: 3,
+		key(sr, f, d, v, p) {
+			const from = p.from || 0
+			return [
+				'cleanguitar',
+				Math.round(sr),
+				quant(f, 0.25),
+				from ? quant(from, 0.5) : 0,
+				from ? quant(p.glide || 0.07, 0.01) : 0,
+				quant(d, 0.01),
+				quant(v, 0.05),
+				quant(p.bright || 1, 0.05),
+				quant(p.rel || 0.015, 0.005),
+				p.hand?.open ?? 0,
+				p.hand?.mute ? 1 : 0,
+			].join(':')
+		},
+		tail(f, p) {
+			return (p.rel || 0.015) * 7 + 0.02
+		},
+		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
+			return (
+				e.dsp_clean_guitar_note(
+					ptr,
+					maxFrames,
+					sr,
+					f,
+					p.from || 0,
+					p.glide || 0.07,
+					dur,
+					v,
+					p.bright || 1,
+					p.rel || 0.015,
+					// The string the hand chose; without one, the highest that reaches the note.
+					p.hand ? 440 * 2 ** ((p.hand.open - 69) / 12) : 0,
+					p.hand?.mute ? 1 : 0,
 					seed,
 				) >>> 0
 			)
@@ -1142,6 +1187,14 @@ function collectNotes(S, song, entries, mtof) {
 		allKeys.add(key)
 		if (!S.dsp?.has(key) && !todo.has(key)) todo.set(key, args)
 	}
+	// The same take in turn as `synthesize` will ask for.
+	const addNote = (spec, name, f, d, v, p) => {
+		const baseKey = spec.key(sr, f, d, v, p)
+		if (!(spec.variants > 1)) return add(baseKey, [name, sr, f, d, v, p, 0])
+		const idx = takes.has(baseKey) ? takes.get(baseKey) : S.dspTake?.get(baseKey) || 0
+		takes.set(baseKey, (idx + 1) % spec.variants)
+		add(`${baseKey}#${idx}`, [name, sr, f, d, v, p, finger(idx)])
+	}
 	for (const { ev, t } of entries) {
 		const voice = song.voices[ev.v]
 		if (!voice) continue
@@ -1183,10 +1236,10 @@ function collectNotes(S, song, entries, mtof) {
 		if (!spec) continue
 		if (ev.hand) {
 			for (const { m, d, vel, hand } of handNotes(ev)) {
-				const p = { bright: voice.bright, hand }
+				const p = { bright: voice.bright, rel: voice.rel, hand }
 				const f = mtof(m)
 				const dur = duration(d)
-				add(spec.key(sr, f, dur, vel, p), [voice.inst, sr, f, dur, vel, p, 0])
+				addNote(spec, voice.inst, f, dur, vel, p)
 			}
 			continue
 		}
@@ -1199,7 +1252,7 @@ function collectNotes(S, song, entries, mtof) {
 			glide = Math.min(glide, ev.d)
 		}
 		const n = ev.m.length
-		const vs = ev.vel / (voice.inst === 'eguitar' ? 1 : Math.sqrt(n))
+		const vs = ev.vel / (AMPED.has(voice.inst) ? 1 : Math.sqrt(n))
 		const d = duration(rawDur)
 		for (let i = 0; i < n; i++) {
 			const m = ev.m[i]
@@ -1220,12 +1273,7 @@ function collectNotes(S, song, entries, mtof) {
 			}
 			if (spec.at && t != null) p = spec.at(p, t)
 			const f = mtof(m)
-			const baseKey = spec.key(sr, f, d, vs, p)
-			if (spec.variants > 1) {
-				const idx = takes.has(baseKey) ? takes.get(baseKey) : S.dspTake?.get(baseKey) || 0
-				takes.set(baseKey, (idx + 1) % spec.variants)
-				add(`${baseKey}#${idx}`, [voice.inst, sr, f, d, vs, p, finger(idx)])
-			} else add(baseKey, [voice.inst, sr, f, d, vs, p, 0])
+			addNote(spec, voice.inst, f, d, vs, p)
 		}
 	}
 	return { allKeys, missing: [...todo] }

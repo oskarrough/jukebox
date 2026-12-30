@@ -1,6 +1,6 @@
 # Improving a sound
 
-For adding an instrument or making one more playable or believable. Which ones are furthest from recordings, and the likely causes, is in [sound-gaps.md](sound-gaps.md); the electric guitar's amp is in [guitar-amp.md](guitar-amp.md).
+For adding an instrument or making one more playable or believable. Which ones are furthest from recordings, and the likely causes, is in [sound-gaps.md](sound-gaps.md); the electric guitars' amps are in [guitar-amp.md](guitar-amp.md).
 
 ## Where a sound lives
 
@@ -70,6 +70,7 @@ Blood wants a type on a float that starts a sum: `let x: f64 = 0.0`.
 ## Working in small steps
 
 - Run one short thing at a time, with a time limit, and say what you found before starting the next. A long batch, such as rendering every song in one command, shows nothing until it ends, so nobody can tell slow from stuck or steer you.
+- After a sound change, render old against new only for the songs that use what you touched, plus a handful of others if shared code changed. Never the whole library: it takes over half an hour and `bun test` already reads every song.
 - Don't wait for a process with `pgrep -f <text>` in a loop: the text is in the loop's own shell command, so it finds itself and never ends. Start the job from the same shell and use `wait` on its process id.
 
 ## Songs that already use it

@@ -209,6 +209,8 @@ function voicing(c, center, prev) {
 	return best
 }
 
+// Whose strings take :down, :up and :mute. The other strokes are guitar's alone.
+const STRUMMED = new Set(['guitar', 'cleanguitar'])
 const SHAPED = new Set(['flute', 'trumpet', 'sax', 'bassclarinet', 'cello', 'eguitar'])
 const BREATH_TAGS = new Set(['vib', 'novib', 'flutter', 'palm', 'mute', ...STROKES])
 const VALID_MARK_SRC = '(?:[!?<>]|:(?:novib|vib|flutter|palm|mute|picado|thumb|down|up)(?![A-Za-z]))'
@@ -280,7 +282,7 @@ function parseMarks(raw, err, inst, word, hold) {
 			const tag = tok.slice(1).toLowerCase()
 			if (!BREATH_TAGS.has(tag))
 				err(
-					`No mark called ${tok} (use :vib, :novib or :flutter on flute, :palm on eguitar, :picado, :thumb, :down, :up or :mute on guitar)`,
+					`No mark called ${tok} (use :vib, :novib or :flutter on flute, :palm on eguitar, :picado, :thumb, :down, :up or :mute on guitar, :down, :up or :mute on cleanguitar)`,
 					{
 						kind: 'mark',
 						word: tok,
@@ -296,8 +298,13 @@ function parseMarks(raw, err, inst, word, hold) {
 		}
 	}
 	if (palm && (hold || inst !== 'eguitar')) err('Only eguitar plays :palm, written on the note you strike', { kind: 'mark', word })
-	if ((stroke || mute) && (hold || inst !== 'guitar'))
-		err('Only guitar plays :picado, :thumb, :down, :up and :mute, written on the note you strike', { kind: 'mark', word })
+	if ((stroke || mute) && (hold || !STRUMMED.has(inst)))
+		err('Only guitar plays :picado, :thumb, :down, :up and :mute (cleanguitar the last three), written on the note you strike', {
+			kind: 'mark',
+			word,
+		})
+	else if (inst === 'cleanguitar' && (stroke === 'picado' || stroke === 'thumb'))
+		err('cleanguitar is played with a pick: use :down or :up, and :mute with either', { kind: 'mark', word })
 	else if (mute && !stroke) err(':mute goes with a stroke, like :down:mute', { kind: 'mark', word })
 	if (inst !== 'flute') {
 		const unsupported = (msg) => err(msg, { kind: 'mark', word })
@@ -786,7 +793,7 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 					else if (previous.mute) err('A string under :mute has nothing left to slur. Take :mute off the stroke', about)
 					else if (notes.length && !ligadoString(struck, last.then))
 						err('No finger can slur to that note on the same string. Strike it, or stay within five frets', about)
-				} else if (marks.stroke && notes.length) Object.assign(last, { struck: notes, then: [] })
+				} else if (marks.stroke && notes.length && voice.inst === 'guitar') Object.assign(last, { struck: notes, then: [] })
 				if (marks.hasBreath) last.spans = [{ off: 0, len, shape: marks.shape, vib: marks.vib, flutter: marks.flutter, vel }]
 				if (notes.length) events.push(last)
 				pos += len
@@ -1282,9 +1289,9 @@ function compile(text, only) {
 	function hands({ events, sections }) {
 		// A string rings until a finger comes back to it, across patterns too.
 		voices.forEach((v, i) => {
-			if (v.inst !== 'guitar') return
+			if (!STRUMMED.has(v.inst)) return
 			const mine = events.filter((e) => e.v === i)
-			if (mine.some((e) => e.stroke)) playHands(mine, (e) => v.trans + sections[e.s].trans, v.action === 'low')
+			if (mine.some((e) => e.stroke)) playHands(mine, (e) => v.trans + sections[e.s].trans, v.action === 'low', v.inst === 'cleanguitar')
 			// A knock on a guitar set up low shakes what is ringing on it. On any other the golpe stays as it was.
 			if (v.action === 'low')
 				shakeStrings(

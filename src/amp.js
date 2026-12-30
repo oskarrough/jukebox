@@ -73,7 +73,8 @@ export function shapes() {
 	return curves
 }
 
-export function amp(ctx, { drive = 0, bright = 1 } = {}) {
+// The makers of a chain's nodes, and what connects and ends them.
+function bench(ctx) {
 	const nodes = []
 	const G = (v) => {
 		const n = ctx.createGain()
@@ -98,10 +99,24 @@ export function amp(ctx, { drive = 0, bright = 1 } = {}) {
 		nodes.push(n)
 		return n
 	}
+	const join = (chain) => {
+		chain.reduce((a, b) => (a.connect(b), b))
+		return {
+			input: chain[0],
+			output: chain.at(-1),
+			end() {
+				for (const n of nodes) n.disconnect()
+			},
+		}
+	}
+	return { nodes, G, F, W, join }
+}
+
+export function amp(ctx, { drive = 0, bright = 1 } = {}) {
+	const { G, F, W, join } = bench(ctx)
 	const { first, second, output } = shapes()
-	const input = G(PICKUP_VOLTS)
-	const chain = [
-		input,
+	return join([
+		G(PICKUP_VOLTS),
 		F('lowpass', 2600 * bright, 1.6), // pickup and cable
 		F('highpass', 35),
 		G(1 / IN),
@@ -124,13 +139,83 @@ export function amp(ctx, { drive = 0, bright = 1 } = {}) {
 		F('lowpass', 4100, 0.9),
 		F('lowpass', 4500, 0.6),
 		G(0.5),
+	])
+}
+
+// A clean amp for `cleanguitar`, one for the voice like the pushed one:
+//
+//   strings (summed) → pickups and cable → triode → tone controls → output stage → speaker
+//
+// Published: the triode above, the tone circuit and its parts
+// (Yeh & Smith 2006), the speaker's response (Jensen C12N). The pickups' resonance is fitted to a recorded Stratocaster. Every other number is tuned.
+const CLEAN_VOLTS = 0.15 // tuned, inside the 0.2 V Novak et al. show for a single coil
+const CLEAN_PUSH = 0.05 // tuned: a hard chord just reaches the bend of the output stage
+
+export function cleanAmp(ctx, { drive = 0, bright = 1 } = {}) {
+	const { nodes, G, F, W, join } = bench(ctx)
+	const { first, output } = shapes()
+	// The curve is a hair off zero at rest, which would thump as a quiet amp switches on.
+	const level = first.map((v) => v - first[first.length >> 1])
+	const tone = ctx.createIIRFilter(...toneControls(ctx.sampleRate, 0.6, 0.5, 0.25))
+	nodes.push(tone)
+	return join([
+		G(CLEAN_VOLTS),
+		F('lowpass', Math.min(4500 * bright, 0.45 * ctx.sampleRate), 1.3),
+		G(1 / IN),
+		W(level),
+		tone,
+		G(CLEAN_PUSH * 2 ** drive),
+		W(output),
+		// A Jensen C12N, fitted to its published curve, 8 ohms on a baffle, within 0.5 dB rms from 60 Hz to 9.5 kHz.
+		F('highpass', 145, 0.89),
+		F('peaking', 105, 1.19, 6.6),
+		F('peaking', 388, 1.68, -3.5),
+		F('peaking', 1140, 3.62, 5.5),
+		F('peaking', 2080, 2.31, 10),
+		F('peaking', 3610, 2.19, 5.8),
+		F('lowpass', 5550, 0.78),
+		F('lowpass', 7130, 0.91),
+		G(0.5),
+	])
+}
+
+// The treble, middle and bass knobs between a tube amp's first two stages, 0 to 1 each, as one filter: the circuit
+// solved by Yeh & Smith (DAFx-06, eq. 1) with their part values, moved to samples by the bilinear transform.
+export function toneControls(rate, treble, middle, bass) {
+	const [t, m, l] = [treble, middle, bass]
+	const [R1, R2, R3, R4] = [250e3, 1e6, 25e3, 56e3]
+	const [C1, C2, C3] = [250e-12, 20e-9, 20e-9]
+	const C12 = C1 * C2
+	const C13 = C1 * C3
+	const C23 = C2 * C3
+	const C123 = C12 * C3
+	const middles = l * m * (C13 + C23) * R2 * R3 - m * m * (C13 + C23) * R3 * R3
+	const b = [
+		0,
+		t * C1 * R1 + m * C3 * R3 + (C1 + C2) * (l * R2 + R3),
+		t * (C12 + C13) * R1 * R4 +
+			middles +
+			m * (C13 * R1 * R3 + (C13 + C23) * R3 * R3) +
+			l * (C12 * R1 * R2 + (C12 + C13) * R2 * R4) +
+			C12 * R1 * R3 +
+			(C12 + C13) * R3 * R4,
+		C123 * ((l * m * R2 * R3 + (m - m * m) * R3 * R3) * (R1 + R4) + t * R1 * R4 * ((1 - m) * R3 + l * R2)),
 	]
-	chain.reduce((a, b) => (a.connect(b), b))
-	return {
-		input,
-		output: chain.at(-1),
-		end() {
-			for (const n of nodes) n.disconnect()
-		},
+	const a = [
+		1,
+		C1 * R1 + (C1 + C2) * (R3 + l * R2) + (C2 + C3) * R4 + m * C3 * R3,
+		middles +
+			m * (C13 * R1 * R3 - C23 * R3 * R4 + (C13 + C23) * R3 * R3) +
+			l * (C12 * R1 * R2 + (C12 + C13 + C23) * R2 * R4) +
+			(C12 + C13) * R1 * R4 +
+			(C12 + C13 + C23) * R3 * R4 +
+			C12 * R1 * R3,
+		C123 * ((l * m * R2 * R3 + (m - m * m) * R3 * R3) * (R1 + R4) + R1 * R4 * ((1 - m) * R3 + l * R2)),
+	]
+	const k = 2 * rate
+	const sampled = ([p0, p1, p2, p3]) => {
+		const [q1, q2, q3] = [p1 * k, p2 * k * k, p3 * k ** 3]
+		return [p0 + q1 + q2 + q3, 3 * p0 + q1 - q2 - 3 * q3, 3 * p0 - q1 - q2 + 3 * q3, p0 - q1 + q2 - q3]
 	}
+	return [sampled(b), sampled(a)]
 }

@@ -130,6 +130,12 @@ pub fn dsp_eguitar_note(mut out: [f32], sr: f32, freq: f32, from_freq: f32, glid
     render_eguitar_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, palm, seed)
 }
 
+/// Clean electric guitar string at its pickups (`cleanguitar`), for the clean amp.
+@export("dsp_clean_guitar_note")
+pub fn dsp_clean_guitar_note(mut out: [f32], sr: f32, freq: f32, from_freq: f32, glide: f32, dur: f32, vel: f32, bright: f32, rel: f32, open: f32, mute: u32, seed: u32) -> u32 {
+    render_clean_guitar_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, open, mute, seed)
+}
+
 /// Physical lip-reed trumpet (`trumpet`).
 @export("dsp_trumpet_note")
 pub fn dsp_trumpet_note(

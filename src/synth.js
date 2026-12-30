@@ -2,8 +2,8 @@
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
 
-import { amp } from './amp.js'
 import { crush, push } from './crush.js'
+import { amp, cleanAmp } from './amp.js'
 import { handNotes } from './guitar-hand.js'
 import {
 	isPhysical,
@@ -927,8 +927,15 @@ const INST = {
 	eguitar: {
 		rev: 0.06,
 		level: 1,
-		amp: true,
+		amp,
 		play: physicalVoice('eguitar'),
+	},
+	// The same idea, clean: single coils into an amp that hardly bends until `drive` asks.
+	cleanguitar: {
+		rev: 0.12,
+		level: 2,
+		amp: cleanAmp,
+		play: physicalVoice('cleanguitar'),
 	},
 	// Electric guitar through a cranked amp: two saws a few cents apart and a
 	// square an octave down, clipped hard, then a speaker cabinet that scoops
@@ -1891,12 +1898,12 @@ const soundState = (ctx) => ({ ctx, nyq: ctx.sampleRate / 2, waves: {}, ks: new 
 
 // The amp a seat's notes meet in: one for each trim and setting, kept as long as the seat.
 const ampSeats = new WeakMap()
-function ampSeat(S, out, gain, { drive = 0, bright = 1 } = {}) {
+function ampSeat(S, out, name, gain, { drive = 0, bright = 1 } = {}) {
 	if (!ampSeats.has(out)) ampSeats.set(out, new Map())
 	const seat = ampSeats.get(out)
-	const key = [gain, drive, bright].join()
+	const key = [name, gain, drive, bright].join()
 	if (!seat.has(key)) {
-		const box = amp(S.ctx, { drive, bright })
+		const box = INST[name].amp(S.ctx, { drive, bright })
 		box.output.connect(G(S, gain)).connect(out)
 		seat.set(key, box.input)
 	}
@@ -1925,7 +1932,7 @@ function playSound(ctx, out, name, { midi, t, d, vel = 0.7, db = 0, p }) {
 	if (!states.has(ctx)) states.set(ctx, soundState(ctx))
 	const S = states.get(ctx)
 	const gain = def.level * 10 ** (db / 20)
-	const level = def.amp ? ampSeat(S, out, gain, p) : G(S, gain)
+	const level = def.amp ? ampSeat(S, out, name, gain, p) : G(S, gain)
 	if (!def.amp) level.connect(out)
 	def.play(S, level, t, d, mtof(midi), vel, { bright: 1, att: null, rel: null, glide: null, drive: 0, from: null, ...p })
 }
@@ -2073,7 +2080,7 @@ function createSynth(ctx, dest, opts = {}) {
 					try {
 						// Its amp is switched on by the first note: a palette of silent sounds shouldn't run one.
 						if (c.def.amp && !c.amp) {
-							c.amp = amp(ctx, c.v)
+							c.amp = c.def.amp(ctx, c.v)
 							c.amp.output.connect(c.input)
 							c.input = c.amp.input // vol, pan, echo and reverb come after
 						}
@@ -2094,7 +2101,7 @@ function createSynth(ctx, dest, opts = {}) {
 							// The notes of a ligado are one string ringing on.
 							if (s) c.slur = { run: s.run, t: t - ev.t }
 							for (const { m, at, d, vel, hand } of handNotes(ev)) {
-								const p = { bright: c.v.bright, hand }
+								const p = { bright: c.v.bright, rel: c.v.rel, hand }
 								// Picked up in the middle, every string is as far along as its finger left it.
 								if (ev.gone) c.def.play(S, to, t, d, mtof(m), vel, { ...p, gone: Math.max(0, ev.gone - at) })
 								else c.def.play(S, to, t + at, d, mtof(m), vel, p)

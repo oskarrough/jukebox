@@ -1,0 +1,214 @@
+/// Clean electric guitar string, up to its two pickups: what goes into the clean amp (`cleanAmp` in src/amp.js).
+///
+/// A solid-body with single coils, switched to bridge and middle together. Shares the string of eguitar.blood: the two
+/// polarizations, the pluck, the frets a hard one hits, the treble loss and the tension modulation. New here:
+/// - Pickups: string velocity at two places, 41 and 98 mm from the bridge (a Stratocaster's usual spacing), added as two
+///   coils in parallel. Each hears a point; what the bridge one misses the middle one mostly has.
+/// - Magnet: a coil's flux bends with the string's distance, so its output is velocity times the slope of that curve.
+///   Measured on a Stratocaster-type SSL-5 with the string 5 mm away (Novak et al., Appl. Sci. 7(1) 50, 2017, Table 1);
+///   the first three terms are used, within the 1.5 mm they were measured over.
+/// - Standard tuning, G, B and high E plain, the others wound.
+/// - Fitted to EGFxSet (CC BY 4.0), a Stratocaster straight from this pickup setting, 24 notes, E2 to E5: `CLEAN_RING`,
+///   the treble losses, the place of the pick and how fast it lets go (`CLEAN_SLIP`).
+/// - Assumed: how fast the fretting hand stops the string when a chop ends (`rel`), and how dead the strings are under
+///   `mute`. The scrape of the pick along a wound string is left out.
+namespace jukebox.dsp
+
+const CLEAN_BRIDGE: f64 = 0.0633
+const CLEAN_MIDDLE: f64 = 0.1519
+const CLEAN_RING: f64 = 3.6
+const CLEAN_PICK: f64 = 0.17
+const CLEAN_PLAIN: f64 = 2.5 // seconds at 4 kHz
+const CLEAN_WOUND: f64 = 0.13
+const CLEAN_SLIP: f64 = 1.6 // how much longer a thin pick holds on than the acoustic one
+
+/// Pitch over the open pitch of the string: `open` when the hand chose one, else the highest that reaches the note.
+priv fn clean_stop(f: f64, open: f64) -> f64 {
+    if open > 20.0 { (f / open).max(1.0) } else { guitar_stop(f) }
+}
+
+/// Novak's curve, as the gain on velocity with the string `x` mm from rest, 1 at rest.
+@inline
+priv fn clean_magnet(x: f64) -> f64 {
+    let y = x.clamp(-1.5, 1.5)
+    1.0 + 0.18 * y + 0.0844 * y * y
+}
+
+pub fn render_clean_guitar_into(
+    mut out: [f32], sr: f32, freq: f32, from_freq: f32, glide: f32, dur: f32, vel: f32, bright: f32, rel: f32, open: f32, mute: u32, seed: u32,
+) -> u32 {
+    let max_frames = out.len()
+    if max_frames == 0 { return 0 }
+    let sr64 = sr.to_f64().clamp(8000.0, 192000.0)
+    let fs2 = sr64 * 2.0
+    let dt = 1.0 / sr64
+    let f_target = freq.to_f64().clamp(50.0, 1400.0)
+    let f_start = if from_freq > 20.0 { from_freq.to_f64().clamp(50.0, 1400.0) } else { f_target }
+    let glide_t = glide.to_f64().clamp(0.005, 2.0)
+    let dur_t = dur.to_f64().clamp(0.02, 18.0)
+    let v_in = vel.to_f64().clamp(0.05, 1.5)
+    let br = 1.5 * bright.to_f64().clamp(0.25, 2.0)
+    let rel_t = if rel > 0.0 { rel.to_f64().clamp(0.01, 2.0) } else { 0.015 }
+    let stop = clean_stop(f_target, open.to_f64())
+
+    let ring_tau = (3.4 * (146.83 / f_target).pow(0.54)).clamp(0.9, 5.2) * CLEAN_RING
+    let treble = if f_target / stop < 170.0 { CLEAN_WOUND } else { CLEAN_PLAIN }
+    let dead = mute > 0u32
+    let t60_v = if dead { 0.09 } else { ring_tau * 0.68 }
+    let t60_h = if dead { 0.09 } else { ring_tau * 1.18 }
+    let t60_hi = if dead { 0.045 } else { 1.0 / (1.0 / t60_v + 1.0 / (treble * br / 1.5)) }
+    let (g_v_base, b_loss) = solve_iir_loss(fs2, f_target, 4000.0, t60_v, t60_hi, 0.88)
+    let (g_h_base, _b_h) = solve_iir_loss(fs2, f_target, 4000.0, t60_h, t60_hi, 0.88)
+    let om_b = 1.0 - b_loss
+    let want = ((dur_t + rel_t * 7.0 + 0.02) * sr64).ceil().to_u64()
+    let frames = if want < max_frames { want } else { max_frames }
+
+    let j1 = (((seed & 255u32).to_f64() / 255.0) - 0.5)
+    let j2 = ((((seed >> 8u32) & 255u32).to_f64() / 255.0) - 0.5)
+    let beta = (CLEAN_PICK * stop + 0.02 * j1).clamp(0.05, 0.45)
+    let disp_c = (-0.045 - 0.09 * ((f_target - 82.41) / 500.0).clamp(0.0, 1.0)).clamp(-0.20, -0.03)
+    let c_p = 0.40f64.cos()
+    let s_p = 0.40f64.sin()
+    let c2 = c_p * c_p
+    let s2 = s_p * s_p
+    let cs = c_p * s_p
+
+    let wave_h: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let wave_v: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let w0i = std.f64.TAU * f_start / fs2
+    let top = (DELAY_LEN - 16).to_f64()
+    let init_d = ((fs2 / f_start) - 1.0 - iir1_phase_delay(b_loss, w0i) - allpass1_phase_delay(disp_c, w0i)).clamp(12.0, top)
+    let init_n = init_d.round().to_u64()
+    let alpha_p = 0.80 + 0.10 * j2
+    let amp = 0.82 * v_in * (0.78 + 0.32 * v_in)
+    let ah = amp * alpha_p.cos()
+    let av = amp * alpha_p.sin()
+    let rng = if seed == 0 { 0x1337_cafeu32 } else { seed }
+    let frets = guitar_frets_at(fs2, stop)
+    let raw_h: Vec<f64> = Vec.filled(init_n, 0.0)
+    let raw_v: Vec<f64> = Vec.filled(init_n, 0.0)
+    for k in 0..init_n {
+        let jit = 1.0 + 0.04 * next_noise(mut rng)
+        let u = 2.0 * (k.to_f64() + 0.5) / init_n.to_f64()
+        let x = if u < 1.0 { u } else { 2.0 - u }
+        raw_h[k] = guitar_slope(x, beta, ah, 1.0, 9.0) * jit
+        raw_v[k] = guitar_slope(x, beta, av, frets.last_x, frets.last_h) * jit
+    }
+    let width = guitar_release(amp, br) * CLEAN_SLIP * fs2
+    let init_h: Vec<f64> = Vec.filled(init_n, 0.0)
+    let init_v: Vec<f64> = Vec.filled(init_n, 0.0)
+    guitar_round(raw_h, mut init_h, init_n, width)
+    guitar_round(raw_v, mut init_v, init_n, width)
+    for k in 0..init_n {
+        let idx = (DELAY_LEN - init_n + k) & DELAY_MASK
+        wave_h[idx] = init_h[k]
+        wave_v[idx] = init_v[k]
+    }
+    guitar_frets_press(mut frets, av * beta)
+
+    let w_idx: u64 = DELAY_LEN - 1
+    let lph = init_h[0]
+    let lpv = init_v[0]
+    let ap_h = allpass1_new(disp_c)
+    let ap_v = allpass1_new(disp_c)
+    ap_h.x1 = lph
+    ap_h.y1 = lph
+    ap_v.x1 = lpv
+    ap_v.y1 = lpv
+    let alpha_e = 1.0 - (-1.0 / (fs2 * (0.012 + 0.5 / f_target))).exp()
+    let gamma_tm = 0.14 * (110.0 / f_target).pow(0.65).clamp(0.25, 2.0)
+    let env_e = 0.0
+    let log_ratio = (f_target / f_start).ln()
+    let near = (CLEAN_BRIDGE * stop).min(0.90)
+    let far = (CLEAN_MIDDLE * stop).min(0.90)
+    // Where the string is over each magnet, in mm: its velocity added up, leaking slowly so it can't drift.
+    let near_mm = 0.0
+    let far_mm = 0.0
+    let leak = 1.0 - std.f64.TAU * 8.0 / fs2
+    let prev = 0.0
+    let dc_x = 0.0
+    let dc_y = 0.0
+
+    for i in 0..frames {
+        let t = i.to_f64() * dt
+        let f_now = if from_freq > 20.0 && t < glide_t { f_start * (log_ratio * (t / glide_t)).exp() } else { f_target }
+        let w0 = std.f64.TAU * f_now / fs2
+        let fd = 1.0 + iir1_phase_delay(b_loss, w0) + allpass1_phase_delay(disp_c, w0)
+        let damp = if t < dur_t { 1.0 } else { (-1.0 / (f_now * rel_t)).exp().clamp(0.05, 0.999) }
+        let g_v = g_v_base * damp
+        let g_h = g_h_base * damp
+        let s_vv = g_v * c2 + g_h * s2
+        let s_hh = g_v * s2 + g_h * c2
+        let s_vh = (g_v - g_h) * cs
+        let mix = 0.0
+        for _sub in 0..2 {
+            let f_eff = f_now * (1.0 + (gamma_tm * env_e).min(0.032)).sqrt()
+            let d_h = ((fs2 / f_eff) - fd).clamp(8.0, top)
+            let d_v = ((fs2 / (f_eff * 1.00055)) - fd).clamp(8.0, top)
+            if frets.on { guitar_frets_tick(mut frets, mut wave_v, w_idx, d_v) }
+            let n_v = near * 0.5 * d_v
+            let m_v = far * 0.5 * d_v
+            let n_h = near * 0.5 * d_h
+            let m_h = far * 0.5 * d_h
+            let v_near = eguitar_tap(wave_v, w_idx, d_v - n_v) - eguitar_tap(wave_v, w_idx, n_v)
+            let v_far = eguitar_tap(wave_v, w_idx, d_v - m_v) - eguitar_tap(wave_v, w_idx, m_v)
+            let mm = GUITAR_MM / stop * 2.0 / d_v
+            near_mm = near_mm * leak + v_near * mm
+            far_mm = far_mm * leak + v_far * mm
+            let sig = 0.5 * (v_near * clean_magnet(near_mm) + v_far * clean_magnet(far_mm))
+                + 0.075 * (eguitar_tap(wave_h, w_idx, d_h - n_h) - eguitar_tap(wave_h, w_idx, n_h)
+                + eguitar_tap(wave_h, w_idx, d_h - m_h) - eguitar_tap(wave_h, w_idx, m_h))
+            mix = 0.5 * (sig + prev)
+            prev = sig
+
+            let yh = read_cubic(wave_h, w_idx, d_h)
+            let yv = read_cubic(wave_v, w_idx, d_v)
+            env_e += alpha_e * (yh * yh + yv * yv - env_e)
+            lph = om_b * yh + b_loss * lph
+            lpv = om_b * yv + b_loss * lpv
+            let oh = allpass1_tick(mut ap_h, s_hh * lph + s_vh * lpv)
+            let ov = allpass1_tick(mut ap_v, s_vh * lph + s_vv * lpv)
+            let next_w = (w_idx + 1) & DELAY_MASK
+            wave_h[next_w] = oh.clamp(-5.0, 5.0)
+            wave_v[next_w] = ov.clamp(-5.0, 5.0)
+            w_idx = next_w
+        }
+        let y = mix - dc_x + 0.9985 * dc_y
+        dc_x = mix
+        dc_y = y
+        let rem = (frames - 1 - i).to_f64() * dt
+        out[i] = (y * (rem / 0.008).clamp(0.0, 1.0) * (t / 0.0004).clamp(0.0, 1.0)).to_f32()
+    }
+    frames.to_u32()
+}
+
+priv fn clean_note(f: f32, dur: f32, vel: f32, rel: f32, mute: u32) -> Vec<f32> {
+    let buf: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let _ = render_clean_guitar_into(mut buf.slice_mut(0, 44100), 44100.0f32, f, 0.0f32, 0.07f32, dur, vel, 1.0f32, rel, 0.0f32, mute, 7u32)
+    buf
+}
+
+test "the clean guitar is in tune over the neck and rings on" {
+    let targets: [f64; 6] = [82.41, 146.83, 196.0, 329.63, 493.88, 783.99]
+    for k in 0..6u64 {
+        let f = targets[k]
+        let buf = clean_note(f.to_f32(), 1.0f32, 0.6f32, 0.0f32, 0u32)
+        let lag = (44100.0 / f).round().to_u64()
+        let est = estimate_freq(buf, 44100.0, 22050, 4000, (lag * 8) / 10, (lag * 12) / 10)
+        assert (est - f).abs() / f < 0.006
+        assert rms_slice(buf, 22050, 26460) > 0.15 * rms_slice(buf, 0, 4410)
+    }
+}
+
+test "a chop stops when the hand lifts, and a muted string hardly rings at all" {
+    let chop = clean_note(392.0f32, 0.08f32, 0.8f32, 0.0f32, 0u32)
+    assert rms_slice(chop, 7056, 8820) < 0.05 * rms_slice(chop, 441, 3000)
+    let open = clean_note(392.0f32, 1.0f32, 0.8f32, 0.0f32, 0u32)
+    let dead = clean_note(392.0f32, 1.0f32, 0.8f32, 0.0f32, 1u32)
+    assert rms_slice(dead, 4410, 6615) < 0.02 * rms_slice(open, 4410, 6615)
+}
+
+test "the magnet is straight at rest and pulls harder up close" {
+    assert (clean_magnet(0.0) - 1.0).abs() < 1.0e-9
+    assert clean_magnet(1.0) > clean_magnet(-1.0)
+}

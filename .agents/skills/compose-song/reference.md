@@ -26,29 +26,29 @@ One setting a line, before the first pattern.
 
 In `voice bass upright part=root` the voice is `bass`, its sound is `upright` and its chord role is `root`: `part=` never names the voice. A track is something else: what someone draws on a surface over the song.
 
-| Option   | Range, default   | What it does                                                                                                           |
-| -------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `vol`    | 0 to 2, 0.8      | volume                                                                                                                 |
-| `pan`    | -1 to 1, 0       | left to right                                                                                                          |
-| `rev`    | 0 to 1           | send to the shared room; each sound has its own default (808 0.04, pipe 0.55)                                          |
-| `oct`    | -4 to 4          | shifts whole octaves                                                                                                   |
-| `trans`  | -48 to 48        | shifts semitones; `trans=-0.5` lowers the whole part a quarter tone, on top of any `oct` shift                         |
-| `gate`   | 0.05 to 1, 1     | how much of each note sounds; 0.5 is staccato                                                                          |
-| `glide`  | 0.005 to 2, 0.07 | seconds a `~` slide takes                                                                                              |
-| `bright` | 0.1 to 4, 1      | dark to bright                                                                                                         |
-| `att`    | 0.001 to 4       | attack in seconds; each sound has its own default                                                                      |
-| `rel`    | 0.005 to 6       | release in seconds; each sound has its own default                                                                     |
-| `center` | a note, D4       | where chords are voiced; D2 on the low instruments (808, basses, tuba …)                                               |
-| `drive`  | 0 to 4, 0        | dirt on `808`, `logdrum` and `drive`; the amp's gain on `eguitar`, where 0 is already pushed                           |
-| `echo`   | 0 to 16, 0       | repeats the sound every so many steps, in time with the song                                                           |
-| `tail`   | 0 to 0.9, 0.5    | how much of each echo comes back; repeats get darker and bounce left and right                                         |
-| `pump`   | 0 to 1, 0        | ducks the voice on every hit of a `kick` voice and swells back over a beat; 1 is silent                                |
-| `crush`  | 0 to 1, 0        | drives the voice into the one dirty channel all crushed voices share: loud hits squash the rest, quiet ones come up    |
-| `motor`  | 0 to 12          | `vibes` only: one motor for the whole instrument, in pulses a second; 0 is the motor off                               |
-| `spot`   | 0 to 1           | stick position on `asnare` or `atom` (0 at centre, 1 by the rim); finger on `upright` (0 by the bridge, 1 up the neck) |
-| `near`   | 0.2 to 3, 0.65   | `eguitar` only: metres between guitar and amp once `<` has leaned in; it decides which note howls                      |
-| `action` | `low`            | `guitar` only: a flamenco guitar, dry, with strings low enough to slap the frets when struck hard                      |
-| `part`   | a word, `chord`  | chord role, what x steps play: `chord`, `root`, `rootless`, `top` or `up`                                              |
+| Option   | Range, default   | What it does                                                                                                                      |
+| -------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `vol`    | 0 to 2, 0.8      | volume                                                                                                                            |
+| `pan`    | -1 to 1, 0       | left to right                                                                                                                     |
+| `rev`    | 0 to 1           | send to the shared room; each sound has its own default (808 0.04, pipe 0.55)                                                     |
+| `oct`    | -4 to 4          | shifts whole octaves                                                                                                              |
+| `trans`  | -48 to 48        | shifts semitones; `trans=-0.5` lowers the whole part a quarter tone, on top of any `oct` shift                                    |
+| `gate`   | 0.05 to 1, 1     | how much of each note sounds; 0.5 is staccato                                                                                     |
+| `glide`  | 0.005 to 2, 0.07 | seconds a `~` slide takes                                                                                                         |
+| `bright` | 0.1 to 4, 1      | dark to bright                                                                                                                    |
+| `att`    | 0.001 to 4       | attack in seconds; each sound has its own default                                                                                 |
+| `rel`    | 0.005 to 6       | release in seconds; each sound has its own default                                                                                |
+| `center` | a note, D4       | where chords are voiced; D2 on the low instruments (808, basses, tuba …)                                                          |
+| `drive`  | 0 to 4, 0        | dirt on `808`, `logdrum` and `drive`; the amp's gain on `eguitar`, where 0 is already pushed, and `cleanguitar`, where 0 is clean |
+| `echo`   | 0 to 16, 0       | repeats the sound every so many steps, in time with the song                                                                      |
+| `tail`   | 0 to 0.9, 0.5    | how much of each echo comes back; repeats get darker and bounce left and right                                                    |
+| `pump`   | 0 to 1, 0        | ducks the voice on every hit of a `kick` voice and swells back over a beat; 1 is silent                                           |
+| `crush`  | 0 to 1, 0        | drives the voice into the one dirty channel all crushed voices share: loud hits squash the rest, quiet ones come up               |
+| `motor`  | 0 to 12          | `vibes` only: one motor for the whole instrument, in pulses a second; 0 is the motor off                                          |
+| `spot`   | 0 to 1           | stick position on `asnare` or `atom` (0 at centre, 1 by the rim); finger on `upright` (0 by the bridge, 1 up the neck)            |
+| `near`   | 0.2 to 3, 0.65   | `eguitar` only: metres between guitar and amp once `<` has leaned in; it decides which note howls                                 |
+| `action` | `low`            | `guitar` only: a flamenco guitar, dry, with strings low enough to slap the frets when struck hard                                 |
+| `part`   | a word, `chord`  | chord role, what x steps play: `chord`, `root`, `rootless`, `top` or `up`                                                         |
 
 Drum sounds (the Drums group) take drum lanes; every other sound takes notes.
 
@@ -80,6 +80,7 @@ Drum sounds (the Drums group) take drum lanes; every other sound takes notes.
 - On a `sax` voice, `<`, `>` and `<>` are the breath. A note that opens with `<` (or `<>`) is not tongued: air first, then the tone slips in a quarter of a second or so late, rounder than a tongued note, and blooms a few dB, ending a touch fuller than the tongued note would (`D4<---------------`). Write it early if it has to land on a beat. `>` relaxes a tongued note back to a soft tone, and a `<` later in a hold swells without a new attack. One rise and one fall per note; the pitch stays put. An unmarked note is tongued, as always. `?` makes it darker as well as quieter, so a soft answer sounds further away. `!` opens it up: brighter, and about 4 dB louder.
 - On an `eguitar` voice, all the notes go through one small amp together, and `vol=` comes after it. `:palm` rests the hand on the strings: a thump that cleans up. Put it on every note that has it, before the dashes: `[C5]!:palm- [C5]?:palm- .. [Eb5]!---`. Pick harder (`!`) for grit more than level; a chord left ringing cleans up as it fades. `[C5]` is root, fifth and octave from the low strings, C2 at the bottom. Keep a riff on one voice: two voices are two amps.
 - On an `eguitar` voice, `<` leans the guitar into its amp and `>` steps back, over the dashes that follow the mark: `[C5]!!- <--- ---------------- >---`. Close to the amp the chord stops fading and one of its notes howls; stepping back, or the end of the note, stops it. It dips first and is fully up 3 to 8 seconds after the stroke, so hold it that long, and lean in within a second, or it sinks away first. `near=` on the voice picks the note, and every chord answers differently: a hard `[C5]` gives its fifth at 0.75, a slightly flat seventh at 0.65, B at 0.5, and only fades more slowly past 1. Try a few and listen. Without `<` or `>` nothing changes. The marks go before their dashes, and each new stretch is a word of its own.
+- On a `cleanguitar` voice, all the notes go through one clean amp. A chord on one step is a chop, cut when the step ends; dashes let it ring. `:down` and `:up` strum it with a pick from the low or the high string, and `:mute` with either is a scratch: `G3+Bb3+D4+F4!:up . G3+Bb3+D4+F4?:down:mute .`. Write the chord out on three or four strings from G3 up for a skank; a chord name under a stroke is all the strings it has by the nut. `!` is mostly louder and a little brighter. `drive=2` starts to break up. There is no `:palm`, `<` or ligado: `~` slides.
 - On a `guitar` voice, a mark says how the right hand strikes, on the note before its dashes. `:picado` is a rest stroke with index and middle in turn, one note at a time, for runs. `:thumb` is the thumb, rounder; on a chord it sweeps down. `:down` flings the nails across the strings from the low one, `:up` comes back from the high one. Add `:mute` (`[A]:down:mute`) to lay the left hand on the strings, a dry chuck. A marked note stops where it is written to end, or when a finger comes back to its string, so write dashes for as long as it should ring. Unmarked notes play as they always did.
   - Rasgueado is strokes in a row, softer first: `[A]?:up- [A]!?:down- [A]:down- [A]!:down-----`. Two steps each, about 90 ms, is a quick hand; one step each only for a flick of four fingers.
   - Alzapúa is `A2!:thumb- A3+C#4!?:thumb- A3+C#4!?:up-`: bass, sweep, back.
@@ -130,7 +131,7 @@ On `ride`, `x X o` strike the bow (ordinary, accented, soft). `b B O` strike the
 ## Effects
 
 - One shared room reverb. `reverb` in the head sets how loud it is; each voice's `rev=` sets how much it sends.
-- Per voice: `bright=` darkens or opens the tone, `drive=` dirties `808`, `logdrum` and `drive` and turns up the `eguitar` amp, `att=` and `rel=` shape each note, `gate=` shortens it.
+- Per voice: `bright=` darkens or opens the tone, `drive=` dirties `808`, `logdrum` and `drive` and turns up the `eguitar` and `cleanguitar` amps, `att=` and `rel=` shape each note, `gate=` shortens it.
 - The whole mix then runs through a gentle bass lift, a slight top cut, a compressor and a limiter. Nothing to set.
 - `echo=3` on a voice repeats it every 3 steps, in time with the song; `tail=` sets how much of each repeat comes back. `music/hermannstrasse-um-drei.song` uses it on its stab.
 - `crush=0.6` on several voices drives them through one overdriven channel together, as on a desk with every drum on one input. A hard kick squashes the hat on top of it, and ghost notes come up in between. The number is how hard that voice goes in (1 is 24 dB), and `vol=` counts too: the louder voice wins. The channel's own level tops out, so once it's full, turning a voice up only makes it dirtier; turn the voices outside it up or down instead. `rev=` is still sent clean. Keep the deepest bass out of it, or everything wobbles with each note. `pump` works as usual. With `--voices`, a crushed voice has the channel to itself, so its solo level is higher than its share of the mix. `music/bruxism.song` has its whole kit in it.
@@ -144,7 +145,7 @@ On `ride`, `x X o` strike the bow (ordinary, accented, soft). `b B O` strike the
 
 - `loose` covers the whole pattern and every `roof` and `drip` voice in it. One voice can't come loose alone, and a player can't.
 - `pump=` only follows a `kick` voice. With `akick`, nothing ducks.
-- One voice holds one note or chord at a time, so a chord can't ring under a riff on the same voice, in one pattern or across two. Give the riff a second voice with the same sound; on `eguitar` that is a second amp.
+- One voice holds one note or chord at a time, so a chord can't ring under a riff on the same voice, in one pattern or across two. Give the riff a second voice with the same sound; on `eguitar` and `cleanguitar` that is a second amp.
 - Dashes hold notes, not drums: a `roof` shower or a `brush` sweep starts again in the next pattern. A guitar's `~` can't slur from a note held over a seam; strike it.
 - Notes on physical instruments last 14.8 seconds at most, however long they are held.
 - A howl belongs to its chord: notes struck over it don't hear it, and it stops when the chord does. To let it ring on, open the next pattern with dashes. For another `near=`, use another voice, which is another amp.
