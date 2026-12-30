@@ -9,7 +9,7 @@ reverb   0.27
 
 # Window seat left, window seat right: gl and gr are one guitar line split in two.
 voice gl     guitar  vol=0.56 pan=-0.5  bright=1.1  rel=0.14 rev=0.12
-voice gr     guitar  vol=0.86 pan=0.5   bright=1.3  rel=0.16 rev=0.16
+voice gr     guitar  vol=0.65 pan=0.5   bright=1.3  rel=0.16 rev=0.16
 voice bass   upright vol=1.3    pan=0     bright=1.1  rel=0.1  rev=0.04
 voice horn   trumpet vol=0.54  pan=-0.12 bright=0.95 rel=0.1  rev=0.26
 voice sax    sax     vol=0.54  pan=0.16  bright=0.95 rel=0.12 rev=0.24

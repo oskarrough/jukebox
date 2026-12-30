@@ -8,16 +8,7 @@ This is a list of where to look, not a listening test. The recordings have diffe
 
 ## In order
 
-### 1. Guitar
-
-Sure of the gap to a picked steel string; less sure of the cause.
-
-- From soft to hard, the edge of the attack (40 ms) rises a median 27 dB on six real notes and 1.8 dB on ours. All six real notes gain more than 20 dB, all ours less than 3.
-- Hard real notes keep a rasp as they ring. At 200–350 ms their edge is −34 to −7 dB; ours is −103 to −57. A whisper and an accent sound like the same rounded pluck, and then the top dies.
-- In `dsp/strings.blood`, velocity rounds the pluck's corner, but its angle and position depend on brightness and seed. Both directions of string motion share one steep loss.
-- Try the release of the pick or finger first, then separately how the high partials decay. A soft fingertip should stay warm: this is no evidence that every note should sound picked.
-
-### 2. Vibraphone, low notes
+### 1. Vibraphone, low notes
 
 Sure of the difference in the attack; less sure how general it is, or why.
 
@@ -26,7 +17,7 @@ Sure of the difference in the attack; less sure how general it is, or why.
 - `dsp/vibes.blood` already has the high mode and a yarn mallet. Test whether the mallet stays on the bar too long, and whether that mode radiates too weakly beside the tube-amplified fundamental.
 - The recording's mallet and strike point are unknown. It says nothing about the motor or the decay.
 
-### 3. Tenor sax
+### 2. Tenor sax
 
 Sure of the gap on B♭3 and C4; less sure of the cause. The current tenor is approved, so this is about its response to touch, not its character.
 
@@ -43,6 +34,17 @@ Sure of the gap in the body of the note; less sure of the cause.
 - Loud C4's centroid climbs from 1062 to 1224 Hz between 40–140 and 550–700 ms, the brass ring growing out of the attack. Ours stays at 513–530.
 - D5 is much closer (1041 against 965 Hz). Touch isn't the problem: the edge rises 11 dB from soft to hard, ours 8.
 - Compare the pressure inside the bore with what the bell radiates around 0.8–1.4 kHz before adding more wave steepening. The bell is a single pole. Myers et al. (2012), Fig. 4, supports separating inside from outside, but it measured a trombone, so it isn't a target.
+
+### Guitar
+
+Improved since and measured again the same way, so it no longer leads the list. The new sound is approved by ear. A hard note now changes colour and keeps its rasp, but still by less than a recorded picked steel string.
+
+- From soft to hard, the edge of the attack rises a median 15 dB on ours (17 at velocity 1.15), against 27 recorded and 2 before. At 200–350 ms a hard note's edge is −35 to −17 dB, against −34 to −7 recorded and −103 to −57 before.
+- What the papers settled: a harder pick doesn't brighten a note much by itself. Zollner and Zwicker (_Physics of the Electric Guitar_, 1.5.3) found light and medium strokes differ only in level. Past about 2 N, on one open E4, the string beats against the frets, and mostly the middle and top grow.
+- Measured, and used: that fret contact, and the clearance at the last fret (2.1–2.3 mm); string losses for nylon and new steel (Woodhouse et al. 2012, Table I, fitted by hand to measured decays). The treble used to fade in about 0.3 s; at 4 kHz it now takes about 1 s for a finger and up to 2 for a pick.
+- Assumed: a soft pull slips off the finger more slowly than a hard one. This gives most of the attack's change up to velocity 0.93, and we found no measurement of force against release spectrum to back it.
+- Tuned: the slip time, how much quicker a pick is, how hard a note must be to reach the frets (a plain note mostly stays clear, `!` doesn't), and how completely a fret reflects.
+- Still off: a whisper is brighter than the recorded one on the low strings. With `bright` at 1.7 the string almost never reaches the frets, though real picks do so often. Only two frets are modelled, as points without metal noise. Old wound strings, which lose their treble much sooner, aren't modelled, and stiffness wasn't checked against the measured strings.
 
 ## Not ranked
 

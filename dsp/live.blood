@@ -5,9 +5,10 @@
 /// again between any two blocks. Nothing is rendered ahead, looped or restarted: a second pluck is
 /// added to the string as it moves, and a finger damps whatever is ringing.
 ///
-/// Reused unchanged from `render_guitar_into`: the two-polarization loop, Woodhouse (2004) 2x2
-/// bridge coupling, Valimaki (1996) two-frequency loss, Tolonen (2000) tension modulation, the
-/// pluck shape and `GuitarBody`.
+/// Shared with `render_guitar_into`: the two-polarization loop, Woodhouse (2004) 2x2 bridge
+/// coupling, the measured treble loss, Tolonen (2000) tension modulation, the pluck, the frets a
+/// hard one hits, and `GuitarBody`. After a second pluck the string's height over the frets is
+/// carried over only if it was already near them.
 ///
 /// New here, and what each rests on:
 /// - Point finger (`touch`, `touchPos`): a dashpot of resistance R on a string of impedance Z is
@@ -50,6 +51,8 @@ pub struct LiveGuitar {
     wave_h: Vec<f64>
     wave_v: Vec<f64>
     shape: Vec<f64>
+    round: Vec<f64>
+    frets: GuitarFrets
     w_idx: u64
     lph: f64
     lpv: f64
@@ -100,6 +103,8 @@ pub fn live_guitar_new(sr: f32, seed: u32) -> LiveGuitar {
         wave_h: Vec.filled(DELAY_LEN, 0.0),
         wave_v: Vec.filled(DELAY_LEN, 0.0),
         shape: Vec.filled(DELAY_LEN, 0.0),
+        round: Vec.filled(DELAY_LEN, 0.0),
+        frets: guitar_frets_new(sr64 * 2.0, 146.83),
         w_idx: 0,
         lph: 0.0,
         lpv: 0.0,
@@ -150,9 +155,9 @@ priv fn live_guitar_loss(mut st: LiveGuitar) {
     let f = st.freq
     let br = st.bright
     let ring_tau = (3.4 * (146.83 / f).pow(0.54)).clamp(0.55, 5.2) * st.ring
-    let t60_hi = (ring_tau * 0.16 * br.pow(0.45)).clamp(0.10, 0.95)
-    let (g_v, b_loss) = solve_iir_loss(st.fs2, f, 1600.0, ring_tau * 0.68, t60_hi, 0.88)
-    let (g_h, _b_h) = solve_iir_loss(st.fs2, f, 1600.0, ring_tau * 1.18, t60_hi * 1.15, 0.88)
+    let t60_hi = guitar_treble_t60(ring_tau * 0.68, br, st.ring)
+    let (g_v, b_loss) = solve_iir_loss(st.fs2, f, 4000.0, ring_tau * 0.68, t60_hi, 0.88)
+    let (g_h, _b_h) = solve_iir_loss(st.fs2, f, 4000.0, ring_tau * 1.18, t60_hi, 0.88)
     st.g_v = g_v
     st.g_h = g_h
     st.b_loss = b_loss
@@ -218,6 +223,7 @@ pub fn live_guitar_reset(mut st: LiveGuitar) {
     live_biquad_clear(mut st.body.hp)
     live_biquad_clear(mut st.body.lp)
     st.pick_age = 1_000_000_000
+    st.frets.on = false
     st.quiet = 0
     st.active = false
     live_guitar_snap(mut st)
@@ -259,41 +265,67 @@ pub fn live_guitar_pluck(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32) {
     let filter_delay = 1.0 + iir1_phase_delay(st.b_loss, w0) + allpass1_phase_delay(st.disp_c, w0)
     let top = (DELAY_LEN - 16).to_f64()
     let n = ((st.fs2 / st.freq) - filter_delay).round().clamp(12.0, top).to_u64()
-    let split = (n.to_f64() * beta).round().clamp(2.0, (n - 2).to_f64()).to_u64()
 
     // Pluck angle: finger (~50 deg) has strong V+H; a hard pick (~28 deg) leans H.
     let alpha_p = (0.88 - 0.36 * (br - 0.8).clamp(0.0, 1.0) + 0.05 * next_noise(mut st.rng)).clamp(0.38, 1.05)
     let amp = 0.82 * v_in * (0.78 + 0.32 * v_in)
-    let pos_val = amp * (1.0 - beta)
-    let neg_val = -amp * beta
-    for k in 0..n {
-        let jit = 1.0 + 0.04 * next_noise(mut st.rng)
-        st.shape[k] = (if k < split { pos_val } else { neg_val }) * jit
-    }
-    // Flesh against plectrum: a soft finger rounds the corner, a hard pick keeps it.
-    let smooth_a = (0.72 - 0.28 * v_in.clamp(0.2, 1.3) - 0.14 * (br - 1.0)).clamp(0.18, 0.80)
-    let lp_s = st.shape[n - 1]
-    for _pass in 0..2u64 {
-        for k in 0..n {
-            lp_s = (1.0 - smooth_a) * st.shape[k] + smooth_a * lp_s
-            st.shape[k] = lp_s
-        }
-    }
-    let mean = 0.0
-    for k in 0..n { mean += st.shape[k] }
-    mean /= n.to_f64()
     let vh_gain = alpha_p.cos()
     let vv_gain = alpha_p.sin()
+    let width = guitar_release(amp, br) * st.fs2
+    let was = st.frets.on
+    let last_y = st.frets.last_y
+    let near_y = st.frets.near_y
+    let hits = st.frets.hits
+    st.frets = guitar_frets_new(st.fs2, st.freq)
+    st.frets.hits = hits
+
+    // Sideways, then toward the fretboard. The same pull is added to the held state at the bridge,
+    // so the body hears the release and not the pull.
+    live_guitar_pull(mut st, n, beta, amp * vh_gain, 1.0, 9.0, width)
+    let edge_h = st.round[0]
     for k in 0..n {
-        let v0 = st.shape[k] - mean
         let idx = (st.w_idx + 1 + DELAY_LEN - n + k) & DELAY_MASK
-        st.wave_h[idx] = (st.wave_h[idx] + v0 * vh_gain).clamp(-5.0, 5.0)
-        st.wave_v[idx] = (st.wave_v[idx] + v0 * vv_gain).clamp(-5.0, 5.0)
+        st.wave_h[idx] = (st.wave_h[idx] + st.round[k]).clamp(-5.0, 5.0)
+    }
+    let last_x = st.frets.last_x
+    let last_h = st.frets.last_h
+    live_guitar_pull(mut st, n, beta, amp * vv_gain, last_x, last_h, width)
+    let edge_v = st.round[0]
+    for k in 0..n {
+        let idx = (st.w_idx + 1 + DELAY_LEN - n + k) & DELAY_MASK
+        st.wave_v[idx] = (st.wave_v[idx] + st.round[k]).clamp(-5.0, 5.0)
+    }
+    st.lph += edge_h
+    st.lpv += edge_v
+    st.disp_h.x1 += edge_h
+    st.disp_h.y1 += edge_h
+    st.disp_v.x1 += edge_v
+    st.disp_v.y1 += edge_v
+    let edge = 0.78 * edge_v + 0.24 * edge_h
+    st.aa_prev += edge
+    st.dc_x += edge
+
+    guitar_frets_press(mut st.frets, amp * vv_gain * beta)
+    if was {
+        st.frets.last_y += last_y
+        st.frets.near_y += near_y
+        st.frets.on = true
     }
     st.pick_age = 0
     st.pick_amp = 0.065 * v_in * br.sqrt()
     st.quiet = 0
     st.active = true
+}
+
+/// Write the rounded shape of a string pulled aside by `amp` at `beta` into `st.round`.
+priv fn live_guitar_pull(mut st: LiveGuitar, n: u64, beta: f64, amp: f64, fret_x: f64, fret_h: f64, width: f64) {
+    for k in 0..n {
+        let jit = 1.0 + 0.04 * next_noise(mut st.rng)
+        let u = 2.0 * (k.to_f64() + 0.5) / n.to_f64()
+        let x = if u < 1.0 { u } else { 2.0 - u }
+        st.shape[k] = guitar_slope(x, beta, amp, fret_x, fret_h) * jit
+    }
+    guitar_round(st.shape, mut st.round, n, width)
 }
 
 /// A finger resting on the string at delay `a` from the bridge (and its mirror `d - a`):
@@ -364,6 +396,8 @@ priv fn live_guitar_tick(mut st: LiveGuitar) -> f64 {
             live_finger(mut st.wave_h, st.w_idx, d_h, st.pos, k)
             live_finger(mut st.wave_v, st.w_idx, d_v, st.pos, k)
         }
+
+        if st.frets.on { guitar_frets_tick(mut st.frets, mut st.wave_v, st.w_idx, d_v) }
 
         let yh_del = read_cubic(st.wave_h, st.w_idx, d_h)
         let yv_del = read_cubic(st.wave_v, st.w_idx, d_v)
@@ -595,8 +629,9 @@ test "live guitar second pluck adds to the moving string instead of restarting i
     let _ = live_run(mut both, mut x, 0, cut)
     let _ = live_run(mut first, mut z, 0, n)
     let _ = live_run(mut second, mut y, 0, cut)
-    live_guitar_pluck(mut both, 0.6f32, 0.3f32, 1.0f32)
-    live_guitar_pluck(mut second, 0.6f32, 0.3f32, 1.0f32)
+    // Light enough to stay clear of the frets: plucks only add up while nothing is in the way.
+    live_guitar_pluck(mut both, 0.4f32, 0.3f32, 1.0f32)
+    live_guitar_pluck(mut second, 0.4f32, 0.3f32, 1.0f32)
     let _ = live_run(mut both, mut x, cut, n)
     let _ = live_run(mut second, mut y, cut, n)
     // What the second pluck alone cannot explain is the first note, still ringing underneath.
@@ -664,6 +699,18 @@ test "live guitar controls, pluck, process and reset allocate nothing" {
     let st = live_guitar_new(44100.0f32, 1u32)
     let buf: Vec<f32> = Vec.filled(4096, 0.0f32)
     assert live_no_alloc(mut st, mut buf.slice_mut(0, 4096)) == 1u32
+}
+
+test "live guitar hits the frets on a hard pluck and stays clear of them on a soft one" {
+    let soft = live_guitar_new(44100.0f32, 9u32)
+    let hard = live_guitar_new(44100.0f32, 9u32)
+    live_guitar_pluck(mut soft, 0.6f32, 0.175f32, 1.0f32)
+    live_guitar_pluck(mut hard, 1.2f32, 0.175f32, 1.0f32)
+    let buf: Vec<f32> = Vec.filled(22050, 0.0f32)
+    let _ = live_run(mut soft, mut buf, 0, 22050)
+    let _ = live_run(mut hard, mut buf, 0, 22050)
+    assert soft.frets.hits == 0u32
+    assert hard.frets.hits > 0u32
 }
 
 test "live guitar ring control lengthens the open string's decay while it sounds" {
