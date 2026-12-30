@@ -9,6 +9,12 @@
 	font: 14px/1.6 var(--score);
 	tab-size: 4;
 }
+/* a phone zooms the page in on smaller text; here, not in app.css, which loads before this */
+@media (pointer: coarse), (max-width: 720px) {
+	.cm .cm-scroller {
+		font-size: 16px;
+	}
+}
 .cm .cm-content {
 	padding: 0.7rem 0;
 	caret-color: var(--ink);

@@ -1015,9 +1015,6 @@ kbd {
 		min-height: 2.75rem;
 		font-size: 0.9rem;
 	}
-	.code .cm-scroller {
-		font-size: 16px;
-	}
 	.post textarea {
 		font-size: 1rem;
 	}
