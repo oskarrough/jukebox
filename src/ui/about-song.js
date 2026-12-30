@@ -120,6 +120,7 @@ export function aboutSong({ sheet, stage, roll, onBeat, onStop }) {
 		// Steps is flat right beside it, and the circle around it leaves room for the badges.
 		sheet: false,
 		margins: { top: 32, bottom: 32 },
+		beatNow: () => (player ? Math.floor(clock.pos() / 4) : -1),
 	})
 	const g = sheet.getContext('2d')
 	const muted = new Set()

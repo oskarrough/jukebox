@@ -1,6 +1,10 @@
 #about {
-	--space: clamp(1.2rem, 3.6vw, 3.5rem);
-	max-width: 82rem;
+	--space: clamp(1.2rem, 3.6vw, 4.5rem);
+	/* The columns and the circle stop growing before the page does, so on a wide window the room goes between them. */
+	--side: min(28cqi, 24rem);
+	--circle: min(34cqi, 32rem);
+	container-type: inline-size;
+	max-width: clamp(82rem, 90vw, 110rem);
 	margin: 0 auto var(--gutter);
 	padding: 0 var(--space);
 	border: var(--ink-rim);
@@ -28,7 +32,6 @@
 	& header {
 		padding: 1.8rem 0;
 		gap: var(--space);
-		border-bottom: var(--ink-rim);
 	}
 	/* scripts/paint-about.js: always at their own size, or the logo's double, so every pixel is the same. */
 	& img {
@@ -60,11 +63,11 @@
 	}
 	& .map {
 		display: grid;
-		grid-template-columns: 28% minmax(0, 1fr) 28%;
+		grid-template-columns: var(--side) var(--circle) var(--side);
+		justify-content: space-between;
 		grid-template-areas: 'score clock roll' 'score table roll' 'draw table sound';
-		column-gap: 5%;
-		row-gap: 1.4rem;
-		padding: 2.1rem 0;
+		row-gap: clamp(1.4rem, 4vw - 2.2rem, 2.6rem);
+		padding: 0.6rem 0 2.1rem;
 	}
 	& .clock {
 		grid-area: clock;
@@ -83,28 +86,6 @@
 		& svg {
 			width: 1.4rem;
 			height: 1.4rem;
-		}
-	}
-	& .beats {
-		display: flex;
-		gap: 0.6rem;
-		& div {
-			display: flex;
-			gap: 3px;
-		}
-		& i {
-			height: 10px;
-			width: 10px;
-			background: var(--edge);
-			box-shadow: var(--well);
-			border-radius: 50%;
-		}
-		& i:first-child {
-			background: var(--faint);
-		}
-		& i.on {
-			background: var(--orange);
-			box-shadow: 0 0 0 1px var(--ink);
 		}
 	}
 	& .written {
@@ -136,7 +117,6 @@
 	}
 	& #table {
 		aspect-ratio: 1;
-		max-width: 27rem;
 		margin-inline: auto;
 		border-radius: 50%;
 		outline: 2px solid var(--ink);
@@ -176,7 +156,8 @@
 			left: 100%;
 		}
 		&::before {
-			width: 50%;
+			/* across the gap and a quarter into the circle, which covers the end */
+			width: calc((100cqi - 2 * var(--side) - var(--circle)) / 2 + var(--circle) / 4);
 			height: 36%;
 			border-top: var(--wire);
 			border-right: var(--wire);
@@ -351,7 +332,7 @@
 			background: url(./about/grass.png) 50% 0 repeat-x;
 		}
 		& section {
-			flex: 0 0 28%;
+			flex: 0 0 var(--side);
 			display: flex;
 			flex-direction: column;
 			justify-content: space-between;
@@ -406,8 +387,12 @@
 
 		& .map {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+			column-gap: 5%;
 			grid-template-areas: 'clock clock' 'table draw' 'table sound' 'score roll';
 			padding-top: 0;
+		}
+		& #table {
+			max-width: 27rem;
 		}
 		& .clock {
 			position: sticky;
@@ -416,7 +401,6 @@
 			background: var(--sand);
 			padding: 1rem 0;
 			gap: 0.75rem;
-			border-bottom: 1px solid var(--line);
 		}
 		& .clock button {
 			width: 6rem;
@@ -464,13 +448,6 @@
 		}
 		& .round {
 			margin-top: -0.5rem;
-		}
-		& .beats {
-			gap: 0.4rem;
-			& i {
-				width: 8px;
-				height: 8px;
-			}
 		}
 		& .clock {
 			font-size: 1rem;

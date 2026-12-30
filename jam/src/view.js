@@ -56,6 +56,9 @@ export function createView(
 		margins = {},
 		// false when the host's mix has no tone: the mixer then only goes up and down
 		tone: hasTone = true,
+		// a host that shows the dial small: its beats are then marked like a clock's hours, and this says which one is
+		// sounding, or -1
+		beatNow = null,
 	},
 ) {
 	const alive = new AbortController()
@@ -1680,14 +1683,30 @@ export function createView(
 				mark(paths[bar ? 1 : 0], b / beats, inner, outer + (bar ? 5 : 0))
 			}
 			for (let s = 0; s < steps; s++)
-				mark(paths[s % 4 ? 2 : 3], s / steps, outer - 1, outer + (s % 4 ? 1.5 : 3.5))
-			ticks = { paths, key }
+				if (s % 4 || !beatNow)
+					mark(paths[s % 4 ? 2 : 3], s / steps, outer - 1, outer + (s % 4 ? 1.5 : 3.5))
+			const hours = Array.from({ length: beatNow ? beats : 0 }, (_, b) => {
+				const path = new Path2D()
+				mark(path, b / beats, outer + 1, outer + (b % bpb ? 7 : 11))
+				return path
+			})
+			ticks = { paths, hours, bpb, key }
 		}
 		g.lineWidth = 0.5
 		ticks.paths.forEach((path, i) => {
 			g.strokeStyle = ink([0.05, 0.16, 0.12, 0.3][i])
 			g.stroke(path)
 		})
+		if (!beatNow) return
+		const now = beatNow()
+		g.lineCap = 'round'
+		ticks.hours.forEach((path, b) => {
+			const bar = b % ticks.bpb === 0
+			g.lineWidth = b === now ? 5 : bar ? 3 : 2.2
+			g.strokeStyle = b === now ? VERMILION : ink(bar ? 0.85 : 0.65)
+			g.stroke(path)
+		})
+		g.lineCap = 'butt'
 	}
 
 	function drawDial(t, dt, phase, loop) {

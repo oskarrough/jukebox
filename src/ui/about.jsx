@@ -1,4 +1,4 @@
-import { createSignal, onSettled, For, Repeat } from 'solid-js'
+import { createSignal, onSettled, For } from 'solid-js'
 import { aboutSong, chords, score } from './about-song.js'
 import { PlayIcon, StopIcon } from './icons.jsx'
 import { InstrumentControls } from './instrument-controls.jsx'
@@ -121,15 +121,6 @@ export default function About() {
 							{playing() ? 'Stop' : 'Play'}
 						</button>
 					</span>
-					<div class="beats" aria-hidden="true">
-						<Repeat count={4}>
-							{(bar) => (
-								<div>
-									<Repeat count={4}>{(i) => <i class={{ on: beat() === 4 * bar + i }} />}</Repeat>
-								</div>
-							)}
-						</Repeat>
-					</div>
 				</div>
 				<figure class="written">
 					<Score bar={Math.floor(beat() / 4)} rewrite={(bars, changed) => song.rewrite(bars, changed)} />

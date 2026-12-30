@@ -92,6 +92,7 @@ export function mountTable(stage, host) {
 		stage,
 		margins: { strip: 0, bottom: 24, ...host.margins },
 		tone: false,
+		beatNow: host.beatNow,
 		occupant(i) {
 			if (!mine[i]) return { name: '', label: '' }
 			const name = holds(i) ? 'you' : String(i + 1)

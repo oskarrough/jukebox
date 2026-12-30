@@ -41,12 +41,12 @@ await screenshot('/song/midnight-octet', async (page) => {
 console.log(
 	await screenshot('/about', async (page) => {
 		const button = (name) => page.getByRole('button', { name, exact: true })
-		assert.equal(await page.locator('.app, .beats .on').count(), 0)
+		assert.equal(await page.locator('.app, .chord.now').count(), 0)
 		// Stopped, a chord can be heard, and Space plays as it does in the Jukebox.
 		await button('Change chord 4: Gm7').click()
 		await button('Change chord 4: Dm7').waitFor()
 		await page.locator('body').press('Space')
-		await page.locator('.beats .on').waitFor()
+		await page.locator('.chord.now').waitFor()
 		await button('Change chord 1: Dm7').click()
 		await button('Change chord 1: F6').waitFor()
 		const file = await page.getByRole('link', { name: 'Download .song' }).getAttribute('href')
