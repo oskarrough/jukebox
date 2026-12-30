@@ -80,6 +80,21 @@ export function hitOf(vel, event) {
 	return { kind, vel: v, take: (event?.lands?.take ?? 0) % TAKES[kind] }
 }
 
+function mixEar(out, x, off, at, len, n, much) {
+	const first = len < n - at ? len : n - at
+	for (let i = 0; i < first; i++) out[at + i] += much * x[off + i]
+	for (let i = first; i < len; i++) out[i - first] += much * x[off + i]
+}
+
+function scaleEars(ears, n, rain) {
+	const k = BITE / LOUDEST
+	for (let c = 0; c < 2; c++) {
+		const out = ears[c]
+		if (rain) for (let i = 0; i < n; i++) out[i] *= k
+		else for (let i = 0; i < n; i++) out[i] = Math.tanh(Math.fround(out[i] * k))
+	}
+}
+
 // Both ears of a hit, from `sound(drop)`, the samples of one drop: the left ear, then the right. A shower is a
 // thousand drops, so this stops for breath often enough to share a frame with the page.
 export function* addUp(sr, hit, sound) {
@@ -90,18 +105,12 @@ export function* addUp(sr, hit, sound) {
 	for (const [i, [x, at, much]] of list.entries()) {
 		if (i % 32 === 31) yield
 		const len = x.length / 2
-		for (const ear of [0, 1]) {
-			const out = ears[ear]
-			// What rings past the end of a shower rings into its start, so it loops without a seam.
-			const first = Math.min(len, n - at)
-			for (let i = 0; i < first; i++) out[at + i] += much * x[ear * len + i]
-			for (let i = first; i < len; i++) out[i - first] += much * x[ear * len + i]
-		}
+		mixEar(ears[0], x, 0, at, len, n, much)
+		mixEar(ears[1], x, len, at, len, n, much)
 	}
 	yield
-	for (const out of ears) for (let i = 0; i < n; i++) out[i] *= BITE / LOUDEST
+	scaleEars(ears, n, rain)
 	if (rain) far(ears, hit.vel, sr)
-	else for (const out of ears) for (let i = 0; i < n; i++) out[i] = Math.tanh(out[i])
 	return ears
 }
 
@@ -110,11 +119,16 @@ function far(ears, vel, sr) {
 	const much = 0.085 * (vel / 0.8) ** 0.6
 	const [a, b] = [3820, 360].map((hz) => 1 - Math.exp((-2 * Math.PI * hz) / sr))
 	ears.forEach((out, ear) => {
-		const r = dice(900 + ear)
+		let seed = (900 + ear) | 0
 		let low = 0
 		let hum = 0
 		for (let i = 0; i < out.length; i++) {
-			low += (r() * 2 - 1 - low) * a
+			seed = (seed + 0x6d2b79f5) | 0
+			const n = (seed + 0x6d2b79f5) | 0
+			let t = Math.imul(n ^ (n >>> 15), 1 | n)
+			t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+			const r = ((t ^ (t >>> 14)) >>> 0) / 4294967296
+			low += (r * 2 - 1 - low) * a
 			hum += (low - hum) * b
 			out[i] += much * (low - 0.8 * hum)
 		}

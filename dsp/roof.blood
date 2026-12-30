@@ -15,30 +15,66 @@ priv struct Mode {
 
 priv fn silent() -> Mode { Mode { c: 0.0, s: 0.0, loss: 1.0e9, push: 0.0, l: 0.0, r: 0.0 } }
 
-/// Four modes at a time as two f64x2 SIMD pairs: keeps the recurrence in registers
-/// and splits the short impact pulse out of the free-ringing loop.
-priv fn ring(four: [Mode; 4], push: [f64], end: u64, mut left: Vec<f64>, mut right: Vec<f64>) {
+@derive(Copy)
+priv struct Group {
+    ac: simd<f64, 2>
+    as_: simd<f64, 2>
+    ap: simd<f64, 2>
+    al: simd<f64, 2>
+    ar: simd<f64, 2>
+    cc: simd<f64, 2>
+    cs: simd<f64, 2>
+    cp: simd<f64, 2>
+    cl: simd<f64, 2>
+    cr: simd<f64, 2>
+    ax: simd<f64, 2>
+    ay: simd<f64, 2>
+    cx: simd<f64, 2>
+    cy: simd<f64, 2>
+    end: u64
+}
+
+priv fn make_group(four: [Mode; 4], end: u64) -> Group {
     let a = four[0]
     let b = four[1]
     let c = four[2]
     let d = four[3]
-    let ac = std.simd.f64x2.from_array([a.c, b.c])
-    let as_ = std.simd.f64x2.from_array([a.s, b.s])
-    let ap = std.simd.f64x2.from_array([a.push, b.push])
-    let al = std.simd.f64x2.from_array([a.l, b.l])
-    let ar = std.simd.f64x2.from_array([a.r, b.r])
-    let cc = std.simd.f64x2.from_array([c.c, d.c])
-    let cs = std.simd.f64x2.from_array([c.s, d.s])
-    let cp = std.simd.f64x2.from_array([c.push, d.push])
-    let cl = std.simd.f64x2.from_array([c.l, d.l])
-    let cr = std.simd.f64x2.from_array([c.r, d.r])
-    let ax = std.simd.f64x2.splat(0.0)
-    let ay = std.simd.f64x2.splat(0.0)
-    let cx = std.simd.f64x2.splat(0.0)
-    let cy = std.simd.f64x2.splat(0.0)
-    let push_end = if push.len() < end { push.len() } else { end }
-    for i in 0..push_end {
-        let p = std.simd.f64x2.splat(push[i])
+    let z = std.simd.f64x2.splat(0.0)
+    Group {
+        ac: std.simd.f64x2.from_array([a.c, b.c]),
+        as_: std.simd.f64x2.from_array([a.s, b.s]),
+        ap: std.simd.f64x2.from_array([a.push, b.push]),
+        al: std.simd.f64x2.from_array([a.l, b.l]),
+        ar: std.simd.f64x2.from_array([a.r, b.r]),
+        cc: std.simd.f64x2.from_array([c.c, d.c]),
+        cs: std.simd.f64x2.from_array([c.s, d.s]),
+        cp: std.simd.f64x2.from_array([c.push, d.push]),
+        cl: std.simd.f64x2.from_array([c.l, d.l]),
+        cr: std.simd.f64x2.from_array([c.r, d.r]),
+        ax: z, ay: z, cx: z, cy: z,
+        end: end,
+    }
+}
+
+/// Steps one 4-mode group over an L1-sized sample tile, keeping accumulators and recurrences hot in registers.
+priv fn ring_tile(mut g: Group, push: [f64], start: u64, count: u64, mut left: [f64; 512], mut right: [f64; 512]) {
+    let ac = g.ac
+    let as_ = g.as_
+    let ap = g.ap
+    let al = g.al
+    let ar = g.ar
+    let cc = g.cc
+    let cs = g.cs
+    let cp = g.cp
+    let cl = g.cl
+    let cr = g.cr
+    let ax = g.ax
+    let ay = g.ay
+    let cx = g.cx
+    let cy = g.cy
+    let push_len = if start < push.len() { std.num.min(count, push.len() - start) } else { 0u64 }
+    for k in 0..push_len {
+        let p = std.simd.f64x2.splat(push[start + k])
         let at = ac.mul(ax).sub(as_.mul(ay)).add(ap.mul(p))
         ay = as_.mul(ax).add(ac.mul(ay))
         ax = at
@@ -47,10 +83,10 @@ priv fn ring(four: [Mode; 4], push: [f64], end: u64, mut left: Vec<f64>, mut rig
         cx = ct
         let lv = al.mul(ax).add(cl.mul(cx))
         let rv = ar.mul(ax).add(cr.mul(cx))
-        left[i] += lv.lane(0) + lv.lane(1)
-        right[i] += rv.lane(0) + rv.lane(1)
+        left[k] += lv.lane(0) + lv.lane(1)
+        right[k] += rv.lane(0) + rv.lane(1)
     }
-    for i in push_end..end {
+    for k in push_len..count {
         let at = ac.mul(ax).sub(as_.mul(ay))
         ay = as_.mul(ax).add(ac.mul(ay))
         ax = at
@@ -59,9 +95,13 @@ priv fn ring(four: [Mode; 4], push: [f64], end: u64, mut left: Vec<f64>, mut rig
         cx = ct
         let lv = al.mul(ax).add(cl.mul(cx))
         let rv = ar.mul(ax).add(cr.mul(cx))
-        left[i] += lv.lane(0) + lv.lane(1)
-        right[i] += rv.lane(0) + rv.lane(1)
+        left[k] += lv.lane(0) + lv.lane(1)
+        right[k] += rv.lane(0) + rv.lane(1)
     }
+    g.ax = ax
+    g.ay = ay
+    g.cx = cx
+    g.cy = cy
 }
 
 /// One drop, `mm` wide, on sheet 0 (left), 1 (middle) or 2 (right), at `x` along the ribs and `y` across them, 0 to 1.
@@ -91,8 +131,12 @@ pub fn render_roof_into(mut out: [f32], sr: f32, mm: f32, sheet: u32, x: f32, y:
     let pan_l = if sheet == 0 { 1.0 } else if sheet == 1 { 0.8 } else { 0.35 }
     let pan_r = if sheet == 0 { 0.35 } else if sheet == 1 { 0.8 } else { 1.0 }
     let steel = 0x51f1_5eedu32 ^ (std.num.min(sheet, 2u32) * 40503u32)
-    let left: Vec<f64> = Vec.filled(frames, 0.0)
-    let right: Vec<f64> = Vec.filled(frames, 0.0)
+    let sin_ny: [f64; 90] = [0.0; 90]
+    let y64 = y.to_f64()
+    for n in 1..90u64 {
+        sin_ny[n] = (std.f64.PI * n.to_f64() * y64).sin()
+    }
+    let groups: Vec<Group> = Vec.with_capacity(270)
     let four: [Mode; 4] = [silent(), silent(), silent(), silent()]
     let held: u64 = 0
     for m in 1..16u64 {
@@ -111,7 +155,7 @@ pub fn render_roof_into(mut out: [f32], sr: f32, mm: f32, sheet: u32, x: f32, y:
                 let q = (-loss / fs).exp()
                 // Highs leave a thin plate more easily than lows. Tuned, like the loss above.
                 let loud = (f / 1500.0).pow(0.6).min(2.0)
-                let shape = sin_mx * (std.f64.PI * n.to_f64() * y.to_f64()).sin()
+                let shape = sin_mx * sin_ny[n]
                 four[held] = Mode {
                     c: q * w.cos(), s: q * w.sin(), loss: loss, push: force * shape,
                     l: pan_l * loud * turn.cos(), r: pan_r * loud * (turn + 1.1).cos(),
@@ -122,17 +166,41 @@ pub fn render_roof_into(mut out: [f32], sr: f32, mm: f32, sheet: u32, x: f32, y:
                 let slowest = four[0].loss.min(four[1].loss).min(four[2].loss).min(four[3].loss)
                 // They stop once the slowest is 61 dB down.
                 let end = std.num.min(frames, (7.0 / slowest * fs).to_u64())
-                ring(four, push, end, mut left, mut right)
+                groups.push(make_group(four, end))
                 held = 0
                 four = [silent(), silent(), silent(), silent()]
             }
         }
     }
     let fade = 0.02 * fs
-    for i in 0..frames {
-        let g = ((frames - i).to_f64() / fade).min(1.0)
-        out[i] = (g * left[i]).to_f32()
-        out[frames + i] = (g * right[i]).to_f32()
+    let left: [f64; 512] = [0.0; 512]
+    let right: [f64; 512] = [0.0; 512]
+    let active: u64 = groups.len()
+    let start: u64 = 0
+    while start < frames {
+        let tile = std.num.min(512u64, frames - start)
+        for k in 0..tile {
+            left[k] = 0.0
+            right[k] = 0.0
+        }
+        let next_active: u64 = 0
+        for g_idx in 0..active {
+            let g_end = groups[g_idx].end
+            let count = std.num.min(tile, g_end - start)
+            ring_tile(mut groups[g_idx], push, start, count, mut left, mut right)
+            if start + tile < g_end {
+                if next_active != g_idx { groups[next_active] = groups[g_idx] }
+                next_active += 1
+            }
+        }
+        active = next_active
+        for k in 0..tile {
+            let i = start + k
+            let g = ((frames - i).to_f64() / fade).min(1.0)
+            out[i] = (g * left[k]).to_f32()
+            out[frames + i] = (g * right[k]).to_f32()
+        }
+        start += tile
     }
     frames.to_u32()
 }
