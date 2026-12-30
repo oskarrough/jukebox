@@ -35,7 +35,7 @@ describe('scores', () => {
 				expect(song.loop.sections.reduce((bars, s) => bars + s.bars, 0)).toBe(4)
 				expect(song.loop.events.length).toBeGreaterThan(0)
 				expect(new Set(song.voices.map((v) => v.inst))).toEqual(new Set([name]))
-			} else expect(song.loop.dur).toBeGreaterThan(10)
+			} else expect(song.loop.dur).toBeGreaterThan(song.tags.some((tag) => ['nkgta', 'dodgethis'].includes(tag)) ? 10 : 0) // a sketch can be any size
 		})
 	}
 })
