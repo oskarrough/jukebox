@@ -6,9 +6,16 @@
 /// apart. When it lifts, the string is whole again: it drops three semitones and its waves run into the yarn.
 /// Nothing is faded in or out: the note starts and stops because of what the tip does.
 ///
-/// What a hard stroke changes is mostly loudness. The gap is fixed, so a faster tip only takes less time over it, and the overtones keep
-/// nearly the same balance. A clavichord does the same (d'Alessandro, JASA 128(4), 2010, doi 10.1121/1.3478783, 500 strokes: the slope of the
-/// spectrum doesn't follow the tip's speed), and so do 12 strokes on the TwinCl prototype (github.com/thecowgoesmoo/TwinCl).
+/// Touch is NOT measured on a clavinet played soft and hard: no free recording has that. What a hard stroke changes here is loudness, and hardly the
+/// balance of the overtones, because the push keeps the same soft ends however fast it is. That rests on:
+/// - The ends of the push: 0.33 to 0.36 ms on four strokes of one D6 between 1.1 and 2.5 m/s. But they are three different keys. On the second D6 they
+///   shorten from 0.36 to 0.23 ms up the keyboard, where strokes are also faster, so speed and key can't be told apart.
+/// - A clavichord, 500 strokes (d'Alessandro, JASA 128(4), 2010, doi 10.1121/1.3478783): the slope of the spectrum doesn't follow the tip's speed. Its tip is
+///   metal, though, and a clavinet's is rubber, which could harden when struck fast.
+/// - 12 strokes on one key of the TwinCl prototype (github.com/thecowgoesmoo/TwinCl): as good as no change, with a lot of scatter.
+/// - Ruffing's demo on Wikimedia Commons: its loud strokes are brighter after 50 s, by about 1 dB per dB, but mostly because they are other notes. In 17 pairs
+///   with the same notes, 2 dB or more apart, the louder is no brighter.
+/// If a D6 played soft and hard turns up, this is the first thing to check.
 ///
 /// Published, and used:
 /// - Gabrielli, Välimäki, Penttinen, Squartini, Bilbao, EURASIP JASP 2013:103 (doi 10.1186/1687-6180-2013-103), on a D6: three semitones
@@ -23,34 +30,39 @@
 /// 16 different notes in "Lith's Realistic Clavinet" (musical-artifacts.com/artifacts/2347; labelled CC BY, but its origin is unclear):
 /// - The tip: undoing the pickup's reflection leaves a steady push with soft ends, 0.29 to 0.32 ms long at every speed seen, 0.7 to 3 m/s (`CLAV_GIVE`, `CLAV_LAND`).
 ///   The same step gives the pickup's place without being told it, within 3% of the published one on four strokes.
-/// - Fitted to 15 notes together, with only the stroke's speed free: those two times, `CLAV_GATHER`, `CLAV_POLE`, `CLAV_COUPLE`, and 4% on the pickup's place.
+/// - How long the tip takes from string to anvil: about 2 ms in the bass, 1.1 in the middle, 0.75 at the top, on both (`CLAV_DOWN`, `CLAV_SOONER`), within
+///   17% of a line. Whether the gap is smaller there or the key faster can't be told. One time for all keys made neighbours above G5 jump by 5 dB.
+/// - Fitted to 15 notes together, with the stroke's speed held near that line: `CLAV_GIVE`, `CLAV_LAND`, `CLAV_POLE`, `CLAV_COUPLE`, and 4% on the pickup's place.
+///   The two D6s differ by about 3 dB an octave in tone; this lands between them.
 /// - Stiffness (`clav_stiff`) and how long partials ring (`clav_ring`).
 /// - Beating: 0.3 to 1.2 Hz, faster in proportion to the partial, as from a string tuned a cent apart in its two directions. `CLAV_SLANT` matches how deep.
 /// - The box the anvil sits on: its modes, how long each rings, and how loud the knock is under F#5.
 /// - Letting go (`CLAV_UP`, `CLAV_YARN`, `CLAV_SOAK`): four single notes and 24 endings in Markus Ruffing's demo on Wikimedia Commons.
 /// Assumed: straight lines between the known string lengths, that the knock reaches the pickups through the box, which strings beat how much.
-/// Tuned: `CLAV_SPEED`, so that an ordinary mark is a stroke like the recorded ones, and `CLAV_THICK`, which agrees with the recorded levels up to D#4.
+/// - `CLAV_THICK`, from the recorded levels, which rise about 1.6 dB an octave on one D6 and fall on the other.
+/// Tuned: strength 0.8 is a stroke like the recorded ones, and speed follows strength.
 /// Not modelled: the other tabs, the mute slider, the amplifier's 1% distortion, leaning on a held key.
 namespace jukebox.dsp
 
 const CLAV_LOW: f64 = 43.6535 // F1, the lowest key
 const CLAV_GAP: f64 = 0.0017 // m, string to anvil
-const CLAV_SPEED: f64 = 1.9 // m/s at strength 1
-const CLAV_GATHER: f64 = 0.38 // how much faster the tip lands than it set out
-const CLAV_GIVE: f64 = 0.00032 // s, the rubber bringing the string along
-const CLAV_LAND: f64 = 0.00029 // s, the anvil stopping it
+const CLAV_DOWN: f64 = 0.00246 // s from string to anvil on the lowest key, at strength 0.8
+const CLAV_SOONER: f64 = 0.0221 // and how much less for every key up
+const CLAV_GIVE: f64 = 0.0005 // s, the rubber bringing the string along
+const CLAV_LAND: f64 = 0.0003 // s, the anvil stopping it
 const CLAV_UP: f64 = 0.06 // m/s, the string's way back up under the tip
+const CLAV_EASE: f64 = 0.004 // s, the rubber letting go; anything from 2 to 7 ms does, at once clicks
 const CLAV_END: f64 = 0.189207 // the yarn's end over the sounding part: three semitones
 const CLAV_YARN: f64 = 0.88 // of a slow wave that comes back out of the yarn
 const CLAV_SOAK: f64 = 500.0 // Hz, above which it swallows more
-const CLAV_POLE: f64 = 0.0248 // m of string a pickup hears
+const CLAV_POLE: f64 = 0.015 // m of string a pickup hears
 const CLAV_MAGNET: f64 = 0.00425 // m
 const CLAV_TAB: f64 = 2000.0 // Hz where the tone tab passes the sound as it is; 6 dB less for every octave below
-const CLAV_COUPLE: f64 = 108.0 // Hz, the amplifier's bass end
+const CLAV_COUPLE: f64 = 200.0 // Hz, the amplifier's bass end
 const CLAV_KNOCK: f64 = 0.012 // of the tip's speed, as it comes out of the amplifier
 const CLAV_SLANT: f64 = 0.24 // of the swing that is in the second direction
 const CLAV_OUT: f64 = 1.0
-const CLAV_THICK: f64 = 0.27 // low strings are thicker, so they stir the magnet more
+const CLAV_THICK: f64 = 0.6 // low strings are thicker, so they stir the magnet more
 
 priv fn clav_line(x: f64, x0: f64, y0: f64, x1: f64, y1: f64) -> f64 {
     y0 + (y1 - y0) * ((x - x0) / (x1 - x0)).clamp(0.0, 1.0)
@@ -84,10 +96,10 @@ priv fn clav_ring(key: f64) -> (f64, f64) {
     (first[7], twelfth[7])
 }
 
-/// The tip's speed `t` seconds after it meets the string, over its speed as it sets out. It gathers speed on the way `down`, and the rubber rounds both ends.
+/// The tip's speed `t` seconds after it meets the string, over its steady speed. The rubber rounds both ends.
 @inline
-priv fn clav_push(t: f64, down: f64, give: f64, land: f64, gather: f64) -> f64 {
-    (t / give).clamp(0.0, 1.0) * (1.0 + gather * (t / down).clamp(0.0, 1.0)) - (1.0 + gather) * ((t - down) / land).clamp(0.0, 1.0)
+priv fn clav_push(t: f64, down: f64, give: f64, land: f64) -> f64 {
+    (t / give).clamp(0.0, 1.0) - ((t - down) / land).clamp(0.0, 1.0)
 }
 
 /// One way the string can swing, as velocity waves: `wave` sounds, from anvil to tailpiece and back, and `wound` lies in the yarn.
@@ -130,18 +142,19 @@ priv fn clav_swing(fs: f64, f: f64, key: f64) -> ClavSwing {
     }
 }
 
-/// One step. While the string is `pinned`, `tip` is how fast it moves at the anvil; a wave arriving there turns back whole, under the moving tip too (letting
-/// the rubber soak some up made D6 fit 3 dB worse). Then it is one string again, and `tip` a push on it.
+/// One step. `tip` is how fast the tip moves the string at the anvil, and `hold` how firmly it is held there. At 1 a wave arriving turns back whole, under
+/// the moving tip too (letting the rubber soak some up made D6 fit 3 dB worse). At 0 it is one string, and waves pass.
 @inline
-priv fn clav_swing_tick(mut s: ClavSwing, pinned: bool, tip: f64) {
+priv fn clav_swing_tick(mut s: ClavSwing, hold: f64, tip: f64) {
     s.lp = (1.0 - s.b) * read_cubic(s.wave, s.at, s.d) + s.b * s.lp
     let from_end = -allpass1_tick(mut s.ap2, allpass1_tick(mut s.ap1, s.g * s.lp))
     s.soak += (1.0 - s.soak_b) * (read_cubic(s.wound, s.at, s.d_end) - s.soak)
     let from_yarn = -CLAV_YARN * s.soak
     let next = (s.at + 1) & DELAY_MASK
-    let going = if pinned { tip - from_end } else { from_yarn + 0.5 * tip }
+    let push = (0.5 + 0.5 * hold) * tip
+    let going = push - hold * from_end + (1.0 - hold) * from_yarn
     s.wave[next] = going
-    s.wound[next] = if pinned { tip - from_yarn } else { from_end + 0.5 * tip }
+    s.wound[next] = push - hold * from_yarn + (1.0 - hold) * from_end
     s.sum[next] = s.sum[s.at] + going
     s.at = next
 }
@@ -178,10 +191,9 @@ priv fn render_clavinet_into(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: 
     // The hand.
     let j1 = ((seed & 255u32).to_f64() / 255.0) - 0.5
     let j2 = (((seed >> 8u32) & 255u32).to_f64() / 255.0) - 0.5
-    let speed = CLAV_SPEED * vel.to_f64().clamp(0.05, 1.5) * (1.0 + 0.06 * j1)
     let gap = CLAV_GAP * (1.0 + 0.04 * j2)
-    let down = gap / speed
-    let set_out = speed / (1.0 + 0.5 * CLAV_GATHER)
+    let down = CLAV_DOWN * (-CLAV_SOONER * key).exp() * 0.8 / vel.to_f64().clamp(0.05, 1.5) * (1.0 + 0.06 * j1)
+    let speed = gap / down
     let up = gap / CLAV_UP
     // Old, hard tips give less than fresh rubber.
     let hard = 1.0 / bright.to_f64().clamp(0.25, 4.0)
@@ -223,10 +235,10 @@ priv fn render_clavinet_into(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: 
         for s in 0..over {
             let now = t + s.to_f64() / fs
             let lift = now - dur_t
-            let pinned = lift < 0.0
-            let tip = if lift > 0.0 { -CLAV_UP * clav_push(lift, up, CLAV_GIVE, CLAV_GIVE, 0.0) } else { set_out * clav_push(now, down, CLAV_GIVE * hard, CLAV_LAND * hard, CLAV_GATHER) }
-            clav_swing_tick(mut main, pinned, tip)
-            clav_swing_tick(mut side, pinned, tip)
+            let hold = 0.5 + 0.5 * (std.f64.PI * (lift / CLAV_EASE).clamp(0.0, 1.0)).cos()
+            let tip = if lift > 0.0 { -CLAV_UP * clav_push(lift, up, CLAV_GIVE, CLAV_GIVE) } else { speed * clav_push(now, down, CLAV_GIVE * hard, CLAV_LAND * hard) }
+            clav_swing_tick(mut main, hold, tip)
+            clav_swing_tick(mut side, hold, tip)
             let kick = if !landed && now >= down { CLAV_KNOCK * speed } else { 0.0 }
             if kick > 0.0 { landed = true }
             let knock = 0.0
@@ -304,7 +316,7 @@ test "the note lasts as long as the key is down, and no longer" {
         let held = clav_note(keys[k], 0.8f32, 0.8f32)
         let short = clav_note(keys[k], 0.1f32, 0.8f32)
         assert rms_slice(held, 17640, 22050) > 0.4 * rms_slice(held, 2205, 4410)
-        assert rms_slice(short, 7497, 9702) < 0.2 * rms_slice(held, 7497, 9702)
+        assert rms_slice(short, 7497, 9702) < 0.25 * rms_slice(held, 7497, 9702)
     }
 }
 
@@ -315,11 +327,25 @@ test "let go, the whole string sounds three semitones down on its way into the y
 }
 
 test "a key's push is as far as the gap however fast it goes" {
-    let speeds: [f64; 3] = [1.0, 2.0, 5.0]
+    let speeds: [f64; 3] = [0.5, 1.0, 2.0]
     for k in 0..3u64 {
         let down = CLAV_GAP / speeds[k]
         let sum = 0.0
-        for i in 0..4000u64 { sum += speeds[k] / (1.0 + 0.5 * CLAV_GATHER) * clav_push(i.to_f64() * 1.0e-6, down, CLAV_GIVE, CLAV_LAND, CLAV_GATHER) * 1.0e-6 }
-        assert (sum / CLAV_GAP - 1.0).abs() < 0.2
+        for i in 0..4000u64 { sum += speeds[k] * clav_push(i.to_f64() * 1.0e-6, down, CLAV_GIVE, CLAV_LAND) * 1.0e-6 }
+        assert (sum / CLAV_GAP - 1.0).abs() < 0.13
+    }
+}
+
+test "letting go makes no click" {
+    let keys: [f64; 4] = [110.0, 196.0, 330.0, 659.26]
+    for k in 0..4u64 {
+        for hard in 0..2u64 {
+            let buf = clav_note(keys[k], 0.06f32, if hard > 0 { 1.0f32 } else { 0.3f32 })
+            let held: f64 = 0.0
+            let after: f64 = 0.0
+            for i in 0..2600u64 { held = held.max(buf[i].to_f64().abs()) }
+            for i in 2600..6000u64 { after = after.max(buf[i].to_f64().abs()) }
+            assert after < 1.1 * held
+        }
     }
 }

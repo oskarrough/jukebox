@@ -83,11 +83,11 @@ Improved in December 2026; the knock is there now, still quieter than recorded w
 ## Not ranked
 
 - Clavinet (rebuilt December 2026, nobody has judged it by ear yet), against two real D6s: the 16 different notes in [Lith's Realistic Clavinet](https://musical-artifacts.com/artifacts/2347), which repeats each at four volumes and several pitches, and the five strokes beside the [ICMC 2011 paper](https://research.spa.aalto.fi/publications/papers/icmc11-clavinet/). Difference is the mean over partials 1–16 at 50–250 ms, each at most 40 dB under the strongest.
-  - Six notes were kept out of all tuning. Played at one strength, ours is a mean 6.1 dB from them; at the best strength for each, 4.1. The two real D6s are 6.2 apart on their nearest notes, and one key struck twice on the same D6 is 2.8.
-  - Endings of two played notes in a riff kept aside fall within about 7 dB of ours for the first 100 ms, mostly within 4. We couldn't tell which pickup that riff used, so the bridge pickup (`bridge` in the DSP) is untested.
-  - Still off: the first 40 ms are 4 to 7 dB duller than the first D6's and about 2 brighter than the other's. Middle keys (G♯3, D♯4, F♯4) are furthest away, about 6 dB even at their best strength.
-  - From G5 up, neighbouring keys struck alike differ by up to 5 dB: the string's echo is back before the tip lands and meets it differently on each. Letting the rubber soak it up evens them out but moves D6, A5 and F♯5 further from the recordings, so it stays.
-  - Not tested: soft against hard on a real D6. No free recording found has it; the sets that claim to repeat one stroke at several volumes.
+  - Six notes were kept out of all tuning. At one ordinary strength ours is a mean 6.0 dB from them, and 4.8 at the best strength within a third either way. The two real D6s are 6.2 apart on their nearest notes, and one key struck twice on the same D6 is 2.8.
+  - Middle keys, D3 to A4: ours are a mean 5.2 dB off, and a real key there is 5.4 from the next ones on its own D6.
+  - The first 40 ms are about 4 dB duller than one D6 and 4 brighter than the other. Neighbouring keys differ by less than 4 dB from F1 to E6, except D♯4 to E4 at the softest strokes (4.7).
+  - Still off: F♯5's second partial is 16 dB too strong at the strength its loudness suggests (25 before). D6, A1 and A♯2 are furthest from their recordings, 7 to 8 dB.
+  - Not tested on a real D6: soft against hard, and the bridge pickup (`bridge` in the DSP). What touch rests on is at the top of `dsp/clavinet.blood`.
 - Conga: ours gains 4.9 dB of edge in the attack, then soft and hard are nearly identical by 40–140 ms. Four real pairs changed by −7 to +8 dB with no pattern, on drums tuned to 161 and 215 Hz against our 340. No reason to change its response to force yet. Open tones only; slaps weren't measured.
 - Marimba responds to force much like the recordings (edge +26 against their +30 dB), though our C5 dies sooner.
 - Crash and ride behave alike: a hard crash blooms, a ride ping loses its highs.

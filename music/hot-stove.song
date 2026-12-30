@@ -8,13 +8,13 @@ steps    4
 swing    0.22
 reverb   0.16
 
-# One player. gate= is how soon the finger is off again: about 65 ms on a short note. The thumb is the one that stays.
-voice left  clavinet vol=1.15 pan=-0.12 gate=0.45
-voice right clavinet vol=1.05 pan=0.22  gate=0.36
-voice thumb clavinet vol=1.1 pan=-0.12
-voice bass  upright  vol=1.05 pan=0.04 gate=0.8 rel=0.10 rev=0.03
-voice kick  akick    vol=0.54 rev=0.03
-voice snare asnare   vol=0.46 pan=-0.04 spot=0.1 rev=0.10
+# One player. gate= is how soon the finger is off again: about 60 ms on a short note. The right hand sits a hair late. The thumb is the one that stays.
+voice left  clavinet vol=1.6 pan=-0.12 gate=0.42
+voice right clavinet vol=1.55 pan=0.22  gate=0.34 offset=7
+voice thumb clavinet vol=1.5 pan=-0.12
+voice bass  upright  vol=0.92 pan=0.04 gate=0.8 rel=0.10 rev=0.03
+voice kick  akick    vol=0.48 rev=0.03
+voice snare asnare   vol=0.40 pan=-0.04 spot=0.1 rev=0.10
 voice rim   asnare   vol=0.62 pan=-0.16 spot=0.95 rev=0.08
 voice hat   hat      vol=0.52 pan=0.26 rev=0.04
 voice conga conga    vol=0.55 pan=-0.32 rev=0.08
