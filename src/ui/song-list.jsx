@@ -113,7 +113,7 @@ function SongList() {
 									<button
 										type="button"
 										class={{ song: true, on: !jb.loopjamId() && s().name === jb.name(), unsaved: jb.unsaved(s().name) }}
-										aria-description={s().song.about || `Play ${s().song.title}`}
+										aria-description={s().about || `Play ${s().title}`}
 										onClick={(e) => {
 											e.currentTarget.focus()
 											jb.pick(s().name)
@@ -122,8 +122,8 @@ function SongList() {
 										}}
 									>
 										<i />
-										<span>{s().song.title}</span>
-										<Show when={folder().tag === 'demo' && s().song.voices[0]?.inst}>{(inst) => <SoundKind inst={inst()} />}</Show>
+										<span>{s().title}</span>
+										<Show when={folder().tag === 'demo' && s().sound}>{(inst) => <SoundKind inst={inst()} />}</Show>
 									</button>
 									<Show when={jb.fateOf(s().name)}>
 										<button

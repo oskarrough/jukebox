@@ -2,7 +2,7 @@
 // its text as you edit it, what's muted, how the game would place it, and
 // the audio playing it. Components read the signals and call the actions.
 import { barTime, stepAt, stepTime } from '../tempo.js'
-import { createEffect, createMemo, createRoot, createSignal, createStore, flush, untrack } from 'solid-js'
+import { createEffect, createMemo, createRoot, createSignal, createStore, flush, mapArray, untrack } from 'solid-js'
 import { BRICKS, addBrick, brickBar, brickInto, brickVoice, growRepeats, tonic } from '../bricks.js'
 import { ensureModule, isPhysical, isRingingDrum } from '../dsp.js'
 import { DRY, SOURCES, shape } from '../effects.js'
@@ -125,8 +125,14 @@ export const jb = createRoot(() => {
 	})
 	// The bars on the roll the caret is in.
 	const marks = createMemo(() => marksFor(song(), caret()))
-	// Show the current title even when playback falls back to the last good score.
-	const songs = createMemo(() => names().map((n) => ({ name: n, made: made().includes(n), song: compileText(texts[n] ?? '') })))
+	// The list needs no playback timeline. Read only the changed song as you type, even if it can't play yet.
+	const rows = mapArray(names, (name) =>
+		createMemo(() => {
+			const { title, about, tags, voices } = parse(texts[name] ?? '').song
+			return { name, made: made().includes(name), title, about, tag: tags[0] ?? '', sound: voices[0]?.inst }
+		}),
+	)
+	const songs = () => rows().map((row) => row())
 	const colors = createMemo(() => (song() ? voiceColors(song()) : []))
 	// The voice the piano and the tape's brush play into: the one you chose,
 	// else the song's first melodic voice.
@@ -142,7 +148,7 @@ export const jb = createRoot(() => {
 
 	// Each song has one home. Browser drafts come before files in music/.
 	const folders = createMemo(() => {
-		const groups = Map.groupBy(songs(), (s) => (s.made ? null : (s.song?.tags[0] ?? '')))
+		const groups = Map.groupBy(songs(), (s) => (s.made ? null : s.tag))
 		return Array.from(groups, ([tag, entries]) => ({ tag, entries })).sort((a, b) => Number(b.tag === null) - Number(a.tag === null))
 	})
 
@@ -863,7 +869,7 @@ export const jb = createRoot(() => {
 		const used = new Set([...names(), ...Object.keys(load('jukebox:drafts', {})), gone()?.name])
 		for (let i = 2; used.has(n) || drawing(n).current(); i++) n = `new-${i}`
 		const title = newTitle(
-			songs().map((s) => s.song.title),
+			songs().map((s) => s.title),
 			base,
 		)
 		const first = (written ?? blank)(title)
