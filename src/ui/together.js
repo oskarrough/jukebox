@@ -6,7 +6,19 @@ import { loadBacking, whyNotLoaded } from '../../tools/backings.js'
 import { fromMidi } from '../key.js'
 
 export const LOOPJAM_NAME = /^[a-z0-9][a-z0-9-]{2,31}$/
+export const OPEN_ROOM = 'open'
 export const SEATS = ['seat1', 'seat2', 'seat3', 'seat4']
+
+export async function checkOpenRoom() {
+	try {
+		const res = await fetch('/sync/open', { cache: 'no-store' })
+		if (!res.ok) return { peers: 0 }
+		const data = await res.json()
+		return { peers: Number.isFinite(data?.peers) ? data.peers : 0 }
+	} catch {
+		return { peers: 0 }
+	}
+}
 
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 const PALETTE = ['#e0607e', '#f2a541', '#5fb49c', '#6c8ead', '#b07cc6', '#e9d758', '#ef8354', '#7fc8f8']
@@ -134,6 +146,11 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 	}
 	const firstFree = () => SEATS.findIndex((_, i) => !otherAt(i))
 
+	function seatNotice() {
+		if (!welcomed || !connected || needsReload) return
+		onNotice?.(mySeat < 0 ? 'All four seats are taken — listening until one is free.' : '')
+	}
+
 	function sit(i) {
 		if (closed || i < 0 || i >= SEATS.length) return false
 		if (otherAt(i)) return false
@@ -142,6 +159,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		dirtySnapshot = null
 		transport.setMe({ seat: SEATS[i] })
 		notify('onSeat', i)
+		seatNotice()
 		return true
 	}
 
@@ -151,6 +169,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		dirtySnapshot = null
 		transport.setMe({ seat: 'out' })
 		notify('onSeat', -1)
+		seatNotice()
 	}
 
 	// The audio clock advances in blocks. Use the median offset to keep the bar line steady.
@@ -274,6 +293,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 			transport.setMe({ seat: free >= 0 ? SEATS[free] : 'out' })
 			notify('onSeat', mySeat)
 		}
+		seatNotice()
 		onPeers?.(transport.peers)
 		notify('onPeers', transport.peers)
 		resync?.()
@@ -290,6 +310,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 				mySeat = free
 				transport.setMe({ seat: free >= 0 ? SEATS[free] : 'out' })
 				notify('onSeat', mySeat)
+				seatNotice()
 			}
 		}
 		onPeers?.(peers)

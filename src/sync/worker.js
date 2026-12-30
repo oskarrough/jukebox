@@ -1,7 +1,7 @@
 // Jukebox loopjam relay on Cloudflare: one SQLite Durable Object per room, static site from Workers assets.
 // Wraps src/room-protocol.js using WebSocket hibernation so idle rooms bill zero duration.
 import { DurableObject } from 'cloudflare:workers'
-import { createRoom, peerId } from '../room-protocol.js'
+import { createRoom, peerId, PROTOCOL } from '../room-protocol.js'
 
 export class JukeboxRoom extends DurableObject {
 	constructor(ctx, env) {
@@ -38,6 +38,14 @@ export class JukeboxRoom extends DurableObject {
 	}
 
 	async fetch(req) {
+		if (new URL(req.url).pathname === '/status') {
+			await this.ready
+			const peers = this.ctx.getWebSockets().filter((ws) => {
+				const a = ws.deserializeAttachment()
+				return a?.info?.joined && a.info.protocol === PROTOCOL
+			}).length
+			return Response.json({ peers }, { headers: { 'cache-control': 'no-store' } })
+		}
 		if (req.headers.get('upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 })
 		const { 0: client, 1: server } = new WebSocketPair()
 		const id = peerId()
@@ -75,6 +83,9 @@ export class JukeboxRoom extends DurableObject {
 export default {
 	async fetch(req, env) {
 		const url = new URL(req.url)
+		if (url.pathname === '/sync/open' && req.method === 'GET') {
+			return env.ROOMS.get(env.ROOMS.idFromName('jb:open')).fetch(new Request('https://room/status'))
+		}
 		if (req.headers.get('upgrade') === 'websocket' && url.pathname === '/sync/ws') {
 			const room = (url.searchParams.get('room') || 'open').slice(0, 64)
 			return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(req)

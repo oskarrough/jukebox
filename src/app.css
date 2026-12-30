@@ -124,9 +124,16 @@ svg {
 	min-width: 0;
 }
 .top .songs-toggle button,
-.top .loopjam-toggle button {
+.top .loopjam-toggle button,
+.top .open-room-toggle button {
 	grid-auto-flow: column;
 	gap: 0.35rem;
+}
+.top .open-room-toggle .live-dot {
+	width: 0.45rem;
+	height: 0.45rem;
+	border-radius: 50%;
+	background: var(--c-vermilion);
 }
 .top .loopjam-why {
 	font-size: 0.78rem;

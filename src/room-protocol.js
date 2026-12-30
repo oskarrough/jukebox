@@ -128,6 +128,8 @@ export function createRoom(io, state = {}) {
 			const at = Math.max(Number(m.at) || 0, io.now())
 			const seat = String(m.seat)
 			if (!identifier(seat) || (m.data?.drawings !== undefined && !/^seat[1-4]$/.test(seat))) return
+			// Nobody can change or clear a seat someone else is sitting in. A free seat anyone can take over.
+			if (/^seat[1-4]$/.test(seat) && [...io.peers()].some(([pid, p]) => pid !== id && current(p) && p.seat === seat)) return
 			const data = trackData(s.seats[seat]?.data, m.data)
 			if (!data) return
 			const rev = (s.seats[seat]?.rev || 0) + 1

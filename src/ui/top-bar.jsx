@@ -152,6 +152,25 @@ export function TopBar(props) {
 					</span>
 				</button>
 			</span>
+			<Show when={!jb.loopjamId()}>
+				<span class="k wobbly open-room-toggle">
+					<button
+						type="button"
+						class={{ occupied: jb.openRoomPeers() > 0 }}
+						aria-label={
+							jb.openRoomPeers() > 0
+								? `Join the open room (${jb.openRoomPeers()} ${jb.openRoomPeers() === 1 ? 'person' : 'people'} inside)`
+								: 'Join the open room'
+						}
+						onClick={() => jb.joinOpenRoom()}
+					>
+						<Show when={jb.openRoomPeers() > 0}>
+							<i class="live-dot" aria-hidden="true" />
+						</Show>
+						<span>{jb.openRoomPeers() > 0 ? `Open room · ${jb.openRoomPeers()}` : 'Open room'}</span>
+					</button>
+				</span>
+			</Show>
 			<Show when={why()}>
 				<output class="loopjam-why" role="status">
 					{why()}
@@ -277,6 +296,7 @@ function Title() {
 	const shown = () => {
 		const b = jb.loopjamBacking()
 		if (b) return `${b.title} · ${b.pattern}`
+		if (jb.loopjamId() === 'open') return 'Open room'
 		return jb.parsed().title
 	}
 	return (

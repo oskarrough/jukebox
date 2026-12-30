@@ -19,7 +19,7 @@ import { slug } from './slug.js'
 import { read } from './address.js'
 import { playingScore } from './playing-score.js'
 import { blank, draftsFor, LAST, load, persist, store } from './drafts.js'
-import { applyTempo, joinLoopjam, loopScore, newLoopjamId, shareablePart } from './together.js'
+import { applyTempo, checkOpenRoom, joinLoopjam, loopScore, newLoopjamId, OPEN_ROOM, shareablePart } from './together.js'
 import { drawing, forgetDrawing, moveDrawing, removeDrawing, restoreDrawing } from './surface-draft.js'
 import { kept } from '../../tools/keep-store.js'
 export { load, store } from './drafts.js'
@@ -58,6 +58,7 @@ export const jb = createRoot(() => {
 	const [loopjam, setLoopjam] = createSignal(null)
 	const [loopjamNotice, setLoopjamNotice] = createSignal('')
 	const [loopjamPeers, setLoopjamPeers] = createSignal(0)
+	const [openRoomPeers, setOpenRoomPeers] = createSignal(0)
 	const [loopjamScore, setLoopjamScore] = createSignal(loopScore())
 	const [loopjamBacking, setLoopjamBacking] = createSignal(null)
 	const [loopjamBpm, setLoopjamBpm] = createSignal(96)
@@ -492,7 +493,10 @@ export const jb = createRoot(() => {
 				setLoopjamScore(loopScore(l))
 			},
 			onBacking: (b) => setLoopjamBacking(b),
-			onPeers: (p) => setLoopjamPeers(p.length),
+			onPeers: (p) => {
+				setLoopjamPeers(p.length)
+				if (id === OPEN_ROOM) setOpenRoomPeers(p.length)
+			},
 			onNotice: setLoopjamNotice,
 		})
 		if (!session || untrack(loopjamId) !== id) {
@@ -515,6 +519,11 @@ export const jb = createRoot(() => {
 		if (!session) return
 		const next = session.setTempo(untrack(loopjamBpm) + delta)
 		if (next) setLoopjamBpm(next)
+	}
+	function joinOpenRoom() {
+		setVisit((v) => v + 1)
+		enterLoopjam(OPEN_ROOM)
+		return `/room/${OPEN_ROOM}`
 	}
 	function startLoopjam({ fresh = false } = {}) {
 		if (!fresh && !untrack(loopjamId)) {
@@ -1145,8 +1154,20 @@ export const jb = createRoot(() => {
 		if (wanted && !reload && !import.meta.env.DEV && asked.linked) queueMicrotask(autoplay)
 		setBooted(true)
 		const timer = setInterval(tick, 50)
+		const pollOpen = () => {
+			if (document.visibilityState === 'hidden' || untrack(loopjamId) === OPEN_ROOM) return
+			checkOpenRoom().then(({ peers }) => setOpenRoomPeers(peers))
+		}
+		pollOpen()
+		const openTimer = setInterval(pollOpen, 20000)
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') pollOpen()
+		}
+		document.addEventListener('visibilitychange', onVisible)
 		return () => {
 			clearInterval(timer)
+			clearInterval(openTimer)
+			document.removeEventListener('visibilitychange', onVisible)
 			window.removeEventListener('pagehide', cancelOpening)
 			window.removeEventListener('pagehide', leaving)
 			cancelOpening()
@@ -1265,11 +1286,13 @@ export const jb = createRoot(() => {
 		loopjam,
 		loopjamNotice,
 		loopjamPeers,
+		openRoomPeers,
 		loopjamBacking,
 		loopjamBpm,
 		setLoopjamTempo,
 		playerName,
 		setPlayerName,
+		joinOpenRoom,
 		startLoopjam,
 		leaveLoopjam() {
 			if (!untrack(loopjamId)) return

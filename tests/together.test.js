@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { trackData } from '../src/room-protocol.js'
+import { createRoom, PROTOCOL, trackData } from '../src/room-protocol.js'
 import { compile } from '../src/score.js'
 import { createUndo } from '../src/undo.js'
 import { read, write } from '../src/ui/address.js'
@@ -131,4 +131,31 @@ test('createUndo steps back and forward per track and clears on remote apply', (
 	expect(state.a.n).toBe(1)
 	u.clear('a')
 	expect(u.undo('a')).toBe(false)
+})
+
+test('occupied seats cannot be edited or cleared by another peer, while free seats can', () => {
+	const peers = new Map()
+	const sent = []
+	const room = createRoom({
+		now: () => 1000,
+		send: (id, msg) => sent.push([id, msg]),
+		peers: () => peers.entries(),
+		setPeer: (id, info) => peers.set(id, info),
+	})
+	room.message('a', { t: 'hello', protocol: PROTOCOL, name: 'Alice', seat: 'seat1' }, {})
+	room.message('b', { t: 'hello', protocol: PROTOCOL, name: 'Bob', seat: 'seat2' }, {})
+
+	// Alice edits seat1 -> accepted.
+	room.message('a', { t: 'edit', seat: 'seat1', data: { surface: 'steps', n: 1 }, at: 1000 }, peers.get('a'))
+	expect(room.state.seats.seat1.data).toEqual({ surface: 'steps', n: 1 })
+
+	// Bob tries to overwrite/clear Alice's occupied seat1 -> rejected.
+	room.message('b', { t: 'edit', seat: 'seat1', data: { surface: 'steps', n: 0 }, at: 1000 }, peers.get('b'))
+	expect(room.state.seats.seat1.data).toEqual({ surface: 'steps', n: 1 })
+
+	// Alice leaves seat1 (moves to seat3) -> her drawing stays on seat1, and now Bob can take over or clear it.
+	room.message('a', { t: 'presence', seat: 'seat3' }, peers.get('a'))
+	expect(room.state.seats.seat1.data).toEqual({ surface: 'steps', n: 1 })
+	room.message('b', { t: 'edit', seat: 'seat1', data: { surface: 'steps', n: 2 }, at: 1000 }, peers.get('b'))
+	expect(room.state.seats.seat1.data).toEqual({ surface: 'steps', n: 2 })
 })
