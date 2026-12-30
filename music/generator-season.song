@@ -1,0 +1,31 @@
+title    Generator Season
+about    A two-bar Afrobeat loop in G dorian, after Fela Kuti and Tony Allen: the bass asks, then drops out so the horns can answer.
+key      Gm
+tempo    120
+reverb   0.18
+tags     physical afrobeat loop
+
+voice horn   trumpet vol=0.65 pan=0.15
+voice tenor  sax     vol=0.95 pan=-0.15
+voice guitar guitar  vol=0.42 pan=-0.4 gate=0.5
+voice keys   rhodes  vol=0.45 pan=0.35 gate=0.6 part=rootless center=E4
+voice bass   upright vol=1.4  spot=0.4
+voice kick   akick   vol=0.55
+voice snare  asnare  vol=0.45
+voice hat    hat     vol=0.55 pan=0.2
+voice conga  conga   vol=0.6 pan=-0.25
+
+# the guitar never changes its mind; everyone else talks around it
+pattern A
+chords | Gm7 | C9 |
+horn   | _ | .... .... G4 Bb4 C5 . E5! . C5- |
+tenor  | _ | .... .... D4 F4 G4 . Bb4! . G4- |
+guitar | G3 . Bb3 D4 . C4 . Bb3 G3 . Bb3 C4 . D4 . F4 | % |
+keys   | ...x ..x. ...x ..x. | ...x ..x. .... .... |
+bass   | G1- .. D2- F2- G2- .. D2- F2 . | Bb1- C2- .. D2- .... .... |
+kick   | x..x ..x. ..x. .x.. | x..x ..x. x... ..x. |
+snare  | ..o. X..o .o.. X.o. | ..o. X..o .o.o X..o |
+hat    | x.xx x.x. x.xx x.Op | x.xx x.x. x.xx x.x. |
+conga  | o.X. ..oo o.X. .xx. | o.X. ..oo o.X. x.xx |
+
+loop A

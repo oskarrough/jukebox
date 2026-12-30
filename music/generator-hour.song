@@ -1,0 +1,54 @@
+title    Generator Hour
+about    Slow desert rock for one low guitar and a small amp: the band stops, one chord burns down, and the riff comes back slower and lower.
+tags     physical
+key      Cm
+tempo    88
+steps    3
+reverb   0.12
+
+# Kept low: any louder and the player’s compressor flattens the drop.
+voice riff  eguitar vol=0.48 pan=-0.1 drive=1 bright=0.8 glide=0.12
+voice bass  upright vol=0.85 rev=0.02
+voice kick  akick   vol=0.3
+voice snare asnare  vol=0.27 spot=0.1
+voice tom   atom    vol=0.18 pan=-0.2
+voice ride  ride    vol=0.26 pan=0.25
+voice crash crash   vol=0.34 pan=0.3
+
+# the guitar alone, one string at a time, until the last chord
+pattern alone
+riff  | C2!---- G2 Bb2- ~C3 G2-- | F2!-- ~Gb2- F2 [Ab5]!----- |
+
+# the band falls in behind it
+pattern band
+riff  | [C5]!---- G2 Bb2- ~C3 G2-- | F2!-- ~Gb2- F2 [Ab5]!----- | [C5]!---- G2 Bb2- ~C3 G2-- | F2!-- ~Gb2- F2 [Ab5]!-- [Gb5]!-- |
+bass  | C2---- G1 Bb1- C2 G1-- | F1-- Gb1- F1 Ab1----- | C2---- G1 Bb1- C2 G1-- | F1-- Gb1- F1 Ab1-- Gb1-- |
+kick  | X.. ..x X.. ... | x.. x.x X.. ..x | X.. ..x X.. ... | x.. x.x X.. X.. |
+snare | ... X.. ... X.. | ... X.. ... X.. | ... X.. ... X.. | ... X.. ... X.. |
+ride  | b.. x.o x.. x.o | x.. x.o x.. x.o | b.. x.o x.. x.o | x.. x.o x.. x.. |
+crash | X.. ... ... ... | _ | _ | _ |
+
+# everyone stops but the amp; two tom strokes give away the new, slower time
+pattern burn tempo=56
+riff  | [C5]!!----------- |
+bass  | C2----- ...... |
+kick  | X.. ... ... ... |
+crash | X.. ... ... ... |
+tom   | ... ... ... x.X |
+
+# the same riff, a third slower, the bass an octave down, the snare once a bar
+pattern sand tempo=56
+riff  | [C5]!!---- G2! Bb2!- ~C3! G2!-- | F2!!-- ~Gb2!- F2! [Ab5]!!-- [Gb5]!!-- |
+bass  | C1!---- G1 Bb1- C2 G1-- | F1!-- Gb1- F1 Ab1!-- Gb1!-- |
+kick  | X.. ..x ... ..x | X.. ..x ... X.. |
+snare | ... ... X!.. ... | ... ... X!.. ..o |
+ride  | b.. b.. b.. b.. | b.. b.. b.. b.. |
+crash | X.. ... ... ... | X.. ... ... ... |
+
+pattern out tempo=56 beats=3
+riff  | [C5]!!-------- |
+bass  | C1!-------- |
+kick  | X.. ... ... |
+crash | X.. ... ... |
+
+loop alone band burn sand out
