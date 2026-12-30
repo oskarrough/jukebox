@@ -77,7 +77,7 @@ export function Editor() {
 	}
 
 	// Suggestions: what complete.js offers at the caret. ⌃Space asks for
-	// every choice there; a click on an instrument for every instrument.
+	// every choice there; click an instrument or a word value to swap it.
 	let asked = false
 	let swapping = null
 	// The list just offered, when its first starts picked so Enter
@@ -93,6 +93,7 @@ export function Editor() {
 		const key = ctx.state.field(info).key
 		const s = swap ? suggest(t.slice(0, swap.from) + t.slice(swap.to), swap.from, key, true) : suggest(t, ctx.pos, key, all)
 		if (!s || s.quiet) return null
+		let heardChoice = null
 		const ranks = [...new Set(s.items.map((i) => i.group).filter(Boolean))]
 		const result = {
 			from: s.start,
@@ -100,14 +101,24 @@ export function Editor() {
 			filter: false,
 			options: s.items.map((i) => {
 				const insert = swap ? i.insert.trimEnd() : i.insert
+				const preview = () => {
+					const line = ctx.state.doc.lineAt(s.start)
+					const changed = t.slice(line.from, s.start) + insert + t.slice(swap?.to ?? s.end, line.to)
+					jb.hearOption(changed, i.choice)
+					heardChoice = i
+				}
 				return {
 					label: i.word,
 					detail: i.hint,
 					inst: i.inst,
+					preview: i.choice && preview,
 					section: i.group ? { name: i.group, rank: ranks.indexOf(i.group) } : undefined,
 					apply: (v, _c, from, to) => {
-						v.dispatch(insertCompletionText(v.state, insert, from, to))
-						if (!swap) queueMicrotask(() => startCompletion(v))
+						const edit = insertCompletionText(v.state, insert, from, to)
+						if (i.beforeSpace) edit.selection = { anchor: from + insert.length - 1 }
+						v.dispatch(edit)
+						if (i.choice && i !== heardChoice) preview()
+						if (!swap && !i.choice) queueMicrotask(() => startCompletion(v))
 					},
 				}
 			}),
@@ -128,7 +139,8 @@ export function Editor() {
 		const g = ghostAt(v.state)
 		if (!g) return false
 		v.dispatch(insertCompletionText(v.state, g.insert, g.from, g.to))
-		queueMicrotask(() => startCompletion(v))
+		if (g.choice) jb.hearOption(v.state.doc.lineAt(g.from).text, g.choice)
+		else queueMicrotask(() => startCompletion(v))
 		return true
 	}
 	// ⌥↑/↓ nudges the note, number or drum step at the caret, and plays it.
@@ -151,7 +163,7 @@ export function Editor() {
 			const head = v.state.selection.main.head
 			const caret = v.hasFocus ? v.state.doc.lineAt(head).number : 0
 			// A word still being written waits until it's finished.
-			const typing = caret && /\w/.test(t[head - 1] ?? '') ? caret : 0
+			const typing = caret && /[\w=]/.test(t[head - 1] ?? '') ? caret : 0
 			const out = []
 			for (const [ln, list] of mistakes(t, r.errors, { caret, typing })) {
 				const line = v.state.doc.line(ln)
@@ -187,10 +199,10 @@ export function Editor() {
 	)
 
 	// Words on what the pointer rests on; a die has its own.
-	let onDie = false
+	let onMarginKey = false
 	const hovers = hoverTooltip(
 		(v, pos) => {
-			if (onDie) return null
+			if (onMarginKey || completionStatus(v.state)) return null
 			const line = v.state.doc.lineAt(pos)
 			const { names, drums, insts, muted } = v.state.field(info)
 			const h = hintAt(line.text, pos - line.from, names, drums, { insts, muted })
@@ -213,7 +225,7 @@ export function Editor() {
 	let resting = null
 	let waiting = 0
 	function rest(v, e) {
-		onDie = !!e.target.closest?.('.die')
+		onMarginKey = !!e.target.closest?.('.die, .add-option')
 		const pos = v.posAtCoords({ x: e.clientX, y: e.clientY })
 		const line = pos == null ? null : v.state.doc.lineAt(pos)
 		const { names, drums, insts, muted } = v.state.field(info)
@@ -342,6 +354,15 @@ export function Editor() {
 	}
 
 	function pointerDown(e, v) {
+		const add = e.target.closest?.('.add-option')
+		if (add && !e.button) {
+			e.preventDefault()
+			const line = v.state.doc.lineAt(v.posAtDOM(add))
+			const end = line.from + line.text.split(/\s+#/)[0].trimEnd().length
+			v.focus()
+			v.dispatch({ selection: { anchor: end }, effects: closeHoverTooltips })
+			return ask(v)
+		}
 		const die = e.target.closest?.('.die')
 		if (die) {
 			if (e.button) return false
@@ -356,7 +377,7 @@ export function Editor() {
 		if (faded && !e.button) return realize(v, e, faded)
 		if (e.altKey && !e.button && !e.metaKey && !e.ctrlKey) return nudgeDrag(v, e)
 		if (e.button || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return false
-		const el = e.target.closest?.('.num, .step, .inst, .chord')
+		const el = e.target.closest?.('.num, .step, .inst, .choice, .chord')
 		if (!el) return false
 		if (el.matches('.num')) return drag(v, e, el)
 		const pos = v.posAtDOM(el)
@@ -377,11 +398,11 @@ export function Editor() {
 			if (step === '.') jb.audition(text(), voice, 'x')
 			return true
 		}
-		if (el.matches('.inst')) {
+		if (el.matches('.inst, .choice')) {
 			e.preventDefault()
 			const end = pos + el.textContent.length
 			v.focus()
-			v.dispatch({ selection: { anchor: end } })
+			v.dispatch({ selection: { anchor: end }, effects: closeHoverTooltips })
 			swapping = { from: pos, to: end }
 			startCompletion(v)
 			return true
@@ -442,6 +463,7 @@ export function Editor() {
 		}
 		if (c !== picked) {
 			picked = c
+			if (c?.preview && !hush) c.preview()
 			if (c?.inst && !hush) {
 				// The line as it would read with this instrument, so it's a voice to hear.
 				const line = u.state.doc.lineAt(u.state.selection.main.head)

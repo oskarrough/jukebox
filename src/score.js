@@ -2,7 +2,7 @@
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
 import { stepTime, tempoAt, tempoMap } from './tempo.js'
-import { INSTRUMENTS } from './instruments.js'
+import { INSTRUMENTS, VOICE_OPTIONS } from './instruments.js'
 import { HANDS, dice, near } from './roof.js'
 import { STROKES, grip as handGrip, ligadoString, playHands, shakeStrings, stringsFor } from './guitar-hand.js'
 
@@ -28,35 +28,11 @@ const SETTINGS = ['title', 'key', 'tempo', 'beats', 'steps', 'swing', 'reverb', 
 const PATTERN_OPTIONS = ['tempo', 'beats', 'steps', 'swing', 'loose']
 
 // Every option a voice line takes, as in vol=0.8.
-const OPTIONS = [
-	'vol',
-	'pan',
-	'offset',
-	'rev',
-	'oct',
-	'trans',
-	'gate',
-	'glide',
-	'bright',
-	'att',
-	'rel',
-	'center',
-	'drive',
-	'echo',
-	'tail',
-	'pump',
-	'crush',
-	'motor',
-	'spot',
-	'near',
-	'action',
-	'part',
-]
-
-// What a voice plays of the chord row's chord, on its x steps: the whole
-// chord, its root (the note after / on a slash chord), the chord without its
-// root (when a bass has it), its top note, or the next note up on each hit.
-const PARTS = ['chord', 'root', 'rootless', 'top', 'up']
+const OPTIONS = Object.keys(VOICE_OPTIONS)
+const PARTS = Object.keys(VOICE_OPTIONS.part.choices)
+const DEFAULTS = Object.fromEntries(
+	OPTIONS.filter((k) => k !== 'oct' && VOICE_OPTIONS[k].initial !== undefined).map((k) => [k, VOICE_OPTIONS[k].initial]),
+)
 
 // Instruments that sound best an octave or two down: their chords and roots
 // sit around D2 unless center= says otherwise.
@@ -549,32 +525,7 @@ function parse(text) {
 			err(ln, `No sound called ${inst}`, { kind: 'inst', word: inst })
 			return
 		}
-		const v = {
-			name,
-			inst: instL,
-			drum: isDrum,
-			vol: 0.8,
-			pan: 0,
-			rev: null,
-			trans: 0,
-			glide: 0.07,
-			gate: 1,
-			center: LOW.has(instL) ? 38 : 62,
-			part: 'chord',
-			bright: 1,
-			att: null,
-			rel: null,
-			drive: 0,
-			echo: 0,
-			tail: 0.5,
-			pump: 0,
-			crush: 0,
-			motor: null,
-			spot: null,
-			near: 0.65,
-			action: null,
-			ln,
-		}
+		const v = { name, inst: instL, drum: isDrum, ...DEFAULTS, center: LOW.has(instL) ? 38 : 62, ln }
 		let oct = 0
 		for (let i = 2; i < w.length; i++) {
 			const opt = w[i]
@@ -588,106 +539,42 @@ function parse(text) {
 			}
 			const k = kv[1].toLowerCase(),
 				val = kv[2]
-			switch (k) {
-				case 'vol':
-					v.vol = inRange(
-						ln,
-						k,
-						val,
-						0,
-						2,
-						0.8,
-						/[<>]/.test(val) ? 'one volume from 0 to 2. For a fade, use separate voices at different volumes' : undefined,
-					)
-					break
-				case 'pan':
-					v.pan = inRange(
-						ln,
-						k,
-						val,
-						-1,
-						1,
-						0,
-						/[<>]/.test(val) ? 'one position from -1 to 1. For movement, use separate voices at different positions' : undefined,
-					)
-					break
-				case 'offset':
-					v.offset = inRange(ln, k, val, -50, 50, 0, '-50 to 50 milliseconds, negative for early and positive for late')
-					break
-				case 'rev':
-					v.rev = inRange(ln, k, val, 0, 1, 0.2)
-					break
-				case 'trans':
-					v.trans = inRange(ln, k, val, -48, 48, 0)
-					break
-				case 'oct':
-					oct = inRange(ln, k, val, -4, 4, 0, 'whole octaves from -4 to 4. For smaller shifts use trans= in semitones')
-					break
-				case 'glide':
-					v.glide = inRange(ln, k, val, 0.005, 2, 0.07)
-					break
-				case 'gate':
-					v.gate = inRange(ln, k, val, 0.05, 1, 1)
-					break
-				case 'bright':
-					v.bright = inRange(ln, k, val, 0.1, 4, 1)
-					break
-				case 'att':
-					v.att = inRange(ln, k, val, 0.001, 4, 0.01)
-					break
-				case 'rel':
-					v.rel = inRange(ln, k, val, 0.005, 6, 0.1)
-					break
-				case 'drive':
-					v.drive = inRange(ln, k, val, 0, 4, 0)
-					break
-				case 'echo':
-					v.echo = inRange(ln, k, val, 0, 16, 0, '0 to 16 steps, like echo=3')
-					break
-				case 'tail':
-					v.tail = inRange(ln, k, val, 0, 0.9, 0.5, '0 to 0.9, how much of each echo comes back')
-					break
-				case 'pump':
-					v.pump = inRange(ln, k, val, 0, 1, 0, '0 to 1, how far the kick ducks it')
-					break
-				case 'crush':
-					v.crush = inRange(ln, k, val, 0, 1, 0, '0 to 1, how hard it’s driven into the channel all crushed voices share')
-					break
-				case 'motor':
-					if (instL !== 'vibes') err(ln, 'motor is the vibraphone’s: only vibes has one', { kind: 'opt', word: 'motor' })
-					else v.motor = inRange(ln, k, val, 0, 12, 0, '0 to 12 pulses a second, 0 for the motor off')
-					break
-				case 'spot':
-					if (instL === 'asnare' || instL === 'atom') v.spot = inRange(ln, k, val, 0, 1, 0.33, '0 to 1, the centre of the head to its rim')
-					else if (instL === 'upright') v.spot = inRange(ln, k, val, 0, 1, 0.4, '0 to 1, by the bridge to up over the fingerboard')
-					else
-						err(ln, 'spot is where the stick lands or the finger plucks: only asnare, atom and upright take it', {
-							kind: 'opt',
-							word: 'spot',
-						})
-					break
-				case 'near':
-					if (instL !== 'eguitar')
-						err(ln, 'near is how close < brings the guitar to its amp: only eguitar takes it', { kind: 'opt', word: 'near' })
-					else v.near = inRange(ln, k, val, 0.2, 3, 0.65, '0.2 to 3 metres, how close < brings the guitar to its amp')
-					break
-				case 'action':
-					if (instL !== 'guitar') err(ln, 'action is how high the strings lie: only guitar takes it', { kind: 'opt', word: 'action' })
-					else if (val.toLowerCase() !== 'low') err(ln, 'action takes low, for a flamenco guitar', { kind: 'opt', word: 'action' })
-					else v.action = 'low'
-					break
-				case 'part':
-					if (PARTS.includes(val.toLowerCase())) v.part = val.toLowerCase()
-					else err(ln, 'part takes chord, root, rootless, top or up', { kind: 'part', word: val })
-					break
-				case 'center': {
-					const m = noteToMidi(val)
-					if (m == null) err(ln, noteMsg(val), { kind: 'center', word: val })
-					else v.center = m
-					break
+			if (!Object.hasOwn(VOICE_OPTIONS, k)) {
+				err(ln, `No option called ${kv[1]}`, { kind: 'opt', word: kv[1] })
+				continue
+			}
+			const option = VOICE_OPTIONS[k]
+			const { only, choices, range, initial } = option
+			if (only && !option.legacy && !only.includes(instL)) {
+				const who = only.length === 1 ? `${only[0]} takes` : `${only.slice(0, -1).join(', ')} and ${only.at(-1)} take`
+				err(ln, `${option.hint}: only ${who} it`, { kind: 'opt', word: k })
+			} else if (choices) {
+				const word = val.toLowerCase()
+				if (Object.hasOwn(choices, word)) v[k] = word === option.usual ? initial : word
+				else {
+					const values = Object.keys(choices)
+						.join(', ')
+						.replace(/, (\w+)$/, ' or $1')
+					err(ln, `${k} takes ${values}`, { kind: k === 'part' ? 'part' : 'value', word: val })
 				}
-				default:
-					err(ln, `No option called ${kv[1]}`, { kind: 'opt', word: kv[1] })
+			} else if (k === 'center') {
+				const m = noteToMidi(val)
+				if (m == null) err(ln, noteMsg(val), { kind: 'center', word: val })
+				else v.center = m
+			} else {
+				const span = range.join(' to ')
+				let what = span + (option.detail ?? '')
+				let fallback = option.fallback ?? initial ?? Number(option.start)
+				if (k === 'vol' && /[<>]/.test(val)) what = `one volume from ${span}. For a fade, use separate voices at different volumes`
+				if (k === 'pan' && /[<>]/.test(val)) what = `one position from ${span}. For movement, use separate voices at different positions`
+				if (k === 'oct') what = `whole octaves from ${span}. For smaller shifts use trans= in semitones`
+				if (k === 'spot') {
+					fallback = instL === 'upright' ? 0.4 : 0.33
+					what = span + (instL === 'upright' ? ', by the bridge to up over the fingerboard' : ', the centre of the head to its rim')
+				}
+				const value = inRange(ln, k, val, ...range, fallback, what)
+				if (k === 'oct') oct = value
+				else v[k] = value
 			}
 		}
 		v.trans += 12 * oct

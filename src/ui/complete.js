@@ -5,9 +5,9 @@
 // next word comes from a fixed list, the whole list is there once you reach
 // it, before you type. On an empty line only the likeliest next thing is
 // offered, for the ghost after the caret, unless you ask for them all.
-import { CHORDS, DRUMS, LOW, MELODIC, OPTIONS, PARTS, PATTERN_OPTIONS, SETTINGS, noteToMidi, parse } from '../score.js'
+import { CHORDS, DRUMS, LOW, MELODIC, PATTERN_OPTIONS, SETTINGS, noteToMidi, parse } from '../score.js'
 import { prefersFlats, transposeNoteName } from '../key.js'
-import { DISABLED_SOUNDS, INSTRUMENTS as SOUNDS } from '../instruments.js'
+import { DISABLED_SOUNDS, INSTRUMENTS as SOUNDS, VOICE_OPTIONS, choiceHint } from '../instruments.js'
 import { HINTS, START } from './hints.js'
 
 const enabled = (name) => !DISABLED_SOUNDS.has(name)
@@ -17,6 +17,41 @@ const LISTED = SOUNDS.map((i) => i.name).filter(enabled)
 const ABOUT = Object.fromEntries(SOUNDS.map((i) => [i.name, { group: i.group, hint: i.sound }]))
 const about = (w) => ABOUT[w] ?? {}
 const told = (w) => ({ hint: HINTS[w] })
+
+// A space can open a slot just before the next option, even before
+// there's a space on the other side. Only add the separator on acceptance.
+function voiceSuggestions(sound, rest, after, pos, all) {
+	const suffix = /^\S/.test(after)
+	if (suffix && !/\s$/.test(rest) && !/^(?:\w+=|#)/.test(after)) return null
+	const value = /\s(\w+)=(\w*)$/.exec(rest)
+	const name = value?.[1].toLowerCase()
+	const option = sound.options.includes(name) && VOICE_OPTIONS[name]
+	if (option?.choices && !Object.hasOwn(option.choices, value[2].toLowerCase())) {
+		const prefix = value[2].toLowerCase()
+		const items = Object.keys(option.choices)
+			.filter((w) => w.startsWith(prefix))
+			.map((w) => ({
+				word: w,
+				insert: w + (/^\s/.test(after) ? '' : ' '),
+				hint: choiceHint(option, w),
+				choice: name,
+			}))
+		return items.length ? { start: pos - prefix.length, end: pos, items } : null
+	}
+	const slot = /\s(\w*)$/.exec(rest)
+	if (!slot && !all) return null
+	const prefix = slot?.[1].toLowerCase() ?? ''
+	const used = new Set([...(rest + ' ' + after).split(/\s+#/)[0].matchAll(/\s(\w+)=/g)].map((m) => m[1].toLowerCase()))
+	const items = sound.options
+		.filter((w) => !used.has(w) && w.startsWith(prefix))
+		.map((w) => ({
+			word: w,
+			insert: `${slot ? '' : ' '}${w}=${START[w] ?? ''}${suffix ? ' ' : ''}`,
+			hint: HINTS[w],
+			beforeSpace: suffix,
+		}))
+	return items.length ? { start: pos - prefix.length, end: pos, items, free: !prefix } : null
+}
 
 // A note to hear `inst` by: the key's root, or a drum hit.
 export function sample(inst, key) {
@@ -33,7 +68,13 @@ export function sample(inst, key) {
 export function suggest(text, pos, key, all = false) {
 	const lineStart = text.lastIndexOf('\n', pos - 1) + 1
 	const before = text.slice(lineStart, pos)
-	if (/\S/.test(text[pos] ?? '') || /(^|\s)#/.test(before)) return null
+	if (/(^|\s)#/.test(before)) return null
+	const voice = /^\s*voice\s+\S+\s+(\S+)(.*)$/i.exec(before)
+	if (voice && (voice[2] || all)) {
+		const sound = SOUNDS.find((i) => i.name === voice[1].toLowerCase())
+		if (sound) return voiceSuggestions(sound, voice[2], text.slice(pos).split('\n', 1)[0], pos, all)
+	}
+	if (/\S/.test(text[pos] ?? '')) return null
 	const word = /\w*$/.exec(before)[0]
 	const start = pos - word.length
 	// Nothing written yet in a slot that's been reached: after its space, or asked for.
@@ -103,15 +144,6 @@ export function suggest(text, pos, key, all = false) {
 		for (const item of s?.items ?? []) if (near.includes(item.word)) item.group = ''
 		return s
 	}
-	if (/^\s*voice\s+\S+\s+\S+\s.*\bpart=\w*$/i.test(before)) return offer(PARTS)
-	if ((m = /^\s*voice\s+\S+\s+(\S+)\s/i.exec(before)))
-		return word || blank
-			? offer(
-					OPTIONS.filter((o) => !new RegExp(`\\s${o}=`, 'i').test(before) && !(o === 'part' && DRUMS.includes(m[1].toLowerCase()))),
-					(w) => `${w}=${START[w] ?? ''}`,
-					{ say: told, free: true },
-				)
-			: null
 	if (/^\s*pattern\s+\w*$/i.test(before)) return word ? null : next([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((l) => !patterns.includes(l)))
 	if ((m = /^\s*pattern\s+(\S+)\s+from\s+\w*$/i.exec(before))) {
 		const others = patterns.filter((p) => p !== m[1])

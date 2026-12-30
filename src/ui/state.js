@@ -629,6 +629,16 @@ export const jb = createRoot(() => {
 		sample(s.voices, events, s.reverb)
 	}
 
+	// A part needs a chord to follow (and several hits to hear it climb).
+	// Strike a string hard enough to hear the frets on a low guitar.
+	function hearOption(line, option) {
+		if (playing) return
+		const name = /^\s*voice\s+(\S+)/i.exec(line)?.[1]
+		const bar = option === 'part' ? `chords | ${tonic(key())} |\n${name} | x- x- x- .. |` : `${name} | E3!!--- .... |`
+		const one = compileText(`beats 2\n${line}\npattern A\n${bar}`)
+		if (one.voices.length) sample(one.voices, one.loop.events)
+	}
+
 	// Plays loop brick `id` once, in the song's key and tempo.
 	function hearBrick(id) {
 		const brick = BRICKS.find((b) => b.id === id)
@@ -1216,6 +1226,7 @@ export const jb = createRoot(() => {
 		audition,
 		draw,
 		rollVoice,
+		hearOption,
 		hearBrick,
 		stopSample,
 		piano,

@@ -8,6 +8,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import { completionStatus, selectedCompletion } from '@codemirror/autocomplete'
 import { forEachDiagnostic } from '@codemirror/lint'
 import { HIT_STEP, hitVelocity } from '../../score.js'
+import { INSTRUMENTS, VOICE_OPTIONS } from '../../instruments.js'
 import { paint } from '../paint.js'
 import { ruler } from '../ruler.js'
 import { suggest } from '../complete.js'
@@ -71,6 +72,20 @@ class Die extends WidgetType {
 const dies = new Map()
 const dieOf = (voice) => dies.get(voice) ?? dies.set(voice, Decoration.widget({ widget: new Die(voice), side: -1 })).get(voice)
 
+// The same margin key as a pattern's die, here to add a voice option.
+class AddOption extends WidgetType {
+	toDOM() {
+		const el = document.createElement('span')
+		el.className = 'k add-option'
+		el.innerHTML = '<button type="button" tabindex="-1" aria-label="Add voice option" title="Add voice option">+</button>'
+		return el
+	}
+	ignoreEvent() {
+		return false
+	}
+}
+const addOption = Decoration.widget({ widget: new AddOption(), side: -1 })
+
 const LINE = Decoration.line({ class: 'line' })
 const HERE = Decoration.line({ class: 'line here' })
 
@@ -97,7 +112,17 @@ function paintView(view) {
 			const drum = drums.has(MUSIC.exec(line.text)?.[1])
 			let col = 0
 			let label = false
+			let sound, choice
 			for (const [kind, text, voice] of paint(line.text, names)) {
+				if (kind === 'inst') {
+					sound = INSTRUMENTS.find((i) => i.name === text.toLowerCase())
+					if (sound) out.push(addOption.range(at))
+				}
+				if (kind === 'opt' && sound) {
+					const name = text.slice(0, -1).toLowerCase()
+					choice = sound.options.includes(name) && VOICE_OPTIONS[name].choices
+				} else if (kind === 'value' && choice) out.push(markOf('choice').range(at + col, at + col + text.length))
+				else choice = null
 				// the spaces after a label, however many were typed, take one letter
 				if (label && kind === 'space') out.push(markOf('gap').range(at + col, at + col + text.length))
 				label = kind === 'name' || (kind === 'word' && text === 'chords')
@@ -151,7 +176,7 @@ export function ghostAt(state) {
 	const picked = completionStatus(state) === 'active' && selectedCompletion(state)
 	const item = picked ? s.items.find((i) => i.word === picked.label) : s.free && !s.likely ? null : s.items[0]
 	const rest = item?.insert.slice(s.end - s.start)
-	return rest ? { from: s.start, to: s.end, insert: item.insert, rest } : null
+	return rest ? { from: s.start, to: s.end, insert: item.insert, choice: item.choice, rest } : null
 }
 
 class Ghost extends WidgetType {

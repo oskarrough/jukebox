@@ -1,7 +1,7 @@
 // How to write a song: opened from the key beside the score, or by an address ending in ?guide. Its words for agents
 // are in .agents/skills/compose-song/reference.md: change both together.
 import { For, createEffect, onSettled } from 'solid-js'
-import { GROUPS } from '../instruments.js'
+import { GROUPS, VOICE_OPTIONS, choiceHint, optionHint } from '../instruments.js'
 import { jb } from './state.js'
 
 export function Guide() {
@@ -119,10 +119,6 @@ export function Guide() {
 				<code>drive=</code> pushes the amp.
 			</p>
 			<p>
-				<code>action=low</code> on a <code>guitar</code> voice makes it a flamenco one: dry, with its strings so low that they buzz on the
-				frets when you strike them hard.
-			</p>
-			<p>
 				Alone in a bar, <code>%</code> repeats the previous bar, <code>_</code> leaves it silent and <code>=</code> holds the last note
 				through it. Two lines for the same voice in one pattern run on: the second line's bars follow the first's.
 			</p>
@@ -131,11 +127,10 @@ export function Guide() {
 				<code>chords | Dm9 | % | Gm9 | Bbmaj9 C6/9 |</code> in a pattern gives the chords, a bar at a time. Chords in a bar share it evenly,{' '}
 				<code>-</code> holds one a share longer and <code>.</code> is a share with none; the last chord rings on. A voice plays them when
 				its bar is written in steps like a drum lane, <code>x--- ..x. x... ....</code>, and moves to the nearest voicing as they change.{' '}
-				<code>part=</code> sets its chord role, the notes it takes: <code>chord</code>, <code>rootless</code> (when a bass has the root),{' '}
-				<code>root</code>, <code>top</code>, or <code>up</code> the next note up on each hit. Kinds: <code>m</code> <code>7</code>{' '}
-				<code>m7</code> <code>maj7</code> <code>9</code> <code>m9</code> <code>maj9</code> <code>add9</code> <code>6/9</code>{' '}
-				<code>11</code> <code>m11</code> <code>13</code> <code>sus2</code> <code>sus4</code> <code>7sus4</code> <code>dim7</code>{' '}
-				<code>m7b5</code> and more, and <code>/E</code> for another bass note.
+				<code>part=</code> sets its chord role (see Voices below). Kinds: <code>m</code> <code>7</code> <code>m7</code> <code>maj7</code>{' '}
+				<code>9</code> <code>m9</code> <code>maj9</code> <code>add9</code> <code>6/9</code> <code>11</code> <code>m11</code> <code>13</code>{' '}
+				<code>sus2</code> <code>sus4</code> <code>7sus4</code> <code>dim7</code> <code>m7b5</code> and more, and <code>/E</code> for another
+				bass note.
 			</p>
 			<h3>Drums</h3>
 			<p>
@@ -151,21 +146,33 @@ export function Guide() {
 			<p>
 				<code>voice bass upright part=root</code>: <code>voice</code> starts one, here named <code>bass</code>, with the sound{' '}
 				<code>upright</code>, then options. For a fade, use separate voices at different volumes. <code>part=root</code> is its chord role,
-				the root. <code>vol</code> 0 to 2 (0.8);
-				<code>pan</code> -1 left to 1 right; <code>rev</code> reverb send 0 to 1 (each sound has its own); <code>oct=1</code> shifts whole
-				octaves, <code>trans=-2</code> semitones. They add up. <code>trans=-0.5</code> lowers the part a quarter tone. <code>gate</code> how
-				much of each note sounds, 0.05 to 1 (0.5 is staccato);
-				<code>glide</code> seconds a <code>~</code> slide takes (0.07); <code>bright</code> 0.1 dark to 4 bright (1); <code>att</code> and
-				<code>rel</code> attack and release in seconds; <code>center=E4</code> where chords are voiced; <code>part</code> the chord role;{' '}
-				<code>drive</code> 0 to 4, dirt for
-				<code>808</code>, <code>logdrum</code> and <code>drive</code>, gain for the <code>eguitar</code> and <code>cleanguitar</code> amps.{' '}
-				<code>echo=3</code> repeats the sound every 3 steps, in time with the song; <code>tail</code> 0 to 0.9 (0.5) is how much of each
-				repeat comes back.
-				<code>pump=0.6</code> ducks the voice on every kick and lets it swell back over a beat, 0 to 1 (off).
-				<code>crush=0.6</code> drives the voice into one dirty channel with every other crushed voice, so loud hits squash what’s under
-				them, 0 to 1 (off).
-				<code>motor=4</code> gives <code>vibes</code> one motor, so every bar pulses together, 0 (off) to 12 pulses a second.{' '}
-				<code>near=0.65</code> is how many metres from its amp a <code>&lt;</code> brings an <code>eguitar</code>, 0.2 to 3.
+				the root.
+			</p>
+			<p>
+				Click <kbd>+</kbd> beside the voice or type a space to see what you can change. Drag an underlined number or click an underlined
+				word to try another value.
+			</p>
+			<For each={Object.entries(VOICE_OPTIONS)}>
+				{([name, option]) => (
+					<div>
+						<code>{name}</code> {optionHint(option)}
+						{typeof option.initial === 'number' && ` (default ${option.initial})`}
+						{option.only && ` (${option.only.join(', ')})`}
+						<For each={Object.keys(option.choices ?? {})}>
+							{(word) => (
+								<div style={{ 'padding-left': '1rem' }}>
+									<code>{word}</code> {choiceHint(option, word)}
+								</div>
+							)}
+						</For>
+					</div>
+				)}
+			</For>
+			<p>
+				<code>oct=1</code> and <code>trans=-2</code> add up. <code>trans=-0.5</code> lowers the part a quarter tone. <code>gate=0.5</code>{' '}
+				is staccato. <code>echo=3</code> repeats the sound every 3 steps, in time with the song. <code>pump=0.6</code> ducks the voice on
+				every kick and lets it swell back over a beat. <code>crush=0.6</code> drives the voice into one dirty channel with every other
+				crushed voice, so loud hits squash what’s under them.
 			</p>
 			<p>
 				<code>voice back clap offset=14</code> puts the clap 14 milliseconds behind the beat. <code>voice tick hat offset=-8</code> puts the

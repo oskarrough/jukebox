@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { drift, flip, hintAt, numbersIn, scrub } from '../src/ui/cm/controls.js'
-import { OPTIONS } from '../src/score.js'
+import { OPTIONS, parse } from '../src/score.js'
+import { INSTRUMENTS, VOICE_OPTIONS } from '../src/instruments.js'
 import { START } from '../src/ui/hints.js'
 import { suggest } from '../src/ui/complete.js'
 import { inherited, repeats } from '../src/ui/cm/meaning.js'
@@ -115,7 +116,7 @@ describe('the shorthand, said plainly', () => {
 
 describe('what an option starts at', () => {
 	test('every option goes in with a value to drag', () => {
-		for (const o of OPTIONS) if (o !== 'part' && o !== 'action') expect(START[o]).toMatch(/^-?[\d.]+$|^[A-G]/)
+		for (const o of OPTIONS) if (!VOICE_OPTIONS[o].choices) expect(START[o]).toMatch(/^-?[\d.]+$|^[A-G]/)
 		expect(START.echo).toBe('3')
 	})
 	test('suggestions write them in', () => {
@@ -127,5 +128,67 @@ describe('what an option starts at', () => {
 		expect(drift(0, -12)).toBe(2)
 		expect(drift(12, 0)).toBe(2)
 		expect(drift(6, 6)).toBe(0)
+	})
+})
+
+describe('voice options', () => {
+	const at = (before, after = '', all = false) => suggest(before + after, before.length, null, all)
+	const words = (...args) => at(...args)?.items.map((i) => i.word)
+	test('specials first, no knobs the instrument ignores', () => {
+		for (const [inst, special] of Object.entries({
+			guitar: 'action',
+			eguitar: 'near',
+			vibes: 'motor',
+			upright: 'spot',
+			atom: 'spot',
+			asnare: 'spot',
+			cleanguitar: 'drive',
+		})) {
+			const line = `voice a ${inst}`
+			expect(words(line, '', true)).toEqual(words(line + ' '))
+			expect(words(line + ' ')[0]).toBe(special)
+		}
+		expect(words('voice k kick ')).toEqual(['vol', 'pan', 'offset', 'rev', 'echo', 'tail', 'crush'])
+		expect(words('voice p piano ')).not.toContain('glide')
+		expect(words('voice a guitar ')).not.toContain('att')
+		expect(words('voice a pad action=')).toBeUndefined()
+		expect(words('voice a clap part=')).toBeUndefined()
+	})
+	test('a gap before another option, with no duplicates or words from a comment', () => {
+		const line = 'voice hand guitar VOL=0.7 '
+		const rest = 'pan=-0.2 # action=low'
+		expect(words(line, rest)).toEqual(words(line + 'pan=-0.2 '))
+		expect(at(line, rest)).toMatchObject({ free: true, start: line.length, end: line.length })
+		expect(at(line + 'a', rest).items[0].insert).toBe('action= ')
+		expect(at(line + 'action=', rest).items[0].insert).toBe('low ')
+		expect(at(line + 'action=', ' ' + rest).items[0].insert).toBe('low')
+		expect(at(line + 'action=low', ' # comment', true).items[0].insert).toBe(' pan=0.0')
+		expect(at(line + '# action=')).toBeNull()
+	})
+	test('choice descriptions include the default; keep typing to narrow them', () => {
+		const line = 'voice hand guitar action='
+		expect(words(line)).toEqual(['low', 'normal'])
+		expect(at(line).items[1].hint).toContain('default')
+		expect(words(line + 'L')).toEqual(['low'])
+		expect(at(line + 'low')).toBeNull()
+		expect(at('voice bass upright part=root')).toBeNull()
+		expect(hintAt('voice a guitar vol=1', 16, [], new Set()).tip).toContain('0 to 2')
+	})
+	test('every option reaches a menu and the reader accepts every suggestion', () => {
+		const seen = new Set()
+		for (const { name } of INSTRUMENTS) {
+			const line = `voice a ${name} `
+			for (const { word, insert } of at(line).items) {
+				seen.add(word)
+				const option = VOICE_OPTIONS[word]
+				const choices = option.choices ? at(line + insert).items : [{ insert: '' }]
+				if (option.choices) expect(choices.map((i) => i.word)).toEqual(Object.keys(option.choices))
+				for (const choice of choices) {
+					const score = line + insert + choice.insert + '\nvoice beat kick'
+					expect(parse(score).errors, score).toEqual([])
+				}
+			}
+		}
+		expect(seen).toEqual(new Set(OPTIONS))
 	})
 })

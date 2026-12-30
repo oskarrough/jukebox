@@ -68,9 +68,12 @@
 	text-underline-offset: 3px;
 }
 
-/* live controls: numbers to drag, instruments and chords to click, drum steps as pads */
+/* live controls: numbers to drag, choices, instruments and chords to click, drum steps as pads */
 .cm .num {
 	cursor: all-scroll;
+}
+.cm .num,
+.cm .choice {
 	border-bottom: 1px dotted var(--dim);
 }
 .scrubbing,
@@ -78,6 +81,7 @@
 	cursor: all-scroll !important;
 	user-select: none;
 }
+.cm .choice,
 .cm .inst,
 .cm .chord {
 	cursor: pointer;
@@ -150,6 +154,11 @@
 .cm-tooltip.cm-tooltip-autocomplete > ul > li {
 	padding: 1px 0.5rem;
 	border-radius: 5px;
+}
+@media (max-width: 480px) {
+	.cm-tooltip.cm-tooltip-autocomplete > ul > li {
+		white-space: normal;
+	}
 }
 .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
 	background: var(--panel);
@@ -279,9 +288,9 @@
 	font: 600 0.75rem var(--score);
 }
 
-/* a die before a voice's line in a pattern, a small key in the margin: there
+/* A die or a +, a small key in the margin: there
    while you point at the line or write in it */
-.cm .die {
+.cm :is(.die, .add-option) {
 	--face: 1.25rem;
 	position: absolute;
 	left: 0.2rem;
@@ -292,7 +301,7 @@
 	border-radius: var(--corner);
 	opacity: 0;
 }
-.cm .die > button {
+.cm :is(.die, .add-option) > button {
 	--corner: 6px;
 	border-radius: var(--corner);
 }
@@ -300,9 +309,16 @@
 	width: 0.95rem;
 	height: 0.95rem;
 }
-.cm .line:hover .die,
-.cm .line.here .die {
+.cm .add-option > button {
+	padding: 0;
+	font: 600 1rem/1 var(--sans);
+}
+.cm .line:is(:hover, .here) :is(.die, .add-option) {
 	opacity: 1;
+}
+.cm .add-option {
+	--lift: 2px;
+	left: 0;
 }
 @media (pointer: coarse) {
 	.cm .die {

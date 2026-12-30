@@ -14,7 +14,8 @@ const rms = (x, from = 0, to = x.length / RATE) =>
 // How fast the sound moves for its loudness: higher is brighter.
 const edge = (x) => rms(x.slice(1).map((v, i) => v - x[i])) / rms(x)
 
-test('action=low is for guitar, takes only low, and leaves every other guitar as it was', () => {
+test('action is for guitar and normal is the same as leaving it out', () => {
+	expect(song('A2--- .... .... ....', 'action=normal').voices).toEqual(song('A2--- .... .... ....').voices)
 	expect(song('A2:thumb--- .... .... ....', 'action=low').errors).toEqual([])
 	expect(song('A2--- .... .... ....', 'action=high').errors[0].msg).toContain('takes low')
 	expect(compile('voice g harp action=low\npattern A\ng | C4--- _ |').errors[0].msg).toContain('only guitar takes it')

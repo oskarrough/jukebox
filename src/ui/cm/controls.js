@@ -1,14 +1,13 @@
 // The live controls in the score, as text: the numbers you can drag, what a
 // drag makes of one, and what the pointer is over. Every control writes text.
 import { HIT_STEP, SETTINGS, hitVelocity } from '../../score.js'
+import { VOICE_OPTIONS } from '../../instruments.js'
 import { paint } from '../paint.js'
 import { barAt } from '../link.js'
 import { DRUM_STEPS, HINTS, chordNotes } from '../hints.js'
 
 const NUMBER = '[+-]?\\d+(?:\\.\\d+)?'
 const HEAD = new RegExp(`^(${SETTINGS.join('|')})(\\s+)(${NUMBER})\\s*$`, 'i')
-// Options that go below zero.
-const SIGNED = new Set(['pan', 'trans', 'oct', 'offset'])
 // Settings that count whole things, from one.
 const WHOLE = new Set(['beats', 'steps'])
 
@@ -38,7 +37,7 @@ export const drift = (dx, dy) => Math.round((dx - dy) / 6)
 // digit, written with as many decimals.
 export function scrub(value, by, name) {
 	const places = value.split('.')[1]?.length ?? 0
-	const min = SIGNED.has(name) ? -Infinity : WHOLE.has(name) ? 1 : 0
+	const min = VOICE_OPTIONS[name]?.range?.[0] < 0 ? -Infinity : WHOLE.has(name) ? 1 : 0
 	let to = Math.max(min, Number(value) + by * 10 ** -places).toFixed(places)
 	if (/^-0(\.0*)?$/.test(to)) to = to.slice(1)
 	return to
