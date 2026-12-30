@@ -47,11 +47,14 @@ export function Guide() {
 			</p>
 			<p>
 				Within a pattern, start the next bar with dashes to keep a note ringing:{' '}
-				<code>| .... .... .... .. A4- | -- .. D5----------- |</code> holds A4 for four steps. Holds don’t cross pattern boundaries.
+				<code>| .... .... .... .. A4- | -- .. D5----------- |</code> holds A4 for four steps. Holds don’t cross pattern boundaries. Keep
+				tied bars in one pattern, or strike again.
 			</p>
 			<p>
 				Chords: <code>[Am7]</code>, <code>[C/E]</code>, <code>[D5]</code>, or stack notes yourself with <code>C4+E4+G4</code>.
 				<code>~D4</code> slides into D4 from the track's previous note. <code>D4!</code> is louder, <code>D4?</code> softer; marks stack.
+				Only flute can change loudness on a split hold (<code>D4- --?</code>), with notes written out rather than x steps. On other sounds,
+				strike again (<code>D4- D4?-</code>).
 				<code>q</code> is a half-flat, a quarter tone down: <code>Eq4</code> is the E of maqamat Rast and Bayati, <code>Bq3</code> the B of
 				Rast, and <code>~</code> slides into quarter tones too.
 			</p>
@@ -63,10 +66,11 @@ export function Guide() {
 				<a href="?song=the-fourth-tumbler" link>
 					The Fourth Tumbler
 				</a>
-				. On a <code>trumpet</code>, <code>&lt;</code>, <code>&gt;</code> and <code>&lt;&gt;</code> are the breath alone: blown harder the
-				note opens from round to brassy, and relaxes back. Breath marks take no steps: <code>Eb5&lt;--- ---- &gt;----</code> swells for four
-				steps, holds steady for four and tapers for four. On a <code>cello</code> they are one bow stroke: through a <code>&lt;</code> the
-				bow drifts toward the bridge, faster and heavier, and the note grows without a new attack.
+				. The colon marks are for flute alone. On <code>trumpet</code>, <code>sax</code> and <code>bassclarinet</code>, <code>&lt;</code>,{' '}
+				<code>&gt;</code> and <code>&lt;&gt;</code> are the breath alone: blow harder, then ease back. Breath marks take no steps:{' '}
+				<code>Eb5&lt;--- ---- &gt;----</code> swells for four steps, holds steady for four and tapers for four. On a <code>cello</code> they
+				are one bow stroke: through a <code>&lt;</code> the bow drifts toward the bridge, faster and heavier, and the note grows without a
+				new attack.
 			</p>
 			<p>
 				Alone in a bar, <code>%</code> repeats the previous bar, <code>_</code> leaves it silent and <code>=</code> holds the last note
@@ -96,9 +100,11 @@ export function Guide() {
 			<h3>Tracks</h3>
 			<p>
 				<code>voice bass upright part=root</code>: <code>voice</code> starts a track, here named <code>bass</code>, with the sound{' '}
-				<code>upright</code>, then options; <code>part=root</code> is its chord role, the root. <code>vol</code> 0 to 2 (0.8);
-				<code>pan</code> -1 left to 1 right; <code>rev</code> reverb send 0 to 1 (each sound has its own); <code>oct=1</code> shifts
-				octaves, <code>trans=-2</code> semitones; <code>gate</code> how much of each note sounds, 0.05 to 1 (0.5 is staccato);
+				<code>upright</code>, then options. For a fade, use separate tracks at different volumes. <code>part=root</code> is its chord role,
+				the root. <code>vol</code> 0 to 2 (0.8);
+				<code>pan</code> -1 left to 1 right; <code>rev</code> reverb send 0 to 1 (each sound has its own); <code>oct=1</code> shifts whole
+				octaves, <code>trans=-2</code> semitones. They add up. <code>trans=-0.5</code> lowers the part a quarter tone. <code>gate</code> how
+				much of each note sounds, 0.05 to 1 (0.5 is staccato);
 				<code>glide</code> seconds a <code>~</code> slide takes (0.07); <code>bright</code> 0.1 dark to 4 bright (1); <code>att</code> and
 				<code>rel</code> attack and release in seconds; <code>center=E4</code> where chords are voiced; <code>part</code> the chord role;{' '}
 				<code>drive</code> 0 to 4, dirt for
@@ -110,7 +116,8 @@ export function Guide() {
 			<h3>Patterns and the loop</h3>
 			<p>
 				<code>pattern A</code> starts a pattern; its music lines follow, <code>name | bar | bar |</code>. A pattern lasts as long as its
-				longest track. <code>pattern A tempo=90 beats=3</code> changes timing for that pattern alone.
+				longest track. <code>pattern A tempo=90 beats=3</code> changes timing for that pattern alone. Each pattern has one tempo. To slow
+				down, step the tempo down over several short patterns.
 			</p>
 			<p>
 				<code>pattern B from A</code> starts as a copy of A. A track you write in B replaces A's whole line for that track;

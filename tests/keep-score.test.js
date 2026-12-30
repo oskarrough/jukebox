@@ -185,7 +185,7 @@ test('what the score can’t place or sound is refused, never moved', () => {
 	refused(high, 'a pitch has no name in the score')
 	const quiet = line()
 	quiet.voices[0].vol = 3
-	refused(quiet, 'vibes can’t have vol=3')
+	refused(quiet, 'vol takes 0 to 2')
 	refused(
 		kept('strum', (track) => track.active.example()),
 		'a note is off the grid',

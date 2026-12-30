@@ -123,7 +123,7 @@ function renderMono(text, seconds = 2.4) {
 	return JSON.parse(r.stdout)
 }
 
-test('breath marks parse on notes and split holds, validate tags, and reach only flute and trumpet', () => {
+test('breath marks parse on notes and split holds, validate tags and flag unsupported marks', () => {
 	const s = compile(song('G5<-------:novib --------:vib'))
 	expect(s.errors).toEqual([])
 	expect(s.loop.events).toHaveLength(1)
@@ -136,7 +136,7 @@ test('breath marks parse on notes and split holds, validate tags, and reach only
 	// unmarked flute notes and non-flute tracks get no breath payload
 	expect(compile(song('G5---------------')).loop.events[0].breath).toBeUndefined()
 	const oboe = compile(song('G5<-------:novib --------:flutter', 'oboe'))
-	expect(oboe.errors).toEqual([])
+	expect(oboe.errors.map((e) => e.word)).toEqual(['G5<-------:novib', '--------:flutter'])
 	expect(oboe.loop.events[0].breath).toBeUndefined()
 
 	// a trumpet keeps its breath marks: dsp.js reads the < and > as one rise and fall of pressure

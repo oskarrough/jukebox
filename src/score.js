@@ -308,7 +308,7 @@ function velFrom(marks, v = 0.8) {
 	return Math.min(1.35, v)
 }
 
-function parseMarks(raw, err) {
+function parseMarks(raw, err, inst, word, hold) {
 	let dyn = ''
 	let shape = ''
 	let vib = null
@@ -325,13 +325,13 @@ function parseMarks(raw, err) {
 			else vib = tag
 		}
 	}
+	if (inst !== 'flute') {
+		const unsupported = (msg) => err(msg, { kind: 'mark', word })
+		if (hold && dyn) unsupported(`On ${inst}, put ? or ! on the note you strike. Strike it again to change loudness`)
+		else if (vib || flutter) unsupported('Only flute plays :vib, :novib and :flutter. Remove the tag or switch to flute')
+		else if (shape && !SHAPED.has(inst)) unsupported(`${inst} can't swell or fade mid-note. Use ? or ! on the note instead`)
+	}
 	return { dyn, shape, vib, flutter, hasBreath: !!(shape || vib || flutter) }
-}
-
-function num(s, lo, hi, def) {
-	const n = parseFloat(s)
-	if (!isFinite(n)) return def
-	return Math.max(lo, Math.min(hi, n))
 }
 
 /* ------------------------------------------------------------------ parse */
@@ -340,12 +340,24 @@ function parse(text) {
 	// Each error says what kind it is and, when it can, the `word` it's about
 	// and which `bar` on the line, from 0, so the page can point at it and fix it.
 	const err = (ln, msg, about) => errors.push({ line: ln, msg, ...about })
-	// An option that errors rather than clamps when it's out of range.
-	const inRange = (ln, name, val, lo, hi, def, what) => {
+	// Read the whole value: a numeric prefix can hide a glide or a fade.
+	const inRange = (ln, name, val, lo, hi, def, what = `${lo} to ${hi}`) => {
 		const n = Number(val)
-		if (val !== '' && isFinite(n) && n >= lo && n <= hi) return n
-		err(ln, `${name} takes ${what}`, { kind: 'value', word: val })
+		if (val !== '' && isFinite(n) && n >= lo && n <= hi && (!['beats', 'steps', 'oct'].includes(name) || Number.isInteger(n))) return n
+		err(ln, `${name} takes ${what}`, { kind: 'value', word: val || name })
 		return def
+	}
+	function timing(ln, name, val) {
+		switch (name) {
+			case 'tempo':
+				return inRange(ln, name, val, 20, 400, 120, 'one speed, 20 to 400 BPM. For a gradual change, set a new tempo on each short pattern')
+			case 'beats':
+				return inRange(ln, name, val, 1, 16, 4, 'a whole number from 1 to 16')
+			case 'steps':
+				return inRange(ln, name, val, 1, 12, 4, 'a whole number from 1 to 12')
+			case 'swing':
+				return inRange(ln, name, val, 0, 0.75, 0)
+		}
 	}
 	const song = {
 		title: 'Untitled',
@@ -429,19 +441,13 @@ function parse(text) {
 				song.at = restStr.toLowerCase().split(/\s+/).filter(Boolean)
 				break
 			case 'tempo':
-				target.tempo = num(restStr, 20, 400, 120)
-				break
 			case 'beats':
-				target.beats = Math.round(num(restStr, 1, 16, 4))
-				break
 			case 'steps':
-				target.steps = Math.round(num(restStr, 1, 12, 4))
-				break
 			case 'swing':
-				target.swing = num(restStr, 0, 0.75, 0)
+				target[kw] = timing(ln, kw, restStr)
 				break
 			case 'reverb':
-				song.reverb = num(restStr, 0, 1, 0.3)
+				song.reverb = inRange(ln, kw, restStr, 0, 1, 0.3)
 				break
 			case 'key': {
 				const k = parseKey(restStr)
@@ -476,10 +482,7 @@ function parse(text) {
 						continue
 					}
 					const key = kv[1].toLowerCase()
-					if (key === 'tempo') cur.opts.tempo = num(kv[2], 20, 400, 120)
-					else if (key === 'beats') cur.opts.beats = Math.round(num(kv[2], 1, 16, 4))
-					else if (key === 'steps') cur.opts.steps = Math.round(num(kv[2], 1, 12, 4))
-					else if (key === 'swing') cur.opts.swing = num(kv[2], 0, 0.75, 0)
+					if (PATTERN_OPTIONS.includes(key)) cur.opts[key] = timing(ln, key, kv[2])
 					else err(ln, `No option called ${kv[1]}`, { kind: 'pattern-opt', word: kv[1] })
 				}
 				song.patterns[name] = cur
@@ -506,7 +509,9 @@ function parse(text) {
 			}
 			default:
 				// Inside a pattern, a word on its own is most likely a voice.
-				if (!cur) err(ln, `No setting called ${words[0]}`, { kind: 'line', word: words[0] })
+				if (kw.startsWith('tempo='))
+					err(ln, 'Write one speed, like tempo 120. To change speed, start a new pattern', { kind: 'value', word: words[0] })
+				else if (!cur) err(ln, `No setting called ${words[0]}`, { kind: 'line', word: words[0] })
 				else if (song.voiceMap[words[0]]) err(ln, 'Missing |', { kind: 'bars', word: words[0] })
 				else err(ln, `No track called ${words[0]}`, { kind: 'line', word: words[0], music: true })
 		}
@@ -551,6 +556,7 @@ function parse(text) {
 			spot: null,
 			ln,
 		}
+		let oct = 0
 		for (let i = 2; i < w.length; i++) {
 			const opt = w[i]
 			const kv = /^(\w+)=(.+)$/.exec(opt)
@@ -565,37 +571,53 @@ function parse(text) {
 				val = kv[2]
 			switch (k) {
 				case 'vol':
-					v.vol = num(val, 0, 2, 0.8)
+					v.vol = inRange(
+						ln,
+						k,
+						val,
+						0,
+						2,
+						0.8,
+						/[<>]/.test(val) ? 'one volume from 0 to 2. For a fade, use separate tracks at different volumes' : undefined,
+					)
 					break
 				case 'pan':
-					v.pan = num(val, -1, 1, 0)
+					v.pan = inRange(
+						ln,
+						k,
+						val,
+						-1,
+						1,
+						0,
+						/[<>]/.test(val) ? 'one position from -1 to 1. For movement, use separate tracks at different positions' : undefined,
+					)
 					break
 				case 'rev':
-					v.rev = num(val, 0, 1, 0.2)
+					v.rev = inRange(ln, k, val, 0, 1, 0.2)
 					break
 				case 'trans':
-					v.trans = Math.round(num(val, -48, 48, 0))
+					v.trans = inRange(ln, k, val, -48, 48, 0)
 					break
 				case 'oct':
-					v.trans += 12 * Math.round(num(val, -4, 4, 0))
+					oct = inRange(ln, k, val, -4, 4, 0, 'whole octaves from -4 to 4. For smaller shifts use trans= in semitones')
 					break
 				case 'glide':
-					v.glide = num(val, 0.005, 2, 0.07)
+					v.glide = inRange(ln, k, val, 0.005, 2, 0.07)
 					break
 				case 'gate':
-					v.gate = num(val, 0.05, 1, 1)
+					v.gate = inRange(ln, k, val, 0.05, 1, 1)
 					break
 				case 'bright':
-					v.bright = num(val, 0.1, 4, 1)
+					v.bright = inRange(ln, k, val, 0.1, 4, 1)
 					break
 				case 'att':
-					v.att = num(val, 0.001, 4, 0.01)
+					v.att = inRange(ln, k, val, 0.001, 4, 0.01)
 					break
 				case 'rel':
-					v.rel = num(val, 0.005, 6, 0.1)
+					v.rel = inRange(ln, k, val, 0.005, 6, 0.1)
 					break
 				case 'drive':
-					v.drive = num(val, 0, 4, 0)
+					v.drive = inRange(ln, k, val, 0, 4, 0)
 					break
 				case 'echo':
 					v.echo = inRange(ln, k, val, 0, 16, 0, '0 to 16 steps, like echo=3')
@@ -633,6 +655,7 @@ function parse(text) {
 					err(ln, `No option called ${kv[1]}`, { kind: 'opt', word: kv[1] })
 			}
 		}
+		v.trans += 12 * oct
 		if (name === 'chords') err(ln, 'chords is the chord row', { kind: 'twice', word: name })
 		else if (song.voiceMap[name]) err(ln, `${name} is already a track`, { kind: 'twice', word: name })
 		else {
@@ -659,6 +682,7 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 		const start = bi * barSteps
 		const err = (msg, about) => ctx.err(msg, { bar: bi, ...about })
 		const trimmed = barSrc.trim()
+		const noHold = (word) => err('No note to hold. Keep tied bars in one pattern, strike again or rest with dots', { kind: 'hold', word })
 		if (trimmed === '%') {
 			const prev = events.filter((e) => e.step >= start - barSteps && e.step < start)
 			if (bi === 0) err('No bar to repeat', { kind: 'repeat', word: '%' })
@@ -676,7 +700,7 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 			if (last && last.step + last.len === start) {
 				if (last.spans) last.spans.push({ off: last.len, len: barSteps, shape: '', vib: null, flutter: false, vel: last.spans.at(-1).vel })
 				last.len += barSteps
-			} else err('No note to hold', { kind: 'hold', word: '=' })
+			} else noHold('=')
 			return
 		}
 		if (FOLLOW_BAR.test(trimmed)) {
@@ -686,6 +710,7 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 				const ch = hit[0]
 				if (ch === '-') {
 					if (last && last.step + last.len === start + k) last.len++
+					else if (k === 0) noHold(trimmed.match(/^-+/)[0])
 				} else if (ch === '.') last = null
 				else events.push((last = { step: start + k, len: 1, vel: hitVelocity(hit), follow: true }))
 				k++
@@ -706,9 +731,11 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 			let m
 			if ((m = T_HOLD.exec(tok))) {
 				if (m[1] || m[3]) markedHold = true
-				const marks = parseMarks(m[1] + m[3], err)
+				const marks = parseMarks(m[1] + m[3], err, voice.inst, tok, true)
 				const len = m[2].length
 				if (last && last.step + last.len === pos) {
+					if (last.follow && (voice.inst === 'flute' ? marks.dyn || marks.hasBreath : marks.shape && SHAPED.has(voice.inst)))
+						err('To shape a held chord, write it out as notes instead of x steps', { kind: 'mark', word: tok })
 					const off = last.len
 					const prevVel = last.spans ? last.spans.at(-1).vel : last.vel
 					const vel = marks.dyn ? velFrom(marks.dyn) : prevVel
@@ -717,7 +744,7 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 						last.spans.push({ off, len, shape: marks.shape, vib: marks.vib, flutter: marks.flutter, vel })
 					}
 					last.len += len
-				}
+				} else noHold(tok)
 				pos += len
 			} else if ((m = T_REST.exec(tok))) {
 				pos += m[1].length + m[2].length
@@ -734,7 +761,7 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 				} else {
 					notes = head.split('+').map(noteToMidi)
 				}
-				const marks = parseMarks(m[3] + m[5], err)
+				const marks = parseMarks(m[3] + m[5], err, voice.inst, tok, false)
 				const len = 1 + m[4].length
 				const vel = velFrom(marks.dyn)
 				last = { step: pos, len, notes, vel, glide: m[1] === '~' }
@@ -953,7 +980,7 @@ function compile(text, only) {
 	}
 
 	const compiled = {}
-	const wrongLengths = new Set()
+	const reported = new Set()
 	function compilePattern(name) {
 		if (compiled[name]) return compiled[name]
 		const r = resolve(name, [])
@@ -971,11 +998,11 @@ function compile(text, only) {
 		const placed = (name, lines) => ({
 			err: (m, about) => {
 				const w = where[name][about.bar]
-				// A bar inherited by several patterns still has one count, unless their meters differ.
-				if (w && about.kind === 'steps') {
-					const key = `${w.ln}:${w.k}:${about.need}`
-					if (wrongLengths.has(key)) return
-					wrongLengths.add(key)
+				// Report an inherited mistake once, unless a different meter changes the count.
+				if (w && ['steps', 'hold', 'mark'].includes(about.kind)) {
+					const key = `${w.ln}:${w.k}:${about.kind}:${about.need ?? about.word}:${m}`
+					if (reported.has(key)) return
+					reported.add(key)
 				}
 				err(w ? w.ln : lines[0].ln, m, { ...about, bar: w?.k })
 			},
