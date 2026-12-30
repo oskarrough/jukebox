@@ -1,8 +1,7 @@
 // What the score's shorthand stands for, read from the text without touching
 // it: the lines a pattern gets from the one it starts from, and what a % or _
 // bar plays.
-import { ORDER, PART } from '../../score.js'
-const MUSIC = /^\s*([A-Za-z_]\w*)(@\d+)?\s*\|/
+import { musicLine, ORDER, PART } from '../../score.js'
 const HEAD = new RegExp(`^\\s*${PART}\\s+(\\S+)(?:\\s+from\\s+(\\S+))?`, 'i')
 const ARRANGE = new RegExp(`^\\s*(play|${ORDER})\\b`, 'i')
 
@@ -33,8 +32,8 @@ export function inherited(text) {
 			continue
 		}
 		if (!cur) continue
-		const m = MUSIC.exec(line)
-		if (m) cur.own.push({ voice: m[1], patch: !!m[2], text: line })
+		const m = musicLine(line)
+		if (m) cur.own.push({ voice: m.name, patch: !!m.patch, text: line })
 		const mute = /^\s*mute\s+(.*?)\s*(?:(?:^|\s)#.*)?$/i.exec(line)
 		if (mute) mute[1].split(/\s+/).forEach((v) => cur.mute.add(v))
 		if (line.trim() && !/^\s*#/.test(line)) last = start + line.length
@@ -65,11 +64,12 @@ export function repeats(text) {
 	for (const line of text.split('\n')) {
 		const start = at
 		at += line.length + 1
-		const m = MUSIC.exec(line)
-		if (m) {
+		const m = musicLine(line)
+		// On a pedal _ leaves the foot where it was, not a bar of silence.
+		if (m && !m.lane) {
 			music = true
 			prev = null
-			voice = m[1]
+			voice = m.name
 		} else if (!(music && /^\s*\|/.test(line))) {
 			music = false
 			continue

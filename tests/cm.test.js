@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { drift, flip, hintAt, numbersIn, scrub } from '../src/ui/cm/controls.js'
-import { OPTIONS, parse } from '../src/score.js'
+import { OPTIONS, compile, musicLine, parse } from '../src/score.js'
 import { INSTRUMENTS, VOICE_OPTIONS } from '../src/instruments.js'
 import { START } from '../src/ui/hints.js'
-import { suggest } from '../src/ui/complete.js'
+import { optionScore, suggest } from '../src/ui/complete.js'
 import { inherited, repeats } from '../src/ui/cm/meaning.js'
 
 describe('numbers you can drag', () => {
@@ -182,5 +182,53 @@ describe('voice options', () => {
 			}
 		}
 		expect(seen).toEqual(new Set(OPTIONS))
+	})
+})
+
+describe('wah suggestions', () => {
+	const at = (text, all = false) => suggest(text, text.length, null, all)
+	test('Space or + on the voice offers the pedal at rest, then moving, and touch from soft to hard', () => {
+		const line = 'voice hand clavinet'
+		const menu = at(line, true).items
+		for (const name of ['wah', 'touch']) {
+			const item = menu.find((i) => i.word === name)
+			expect(item.choice).toBe(name)
+			expect(at(line + ' ').items.find((i) => i.word === name).insert).toBe(item.insert.trim())
+			const demo = compile(optionScore(line + item.insert, item.choice, line))
+			expect(demo.errors).toEqual([])
+			const [a, b] = demo.loop.events
+			if (name === 'wah') {
+				expect(item.hint).toContain('hand.wah')
+				expect(a.foot.map(([, p]) => p)).toEqual([0.3, 0.3])
+				expect(b.foot.map(([, p]) => p)).toEqual([0.3, 1, 0.3])
+			} else {
+				expect(demo.voices[0].touch).toBe(0.6)
+				expect(a.vel).toBeLessThan(b.vel)
+			}
+		}
+	})
+	test('a foot line fits the part, plays on its own drum and leaves the ghost for notes', () => {
+		const head = 'voice k kick vol=0.4\npart A beats=3 steps=2\nk | x. x. x. |\npart B from A\n'
+		const pick = at(head + 'k.w')
+		expect(pick.start).toBe(head.length)
+		const item = pick.items[0]
+		expect(item).toMatchObject({ word: 'k.wah', insert: 'k.wah | <>- <>- <>- |', choice: '.wah' })
+		expect(at(head, true).items).toContainEqual(item)
+		expect(at(head + ' ').items).toContainEqual(item)
+		expect(at(head + 'k').free).toBe(true)
+		expect(at(head + 'k.wah@2 | ').items[0].insert).toBe('<>- <>- <>- |')
+		expect(at(head + item.insert + '\n').items[0].insert).toBe('k | ')
+		expect(compile(head + item.insert).errors).toEqual([])
+		const demo = compile(optionScore(item.insert, item.choice, head))
+		expect(demo.errors).toEqual([])
+		expect(demo.voices[0]).toMatchObject({ inst: 'kick', vol: 0.4 })
+		expect(demo.loop.events[0].foot.map(([, p]) => p)).toEqual([0, 1, 0])
+	})
+	test('a pedal patch belongs to its own line, never a row of drum pads', () => {
+		const line = '  k.wah@2  | <>--- .... |'
+		expect(musicLine(line)).toMatchObject({ name: 'k.wah', owner: 'k', lane: '.wah', patch: '@2' })
+		expect(hintAt(line, line.indexOf('....'), ['k'], new Set(['k']))).toBeNull()
+		const text = `part A\nk | x... x... |\nk.wah | <------- |\npart B from A\nk | x.x. x.x. |\n${line}`
+		expect(inherited(text)[0].lines.map((l) => l.voice)).toEqual(['k.wah'])
 	})
 })

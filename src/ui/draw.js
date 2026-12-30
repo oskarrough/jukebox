@@ -6,6 +6,7 @@
 // other pattern stays as it was. Where that can't be done, the edit is null.
 import { barAtTime, stepAt, stepTime } from '../tempo.js'
 import {
+	musicLine,
 	FOLLOW_BAR,
 	HAT_MARKS,
 	HELD_DRUMS,
@@ -347,7 +348,7 @@ export function editBar(text, song, place, voice, change, st, follow = false) {
 		// with its other voices.
 		let at = hi
 		while (at > lo && (!lines[at - 1].trim() || /^\s*#/.test(lines[at - 1]))) at--
-		const music = lines.slice(lo - 1, hi).find((l) => /^\s*[A-Za-z_]\w*(?:@\d+)?\s*\|/.test(l)) ?? ''
+		const music = lines.slice(lo - 1, hi).find(musicLine) ?? ''
 		const label = to.patch ? `${voice}@${b + 1}` : voice
 		const width = music.indexOf('|')
 		const head = label.length < width ? label.padEnd(width) : `${label} `

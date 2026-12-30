@@ -34,6 +34,12 @@ const PATTERN_OPTIONS = ['tempo', 'beats', 'steps', 'swing', 'loose']
 const PART = '(?:part|pattern)'
 const ORDER = '(?:order|loop)'
 
+// The reader and editor share the same line, even while its bars are being written.
+// In clav.wah@2, name is clav.wah (the key in raw and where), owner is clav,
+// lane is .wah and patch is @2. Keep the spaces and first | for the painter.
+const MUSIC = /^(?<indent>\s*)(?<name>(?<owner>[A-Za-z_]\w*)(?<lane>\.\w+)?)(?<patch>@\d+)?(?<gap>\s*)(?<bars>\|.*)$/
+export const musicLine = (line) => MUSIC.exec(line)?.groups
+
 // Every option a voice line takes, as in vol=0.8.
 const OPTIONS = Object.keys(VOICE_OPTIONS)
 const TONES = Object.keys(VOICE_OPTIONS.tones.choices)
@@ -388,27 +394,31 @@ function parse(text) {
 		const line = raw.replace(/(^|\s)#.*$/, '').trim()
 		if (!line) return
 
-		const pm = /^([A-Za-z_]\w*(?:\.\w+)?)(?:@(\d+))?\s*\|(.*)$/.exec(line)
-		if (pm) {
+		const music = musicLine(line)
+		if (music) {
+			const { name, patch } = music
 			if (!cur) {
 				err(ln, 'No part above', { kind: 'outside' })
 				return
 			}
-			const cells = pm[3].split('|').map((s) => s.trim())
+			const cells = music.bars
+				.slice(1)
+				.split('|')
+				.map((s) => s.trim())
 			while (cells.length && cells[cells.length - 1] === '') cells.pop()
 			const bars = []
 			cells.forEach((b, k) => {
 				if (b === '') err(ln, 'Empty bar', { kind: 'empty-bar', bar: k })
 				else bars.push(b)
 			})
-			const at = pm[2] ? +pm[2] : 0
-			if (pm[2] && at < 1) err(ln, 'Bars start at 1', { kind: 'at0', word: `${pm[1]}@${pm[2]}` })
-			if (pm[1] === 'chords') {
+			const at = patch ? +patch.slice(1) : 0
+			if (patch && at < 1) err(ln, 'Bars start at 1', { kind: 'at0', word: name + patch })
+			if (name === 'chords') {
 				cur.chords.push({ bars, ln, at })
 				return
 			}
-			;(cur.raw[pm[1]] = cur.raw[pm[1]] || []).push({ bars, ln, at })
-			if (!cur.voiceOrder.includes(pm[1])) cur.voiceOrder.push(pm[1])
+			;(cur.raw[name] ??= []).push({ bars, ln, at })
+			if (!cur.voiceOrder.includes(name)) cur.voiceOrder.push(name)
 			return
 		}
 

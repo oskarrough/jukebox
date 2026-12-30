@@ -4,7 +4,7 @@
 // those steps, so a take over a line rewrites it rather than piling up. While
 // it's stopped, each note goes in after the last and lasts to the next beat.
 import { stepAt, stepTime } from '../tempo.js'
-import { HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, compile, ORDER, PART } from '../score.js'
+import { musicLine, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, compile, ORDER, PART } from '../score.js'
 import { barAt, columnOf } from './link.js'
 
 // A line that starts a part, or says what order they go in.
@@ -144,7 +144,7 @@ export function record(text, song, { voice, from, to, note, chord }) {
 		let width = 0
 		for (let i = s.ln; i < lines.length && !BLOCK.test(lines[i]); i++) {
 			if (lines[i].trim()) at = i + 1
-			if (!width && /^\s*\w+(@\d+)?\s*\|/.test(lines[i])) width = lines[i].indexOf('|')
+			if (!width && musicLine(lines[i])) width = lines[i].indexOf('|')
 		}
 		const rests = barText(Array(size).fill('.'), s.steps)
 		lines.splice(at, 0, `${voice.padEnd(width - 1)} |${Array(s.bars).fill(rests).join('|')}|`)

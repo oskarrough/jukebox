@@ -1,9 +1,13 @@
 // Colours for the score: splits a line of a .song into pieces, each with a
 // kind the page paints, and the voice it belongs to when it has one. The
 // pieces always join back into the line, character for character.
-import { GATE_SRC, HOLD_TOKEN, NOTE_TOKEN, SETTINGS, TAG_SRC } from '../score.js'
+import { musicLine, GATE_SRC, HOLD_TOKEN, NOTE_TOKEN, SETTINGS, TAG_SRC } from '../score.js'
 
 const HEAD = new RegExp(`^(${SETTINGS.join('|')})\\b`, 'i')
+// All three split off bars, spaces, repeats and rests before the line's own words.
+const CHORDS = /(\|)|(\s+)|([-%_]+)|(\.+)|([^\s|]+)/g
+const FOOT = /(\|)|(\s+)|([-%_=]+)|(\.+(?!\d))|([<>]+)|([^\s|<>-]+?(?=\.*(?:[\s|<>-]|$)))/g
+const NOTES = /(\|)|(\s+)|([%_=])|(\.+)|((?:[^\s|.]|\.(?=\d))+)/g
 const BREATH_PART = new RegExp(`(<|>|${TAG_SRC}|${GATE_SRC})|([^<>:]+|:)`, 'g')
 
 function paintMarks(text, base, voice, push) {
@@ -45,41 +49,22 @@ export function paint(line, voices) {
 		push('space', m[1])
 		push('word', m[2])
 		words(m[3], m[2].toLowerCase() === 'mute' ? 'name' : 'part')
-	} else if ((m = body.match(/^(\s*)(chords)(@\d+)?(\s*)(\|.*)$/))) {
-		// The chord row: its chords, and - . % _ between them.
-		push('space', m[1])
-		push('word', m[2])
-		push('opt', m[3])
-		push('space', m[4])
-		for (const n of m[5].matchAll(/(\|)|(\s+)|([-%_]+)|(\.+)|([^\s|]+)/g)) {
+	} else if ((m = musicLine(body))) {
+		const { indent, owner, lane, name, patch, gap, bars } = m
+		const row = name === 'chords'
+		const voice = lane || row ? undefined : voices.includes(name) ? name : null
+		push('space', indent)
+		push(row ? 'word' : 'name', owner, voice)
+		push('opt', lane)
+		push('opt', patch)
+		push('space', gap)
+		for (const n of bars.matchAll(row ? CHORDS : lane ? FOOT : NOTES)) {
 			if (n[1]) push('bar', n[1])
 			else if (n[2]) push('space', n[2])
 			else if (n[3]) push('same', n[3])
 			else if (n[4]) push('rest', n[4])
-			else push('chord', n[5])
-		}
-	} else if ((m = body.match(/^(\s*)(\w+)(\.wah)(@\d+)?(\s*)(\|.*)$/))) {
-		// The foot on a voice's wah: where it goes, and how long it takes.
-		push('space', m[1])
-		push('name', m[2])
-		push('opt', m[3])
-		push('opt', m[4])
-		push('space', m[5])
-		for (const n of m[6].matchAll(/(\|)|(\s+)|([-%_=]+)|(\.+(?!\d))|([<>]+)|([^\s|<>-]+?(?=\.*(?:[\s|<>-]|$)))/g)) {
-			const kind = ['bar', 'space', 'same', 'rest', 'opt', 'value'][n.slice(1).findIndex((x) => x != null)]
-			push(kind, n[0])
-		}
-	} else if ((m = body.match(/^(\s*)(\S+?)(@\d+)?(\s*)(\|.*)$/))) {
-		const voice = voices.includes(m[2]) ? m[2] : null
-		push('space', m[1])
-		push('name', m[2], voice)
-		push('opt', m[3])
-		push('space', m[4])
-		for (const n of m[5].matchAll(/(\|)|(\s+)|([%_=])|(\.+)|((?:[^\s|.]|\.(?=\d))+)/g)) {
-			if (n[1]) push('bar', n[1])
-			else if (n[2]) push('space', n[2])
-			else if (n[3]) push('same', n[3])
-			else if (n[4]) push('rest', n[4])
+			else if (row) push('chord', n[5])
+			else if (lane) push(n[5] ? 'opt' : 'value', n[0])
 			else if (NOTE_TOKEN.test(n[5])) paintMarks(n[5], /^~?\[/.test(n[5]) ? 'chord' : 'note', voice, push)
 			else if (HOLD_TOKEN.test(n[5])) paintMarks(n[5], 'note', voice, push)
 			else if (/^\[[^\]]*\][-]*$/.test(n[5])) push('chord', n[5], voice)

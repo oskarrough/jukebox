@@ -29,6 +29,7 @@ export const HINTS = {
 	tags: 'The first tag sets the song’s folder',
 	// lines
 	voice: 'A voice: its name, then its sound',
+	'.wah': 'Rock the wah each beat: < opens, > closes, <> does both',
 	chords: 'The chords, bar by bar, that voices written in x steps play',
 	from: 'Starts as a copy of that part',
 	mute: 'Drops voices',

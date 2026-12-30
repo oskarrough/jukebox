@@ -1,6 +1,6 @@
 // The live controls in the score, as text: the numbers you can drag, what a
 // drag makes of one, and what the pointer is over. Every control writes text.
-import { HIT_STEP, SETTINGS, hitVelocity, PART } from '../../score.js'
+import { musicLine, HIT_STEP, SETTINGS, hitVelocity, PART } from '../../score.js'
 import { VOICE_OPTIONS } from '../../instruments.js'
 import { paint } from '../paint.js'
 import { barAt } from '../link.js'
@@ -64,15 +64,16 @@ export function hintAt(line, col, names, drums, { insts = {}, muted = new Set() 
 	if (kind === 'name' && voice && insts[voice])
 		return { start, voice, inst: insts[voice], tip: `${muted.has(voice) ? 'Unmute' : 'Mute'} ${voice} (⌥-click or hold to solo)` }
 	if (kind === 'inst') return { start, voice: /^\s*voice\s+(\S+)/i.exec(line)[1], inst: piece[1].toLowerCase() }
-	const music = /^\s*(\w+)(@\d+)?\s*\|/.exec(line)
+	const music = musicLine(line)
 	if (music) {
+		if (music.lane) return piece[1] === music.lane && HINTS[music.lane] ? { start, tip: HINTS[music.lane] } : null
 		if (kind === 'chord') {
 			const tip = chordNotes(piece[1])
 			return tip && { start, tip }
 		}
-		if (!drums.has(music[1]) || (kind !== 'note' && kind !== 'rest')) return null
+		if (!drums.has(music.name) || (kind !== 'note' && kind !== 'rest')) return null
 		const bar = barAt(line, line.slice(0, col).split('|').length - 2)
-		const inst = insts[music[1]]
+		const inst = insts[music.name]
 		// A long stack of marks can be wider than its pad.
 		for (const m of piece[1].matchAll(HIT_STEP)) {
 			const hit = m[0]

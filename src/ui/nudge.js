@@ -2,9 +2,8 @@
 // semitone (an octave when `big`), a number by its last digit (ten of them),
 // a drum step from . to o to x to X.
 import { prefersFlats, transposeNoteName, transposeToken } from '../key.js'
-import { HIT_STEP } from '../score.js'
+import { musicLine, HIT_STEP } from '../score.js'
 
-const MUSIC = /^(\s*)([A-Za-z_]\w*)(?:@\d+)?\s*\|/
 const DRUM_STEPS = '.oxX'
 
 // What `dir` (+1 or -1) does at `pos` in `text`, given the song's `drums`
@@ -20,9 +19,9 @@ export function nudge(text, pos, dir, big, drums, key) {
 	const hash = line.search(/(^|\s)#/)
 	if (hash >= 0 && col > hash) return null
 
-	const music = MUSIC.exec(line)
-	const inBars = music && col > line.indexOf('|')
-	if (inBars && drums.has(music[2])) {
+	const music = musicLine(line)
+	const inBars = music && !music.lane && col > line.indexOf('|')
+	if (inBars && drums.has(music.name)) {
 		// The step under the caret (including its marks), or just before it.
 		// Keep the marks as the base changes, unless the hit becomes a rest.
 		const here = !line[col] || /[\s|]/.test(line[col]) ? col - 1 : col
@@ -34,7 +33,7 @@ export function nudge(text, pos, dir, big, drums, key) {
 			const base = DRUM_STEPS[i + dir]
 			if (i < 0 || !base) return null
 			const to = base === '.' ? '.' : base + hit.slice(1)
-			return at(m.index, m.index + hit.length, to, to === '.' ? null : music[2])
+			return at(m.index, m.index + hit.length, to, to === '.' ? null : music.name)
 		}
 		return null
 	}
@@ -49,7 +48,7 @@ export function nudge(text, pos, dir, big, drums, key) {
 	const flats = prefersFlats(key)
 	if (inBars) {
 		const to = transposeToken(word, dir * (big ? 12 : 1), flats)
-		return to === word ? null : at(start, end, to, music[2])
+		return to === word ? null : at(start, end, to, music.name)
 	}
 	// A note name in an option: center=E4.
 	const note = /=([A-Ga-g](?:##|bb|#|b|q)?[0-8])$/.exec(word)

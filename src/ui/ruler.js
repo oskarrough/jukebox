@@ -1,40 +1,20 @@
 // The beat ruler: while the caret is in a bar, where each beat starts and
 // whether the bar is full, as marks on the painted line. Works from the text
 // in the box, which is ahead of the compiled song while you type.
-import { DRUMS, FOLLOW_BAR, HIT_STEP, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN } from '../score.js'
+import { parse, FOLLOW_BAR, HIT_STEP, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN } from '../score.js'
 import { caretAt } from './link.js'
 
 // The steps and beats a pattern's bar has: its own settings, else those of
 // the pattern it builds on, else the song's.
-function size(lines, pattern) {
-	const song = {}
-	const patterns = {}
-	let cur = song
-	for (const raw of lines) {
-		const words = raw
-			.replace(/(^|\s)#.*$/, '')
-			.trim()
-			.split(/\s+/)
-		const word = words[0].toLowerCase()
-		if ((word === 'part' || word === 'pattern') && words[1]) {
-			cur = patterns[words[1]] = {}
-			words.forEach((w, i) => {
-				if (w.toLowerCase() === 'from') cur.from = words[i + 1]
-				const kv = /^(beats|steps)=(.+)$/i.exec(w)
-				if (kv) cur[kv[1].toLowerCase()] = Number(kv[2])
-			})
-		} else if (word === 'beats' || word === 'steps') cur[word] = Number(words[1])
+export function barSize(song, pattern) {
+	let beats, steps
+	const seen = new Set()
+	for (let p = song.patterns[pattern]; p && !seen.has(p); p = p.from && song.patterns[p.from]) {
+		seen.add(p)
+		beats ??= p.opts?.beats
+		steps ??= p.opts?.steps
 	}
-	const get = (key, name, seen = []) => {
-		const p = patterns[name]
-		if (!p || seen.includes(name)) return null
-		return p[key] || get(key, p.from, [...seen, name])
-	}
-	const [beats, steps] = [
-		['beats', 16],
-		['steps', 12],
-	].map(([key, max]) => Math.min(max, Math.round(get(key, pattern) || song[key] || 4)))
-	return { beats, steps }
+	return { beats: beats ?? song.beats, steps: steps ?? song.steps }
 }
 
 // Where each step of a bar's text is written: [{ start, end }] in columns of
@@ -89,13 +69,10 @@ export function ruler(text, pos) {
 	const start = bars[at.k] + 1
 	const close = bars[at.k + 1] ?? -1
 	const bar = body.slice(start, close < 0 ? body.length : close)
-	const drum = lines.some((l) => {
-		const v = /^\s*voice\s+(\S+)\s+(\S+)/i.exec(l)
-		return v && v[1] === at.voice && DRUMS.includes(v[2].toLowerCase())
-	})
-	const found = stepsOf(bar, drum)
+	const { song } = parse(text)
+	const found = stepsOf(bar, song.voiceMap[at.voice]?.drum)
 	if (!found?.length) return null
-	const { beats, steps } = size(lines, at.pattern)
+	const { beats, steps } = barSize(song, at.pattern)
 	const need = beats * steps
 	const marks = []
 	found.forEach((s, i) => {

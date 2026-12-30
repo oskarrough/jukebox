@@ -1,7 +1,7 @@
 // Loop bricks, after Dance eJay: one bar of something that grooves, dropped into
 // a song as a new voice playing it in every pattern, or in one. A brick is 16 steps; it
 // stretches to whatever a bar holds in the song, and to every bar of the pattern.
-import { FOLLOW_BAR, HIT_STEP, parse } from './score.js'
+import { musicLine, FOLLOW_BAR, HIT_STEP, parse } from './score.js'
 import { keyOf, prefersFlats, transposeChordBody } from './key.js'
 
 // x hit, X accent, o soft, . nothing. A melodic brick plays the chord row
@@ -274,7 +274,6 @@ export function growRepeats(text, before) {
 	return changed ? lines.join('\n') : text
 }
 
-const MUSIC = /^([A-Za-z_]\w*)(?:@\d+)?\s*\|/
 // A line without its comment.
 export const strip = (line) => line.replace(/(^|\s)#.*$/, '').trim()
 
@@ -340,10 +339,10 @@ export function bodyOf(lines, p) {
 	for (let i = p.ln; i < lines.length; i++) {
 		const l = strip(lines[i] ?? '')
 		if (!l) continue
-		const m = MUSIC.exec(l)
+		const m = musicLine(l)
 		if (!m && !/^mute\b/i.test(l)) break
 		last = i
-		if (m) music.push([i, m[1]])
+		if (m) music.push([i, m.name])
 		else mutes.push(i)
 	}
 	return { last, music, mutes }

@@ -12,6 +12,7 @@ import { chordToMidis, compile, excerpt, hitVelocity, noteToMidi, parse, parseKe
 import { addSection as addPattern, moveSection, removeSection, repeatSection, sectionsOf } from './arrange.js'
 import { fate, neighbour, reinsert } from './discard.js'
 import { createListening } from './listening.js'
+import { optionScore } from './complete.js'
 import { columnOf, marksFor } from './link.js'
 import { addPad, barsIn, followers, harmonyVoice, writeChord } from './pad.js'
 import { roll } from './dice.js'
@@ -648,13 +649,11 @@ export const jb = createRoot(() => {
 		sample(s.voices, events, s.reverb)
 	}
 
-	// A part needs a chord to follow (and several hits to hear it climb).
-	// Strike a string hard enough to hear the frets on a low guitar.
 	function hearOption(line, option) {
 		if (playing) return
-		const name = /^\s*voice\s+(\S+)/i.exec(line)?.[1]
-		const bar = option === 'part' ? `chords | ${tonic(key())} |\n${name} | x- x- x- .. |` : `${name} | E3!!--- .... |`
-		const one = compileText(`beats 2\n${line}\npart A\n${bar}`)
+		const demo = optionScore(line, option, score(), untrack(key))
+		if (!demo) return
+		const one = compileText(demo)
 		if (one.voices.length) sample(one.voices, one.loop.events)
 	}
 

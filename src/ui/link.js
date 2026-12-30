@@ -2,9 +2,7 @@
 // which bars on the roll that is, and where in the text a note on the roll
 // was written.
 import { barTime } from '../tempo.js'
-import { FOLLOW_BAR, HIT_STEP, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, ORDER, PART } from '../score.js'
-
-const MUSIC = /^\s*([A-Za-z_]\w*)(?:@\d+)?\s*\|/
+import { musicLine, FOLLOW_BAR, HIT_STEP, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, ORDER, PART } from '../score.js'
 
 // Where `pos` in `text` is: its line `ln` (from 1), the pattern it's in, and
 // on a music line its voice and bar `k` on that line (-1 left of the first |).
@@ -15,7 +13,7 @@ export function caretAt(text, pos) {
 	const lines = text.split('\n')
 	const line = lines[ln - 1]
 	const col = pos - before.lastIndexOf('\n') - 1
-	const music = MUSIC.exec(line)
+	const music = musicLine(line)
 	if (new RegExp(`^\\s*(play|${ORDER})\\b`, 'i').test(line)) {
 		const word = /\S*$/.exec(line.slice(0, col))[0] + /^\S*/.exec(line.slice(col))[0]
 		return { ln, k: -1, voice: null, pattern: word.replace(/[*+-]\d+$/, '') || null }
@@ -23,9 +21,10 @@ export function caretAt(text, pos) {
 	let pattern = null
 	const head = new RegExp(`^\\s*${PART}\\s+(\\S+)`, 'i')
 	for (let i = ln - 1; i >= 0 && !pattern; i--) pattern = head.exec(lines[i])?.[1] ?? null
-	if (!music) return { ln, k: -1, voice: null, pattern }
+	// Pedal moves have no notes on the roll and no note ruler.
+	if (!music || music.lane) return { ln, k: -1, voice: null, pattern }
 	const k = line.slice(0, col).split('|').length - 2
-	return { ln, k, voice: music[1], pattern }
+	return { ln, k, voice: music.name, pattern }
 }
 
 // The bars on the roll the caret is in: each `name:bar` of a pattern, or

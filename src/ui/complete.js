@@ -5,9 +5,11 @@
 // next word comes from a fixed list, the whole list is there once you reach
 // it, before you type. On an empty line only the likeliest next thing is
 // offered, for the ghost after the caret, unless you ask for them all.
-import { CHORDS, DRUMS, LOW, MELODIC, PATTERN_OPTIONS, SETTINGS, noteToMidi, parse, ORDER, PART } from '../score.js'
+import { musicLine, CHORDS, DRUMS, LOW, MELODIC, PATTERN_OPTIONS, SETTINGS, noteToMidi, parse, ORDER, PART } from '../score.js'
 import { prefersFlats, transposeNoteName } from '../key.js'
 import { DISABLED_SOUNDS, INSTRUMENTS as SOUNDS, VOICE_OPTIONS, choiceHint } from '../instruments.js'
+import { tonic } from '../bricks.js'
+import { barSize } from './ruler.js'
 import { HINTS, START } from './hints.js'
 
 const enabled = (name) => !DISABLED_SOUNDS.has(name)
@@ -20,7 +22,7 @@ const told = (w) => ({ hint: HINTS[w] })
 
 // A space can open a slot just before the next option, even before
 // there's a space on the other side. Only add the separator on acceptance.
-function voiceSuggestions(sound, rest, after, pos, all) {
+function voiceSuggestions(sound, voice, rest, after, pos, all) {
 	const suffix = /^\S/.test(after)
 	if (suffix && !/\s$/.test(rest) && !/^(?:\w+=|#)/.test(after)) return null
 	const value = /\s(\w+)=(\w*)$/.exec(rest)
@@ -48,7 +50,8 @@ function voiceSuggestions(sound, rest, after, pos, all) {
 		.map((w) => ({
 			word: w,
 			insert: `${slot ? '' : ' '}${w}=${START[w] ?? ''}${suffix ? ' ' : ''}`,
-			hint: HINTS[w],
+			hint: w === 'wah' ? `Heel to toe · 0 to 1. Move it in a part with ${voice}.wah` : HINTS[w],
+			choice: w === 'wah' || w === 'touch' ? w : undefined,
 			beforeSpace: suffix,
 		}))
 	return items.length ? { start: pos - prefix.length, end: pos, items, free: !prefix } : null
@@ -58,6 +61,30 @@ function voiceSuggestions(sound, rest, after, pos, all) {
 export function sample(inst, key) {
 	if (DRUMS.includes(inst)) return 'x'
 	return `${key.letter}${key.acc}${LOW.has(inst) ? 2 : 4}`
+}
+
+// Hear the suggested edit on the actual voice, even before the song compiles.
+// For wah=, hold still for one beat, then rock the pedal. For touch=, play soft then hard.
+export function optionScore(line, option, text, key) {
+	const foot = musicLine(line)
+	if (foot) {
+		const voice = parse(text).song.voiceMap[foot.owner]
+		if (!voice) return null
+		line = text.split('\n')[voice.ln - 1]
+	}
+	const [, name, inst] = /^\s*voice\s+(\S+)\s+(\S+)/i.exec(line) ?? []
+	if (!inst) return null
+	let bar = `${name} | E3!!--- .... |`
+	if (foot || option === 'wah' || option === 'touch') {
+		const drum = DRUMS.includes(inst.toLowerCase())
+		const hard = drum ? 'X...' : 'E3!---'
+		const soft = drum ? 'o...' : 'E3??---'
+		bar = `${name} | ${option === 'touch' ? soft : hard} ${hard} |`
+		if (foot) bar += `\n${name}.wah | <>--- <>--- |`
+		// A loop starts where the pedal ended. Return it to the suggested setting.
+		if (option === 'wah') bar += `\n${name}.wah | .... ${START.wah}<>--- |`
+	} else if (option === 'part') bar = `chords | ${tonic(key)} |\n${name} | x- x- x- .. |`
+	return `beats 2\n${line}\npart A\n${bar}`
 }
 
 // What could finish the word ending at `pos` in `text`: { start, end, items,
@@ -70,13 +97,13 @@ export function suggest(text, pos, key, all = false) {
 	const lineStart = text.lastIndexOf('\n', pos - 1) + 1
 	const before = text.slice(lineStart, pos)
 	if (/(^|\s)#/.test(before)) return null
-	const voice = /^\s*voice\s+\S+\s+(\S+)(.*)$/i.exec(before)
-	if (voice && (voice[2] || all)) {
-		const sound = SOUNDS.find((i) => i.name === voice[1].toLowerCase())
-		if (sound) return voiceSuggestions(sound, voice[2], text.slice(pos).split('\n', 1)[0], pos, all)
+	const voice = /^\s*voice\s+(\S+)\s+(\S+)(.*)$/i.exec(before)
+	if (voice && (voice[3] || all)) {
+		const sound = SOUNDS.find((i) => i.name === voice[2].toLowerCase())
+		if (sound) return voiceSuggestions(sound, voice[1], voice[3], text.slice(pos).split('\n', 1)[0], pos, all)
 	}
 	if (/\S/.test(text[pos] ?? '')) return null
-	const word = /\w*$/.exec(before)[0]
+	const word = /[\w.]*$/.exec(before)[0]
 	const start = pos - word.length
 	// Nothing written yet in a slot that's been reached: after its space, or asked for.
 	const blank = !word && (all || /\s$/.test(before))
@@ -95,10 +122,14 @@ export function suggest(text, pos, key, all = false) {
 	// Only the next thing, written in at the caret.
 	const next = (insert) => (insert ? { start: pos, end: pos, items: [{ word: insert, insert }], quiet: true } : null)
 	const last = (re) => above.findLastIndex((l) => re.test(l))
+	const meter = (song) => {
+		const head = new RegExp(`^\\s*${PART}\\s+(\\S+)`, 'i')
+		return barSize(song, head.exec(above.findLast((l) => head.test(l)) ?? '')?.[1])
+	}
 	const fresh = !above.length || !above.at(-1).trim()
 	let m
 
-	if (/^\s*\w*$/.test(before)) {
+	if (/^\s*[\w.]*$/.test(before)) {
 		const pattern = last(new RegExp(`^\\s*${PART}\\b`, 'i'))
 		const tail = last(new RegExp(`^\\s*(play|${ORDER})\\b`, 'i'))
 		const lines = (list, likely, write = (w) => w + ' ') => {
@@ -113,16 +144,24 @@ export function suggest(text, pos, key, all = false) {
 		}
 		// After a play or loop line.
 		if (tail > pattern) return lines(['part', 'play', 'order'], fresh && 'part')
-		// Inside a pattern: its voices and chord row, then whatever ends it.
-		const written = new Set(above.slice(pattern + 1).map((l) => /^\s*(\w+)(@\d+)?\s*\|/.exec(l)?.[1]))
-		const left = voices.filter((v) => !written.has(v))
+		// A foot line is optional: never take the place of the next voice's ghost.
+		const written = new Set(above.slice(pattern + 1).map((l) => musicLine(l)?.name))
+		const likely = fresh ? 'part' : voices.find((v) => !written.has(v))
 		const bars = (w) => w + (voices.includes(w) || w === 'chords' ? ' | ' : ' ')
-		const say = (w) => (voices.includes(w) ? {} : told(w))
+		if (!word && !blank) return next(likely && bars(likely))
 		const list = [...voices, 'chords', 'mute', 'part', 'play', 'order']
-		if (word) return offer(list, bars, { say })
-		const likely = fresh ? 'part' : left[0]
-		if (all) return offer(likely ? [likely, ...list] : list, bars, { say, likely: !!likely, free: true })
-		return next(likely && bars(likely))
+		// Don't suggest replacing a line of notes with a foot line.
+		if (!text.slice(pos).split('\n', 1)[0].trim()) list.push(...voices.map((v) => `${v}.wah`))
+		let foot
+		const say = (w) => {
+			if (!w.endsWith('.wah')) return voices.includes(w) ? {} : told(w)
+			foot ??= wahBar(meter(parse(text).song))
+			return { insert: `${w} | ${foot} |`, hint: HINTS['.wah'], choice: '.wah' }
+		}
+		const menu = offer(!word && likely ? [likely, ...list] : list, bars, { say, likely: !!likely, free: true })
+		// Enter after a complete voice name mustn't turn its notes into pedal moves.
+		if (menu?.items[0].choice === '.wah' && voices.includes(word)) menu.free = true
+		return menu
 	}
 	// Picking an instrument for the name names the voice after it: shaker, shaker2.
 	if (/^\s*voice\s+\w*$/i.test(before) && (word || blank)) {
@@ -170,14 +209,16 @@ export function suggest(text, pos, key, all = false) {
 				)
 			: null
 	}
-	if ((m = /^\s*chords(@\d+)?\s*\|.*?([A-G][#b]?\S*)?$/.exec(before))) {
-		if (m[2]) return chordNames(m[2], pos, key)
-		if (/\|\s*$/.test(before) && !/\S/.test(text.slice(pos).split('\n')[0]))
-			return /\|\s*\S/.test(before) ? null : next(`${before.endsWith('|') ? ' ' : ''}${progression(key)} |`)
-		return null
+	const music = musicLine(before)
+	if (!music) return null
+	if (music.name === 'chords') {
+		const chord = /[A-G][#b]?\S*$/.exec(music.bars)
+		if (chord) return chordNames(chord[0], pos, key)
+		if (/\S/.test(text.slice(pos).split('\n')[0])) return null
 	}
-	if ((m = /^\s*([A-Za-z_]\w*)(@\d+)?\s*\|\s*$/.exec(before))) {
-		const bar = firstBar(text, m[1], above, key)
+	if (!music.bars.slice(1).trim()) {
+		const { song } = parse(text)
+		const bar = music.name === 'chords' ? progression(key) : firstBar(song.voiceMap[music.owner], music.lane, meter(song), key)
 		return bar && next(`${before.endsWith('|') ? ' ' : ''}${bar} |`)
 	}
 	return null
@@ -212,17 +253,16 @@ function progression(key) {
 	return (key.minor ? [at(0, 'm'), at(8, ''), at(3, ''), at(10, '')] : [at(0, ''), at(7, ''), at(9, 'm'), at(5, '')]).join(' | ')
 }
 
-// A first bar for voice `name`, to start from: a hit on every beat for a
-// drum, the key's chord a note a beat for anything else.
-function firstBar(text, name, above, key) {
-	const { song } = parse(text)
-	const voice = song.voiceMap[name]
+// Rock the pedal once a beat, even in a part that borrows its meter.
+const wahBar = ({ beats, steps }) =>
+	Array(beats)
+		.fill('<>' + '-'.repeat(steps - 1))
+		.join(' ')
+
+// A first bar: a hit on every beat for a drum, the key's chord a note a beat for anything else.
+function firstBar(voice, lane, { beats, steps }, key) {
 	if (!voice) return null
-	const head = new RegExp(`^\\s*${PART}\\s+(\\S+)`, 'i')
-	const pattern = head.exec(above.findLast((l) => head.test(l)) ?? '')?.[1]
-	const opts = song.patterns[pattern]?.opts ?? {}
-	const beats = opts.beats ?? song.beats
-	const steps = opts.steps ?? song.steps
+	if (lane) return lane === '.wah' ? wahBar({ beats, steps }) : null
 	const root = sample(voice.inst, key)
 	const chord = [0, key.minor ? 3 : 4, 7, key.minor ? 3 : 4]
 	return Array.from({ length: beats }, (_, i) =>

@@ -7,7 +7,7 @@ import { StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import { completionStatus, selectedCompletion } from '@codemirror/autocomplete'
 import { forEachDiagnostic } from '@codemirror/lint'
-import { HIT_STEP, hitVelocity, PART } from '../../score.js'
+import { musicLine, HIT_STEP, hitVelocity, PART } from '../../score.js'
 import { INSTRUMENTS, VOICE_OPTIONS } from '../../instruments.js'
 import { paint } from '../paint.js'
 import { ruler } from '../ruler.js'
@@ -23,7 +23,6 @@ export const info = StateField.define({
 	update: (v, tr) => tr.effects.find((e) => e.is(setInfo))?.value ?? v,
 })
 
-const MUSIC = /^\s*(\w+)(@\d+)?\s*\|/
 // The same three shades as the roll. A softened X needn't be an accent.
 function shade(hit) {
 	const vel = hitVelocity(hit)
@@ -110,7 +109,7 @@ function paintView(view) {
 			const line = state.doc.lineAt(pos)
 			const at = line.from
 			out.push((line.number === caretLine ? HERE : LINE).range(at))
-			const drum = drums.has(MUSIC.exec(line.text)?.[1])
+			const drum = drums.has(musicLine(line.text)?.name)
 			let col = 0
 			let label = false
 			let sound, choice

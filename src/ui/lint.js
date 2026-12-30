@@ -2,13 +2,25 @@
 // one is obvious: the word it should be, or a line it needs. Errors you're
 // still writing wait: those on the line you're typing on, and those that are
 // only there because that line isn't finished yet.
-import { CHORDS, FOLLOW_BAR, HIT_STEP, OPTIONS, ORDER, PART, PATTERN_OPTIONS, SETTINGS, TONES, chordToMidis, parse } from '../score.js'
+import {
+	musicLine,
+	CHORDS,
+	FOLLOW_BAR,
+	HIT_STEP,
+	OPTIONS,
+	ORDER,
+	PART,
+	PATTERN_OPTIONS,
+	SETTINGS,
+	TONES,
+	chordToMidis,
+	parse,
+} from '../score.js'
 import { INSTRUMENTS } from './complete.js'
 import { barAt } from './link.js'
 
 const KEYWORDS = [...SETTINGS, 'voice', 'part', 'play', 'order', 'mute', 'chords']
 const KEYS = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'].flatMap((k) => [k, k + 'm'])
-const MUSIC = /^\s*([A-Za-z_]\w*)(@\d+)?\s*\|/
 const starts = (word) => (line) => new RegExp(`^\\s*${word}\\b`, 'i').test(line ?? '')
 const isVoice = starts('voice')
 const isPattern = starts(PART)
@@ -210,10 +222,13 @@ const FIX = {
 	'pattern-twice': (ctx) => rename(ctx, ctx.song.patternOrder),
 	outside: (ctx) => {
 		const { e, lines, song } = ctx
-		if (!MUSIC.test(lines[e.line - 1])) return null
+		if (!musicLine(lines[e.line - 1])) return null
 		// Above the first of the music lines here.
 		let ln = e.line
-		for (let i = ln - 1; i > 0 && (MUSIC.test(lines[i - 1]) || !lines[i - 1].trim()); i--) if (MUSIC.test(lines[i - 1])) ln = i
+		for (let i = ln - 1; i > 0; i--) {
+			if (musicLine(lines[i - 1])) ln = i
+			else if (lines[i - 1].trim()) break
+		}
 		const to = `part ${freeLetter(song)}`
 		return { ln, start: 0, end: 0, to: `${to}\n`, label: `+ ${to}`, tip: `Add ${to} above` }
 	},
@@ -221,7 +236,7 @@ const FIX = {
 		const { e, bar, body, song } = ctx
 		// A marked hold might need a longer stroke, not a rest or a cut at the end of the bar.
 		if (e.markedHold) return null
-		const voice = song.voiceMap[MUSIC.exec(body)?.[1]]
+		const voice = song.voiceMap[musicLine(body)?.name]
 		if (!bar || !voice) return null
 		const lead = bar.text.match(/^\s*/)[0]
 		const trail = bar.text.slice(bar.text.trimEnd().length) || ' '

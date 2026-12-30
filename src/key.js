@@ -1,5 +1,5 @@
 // Song key: infer it, transpose the score text, and name a new song.
-import { CHORD_RE, NOTE_TOKEN, compile, noteToMidi, parse, parseKey, PART } from './score.js'
+import { musicLine, CHORD_RE, NOTE_TOKEN, compile, noteToMidi, parse, parseKey, PART } from './score.js'
 
 const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
@@ -81,10 +81,11 @@ export function transposeScore(text, semis, key) {
 	return String(text)
 		.split('\n')
 		.map((line) => {
-			const music = /^(([A-Za-z_]\w*)(?:@\d+)?\s*\|)(.*)$/.exec(line)
+			const music = musicLine(line)
 			if (music) {
-				const row = music[2] === 'chords'
-				const rest = music[3]
+				if (music.lane) return line
+				const row = music.name === 'chords'
+				const rest = music.bars
 					.split(/(\s+|\|)/)
 					.map((tok) =>
 						tok === '|' || /^\s*$/.test(tok)
@@ -96,7 +97,7 @@ export function transposeScore(text, semis, key) {
 								: transposeToken(tok, semis, flats),
 					)
 					.join('')
-				return music[1] + rest
+				return line.slice(0, line.indexOf('|')) + rest
 			}
 			return line.replace(/\bcenter=([A-Ga-g](?:##|bb|#|b|q)?[0-8])/g, (_, n) => `center=${transposeNoteName(n, semis, flats)}`)
 		})
