@@ -1,15 +1,14 @@
 // The jukebox page: every song in music/, to play over, write, edit and replay.
 // The address bar links to what's playing. State and actions live in ui/state.js;
 // each part of the page is a component in ui/.
-import { Show, createEffect, createMemo, createSignal, onSettled, untrack } from 'solid-js'
+import { Loading, Show, createEffect, createMemo, createSignal, lazy, onSettled, untrack } from 'solid-js'
 import { createRouter, useLocation, useNavigate } from '@solidjs/router'
 import { read, write } from './ui/address.js'
 import { jb } from './ui/state.js'
-import { pageKeydown } from './ui/shortcuts.js'
+import { pageKeydown } from './ui/page-keys.js'
 import { TopBar } from './ui/top-bar.jsx'
 import { SongSidebar } from './ui/song-list.jsx'
 import { Roll } from './ui/roll.jsx'
-import { Editor } from './ui/editor.jsx'
 import { Surface } from './ui/surface.jsx'
 import { tooltips } from './ui/tooltips.js'
 import { Guide } from './ui/guide.jsx'
@@ -17,13 +16,16 @@ import { Feedback } from './ui/feedback.jsx'
 import '@fontsource-variable/bricolage-grotesque'
 import '@fontsource-variable/fraunces/wght-italic.css'
 import '@fontsource-variable/inter'
-import '@fontsource/ia-writer-mono/400.css'
-import '@fontsource/ia-writer-mono/400-italic.css'
-import '@fontsource/ia-writer-mono/700.css'
+import '@fontsource/ia-writer-mono/latin-400.css'
+import '@fontsource/ia-writer-mono/latin-400-italic.css'
+import '@fontsource/ia-writer-mono/latin-700.css'
 import './theme.css'
 import './app.css'
 import './ui/kit.css'
 import './ui/corners.css'
+
+// CodeMirror is only needed once Score is open; keep Surface's initial load free of it.
+const Editor = lazy(() => import('./ui/editor.jsx').then((m) => ({ default: m.Editor })))
 
 // A /play link names only a pairing. Back should also know which song it was on.
 function useAsked() {
@@ -35,6 +37,13 @@ function useAsked() {
 function Machine() {
 	const asked = useAsked()
 	const [roll, setRoll] = createSignal(!untrack(asked).resume)
+	const [scoreShown, setScoreShown] = createSignal(false)
+	createEffect(
+		() => Boolean(jb.link()) && jb.view() === 'score',
+		(isScore) => {
+			if (isScore) setScoreShown(true)
+		},
+	)
 	const visible = () => jb.view() === 'score' || roll() || jb.piano() || jb.padOpen() || jb.bricksOpen()
 	function toggleRoll() {
 		if (jb.piano()) jb.togglePiano()
@@ -49,7 +58,11 @@ function Machine() {
 			<Show when={visible()}>
 				<Roll />
 			</Show>
-			<Editor />
+			<Show when={scoreShown()}>
+				<Loading>
+					<Editor />
+				</Loading>
+			</Show>
 			<Show when={jb.link()?.song} keyed>
 				{(song) => <Surface song={song} pair={jb.pair()} onPick={jb.pickedPair} />}
 			</Show>
