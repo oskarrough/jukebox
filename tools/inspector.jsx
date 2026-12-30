@@ -1229,12 +1229,16 @@ export function mountInspector(root, model) {
 			const played = () => (notes().includes(item) ? item.strings.slice() : item.strings)
 			const crossed = () => hand().filter(([slot, , , steel]) => slot === item.slot && !!steel === item.steel)
 			const laps = () =>
-				tune().sections.flatMap((section) =>
-					Array.from({ length: (section.bars * section.beats * section.steps) / clock.gridSteps }, (_, k) => {
-						const at = k * clock.gridSteps + step
-						return { at: named(section, Math.floor(at / section.steps)), tuned: tune().strings(section.step + at) }
-					}),
-				)
+				tune().sections.flatMap((section) => {
+					const laps = []
+					const first = (step + clock.gridSteps - (section.step % clock.gridSteps)) % clock.gridSteps
+					for (let at = first; at < section.bars * section.beats * section.steps; at += clock.gridSteps)
+						laps.push({
+							at: named(section, Math.floor(at / section.steps)),
+							tuned: tune().strings(section.step + at),
+						})
+					return laps
+				})
 			return (
 				<>
 					<h2>Strum · Step {step + 1}</h2>

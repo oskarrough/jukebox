@@ -7,7 +7,10 @@ import { AHEAD, begin, cueAt, feed, shape, synthFor, tune } from '../src/player.
 import { createListening } from '../src/ui/listening.js'
 import { compile } from '../src/score.js'
 import { backings, chordAtStep, drawingTime, loadBacking, nthSection, placeAt, stepDrawing, WHOLE } from '../tools/backings.js'
-import { createTrack } from '../tools/instrument.js'
+import { keep } from '../tools/keep.js'
+import { createTake, yours } from '../tools/take.js'
+import { rendersAlike } from './fixtures/renders-alike.js'
+import { createTrack, sounds } from '../tools/instrument.js'
 import { stringsFor, strumStrings } from '../tools/strum.js'
 
 const dir = new URL('../music/', import.meta.url)
@@ -46,14 +49,15 @@ test('every song except demos is listed, and one that does not fit says why', ()
 
 // Worked out from the scores alone, so a new song is checked as soon as it's in music/.
 test('every song and passage that fits is on offer, and nothing else', () => {
-	const fits = (song, s) => !song.errors.length && !!song.key && [3, 4].includes(s.beats) && s.steps === 4 && s.bars % 4 === 0
+	const fits = (song, s) => !song.errors.length && !!song.key && [3, 4].includes(s.beats) && s.steps === 4
 	for (const { name, passages } of all) {
 		const song = compile(texts[name])
 		const sections = [...song.intro.sections, ...song.loop.sections]
 		const offered = passages.filter((p) => !p.why).map((p) => p.name)
-		const expected = [...new Set(sections.filter((s) => fits(song, s)).map((s) => s.name))]
+		const expected = [...new Set(sections.filter((s) => fits(song, s) && s.bars % 4 === 0).map((s) => s.name))]
 		const steady = sections.every((s) => fits(song, s) && s.tempo === sections[0].tempo && s.beats === sections[0].beats && !s.trans)
-		if (sections.length && steady && song.loop.dur) expected.unshift(WHOLE)
+		const aligned = [song.intro, song.loop].every((part) => part.sections.reduce((sum, s) => sum + s.bars, 0) % 4 === 0)
+		if (sections.length && steady && aligned && song.loop.dur) expected.unshift(WHOLE)
 		expect([name, ...offered]).toEqual([name, ...expected])
 	}
 })
@@ -101,6 +105,12 @@ test('a song opens whole if it fits, and says why if not', () => {
 	expect(odd('loop A A+5')).toBe('changes key')
 	expect(odd('play A')).toBe('never repeats')
 	expect(odd('loop A')).toBeNull()
+	const half = 'pattern B\nk | x... x... x... x... | % |\n'
+	expect(odd(half + 'play B\nloop B')).toBe('intro: 2 bars')
+	expect(odd(half + 'play A\nloop B')).toBe('loop: 2 bars')
+	const [short] = backings({ t: `title T\nkey C\nvoice k kick\n${half}loop B B` })
+	expect(short.start).toBe(WHOLE)
+	expect(short.why).toBeNull()
 })
 
 test('the whole song schedules what Jukebox does, from the intro through two turns of the loop', () => {
@@ -129,8 +139,7 @@ test('every bar of a whole song has its place, on each turn', () => {
 		let bar = 0
 		for (let n = 0; n < on.sections.length * 3; n++) {
 			const { section, start } = nthSection(on, n)
-			// A drawing is four bars and starts with every section.
-			expect(bar % 4).toBe(0)
+			if (section === on.sections[on.loopAt]) expect(bar % 4).toBe(0)
 			for (let b = 0; b < section.bars; b++) {
 				const t = start + b * section.barDur
 				expect(t).toBeCloseTo(bar++ * section.barDur, 6)
@@ -289,3 +298,62 @@ test('every playable Flip passage crosses its loop seam', async () => {
 		await Promise.all(workers.map((worker) => worker.exited))
 	}
 }, 60_000)
+
+test('Night Ferry keeps the drawn strum in phase across swell and hold and back to deck', () => {
+	const on = whole('night-ferry')
+	const { song, sections, loopAt } = on
+	expect(why('night-ferry', WHOLE)).toBeNull()
+	expect(why('night-ferry', 'swell')).toBe('6 bars')
+	const clock = {
+		...drawingTime(sections[0]),
+		startTime: 0,
+		playing: true,
+		now: () => 0,
+		pos: () => 0,
+	}
+	const take = createTake()
+	const heard = []
+	const track = createTrack('Your track', 'strum', {
+		audio: new OfflineAudioContext(1, 1, 44100),
+		clock,
+		strings: strumStrings(sections, loopAt),
+		playNote(n) {
+			Object.assign(n, n.track.note(n, song.key, 0))
+			take.add(n, n.voice)
+			heard.push(n)
+		},
+	})
+	track.instrument = track.instrument.change({ sound: sounds.find((v) => v.inst === 'glock') })
+	track.active.surface.setState({ hits: [0, 1, 2, 3].map((j) => [16 * j, j, 1]) })
+	const bar = sections[0].barDur
+	for (let i = 0; i < 68 * 16; i++) {
+		stepDrawing(clock, i, track.active)
+		take.trim(i * clock.stepDur, song)
+	}
+	take.show(song.voices.length, true)
+	const kept = keep(yours.take, track, song)
+	expect(heard).toHaveLength(52)
+	expect(kept.loop.events).toHaveLength(26)
+	for (const n of heard) {
+		const b = Math.round(n.event.t / bar)
+		const { section, at } = placeAt(on, n.event.t)
+		expect(n.string).toBe(b % 4)
+		expect(n.chord).toBe(chordAtStep(section, Math.floor(at / bar) * 16).sym)
+		const e = kept.loop.events.find((e) => Math.abs(e.t / bar - ((b - 4) % 32)) < 1e-6)
+		expect(kept.loop.sections[e.s].name).toBe(section.name)
+		expect(e.m).toEqual(n.event.m)
+	}
+	const [was, replay] = rendersAlike(
+		[
+			{
+				voices: track.voices,
+				notes: heard.slice(0, 26).map((n) => ({ event: n.event, at: n.event.t - song.intro.dur })),
+			},
+			{ voices: kept.voices, notes: kept.loop.events.map((event) => ({ event, at: event.t })) },
+		],
+		song.loop.dur + 1,
+	)
+	expect(was.peak).toBeGreaterThan(0.01)
+	expect(replay.apart).toBeLessThan(was.peak * 1e-3)
+	take.reset()
+}, 15_000)

@@ -40,15 +40,15 @@ function songProblem(song) {
 	if (!song.key && !(song.game === 'demo' && song.voices.every((v) => v.drum))) return 'no key set'
 }
 
-// A passage a drawing can play over. Every section starts on a drawing boundary.
-function whyNot(song, { bars, beats, steps }) {
+// A passage a drawing can play over. A lone pattern has to fit on its own.
+function whyNot(song, { beats, steps, bars }, whole = false) {
 	const problem = songProblem(song)
 	if (problem) return problem
 	if (!(song.game === 'demo' && pageFor(beats, steps))) {
 		if (beats !== 4 && beats !== 3) return `${beats} beats a bar`
 		if (steps !== 4) return `${steps} steps a beat`
 	}
-	if (bars % 4) return `${bars} bars`
+	if (!whole && bars % 4) return `${bars} bars`
 	return null
 }
 
@@ -56,15 +56,19 @@ function whyNot(song, { bars, beats, steps }) {
 // pattern can be called this.
 export const WHOLE = ''
 
-// The whole song keeps one tempo and key under your drawings, and every section starts a drawing.
+// The whole song keeps one tempo and key under your drawings, with a fresh drawing at each loop turn.
 function whyNotWhole(song, sections) {
 	const problem = songProblem(song)
 	if (problem) return problem
-	const odd = sections.find((s) => whyNot(song, s))
-	if (odd) return `${odd.name}: ${whyNot(song, odd)}`
+	const odd = sections.find((s) => whyNot(song, s, true))
+	if (odd) return `${odd.name}: ${whyNot(song, odd, true)}`
 	if (sections.some((s) => s.tempo !== sections[0].tempo)) return 'changes tempo'
 	if (sections.some((s) => s.beats !== sections[0].beats || s.steps !== sections[0].steps)) return 'changes meter'
 	if (sections.some((s) => s.trans)) return 'changes key'
+	for (const part of ['intro', 'loop']) {
+		const bars = song[part].sections.reduce((sum, s) => sum + s.bars, 0)
+		if (bars % 4) return `${part}: ${bars} bars`
+	}
 	if (!song.loop.dur) return 'never repeats'
 	return null
 }
@@ -90,12 +94,12 @@ export function backings(texts, current) {
 			for (const section of sections)
 				if (!passages.has(section.name)) passages.set(section.name, { name: section.name, why: whyNot(song, section) })
 			const list = [...passages.values()]
-			const why = list.some((p) => !p.why) ? null : (list[0]?.why ?? 'nothing to play')
+			const reason = list[0]?.why ?? 'nothing to play'
 			if (list.length) list.unshift({ name: WHOLE, why: whyNotWhole(song, sections) })
 			// Don’t offer a pattern the player hasn’t written.
 			if (playable !== text) list.splice(1)
 			const start = list.find((p) => !p.why)?.name
-			return { name, title: song.title, why, start, passages: list }
+			return { name, title: song.title, why: start == null ? reason : null, start, passages: list }
 		})
 		.sort((a, b) => a.title.localeCompare(b.title))
 }
