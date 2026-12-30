@@ -5,6 +5,7 @@
 import { RingingDrum, bufferedHat } from './hat.js'
 import { DSP_WASM_B64 } from './dsp-wasm.js'
 import { addUp, dropKey, dropsOf, hitKey, hitOf } from './roof.js'
+import { shapes } from './amp.js'
 
 const MAX_CACHE = 240
 // Landings of one snare stroke. They share its wire collisions, and a hand takes the next each time.
@@ -609,6 +610,7 @@ export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
 		const ears = finish(addUp(sr, p.hit, (drop) => drops.get(dropKey(sr, drop))))
 		return { ears, buffer: ears[0].buffer }
 	}
+	if (name === 'howl') return finish(howl(sr, f, d, v, p))
 	const spec = PHYSICAL[name]
 	const drum = PHYSICAL_DRUMS[name]
 	const e = getWasm()
@@ -750,6 +752,78 @@ function synthesizeDrum(S, name, v, at, event, hand) {
 	return storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(name, sr, 0, sweep, v, { spot: at }, seed))
 }
 
+// Where the player stands when not leaning in, in metres: too far for the amp to reach the strings.
+const AWAY = 3
+const HOWL_BLOCK = 128
+
+// An electric guitar chord the player leans into the amp with: `<` walks from AWAY to `near` over its steps, `>` walks back.
+// One buffer for the whole chord, because its strings hear each other through the amp and the air (dsp/howl.blood). Still
+// only the strings: the amp we hear is the track's own. Pauses every 50 ms of sound, so preparing one never holds up a frame.
+function* howl(sr, freqs, dur, vel, { near, drive, bright, rel, glide, from, palm, breath }) {
+	const e = getWasm()
+	const curves = Object.values(shapes())
+	const ptrs = curves.map((curve) => e.blood_alloc(curve.length * 4, 16) >>> 0)
+	// Only now: allocating can move the memory.
+	curves.forEach((curve, i) => new Float32Array(e.memory.buffer, ptrs[i], curve.length).set(curve))
+	const rig = e.dsp_howl_new(sr, drive, bright, ...curves.flatMap((curve, i) => [ptrs[i], curve.length]))
+	curves.forEach((curve, i) => e.blood_free(ptrs[i], curve.length * 4))
+	const block = e.blood_alloc(HOWL_BLOCK * 4, 16) >>> 0
+	try {
+		if (!rig || !block) throw new Error('howl wasm allocation failed')
+		const out = new Float32Array(Math.ceil((dur + rel * 7 + 0.05) * sr))
+		freqs.forEach((f, i) => {
+			const slid = i === freqs.length - 1 ? from : 0
+			e.dsp_howl_pluck(rig, i, i * 0.004, f, slid, glide, dur, vel, bright, rel, palm ? 1 : 0, finger(0))
+		})
+		const [riseFrom, riseTo, fallFrom, fallTo] = trumpetBreath(breath, dur)
+		const part = (t, a, b) => Math.min(1, Math.max(0, (t - a) / Math.max(0.001, b - a)))
+		for (let at = 0, n = 0; at < out.length; at += HOWL_BLOCK, n++) {
+			const t = at / sr
+			// A chord that opens with > was struck up close.
+			const lean = riseTo ? part(t, riseFrom, riseTo) : 1
+			const back = fallTo ? part(t, fallFrom, fallTo) : 0
+			e.dsp_howl_set(rig, 1, AWAY + (near - AWAY) * lean * (1 - back), at ? 0 : 1)
+			e.dsp_howl_process(rig, block, HOWL_BLOCK)
+			out.set(new Float32Array(e.memory.buffer, block, Math.min(HOWL_BLOCK, out.length - at)), at)
+			if (n % 17 === 16) yield
+		}
+		return out
+	} finally {
+		if (rig) e.dsp_howl_free(rig)
+		if (block) e.blood_free(block, HOWL_BLOCK * 4)
+	}
+}
+
+export const leans = (voice, ev) => voice.inst === 'eguitar' && !!ev.breath?.some((s) => /[<>]/.test(s.shape))
+
+// Its key and render arguments, for advance preparation and for playing it.
+function howlNote(S, voice, ev, mtof) {
+	const p = {
+		near: voice.near,
+		drive: voice.drive,
+		bright: voice.bright,
+		rel: voice.rel || 0.03,
+		glide: voice.glide || 0.07,
+		from: ev.g != null ? mtof(ev.g) : 0,
+		palm: !!ev.palm,
+		breath: ev.breath.map(({ at, d, shape }) => ({ at, d, shape })),
+	}
+	const args = ['howl', S.ctx.sampleRate, ev.m.slice(0, 6).map(mtof), duration(ev.d), ev.vel, p]
+	return [JSON.stringify(args), args]
+}
+
+function* howlAhead(S, key, [, ...args]) {
+	storePhysical(S, key, yield* howl(...args))
+}
+
+export function playHowl(S, out, t, voice, ev, mtof) {
+	const [key, args] = howlNote(S, voice, ev, mtof)
+	const src = S.ctx.createBufferSource()
+	src.buffer = storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(...args))
+	src.connect(out)
+	src.start(t)
+}
+
 export function physicalVoice(name) {
 	const at = PHYSICAL[name].at
 	return (S, out, t, d, f, v, p) => {
@@ -855,6 +929,11 @@ function warmList(S, song, events, mtof) {
 			}
 			continue
 		}
+		if (leans(voice, ev)) {
+			const [key, args] = howlNote(S, voice, ev, mtof)
+			if (!todo.has(key)) todo.set(key, args)
+			continue
+		}
 		const spec = PHYSICAL[voice.inst]
 		if (!spec) continue
 		const n = ev.m.length
@@ -901,19 +980,21 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 	const todo = warmList(S, song, rest.concat(song.loop.events), mtof)
 	if (!todo.length) return
 	let i = 0
-	let roof = null // a hit on the roof, half added up
+	let slow = null // a hit on the roof or a howling chord, half done
 	const step = () => {
 		const t0 = performance.now()
-		while ((roof || i < todo.length) && performance.now() - t0 < budgetMs) {
-			if (roof) {
-				if (roof.next().done) roof = null
+		while ((slow || i < todo.length) && performance.now() - t0 < budgetMs) {
+			if (slow) {
+				if (slow.next().done) slow = null
 				continue
 			}
 			const [key, args] = todo[i++]
-			if (args[0] !== 'roof') storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(...args))
-			else if (!S.roof?.has(key)) roof = roofHit(S, args[5].hit)
+			if (args[0] === 'roof') {
+				if (!S.roof?.has(key)) slow = roofHit(S, args[5].hit)
+			} else if (args[0] === 'howl' && !S.dsp?.has(key)) slow = howlAhead(S, key, args)
+			else storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(...args))
 		}
-		if (roof || i < todo.length) setTimeout(step, 15)
+		if (slow || i < todo.length) setTimeout(step, 15)
 	}
 	ensureReady().then((ready) => {
 		if (ready) step()

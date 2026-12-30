@@ -3,7 +3,18 @@
 // Ours now: change it to whatever the game needs.
 
 import { amp } from './amp.js'
-import { physicalDrum, physicalVoice, strikeConga, strikeCrash, strikeHat, strikeRide, strikeRoof, warmDsp } from './dsp.js'
+import {
+	leans,
+	physicalDrum,
+	physicalVoice,
+	playHowl,
+	strikeConga,
+	strikeCrash,
+	strikeHat,
+	strikeRide,
+	strikeRoof,
+	warmDsp,
+} from './dsp.js'
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12)
@@ -2054,6 +2065,7 @@ function createSynth(ctx, dest, opts = {}) {
 							c.def.hit(S, to, t, ev.vel, c.v, ev)
 							return
 						}
+						if (leans(c.v, ev)) return playHowl(S, to, t, c.v, ev, mtof)
 						let d = ev.d
 						const n = ev.m.length,
 							vs = ev.vel / (c.def.amp ? 1 : Math.sqrt(n))

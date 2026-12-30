@@ -44,6 +44,7 @@ const OPTIONS = [
 	'pump',
 	'motor',
 	'spot',
+	'near',
 	'part',
 ]
 
@@ -205,7 +206,7 @@ function voicing(c, center, prev) {
 	return best
 }
 
-const SHAPED = new Set(['flute', 'trumpet', 'sax', 'bassclarinet', 'cello'])
+const SHAPED = new Set(['flute', 'trumpet', 'sax', 'bassclarinet', 'cello', 'eguitar'])
 const BREATH_TAGS = new Set(['vib', 'novib', 'flutter', 'palm'])
 const VALID_MARK_SRC = '(?:[!?<>]|:(?:novib|vib|flutter|palm)(?![A-Za-z]))'
 const MARK_SRC = '(?:[!?<>]|:[A-Za-z]+)'
@@ -239,6 +240,24 @@ export function hitVelocity(hit) {
 function velFrom(marks, v = 0.8) {
 	for (const ch of marks) v *= ch === '!' ? 1.25 : 0.6
 	return Math.min(1.35, v)
+}
+
+// < and > cover the dashes in their own word. C4--<---- is two words run together, and on eguitar
+// ---< would lean in from the first dash, not the last. Says so, and reads on as it was meant.
+function placeMarks(tok, inst, err) {
+	if (!SHAPED.has(inst) || !/-[<>]/.test(tok)) return [tok]
+	const apart = tok.replace(/-([<>]+)(?=-)/g, '- $1')
+	const words = apart.split(' ')
+	if (!words.every((w) => T_HOLD.test(w) || T_NOTE.test(w))) return [tok]
+	const sign = /-([<>]+)/.exec(tok)[1]
+	if (words.length > 1) {
+		err(`${sign} covers the dashes after it, as a word of its own: put a space before it`, { kind: 'marks', word: tok, to: apart })
+		return words.flatMap((w) => placeMarks(w, inst, err))
+	}
+	if (inst !== 'eguitar') return words
+	const to = tok.replace(/(-+)([<>]+)/, '$2$1')
+	err(`${sign} goes before the dashes it covers`, { kind: 'marks', word: tok, to })
+	return [to]
 }
 
 function parseMarks(raw, err, inst, word, hold) {
@@ -498,6 +517,7 @@ function parse(text) {
 			pump: 0,
 			motor: null,
 			spot: null,
+			near: 0.65,
 			ln,
 		}
 		let oct = 0
@@ -585,6 +605,11 @@ function parse(text) {
 							word: 'spot',
 						})
 					break
+				case 'near':
+					if (instL !== 'eguitar')
+						err(ln, 'near is how close < brings the guitar to its amp: only eguitar takes it', { kind: 'opt', word: 'near' })
+					else v.near = inRange(ln, k, val, 0.2, 3, 0.65, '0.2 to 3 metres, how close < brings the guitar to its amp')
+					break
 				case 'part':
 					if (PARTS.includes(val.toLowerCase())) v.part = val.toLowerCase()
 					else err(ln, 'part takes chord, root, rootless, top or up', { kind: 'part', word: val })
@@ -667,7 +692,7 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 			return
 		}
 		let pos = start
-		const tokens = trimmed.split(/\s+/)
+		const tokens = trimmed.split(/\s+/).flatMap((tok) => placeMarks(tok, voice.inst, err))
 		const counts = []
 		let markedHold = false
 		for (const tok of tokens) {

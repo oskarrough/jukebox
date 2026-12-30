@@ -1,0 +1,516 @@
+/// Acoustic feedback: every string of an electric guitar, the amp they share and the air back to them.
+///
+///   strings (eguitar.blood) -> pickup -> amp -> air, d / c late and 1 / d weaker -> guitar body -> string ends
+///
+/// The loop is closed sample by sample at twice the output rate. Nothing decides a note, a time or a
+/// level: a partial grows where the loop gives back more than the string loses, in phase, and stops
+/// growing when the amp has no more to give. What comes out is the pickup signal, for the amp that is heard
+/// (src/amp.js); the amp in here is a copy that only drives the air. With no air it is the sum of
+/// `render_eguitar_into`, sample for sample.
+///
+/// How sound moves a string: hardly at all directly (it is thinner than the air's own boundary layer is
+/// wide, and 6500 times denser). It pushes the guitar, whose bridge and nut carry the string ends along.
+/// - Measured (Fleischer 2001, a held Stratocaster, and 2006): admittance at the nut 0.013 s/kg at 190 and 430 Hz,
+///   while the bridge's grows from next to nothing to 0.0033 at 700 Hz; a whole guitar weighs 3.3 kg; resonances 1.5-3 % wide on a stand,
+///   wider in a player's hands.
+/// - Published: the speaker gives 100 dB at 1 m for 1 W (Celestion Vintage 30).
+/// - Derived: force of a plane wave on a disc, (8/3) k a^3 p, for a body of 0.11 m2, and on a strip, pi b^2 k p a metre,
+///   for a neck and head 0.8 m long and 6 cm wide. Metres a second for one unit of the string wave: from the 2.2 mm
+///   between string and last fret (Zollner & Zwicker) that `GUITAR_ACTION` stands for.
+/// - Assumed: a 15 W amp; Q 25; half the neck's area counts, as its middle moves the other way; the same nut for every fret;
+///   the guitar faces the speaker squarely; which way round the speaker is wired. No room, no hum, no pickup squeal.
+/// - Not here: what the moving neck takes back from the string, because the approved string must not change.
+namespace jukebox.dsp
+
+pub const HOWL_AIR: u32 = 0u32
+pub const HOWL_NEAR: u32 = 1u32
+pub const HOWL_PALM: u32 = 2u32
+pub const HOWL_LOUD: u32 = 3u32
+
+const HOWL_STRINGS: u64 = 6
+const HOWL_C: f64 = 343.0
+/// Peak pascals at 1 m for one unit out of the amp: 15 W is 111.8 dB, 11 Pa peak, at half a unit.
+const HOWL_PA: f64 = 22.0
+/// 100 W into four of those speakers, 14 dB more: 126 dB at 1 m.
+const HOWL_STACK: f64 = 5.1
+/// 0.11 m2 x 0.16 m / (343 m/s x 3.3 kg), below c / (2 pi 0.16 m).
+const HOWL_BODY: f64 = 0.0000155
+const HOWL_BODY_HZ: f64 = 341.0
+/// 0.5 x pi x (0.03 m)^2 x 0.8 m / 343 m/s: newtons on the neck for one pascal a second.
+const HOWL_NECK: f64 = 0.0000033
+const HOWL_NUT_Y: f64 = 0.013
+const HOWL_NUT_Q: f64 = 25.0
+/// Metres a second for one unit of wave, over the open string's pitch: 0.648 m x 0.0388.
+const HOWL_UNIT: f64 = 0.02514
+
+pub struct HowlString {
+    on: bool
+    wait: u64
+    i: u64
+    frames: u64
+    f_start: f64
+    f_target: f64
+    glide_t: f64
+    dur_t: f64
+    rel_t: f64
+    log_ratio: f64
+    from: bool
+    stop: f64
+    g_v_base: f64
+    g_h_base: f64
+    b_loss: f64
+    disp_c: f64
+    c2: f64
+    s2: f64
+    cs: f64
+    wave_h: Vec<f64>
+    wave_v: Vec<f64>
+    w_idx: u64
+    lph: f64
+    lpv: f64
+    ap_h: Allpass1
+    ap_v: Allpass1
+    frets: GuitarFrets
+    alpha_e: f64
+    gamma_tm: f64
+    env_e: f64
+    px: f64
+    k_palm: f64
+    prev: f64
+    dc_x: f64
+    dc_y: f64
+    unit: f64
+    // Worked out once a frame, used by both half-steps.
+    f_now: f64
+    fd: f64
+    s_vv: f64
+    s_hh: f64
+    s_vh: f64
+    gate: f64
+    mix: f64
+}
+
+priv fn howl_string_new() -> HowlString {
+    HowlString {
+        on: false, wait: 0, i: 0, frames: 0,
+        f_start: 65.41, f_target: 65.41, glide_t: 0.07, dur_t: 0.0, rel_t: 0.03, log_ratio: 0.0, from: false, stop: 1.0,
+        g_v_base: 0.0, g_h_base: 0.0, b_loss: 0.0, disp_c: -0.045, c2: 1.0, s2: 0.0, cs: 0.0,
+        wave_h: Vec.filled(DELAY_LEN, 0.0), wave_v: Vec.filled(DELAY_LEN, 0.0), w_idx: 0,
+        lph: 0.0, lpv: 0.0, ap_h: allpass1_new(-0.045), ap_v: allpass1_new(-0.045),
+        frets: guitar_frets_new(88200.0, 82.41),
+        alpha_e: 0.0, gamma_tm: 0.0, env_e: 0.0, px: 0.247, k_palm: 0.0, prev: 0.0, dc_x: 0.0, dc_y: 0.0, unit: 1.0,
+        f_now: 65.41, fd: 1.0, s_vv: 0.0, s_hh: 0.0, s_vh: 0.0, gate: 0.0, mix: 0.0,
+    }
+}
+
+/// Everything `render_eguitar_into` does before its loop, in the same order.
+priv fn howl_string_pluck(
+    mut s: HowlString, sr64: f64, wait: u64, freq: f32, from_freq: f32, glide: f32, dur: f32, vel: f32, bright: f32, rel: f32, palm: f32, seed: u32,
+) {
+    let fs2 = sr64 * 2.0
+    let f_target = freq.to_f64().clamp(50.0, 1400.0)
+    s.from = from_freq > 20.0
+    let f_start = if from_freq > 20.0 { from_freq.to_f64().clamp(50.0, 1400.0) } else { f_target }
+    s.f_target = f_target
+    s.f_start = f_start
+    s.glide_t = glide.to_f64().clamp(0.005, 2.0)
+    s.dur_t = dur.to_f64().clamp(0.02, 18.0)
+    let v_in = vel.to_f64().clamp(0.05, 1.5)
+    let br = 1.5 * bright.to_f64().clamp(0.25, 2.0)
+    s.rel_t = if rel > 0.0 { rel.to_f64().clamp(0.01, 2.0) } else { 0.03 }
+    let hold = palm.to_f64().clamp(0.0, 1.0)
+    let stop = eguitar_stop(f_target)
+    s.stop = stop
+    s.unit = HOWL_UNIT * f_target / stop
+
+    let ring_tau = (3.4 * (146.83 / f_target).pow(0.54)).clamp(0.55, 5.2) * RING
+    let wound = ((210.0 - f_target / stop) / 40.0).clamp(0.0, 1.0)
+    let t60_hi = 1.0 / (1.0 / (ring_tau * 0.68) + 1.0 / ((0.3 * wound + 1.2 * (1.0 - wound)) * br / 1.5))
+    let (g_v_base, b_loss) = solve_iir_loss(fs2, f_target, 4000.0, ring_tau * 0.68, t60_hi, 0.88)
+    let (g_h_base, _b_h) = solve_iir_loss(fs2, f_target, 4000.0, ring_tau * 1.18, t60_hi, 0.88)
+    s.g_v_base = g_v_base
+    s.g_h_base = g_h_base
+    s.b_loss = b_loss
+    s.frames = ((s.dur_t + s.rel_t * 7.0 + 0.02) * sr64).ceil().to_u64()
+
+    let j1 = (((seed & 255u32).to_f64() / 255.0) - 0.5)
+    let j2 = ((((seed >> 8u32) & 255u32).to_f64() / 255.0) - 0.5)
+    let beta = (PICK_X * stop + 0.02 * j1).clamp(0.05, 0.45)
+    let disp_c = (-0.045 - 0.09 * ((f_target - 65.41) / 500.0).clamp(0.0, 1.0)).clamp(-0.20, -0.03)
+    s.disp_c = disp_c
+    let c_p = 0.40f64.cos()
+    let s_p = 0.40f64.sin()
+    s.c2 = c_p * c_p
+    s.s2 = s_p * s_p
+    s.cs = c_p * s_p
+
+    let w0i = std.f64.TAU * f_start / fs2
+    let top = (DELAY_LEN - 16).to_f64()
+    let init_d = ((fs2 / f_start) - 1.0 - iir1_phase_delay(b_loss, w0i) - allpass1_phase_delay(disp_c, w0i)).clamp(12.0, top)
+    let init_n = init_d.round().to_u64()
+    let alpha_p = 0.80 + 0.10 * j2
+    let amp = 0.82 * v_in * (0.78 + 0.32 * v_in)
+    let ah = amp * alpha_p.cos()
+    let av = amp * alpha_p.sin()
+    let rng = if seed == 0 { 0x1337_cafeu32 } else { seed }
+    s.frets = guitar_frets_new(fs2, f_target * 1.2599)
+    let raw_h: Vec<f64> = Vec.filled(init_n, 0.0)
+    let raw_v: Vec<f64> = Vec.filled(init_n, 0.0)
+    for k in 0..init_n {
+        let jit = 1.0 + 0.04 * next_noise(mut rng)
+        let u = 2.0 * (k.to_f64() + 0.5) / init_n.to_f64()
+        let x = if u < 1.0 { u } else { 2.0 - u }
+        raw_h[k] = guitar_slope(x, beta, ah, 1.0, 9.0) * jit
+        raw_v[k] = guitar_slope(x, beta, av, s.frets.last_x, s.frets.last_h) * jit
+    }
+    let width = guitar_release(amp, br) * fs2
+    let init_h: Vec<f64> = Vec.filled(init_n, 0.0)
+    let init_v: Vec<f64> = Vec.filled(init_n, 0.0)
+    guitar_round(raw_h, mut init_h, init_n, width)
+    guitar_round(raw_v, mut init_v, init_n, width)
+    for k in 0..DELAY_LEN {
+        s.wave_h[k] = 0.0
+        s.wave_v[k] = 0.0
+    }
+    for k in 0..init_n {
+        let idx = (DELAY_LEN - init_n + k) & DELAY_MASK
+        s.wave_h[idx] = init_h[k]
+        s.wave_v[idx] = init_v[k]
+    }
+    guitar_frets_press(mut s.frets, av * beta)
+
+    s.w_idx = DELAY_LEN - 1
+    s.lph = init_h[0]
+    s.lpv = init_v[0]
+    s.ap_h = allpass1_new(disp_c)
+    s.ap_v = allpass1_new(disp_c)
+    s.ap_h.x1 = s.lph
+    s.ap_h.y1 = s.lph
+    s.ap_v.x1 = s.lpv
+    s.ap_v.y1 = s.lpv
+    s.alpha_e = 1.0 - (-1.0 / (fs2 * (0.012 + 0.5 / f_target))).exp()
+    s.gamma_tm = 0.14 * (110.0 / f_target).pow(0.65).clamp(0.25, 2.0)
+    s.env_e = 0.0
+    s.log_ratio = (f_target / f_start).ln()
+    s.px = (PICKUP_X * stop).min(0.90)
+    s.k_palm = PALM_HOLD * hold
+    s.prev = 0.0
+    s.dc_x = 0.0
+    s.dc_y = 0.0
+    s.mix = 0.0
+    s.i = 0
+    s.wait = wait
+    s.on = true
+}
+
+@inline
+priv fn howl_string_frame(mut s: HowlString, fs2: f64, dt: f64) {
+    let t = s.i.to_f64() * dt
+    s.f_now = if s.from && t < s.glide_t { s.f_start * (s.log_ratio * (t / s.glide_t)).exp() } else { s.f_target }
+    let w0 = std.f64.TAU * s.f_now / fs2
+    s.fd = 1.0 + iir1_phase_delay(s.b_loss, w0) + allpass1_phase_delay(s.disp_c, w0)
+    let damp = if t < s.dur_t { 1.0 } else { (-1.0 / (s.f_now * s.rel_t)).exp().clamp(0.05, 0.999) }
+    let g_v = s.g_v_base * damp
+    let g_h = s.g_h_base * damp
+    s.s_vv = g_v * s.c2 + g_h * s.s2
+    s.s_hh = g_v * s.s2 + g_h * s.c2
+    s.s_vh = (g_v - g_h) * s.cs
+    let rem = (s.frames - 1 - s.i).to_f64() * dt
+    s.gate = (rem / 0.008).clamp(0.0, 1.0) * (t / 0.0004).clamp(0.0, 1.0)
+}
+
+/// Half a frame of one string whose ends move at `bridge` and `nut` metres a second, toward and from the
+/// pickup. Returns what the pickup sees: the string against the guitar it is screwed to.
+@inline
+priv fn howl_string_step(mut s: HowlString, fs2: f64, air: bool, bridge: f64, nut: f64) -> f64 {
+    let top = (DELAY_LEN - 16).to_f64()
+    let f_eff = s.f_now * (1.0 + (s.gamma_tm * s.env_e).min(0.032)).sqrt()
+    let d_h = ((fs2 / f_eff) - s.fd).clamp(8.0, top)
+    let d_v = ((fs2 / (f_eff * 1.00055)) - s.fd).clamp(8.0, top)
+    if s.frets.on { guitar_frets_tick(mut s.frets, mut s.wave_v, s.w_idx, d_v) }
+    if s.k_palm > 0.0 {
+        eguitar_palm(mut s.wave_v, s.w_idx, d_v, 0.012 * s.stop, s.k_palm)
+        eguitar_palm(mut s.wave_v, s.w_idx, d_v, 0.031 * s.stop, s.k_palm)
+        eguitar_palm(mut s.wave_v, s.w_idx, d_v, 0.049 * s.stop, s.k_palm)
+        eguitar_palm(mut s.wave_h, s.w_idx, d_h, 0.012 * s.stop, s.k_palm)
+        eguitar_palm(mut s.wave_h, s.w_idx, d_h, 0.031 * s.stop, s.k_palm)
+        eguitar_palm(mut s.wave_h, s.w_idx, d_h, 0.049 * s.stop, s.k_palm)
+    }
+    let a_v = s.px * 0.5 * d_v
+    let a_h = s.px * 0.5 * d_h
+    let c = COIL_X * s.stop * 0.5 * d_v
+    let sig = 0.5 * (eguitar_tap(s.wave_v, s.w_idx, d_v - a_v - c) - eguitar_tap(s.wave_v, s.w_idx, a_v + c)
+        + eguitar_tap(s.wave_v, s.w_idx, d_v - a_v + c) - eguitar_tap(s.wave_v, s.w_idx, a_v - c))
+        + 0.15 * (eguitar_tap(s.wave_h, s.w_idx, d_h - a_h) - eguitar_tap(s.wave_h, s.w_idx, a_h))
+    let v_b: f64 = 0.0
+    if air {
+        // An end moving at V sends back V minus what arrives. Past the nut the line holds the wave upside down.
+        v_b = bridge / s.unit
+        let v_n = nut / s.unit
+        let half = 0.5 * d_v
+        let n = half.floor()
+        let r = half - n
+        let at = n.to_u64()
+        let i0 = (s.w_idx + DELAY_LEN - at) & DELAY_MASK
+        let i1 = (s.w_idx + DELAY_LEN - at - 1) & DELAY_MASK
+        s.wave_v[i0] = s.wave_v[i0] - (1.0 - r) * v_n
+        s.wave_v[i1] = s.wave_v[i1] - r * v_n
+        sig += v_b + s.px * (v_n - v_b)
+    }
+    s.mix = 0.5 * (sig + s.prev)
+    s.prev = sig
+
+    let yh = read_cubic(s.wave_h, s.w_idx, d_h)
+    let yv = read_cubic(s.wave_v, s.w_idx, d_v)
+    s.env_e += s.alpha_e * (yh * yh + yv * yv - s.env_e)
+    let om_b = 1.0 - s.b_loss
+    s.lph = om_b * yh + s.b_loss * s.lph
+    s.lpv = om_b * yv + s.b_loss * s.lpv
+    let oh = allpass1_tick(mut s.ap_h, s.s_hh * s.lph + s.s_vh * s.lpv)
+    let ov = allpass1_tick(mut s.ap_v, s.s_vh * s.lph + s.s_vv * s.lpv) + v_b
+    let next_w = (s.w_idx + 1) & DELAY_MASK
+    s.wave_h[next_w] = oh.clamp(-5.0, 5.0)
+    s.wave_v[next_w] = ov.clamp(-5.0, 5.0)
+    s.w_idx = next_w
+    s.gate * sig
+}
+
+/// The peaking filter of the Web Audio API.
+priv fn howl_peaking(sr: f64, freq: f64, q: f64, db: f64) -> Biquad {
+    let w0 = std.f64.TAU * freq / sr
+    let a = (db / 40.0 * 10.0f64.ln()).exp()
+    let alpha = w0.sin() / (2.0 * q)
+    let inv = 1.0 / (1.0 + alpha / a)
+    Biquad {
+        b0: (1.0 + alpha * a) * inv,
+        b1: -2.0 * w0.cos() * inv,
+        b2: (1.0 - alpha * a) * inv,
+        a1: -2.0 * w0.cos() * inv,
+        a2: (1.0 - alpha / a) * inv,
+        z1: 0.0,
+        z2: 0.0,
+    }
+}
+
+/// A WaveShaperNode's curve over -1 to 1.
+@inline
+priv fn howl_shape(curve: Vec<f64>, x: f64) -> f64 {
+    let last = curve.len() - 1
+    let at = (x.clamp(-1.0, 1.0) * 0.5 + 0.5) * last.to_f64()
+    let i = if at.to_u64() < last { at.to_u64() } else { last - 1 }
+    let r = at - i.to_f64()
+    (1.0 - r) * curve[i] + r * curve[i + 1]
+}
+
+/// src/amp.js, node for node, at twice the rate instead of with oversampled shapers. Its curves come from there.
+pub struct HowlAmp {
+    first: Vec<f64>
+    second: Vec<f64>
+    output: Vec<f64>
+    gain: f64
+    f: Vec<Biquad>
+}
+
+priv fn howl_amp_new(fs2: f64, drive: f64, bright: f64, first: Vec<f64>, second: Vec<f64>, output: Vec<f64>) -> HowlAmp {
+    let f: Vec<Biquad> = []
+    f.push(biquad_lowpass(fs2, 2600.0 * bright, 1.6))
+    f.push(biquad_highpass(fs2, 35.0, 0.707))
+    f.push(biquad_highpass(fs2, 120.0, 0.5))
+    f.push(biquad_lowpass(fs2, 9000.0, 0.6))
+    f.push(biquad_highpass(fs2, 45.0, 0.6))
+    f.push(biquad_lowpass(fs2, 7000.0, 0.6))
+    f.push(howl_peaking(fs2, 650.0, 0.7, 3.0))
+    f.push(biquad_highpass(fs2, 45.0, 0.707))
+    f.push(biquad_highpass(fs2, 75.0, 1.15))
+    f.push(howl_peaking(fs2, 110.0, 1.2, 3.0))
+    f.push(howl_peaking(fs2, 380.0, 0.9, -2.5))
+    f.push(howl_peaking(fs2, 2400.0, 1.3, 5.5))
+    f.push(biquad_lowpass(fs2, 4100.0, 0.9))
+    f.push(biquad_lowpass(fs2, 4500.0, 0.6))
+    HowlAmp { first: first.clone(), second: second.clone(), output: output.clone(), gain: 0.6 * (drive * 2.0f64.ln()).exp() / 40.0, f: f }
+}
+
+@inline
+priv fn howl_amp_tick(mut a: HowlAmp, x: f64) -> f64 {
+    let y = 0.3 * x
+    for k in 0..2u64 { y = biquad_tick(mut a.f[k], y) }
+    y = howl_shape(a.first, 0.25 * y)
+    for k in 2..4u64 { y = biquad_tick(mut a.f[k], y) }
+    y = howl_shape(a.second, a.gain * y)
+    for k in 4..7u64 { y = biquad_tick(mut a.f[k], y) }
+    y = howl_shape(a.output, 0.004 * y)
+    for k in 7..14u64 { y = biquad_tick(mut a.f[k], y) }
+    0.5 * y
+}
+
+pub struct Howl {
+    sr: f64
+    strings: Vec<HowlString>
+    amp: HowlAmp
+    air: bool
+    near_t: f64
+    near: f64
+    smooth: f64
+    loud: f64
+    line: Vec<f64>
+    at: u64
+    lp: f64
+    body: f64
+    last_p: f64
+    nut1: Biquad
+    nut2: Biquad
+    bridge_v: f64
+    nut_v: f64
+}
+
+pub fn howl_new(sr: f32, drive: f32, bright: f32, first: Vec<f64>, second: Vec<f64>, output: Vec<f64>) -> Howl {
+    let sr64 = sr.to_f64().clamp(8000.0, 96000.0)
+    let fs2 = 2.0 * sr64
+    let strings: Vec<HowlString> = []
+    for _k in 0..HOWL_STRINGS { strings.push(howl_string_new()) }
+    Howl {
+        sr: sr64,
+        strings: strings,
+        amp: howl_amp_new(fs2, drive.to_f64(), bright.to_f64(), first, second, output),
+        air: true,
+        near_t: 3.0,
+        near: 3.0,
+        // An arm, not a switch: 60 ms.
+        smooth: 1.0 - (-1.0 / (0.06 * sr64)).exp(),
+        loud: HOWL_STACK,
+        line: Vec.filled(DELAY_LEN, 0.0),
+        at: 0,
+        lp: 1.0 - (-std.f64.TAU * HOWL_BODY_HZ / fs2).exp(),
+        body: 0.0,
+        last_p: 0.0,
+        nut1: biquad_bandpass(fs2, 190.0, HOWL_NUT_Q, HOWL_NUT_Y),
+        nut2: biquad_bandpass(fs2, 430.0, HOWL_NUT_Q, HOWL_NUT_Y),
+        bridge_v: 0.0,
+        nut_v: 0.0,
+    }
+}
+
+/// 0 air (0 cuts the way back), 1 metres from speaker to guitar, 2 the palm on every string, 0 to 1,
+/// 3 how much louder than 15 W the amp plays, in dB.
+pub fn howl_set(mut h: Howl, id: u32, value: f32) {
+    if !value.is_finite() { return }
+    let v = value.to_f64()
+    if id == HOWL_AIR { h.air = v > 0.0 }
+    if id == HOWL_NEAR { h.near_t = v.clamp(0.1, 6.0) }
+    if id == HOWL_LOUD { h.loud = (v.clamp(-40.0, 40.0) / 20.0 * 10.0f64.ln()).exp() }
+    if id == HOWL_PALM { for k in 0..HOWL_STRINGS { h.strings[k].k_palm = PALM_HOLD * v.clamp(0.0, 1.0) } }
+}
+
+/// Put the guitar where `near` says at once, for a note that starts there.
+pub fn howl_place(mut h: Howl) { h.near = h.near_t }
+
+/// Fill `out` with the pickup signal. Returns the loudest pressure at the guitar in this block, in pascals.
+pub fn howl_process(mut h: Howl, mut out: [f32]) -> f32 {
+    let fs2 = 2.0 * h.sr
+    let dt = 1.0 / h.sr
+    let loudest: f64 = 0.0
+    for i in 0..out.len() {
+        h.near += h.smooth * (h.near_t - h.near)
+        let late = (h.near / HOWL_C * fs2).clamp(1.0, (DELAY_LEN - 4).to_f64())
+        let n = late.floor()
+        let r = late - n
+        let d0 = n.to_u64()
+        // Spreading from a cone 15 cm in radius, not from a point.
+        let level = HOWL_PA * h.loud / (h.near * h.near + 0.0225).sqrt()
+        for k in 0..HOWL_STRINGS {
+            if h.strings[k].on && h.strings[k].wait == 0 { howl_string_frame(mut h.strings[k], fs2, dt) }
+        }
+        for _sub in 0..2 {
+            let sum: f64 = 0.0
+            for k in 0..HOWL_STRINGS {
+                if h.strings[k].on && h.strings[k].wait == 0 {
+                    sum += howl_string_step(mut h.strings[k], fs2, h.air, h.bridge_v, h.nut_v)
+                }
+            }
+            if h.air {
+                h.at = (h.at + 1) & DELAY_MASK
+                h.line[h.at] = howl_amp_tick(mut h.amp, sum)
+                let p = level * ((1.0 - r) * h.line[(h.at + DELAY_LEN - d0 + 1) & DELAY_MASK] + r * h.line[(h.at + DELAY_LEN - d0) & DELAY_MASK])
+                loudest = loudest.max(p.abs())
+                h.body += h.lp * (HOWL_BODY * p - h.body)
+                let push = HOWL_NECK * (p - h.last_p) * fs2
+                h.last_p = p
+                h.bridge_v = h.body
+                h.nut_v = h.body + biquad_tick(mut h.nut1, push) + biquad_tick(mut h.nut2, push)
+            }
+        }
+        let all = 0.0f32
+        for k in 0..HOWL_STRINGS {
+            if !h.strings[k].on { continue }
+            if h.strings[k].wait > 0 {
+                h.strings[k].wait -= 1
+                continue
+            }
+            let y = h.strings[k].mix - h.strings[k].dc_x + 0.9985 * h.strings[k].dc_y
+            h.strings[k].dc_x = h.strings[k].mix
+            h.strings[k].dc_y = y
+            let rem = (h.strings[k].frames - 1 - h.strings[k].i).to_f64() * dt
+            let t = h.strings[k].i.to_f64() * dt
+            all += (y * (rem / 0.008).clamp(0.0, 1.0) * (t / 0.0004).clamp(0.0, 1.0)).to_f32()
+            h.strings[k].i += 1
+            if h.strings[k].i >= h.strings[k].frames { h.strings[k].on = false }
+        }
+        out[i] = all
+    }
+    loudest.to_f32()
+}
+
+pub fn howl_pluck(
+    mut h: Howl, string: u32, wait: f32, freq: f32, from_freq: f32, glide: f32, dur: f32, vel: f32, bright: f32, rel: f32, palm: f32, seed: u32,
+) {
+    let k = string.to_u64()
+    if k >= HOWL_STRINGS { return }
+    let frames = (wait.to_f64().max(0.0) * h.sr).round().to_u64()
+    let sr = h.sr
+    howl_string_pluck(mut h.strings[k], sr, frames, freq, from_freq, glide, dur, vel, bright, rel, palm, seed)
+}
+
+/// Stand-ins for the tube curves, with the same gain at rest and the same ceilings.
+priv fn howl_test_rig(near: f32, air: f32) -> Howl {
+    let first: Vec<f64> = []
+    let second: Vec<f64> = []
+    let output: Vec<f64> = []
+    for i in 0..4097u64 {
+        let x = i.to_f64() / 2048.0 - 1.0
+        first.push(-100.0 * (2.44 * x).tanh())
+        second.push(-100.0 * (24.4 * x).tanh())
+        output.push((3.0 * x).tanh())
+    }
+    let h = howl_new(44100.0f32, 1.0f32, 0.8f32, first, second, output)
+    howl_set(mut h, HOWL_NEAR, near)
+    howl_set(mut h, HOWL_AIR, air)
+    howl_place(mut h)
+    h
+}
+
+test "without air it is the approved string, sample for sample" {
+    let alone: Vec<f32> = Vec.filled(33075, 0.0f32)
+    let n = render_eguitar_into(mut alone.slice_mut(0, 33075), 44100.0f32, 98.0f32, 65.41f32, 0.1f32, 0.5f32, 1.25f32, 0.8f32, 0.03f32, 0.0f32, 7u32)
+    let out: Vec<f32> = Vec.filled(33075, 0.0f32)
+    let h = howl_test_rig(0.3f32, 0.0f32)
+    howl_pluck(mut h, 0u32, 0.0f32, 98.0f32, 65.41f32, 0.1f32, 0.5f32, 1.25f32, 0.8f32, 0.03f32, 0.0f32, 7u32)
+    let _ = howl_process(mut h, mut out.slice_mut(0, 1000))
+    let _ = howl_process(mut h, mut out.slice_mut(1000, 33075))
+    for i in 0..n.to_u64() { assert out[i] == alone[i] }
+}
+
+test "near the speaker a string outlasts itself, far away it fades, and a hand stops it" {
+    let near: Vec<f32> = Vec.filled(441000, 0.0f32)
+    let far: Vec<f32> = Vec.filled(441000, 0.0f32)
+    let a = howl_test_rig(0.25f32, 1.0f32)
+    let b = howl_test_rig(6.0f32, 1.0f32)
+    howl_pluck(mut a, 0u32, 0.0f32, 196.0f32, 0.0f32, 0.07f32, 12.0f32, 0.8f32, 0.8f32, 0.03f32, 0.0f32, 7u32)
+    howl_pluck(mut b, 0u32, 0.0f32, 196.0f32, 0.0f32, 0.07f32, 12.0f32, 0.8f32, 0.8f32, 0.03f32, 0.0f32, 7u32)
+    let _ = howl_process(mut a, mut near.slice_mut(0, 352800))
+    let _ = howl_process(mut b, mut far.slice_mut(0, 441000))
+    howl_set(mut a, HOWL_PALM, 1.0f32)
+    let _ = howl_process(mut a, mut near.slice_mut(352800, 441000))
+    for i in 0..441000u64 { assert near[i].is_finite() && near[i].abs() < 20.0f32 }
+    assert rms_slice(near, 308700, 352800) > 3.0 * rms_slice(far, 308700, 352800)
+    assert rms_slice(near, 419000, 441000) < 0.2 * rms_slice(near, 308700, 352800)
+}

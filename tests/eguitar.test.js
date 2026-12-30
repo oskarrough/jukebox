@@ -91,3 +91,42 @@ test('One Beat Short keeps its soft and hard strokes apart, clear of the compres
 	}
 	expect(Math.abs((await strokes(1)) - (await strokes(0.05)))).toBeLessThan(1)
 })
+
+const near = (metres, line) =>
+	compile(
+		`tempo 60\nreverb 0\nvoice g eguitar rev=0 vol=0.01 drive=1 bright=0.8 near=${metres}\npattern A beats=9 steps=1\ng | ${line} |\nplay A`,
+	)
+
+test('< leans into the amp and the chord howls, > steps back and it dies, and distance picks the note', async () => {
+	const lines = { fades: '[C5]!!--------', howls: '[C5]!! <- -------', back: '[C5]!! <- ----- >--' }
+	const plain = Object.fromEntries(Object.entries(lines).map(([name, line]) => [name, near(0.65, line)]))
+	for (const song of Object.values(plain)) expect(song.errors).toEqual([])
+	const [fades, howls, back, further] = await Promise.all(
+		[plain.fades, plain.howls, plain.back, near(0.75, lines.howls)].map(async (song) => (await render(song, 9))[0]),
+	)
+	expect(db(rms(howls, 7, 8) / rms(fades, 7, 8))).toBeGreaterThan(30)
+	expect(db(rms(howls, 8, 8.9) / rms(back, 8, 8.9))).toBeGreaterThan(6)
+	// The seventh partial of C2 up close, the fifth a step away.
+	expect(tone(howls, 458, 7)).toBeGreaterThan(4 * tone(howls, 393, 7))
+	expect(tone(further, 393, 7)).toBeGreaterThan(2 * tone(further, 458, 7))
+})
+
+test('a chord prepared ahead of time is the one that plays', async () => {
+	const audio = new OfflineAudioContext(1, RATE, RATE)
+	const synth = createSynth(audio, audio.destination, { strict: true })
+	const song = near(0.65, '[C5]!! <- -------')
+	synth.warm(song)
+	for (let i = 0; i < 200 && !synth.S.dsp?.size; i++) await new Promise((done) => setTimeout(done, 25))
+	const [key, ready] = [...synth.S.dsp][0]
+	synth.session(song).play(song.intro.events[0], 0)
+	expect([...synth.S.dsp]).toEqual([[key, ready]])
+})
+
+test('near= is for eguitar, and a mark after its dashes is explained', () => {
+	expect(compile('voice g guitar near=1\npattern A\ng | C4--- _ |').errors[0].msg).toContain('only eguitar takes it')
+	const said = (line) => near(0.65, line).errors.map((e) => [e.msg, e.to])
+	expect(said('[C5]--- ---< --')).toEqual([['< goes before the dashes it covers', '<---']])
+	expect(said('[C5]---<-----')).toEqual([['< covers the dashes after it, as a word of its own: put a space before it', '[C5]--- <-----']])
+	expect(said('[C5]--->-----<').map(([, to]) => to)).toEqual(['[C5]--- >-----<', '><-----'])
+	expect(said('[C5]<--------')).toEqual([])
+})

@@ -14,6 +14,17 @@
 - **CPU:** about 1.5 % of one desktop core per amp in Chrome.
 - **Still off:** 5 to 10 dB more at 800–2500 Hz than a recorded clean tube amp through similar speakers, and nothing recorded of a pushed one to compare with. Each stroke starts a fresh string.
 
+## Feedback
+
+`<` on an `eguitar` note leans it into the amp (`dsp/howl.blood`). All strings of the chord, a copy of this amp, the air and the guitar's body run in one loop, sample by sample at 88.2 kHz. Nothing picks the note: the partial that gets back more than it loses, in phase, grows until the amp has no more to give. The copy only drives the air. The amp you hear is the one above, and a note without `<` or `>` never enters the loop.
+
+- **The big assumption: it is as loud as a 100 W stack.** At 15 W and `drive=1` a C power chord didn't howl even at 20 cm, only faded more slowly. So the air gets 100 W into four 12-inch speakers, 126 dB at 1 m (`HOWL_STACK`), while the tone stays the small amp's.
+- **Published:** admittance at the nut 0.013 s/kg at 190 and 430 Hz, while the bridge's grows from next to nothing to 0.0033 at 700 Hz ([Fleischer 2001](https://www.unibw.de/lrt4/veroeffentlichungen/2001_2_schwingungen_egitarren.pdf)); a guitar of 3.3 kg ([Fleischer 2006](https://www.unibw.de/lrt4/veroeffentlichungen/2006_1_egitarre.pdf)); 100 dB for 1 W at 1 m (Vintage 30).
+- **Derived:** the force of a sound wave on the body and the neck, and metres a second for one unit of the string wave. Sound moves the strings through the guitar, hardly at all directly.
+- **Assumed:** a neck Q of 25, half the neck's area counting, the nut's mobility at every fret, the speaker's polarity, no room. What the neck takes back from the string is left out, because the approved string must not change.
+- **Which note, C power chord struck `!!`:** 1 m favours G3 but still fades, 0.75 m G4, 0.65 m a flat B♭4 (the seventh partial of C2), 0.5 m B4.
+- **CPU:** about 3.3 % of a desktop core for three strings and 6 % for six, plus the amp you hear. A score renders the chord ahead of time. The model takes a new distance in every block, so it can run live, but no surface plays it yet.
+
 The rest is the research from before it was built, kept for its sources. Where it disagrees with the list above, the list is right.
 
 ## Before building (the original plan)

@@ -405,3 +405,46 @@ pub fn root(flag: u32) -> u32 {
     }
     0x4a42_4453u32
 }
+
+/// Feedback rig (`howl.blood`): six strings, their amp and the air between. The curves are src/amp.js's own.
+@export("dsp_howl_new")
+pub fn dsp_howl_new(sr: f32, drive: f32, bright: f32, first: [f32], second: [f32], output: [f32]) -> u64 {
+    let a: Vec<f64> = []
+    let b: Vec<f64> = []
+    let c: Vec<f64> = []
+    for i in 0..first.len() { a.push(first[i].to_f64()) }
+    for i in 0..second.len() { b.push(second[i].to_f64()) }
+    for i in 0..output.len() { c.push(output[i].to_f64()) }
+    let r = std.hot.try_box_new(move howl_new(sr, drive, bright, a, b, c))
+    if r is .Ok(h) { return h }
+    0
+}
+
+/// 0 air on or off, 1 metres to the speaker, 2 palm. `now` 1 puts the guitar there at once.
+@export("dsp_howl_set")
+pub fn dsp_howl_set(handle: u64, id: u32, value: f32, now: u32) {
+    let .Some(h) = std.hot.try_box_take<Howl>(handle) else { return }
+    howl_set(mut h, id, value)
+    if now == 1u32 { howl_place(mut h) }
+    let _ = std.hot.try_box_put(handle, move h)
+}
+
+@export("dsp_howl_pluck")
+pub fn dsp_howl_pluck(handle: u64, string: u32, wait: f32, freq: f32, from_freq: f32, glide: f32, dur: f32, vel: f32, bright: f32, rel: f32, palm: f32, seed: u32) {
+    let .Some(h) = std.hot.try_box_take<Howl>(handle) else { return }
+    howl_pluck(mut h, string, wait, freq, from_freq, glide, dur, vel, bright, rel, palm, seed)
+    let _ = std.hot.try_box_put(handle, move h)
+}
+
+@export("dsp_howl_process")
+pub fn dsp_howl_process(handle: u64, mut out: [f32]) -> f32 {
+    let .Some(h) = std.hot.try_box_take<Howl>(handle) else { return 0.0f32 }
+    let pa = howl_process(mut h, mut out)
+    let _ = std.hot.try_box_put(handle, move h)
+    pa
+}
+
+@export("dsp_howl_free")
+pub fn dsp_howl_free(handle: u64) {
+    let _ = std.hot.try_box_drop<Howl>(handle)
+}

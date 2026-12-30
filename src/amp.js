@@ -59,7 +59,8 @@ function triode() {
 }
 
 let curves
-function shapes() {
+// Shared with the feedback loop (dsp/howl.blood), whose own copy of this amp only drives the air.
+export function shapes() {
 	if (curves) return curves
 	const tube = triode()
 	const table = (n, f) => Float32Array.from({ length: n }, (_, i) => f((2 * i) / (n - 1) - 1))

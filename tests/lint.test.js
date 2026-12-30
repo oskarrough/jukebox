@@ -105,6 +105,7 @@ loop slow again last`
 			['lead | [Cminor]--- |', 'No chord called Cminor', 'lead | [Cm]--- |'],
 			['lead | Dm7--- |', 'No note called Dm7---', 'lead | [Dm7]--- |'],
 			['lead@0 | C4--- |', 'Bars start at 1', 'lead@1 | C4--- |'],
+			['lead | C4-<-- |', '< covers the dashes after it, as a word of its own: put a space before it', 'lead | C4- <-- |'],
 			['kick | x0.. |', 'Steps are x X o .', 'kick | xo.. |'],
 		]
 		for (const [line, msg, to] of music) expect(fixed(`${HEAD}pattern A\n${line}`)).toMatchObject({ msg, text: `${HEAD}pattern A\n${to}` })

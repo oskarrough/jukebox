@@ -157,6 +157,7 @@ const FIX = {
 		return ok ? word(ctx, to) : null
 	},
 	center: (ctx) => octave(ctx, 4),
+	marks: (ctx) => word(ctx, ctx.e.to),
 	note: (ctx) => {
 		const w = ctx.e.word
 		if (/^h\d/i.test(w)) return word(ctx, `B${w.slice(1)}`)

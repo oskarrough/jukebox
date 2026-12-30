@@ -78,7 +78,14 @@ export function Guide() {
 				<a href="?song=one-beat-short" link>
 					One Beat Short
 				</a>
-				. Pick harder for grit more than level. <code>[C5]</code> is root, fifth and octave on the low strings.
+				. Pick harder for grit more than level. <code>[C5]</code> is root, fifth and octave on the low strings. <code>&lt;</code> leans the
+				guitar into its amp until the chord howls, and <code>&gt;</code> steps back, each over the dashes after it:{' '}
+				<code>[C5]!!- &lt;--- ---------------- &gt;---</code>. How close, <code>near=</code> on the track, decides which note takes over, as
+				in{' '}
+				<a href="?song=leaning-in" link>
+					Leaning In
+				</a>
+				.
 			</p>
 			<p>
 				Alone in a bar, <code>%</code> repeats the previous bar, <code>_</code> leaves it silent and <code>=</code> holds the last note
@@ -119,7 +126,8 @@ export function Guide() {
 				<code>808</code>, <code>logdrum</code> and <code>drive</code>, gain for the <code>eguitar</code> amp. <code>echo=3</code> repeats
 				the sound every 3 steps, in time with the song; <code>tail</code> 0 to 0.9 (0.5) is how much of each repeat comes back.
 				<code>pump=0.6</code> ducks the track on every kick and lets it swell back over a beat, 0 to 1 (off).
-				<code>motor=4</code> gives <code>vibes</code> one motor, so every bar pulses together, 0 (off) to 12 pulses a second.
+				<code>motor=4</code> gives <code>vibes</code> one motor, so every bar pulses together, 0 (off) to 12 pulses a second.{' '}
+				<code>near=0.65</code> is how many metres from its amp a <code>&lt;</code> brings an <code>eguitar</code>, 0.2 to 3.
 			</p>
 			<h3>Patterns and the loop</h3>
 			<p>

@@ -24,6 +24,7 @@ export const START = {
 	pump: '0.5',
 	motor: '4',
 	spot: '0.7',
+	near: '0.65',
 	tempo: '120',
 	beats: '4',
 	steps: '4',
@@ -50,6 +51,7 @@ export const HINTS = {
 	pump: 'Dips with the kick',
 	motor: 'Vibes tremolo, pulses a second',
 	spot: 'Snare and tom: centre to rim. Bass: bridge to neck',
+	near: 'Electric guitar: metres from its amp after a <',
 	part: 'Chord role: which notes an x plays',
 	// settings, in the head or on a pattern
 	tempo: 'Beats a minute',
