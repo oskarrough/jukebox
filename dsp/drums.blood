@@ -246,18 +246,40 @@ priv fn membrane(
         footprint[idx] *= foot_norm
     }
 
-    // Two coupled 15x15 membrane grids (batter head 1 & resonant head 2) + Laplacian history.
-    let u1_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let u1_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let u1_next: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let lap1_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let lap1_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    // Two coupled 15x15 membrane grids paired in f64x2 (lane 0 = batter head 1, lane 1 = resonant head 2).
+    let zero2 = std.simd.f64x2.splat(0.0)
+    let u_prev: Vec<simd<f64, 2>> = Vec.filled(GRID_CELLS, zero2)
+    let u_curr: Vec<simd<f64, 2>> = Vec.filled(GRID_CELLS, zero2)
+    let u_next: Vec<simd<f64, 2>> = Vec.filled(GRID_CELLS, zero2)
+    let lap_prev: Vec<simd<f64, 2>> = Vec.filled(GRID_CELLS, zero2)
+    let lap_curr: Vec<simd<f64, 2>> = Vec.filled(GRID_CELLS, zero2)
 
-    let u2_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let u2_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let u2_next: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let lap2_prev: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
-    let lap2_curr: Vec<f64> = Vec.filled(GRID_CELLS, 0.0)
+    // Precompute interior head cells and gradient cells once.
+    let active_cells: Vec<u64> = Vec.with_capacity(GRID_CELLS)
+    for r in 1..(GRID_N - 1) {
+        let row = r * GRID_N
+        for c in 1..(GRID_N - 1) {
+            if in_head(r, c) { active_cells.push(row + c) }
+        }
+    }
+    let grad_cells: Vec<u64> = Vec.with_capacity(GRID_CELLS)
+    for r in 0..(GRID_N - 1) {
+        let row = r * GRID_N
+        for c in 0..(GRID_N - 1) {
+            if in_head(r, c) || in_head(r, c + 1) || in_head(r + 1, c) {
+                grad_cells.push(row + c)
+            }
+        }
+    }
+    let n_active = active_cells.len()
+    let n_grad = grad_cells.len()
+    let two2 = std.simd.f64x2.splat(2.0)
+    let four2 = std.simd.f64x2.splat(4.0)
+    let om_b0_v = std.simd.f64x2.from_array([om_b0_1, om_b0_2])
+    let mu_sq_v = std.simd.f64x2.from_array([mu1_sq, mu2_sq])
+    let two_b1_v = std.simd.f64x2.from_array([2.0 * b1_1, 2.0 * b1_2])
+    let k2_inv_rh_v = std.simd.f64x2.from_array([k2 * inv_rh1, k2 * inv_rh2])
+    let inv_1pb0_v = std.simd.f64x2.from_array([inv_1pb0_1, inv_1pb0_2])
 
     // Torin (PhD, §6.4.4 Fig 6.10): the first launches are coherent, then
     // collision histories separate. Simulated, not measured. Resolve each
@@ -374,51 +396,32 @@ priv fn membrane(
     let rad_load = if kind == 1u32 { RAD_LOAD } else { 0.0 }
 
     for i in 0..frames {
-        // 1. Volume displacements V1, V2, Berger gradient energies G1, G2, and Laplacians.
-        let v1_curr = 0.0
-        let v2_curr = 0.0
+        // 1. Volume displacements V1, V2, beater contact u_s, and Laplacians (both heads in SIMD).
+        let v_sum = zero2
         let u_s_curr = 0.0
-        for r in 1..(GRID_N - 1) {
-            let row = r * GRID_N
-            for c in 1..(GRID_N - 1) {
-                if in_head(r, c) {
-                    let idx = row + c
-                    let u1c = u1_curr[idx]
-                    let u2c = u2_curr[idx]
-                    v1_curr += u1c
-                    v2_curr += u2c
-                    u_s_curr += footprint[idx] * u1c
-                    lap1_curr[idx] = u1_curr[idx - 1] + u1_curr[idx + 1] + u1_curr[idx - GRID_N] + u1_curr[idx + GRID_N] - 4.0 * u1c
-                    lap2_curr[idx] = u2_curr[idx - 1] + u2_curr[idx + 1] + u2_curr[idx - GRID_N] + u2_curr[idx + GRID_N] - 4.0 * u2c
-                }
-            }
+        for ai in 0..n_active {
+            let idx = active_cells[ai]
+            let uc = u_curr[idx]
+            v_sum = v_sum.add(uc)
+            u_s_curr += footprint[idx] * uc.lane(0)
+            lap_curr[idx] = u_curr[idx - 1].add(u_curr[idx + 1]).add(u_curr[idx - GRID_N]).add(u_curr[idx + GRID_N]).sub(four2.mul(uc))
         }
-        v1_curr *= h2
-        v2_curr *= h2
+        let v1_curr = v_sum.lane(0) * h2
+        let v2_curr = v_sum.lane(1) * h2
         u_s_curr *= h2
 
         // Exact discrete Dirichlet gradient integral G_m = sum |grad u|^2 (h^2 cancels!).
-        let g1 = 0.0
-        let g2 = 0.0
-        for r in 0..(GRID_N - 1) {
-            let row = r * GRID_N
-            for c in 0..(GRID_N - 1) {
-                let idx = row + c
-                let u1c = u1_curr[idx]
-                let d1x = u1_curr[idx + 1] - u1c
-                let d1y = u1_curr[idx + GRID_N] - u1c
-                g1 += d1x * d1x + d1y * d1y
-
-                let u2c = u2_curr[idx]
-                let d2x = u2_curr[idx + 1] - u2c
-                let d2y = u2_curr[idx + GRID_N] - u2c
-                g2 += d2x * d2x + d2y * d2y
-            }
+        let g_sum = zero2
+        for gi in 0..n_grad {
+            let idx = grad_cells[gi]
+            let uc = u_curr[idx]
+            let dx = u_curr[idx + 1].sub(uc)
+            let dy = u_curr[idx + GRID_N].sub(uc)
+            g_sum = g_sum.add(dx.mul(dx).add(dy.mul(dy)))
         }
-        let lam1 = (lam0_1 * (1.0 + alpha_kc1 * g1).sqrt()).min(lam1_max)
-        let lam2 = (lam0_2 * (1.0 + alpha_kc2 * g2).sqrt()).min(lam2_max)
-        let lam1_sq = lam1 * lam1
-        let lam2_sq = lam2 * lam2
+        let lam1 = (lam0_1 * (1.0 + alpha_kc1 * g_sum.lane(0)).sqrt()).min(lam1_max)
+        let lam2 = (lam0_2 * (1.0 + alpha_kc2 * g_sum.lane(1)).sqrt()).min(lam2_max)
+        let lam_sq_v = std.simd.f64x2.from_array([lam1 * lam1, lam2 * lam2])
 
         // 2. Coupled air cavity pressure p_cav & Helmholtz port/vent displacement q_p.
         let v1_dot = (v1_curr - v1_prev) * sr64
@@ -459,14 +462,19 @@ priv fn membrane(
         let wire_sig_raw = 0.0
         if kind == 1u32 {
             let inv = k / m_w
-            for idx in 0..GRID_CELLS { wire_force_cell[idx] = 0.0 }
+            for s in 0..strands {
+                let first = s * (nodes + 2)
+                for ix in 1..(nodes + 1) {
+                    wire_force_cell[wire_cell[first + ix]] = 0.0
+                }
+            }
             for s in 0..strands {
                 let first = s * (nodes + 2)
                 for ix in 1..(nodes + 1) {
                     let a = first + ix
                     let cell = wire_cell[a]
-                    let u = u2_curr[cell]
-                    let v = (u - u2_prev[cell]) * sr64
+                    let u = u_curr[cell].lane(1)
+                    let v = (u - u_prev[cell].lane(1)) * sr64
                     let d = u - wire_w[a] - wire_eps[a]
                     let rel = v - wire_v[a]
                     let force = if d > 0.0 { (k_w_contact * d * d.sqrt() * (1.0 + beta_w * rel).clamp(0.0, 2.0)).min(10.0) } else { 0.0 }
@@ -478,71 +486,56 @@ priv fn membrane(
             }
             for a in 0..sites { wire_w[a] += wire_v[a] * k }
         }
-        // 5. Explicit 2D stiff damped FDTD step for both batter head 1 and resonant head 2.
-        for r in 1..(GRID_N - 1) {
-            let row = r * GRID_N
-            for c in 1..(GRID_N - 1) {
-                if in_head(r, c) {
-                    let idx = row + c
-                    let l1c = lap1_curr[idx]
-                    let bih1 = lap1_curr[idx - 1] + lap1_curr[idx + 1] + lap1_curr[idx - GRID_N] + lap1_curr[idx + GRID_N] - 4.0 * l1c
-                    let f1_area = -f_b_avg * footprint[idx] + p_cav - rad_load * v1_dot
-                    u1_next[idx] = (
-                        2.0 * u1_curr[idx]
-                        - om_b0_1 * u1_prev[idx]
-                        + lam1_sq * l1c
-                        - mu1_sq * bih1
-                        + 2.0 * b1_1 * (l1c - lap1_prev[idx])
-                        + (k2 * inv_rh1) * f1_area
-                    ) * inv_1pb0_1
-
-                    let l2c = lap2_curr[idx]
-                    let bih2 = lap2_curr[idx - 1] + lap2_curr[idx + 1] + lap2_curr[idx - GRID_N] + lap2_curr[idx + GRID_N] - 4.0 * l2c
-                    let f2_area = p_cav - wire_force_cell[idx] - rad_load * v2_dot
-                    u2_next[idx] = (
-                        2.0 * u2_curr[idx]
-                        - om_b0_2 * u2_prev[idx]
-                        + lam2_sq * l2c
-                        - mu2_sq * bih2
-                        + 2.0 * b1_2 * (l2c - lap2_prev[idx])
-                        + (k2 * inv_rh2) * f2_area
-                    ) * inv_1pb0_2
-                }
-            }
+        // 5. Explicit 2D stiff damped FDTD step for both batter head 1 and resonant head 2 in SIMD.
+        let neg_fb = -f_b_avg
+        let rad1 = rad_load * v1_dot
+        let rad2 = rad_load * v2_dot
+        for ai in 0..n_active {
+            let idx = active_cells[ai]
+            let lc = lap_curr[idx]
+            let bih = lap_curr[idx - 1].add(lap_curr[idx + 1]).add(lap_curr[idx - GRID_N]).add(lap_curr[idx + GRID_N]).sub(four2.mul(lc))
+            let f1_area = neg_fb * footprint[idx] + p_cav - rad1
+            let f2_area = p_cav - wire_force_cell[idx] - rad2
+            let f_area = std.simd.f64x2.from_array([f1_area, f2_area])
+            u_next[idx] = two2.mul(u_curr[idx])
+                .sub(om_b0_v.mul(u_prev[idx]))
+                .add(lam_sq_v.mul(lc))
+                .sub(mu_sq_v.mul(bih))
+                .add(two_b1_v.mul(lc.sub(lap_prev[idx])))
+                .add(k2_inv_rh_v.mul(f_area))
+                .mul(inv_1pb0_v)
         }
 
         // 6. Physical acoustic radiation pickup (monopole breathing/port + dipole + off-center head velocities).
         let y_mono = v1_dot + v2_dot + qp_dot
         let y_dip = v1_dot - v2_dot
         let u1_vel_tap = if placed_tom {
-            2.67 * (u1_next[tap_tom] - u1_curr[tap_tom]) * sr64
+            2.67 * (u_next[tap_tom].lane(0) - u_curr[tap_tom].lane(0)) * sr64
         } else {
             (
-                (u1_next[tap_c] - u1_curr[tap_c])
-                + 0.72 * (u1_next[tap_a] - u1_curr[tap_a])
-                + 0.55 * (u1_next[tap_b] - u1_curr[tap_b])
-                + 0.40 * (u1_next[tap_d] - u1_curr[tap_d])
+                (u_next[tap_c].lane(0) - u_curr[tap_c].lane(0))
+                + 0.72 * (u_next[tap_a].lane(0) - u_curr[tap_a].lane(0))
+                + 0.55 * (u_next[tap_b].lane(0) - u_curr[tap_b].lane(0))
+                + 0.40 * (u_next[tap_d].lane(0) - u_curr[tap_d].lane(0))
             ) * sr64
         }
         let u2_vel_tap = (
-            (u2_next[tap_c] - u2_curr[tap_c])
-            + 0.60 * (u2_next[tap_a] - u2_curr[tap_a])
+            (u_next[tap_c].lane(1) - u_curr[tap_c].lane(1))
+            + 0.60 * (u_next[tap_a].lane(1) - u_curr[tap_a].lane(1))
         ) * sr64
         let y_head = u1_vel_tap - 0.35 * u2_vel_tap
 
         // Velocity-correlated beater/stick contact transient directly from Hunt-Crossley dF_b/dt!
         let y_click = biquad_tick(mut mut_click_bp, df_b * 1.4e-6)
 
-        // 7. Rotate state buffers.
-        for idx in 0..GRID_CELLS {
-            u1_prev[idx] = u1_curr[idx]
-            u1_curr[idx] = u1_next[idx]
-            lap1_prev[idx] = lap1_curr[idx]
-
-            u2_prev[idx] = u2_curr[idx]
-            u2_curr[idx] = u2_next[idx]
-            lap2_prev[idx] = lap2_curr[idx]
-        }
+        // 7. Rotate state buffers by moving Vec handles (zero element copies).
+        let old_u = move u_prev
+        u_prev = move u_curr
+        u_curr = move u_next
+        u_next = move old_u
+        let old_lap = move lap_prev
+        lap_prev = move lap_curr
+        lap_curr = move old_lap
         v1_prev = v1_curr
         v2_prev = v2_curr
         q_p_prev = q_p_curr
