@@ -1,4 +1,4 @@
-// Helpers shared by the instruments: timing, pointer, drawing, and small synth parts.
+// Helpers shared by the instruments: timing, pointer and drawing.
 
 export const SLOTS = 64 // 4 sub-slots per 16th step
 
@@ -126,43 +126,6 @@ export function fit(arr, n, fill) {
 }
 
 export const val = (p) => (p && typeof p === 'object' && 'value' in p ? p.value : p)
-
-export function env(g, t, a, peak, dec) {
-	g.gain.setValueAtTime(0.0001, t)
-	g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a)
-	g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec)
-}
-
-export function osc(ac, type, f, t, dur, dest) {
-	const o = ac.createOscillator()
-	o.type = type
-	o.frequency.value = f
-	o.connect(dest)
-	o.start(t)
-	o.stop(t + dur)
-	return o
-}
-
-const noiseCache = new WeakMap()
-function noise(ac) {
-	let b = noiseCache.get(ac)
-	if (!b) {
-		b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate)
-		const d = b.getChannelData(0)
-		for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-		noiseCache.set(ac, b)
-	}
-	return b
-}
-export function noiseSrc(ac, t, dur, dest) {
-	const n = ac.createBufferSource()
-	n.buffer = noise(ac)
-	n.connect(dest)
-	n.start(t, Math.random() * 0.5)
-	n.stop(t + dur)
-}
-
-export const rnd = (n) => Math.floor(Math.random() * n)
 
 export function rgba(hex, a) {
 	const n = parseInt(hex.slice(1), 16)

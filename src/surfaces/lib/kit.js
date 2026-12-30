@@ -157,7 +157,6 @@ export function kit(audio) {
 	}
 
 	k = {
-		noise,
 		key,
 		degree,
 		chord,
@@ -169,6 +168,7 @@ export function kit(audio) {
 	return k
 }
 
+// Embers uses the noise, and Strum needs a pluck on browsers without low-latency audio.
 function makeVoices(ac, noise) {
 	const ksCache = new Map()
 
@@ -179,36 +179,6 @@ function makeVoices(ac, noise) {
 	}
 
 	return {
-		tone(dest, { freq, time, gain = 0.2, type = 'sine', a = 0.005, d = 0.4, detune = 0 }) {
-			const o = ac.createOscillator()
-			const g = ac.createGain()
-			o.type = type
-			o.frequency.value = freq
-			o.detune.value = detune
-			env(g, time, gain, a, d)
-			o.connect(g).connect(dest)
-			o.start(time)
-			o.stop(time + a + d + 0.05)
-		},
-
-		bell(dest, { freq, time, gain = 0.15, d = 1.2, ratio = 3.5, index = 2 }) {
-			const c = ac.createOscillator()
-			const m = ac.createOscillator()
-			const mg = ac.createGain()
-			const g = ac.createGain()
-			c.frequency.value = freq
-			m.frequency.value = freq * ratio
-			mg.gain.setValueAtTime(freq * index, time)
-			mg.gain.exponentialRampToValueAtTime(freq * 0.05, time + d * 0.6)
-			m.connect(mg).connect(c.frequency)
-			env(g, time, gain, 0.002, d)
-			c.connect(g).connect(dest)
-			c.start(time)
-			m.start(time)
-			c.stop(time + d + 0.1)
-			m.stop(time + d + 0.1)
-		},
-
 		pluck(dest, { freq, time, gain = 0.3, damp = 0.996, bright = 0.5, pan = 0 }) {
 			const k = `${Math.round(freq * 10)}:${damp}:${bright}`
 			let buf = ksCache.get(k)
@@ -260,22 +230,6 @@ function makeVoices(ac, noise) {
 			src.connect(f).connect(g).connect(pn).connect(dest)
 			src.start(time, Math.random() * 1.5)
 			src.stop(time + d + 0.05)
-		},
-
-		kick(dest, { time, gain = 0.6, pitch = 52 }) {
-			const o = ac.createOscillator()
-			const g = ac.createGain()
-			o.frequency.setValueAtTime(pitch * 3, time)
-			o.frequency.exponentialRampToValueAtTime(pitch, time + 0.06)
-			env(g, time, gain, 0.002, 0.35)
-			o.connect(g).connect(dest)
-			o.start(time)
-			o.stop(time + 0.45)
-		},
-
-		snare(dest, { time, gain = 0.3 }) {
-			this.noise(dest, { time, freq: 1800, q: 0.7, gain, d: 0.16 })
-			this.tone(dest, { freq: 190, time, gain: gain * 0.6, d: 0.08, type: 'triangle' })
 		},
 	}
 }

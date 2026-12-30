@@ -2,10 +2,9 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
-import { createSynth } from '../src/synth.js'
+import { createSynth, playSound } from '../src/synth.js'
 import { isPhysical } from '../src/dsp.js'
 import { RingingDrum } from '../src/hat.js'
-import { sound } from '../src/surfaces/lib/sounds.js'
 
 const rate = 44100
 
@@ -23,13 +22,12 @@ test('soft and open tones and slaps share one conga in the score and in a seat',
 	const session = createSynth(audio, audio.createGain(), { strict: true }).session(song)
 	session.ch[0].input.connect(merger, 0, 0)
 	const drum = new RingingDrum(new WebAssembly.Module(readFileSync('src/dsp.wasm')), rate, 78871, 'conga')
-	const hit = sound('conga')
 	for (const ev of song.loop.events.toReversed()) {
 		session.play(ev, ev.t)
-		hit({ audio, out: seat }, 60, ev.t, ev.d, ev.vel)
+		playSound(audio, seat, 'conga', { midi: 60, t: ev.t, d: ev.d, vel: ev.vel })
 		drum.queue({ frame: Math.round(ev.t * rate), vel: ev.vel, slap: ev.vel === 1.05 ? 1 : 0, tail: 2 * rate })
 	}
-	hit({ audio, out: neighbour }, 60, 1, 0.1, 1.05)
+	playSound(audio, neighbour, 'conga', { midi: 60, t: 1, d: 0.1, vel: 1.05 })
 	const rendered = await audio.startRendering()
 	const [score, jam, other] = [0, 1, 2].map((i) => rendered.getChannelData(i).slice())
 	const live = new Float32Array(score.length)

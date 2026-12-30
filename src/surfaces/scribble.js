@@ -1,11 +1,9 @@
 // 06 Scribble: scribble anywhere; it replays in stroke order once per loop.
-// x picks the vowel (oo, ah, ee), y the pitch, and the stroke's speed its grain: fast scribbles crackle fine, slow ones swell.
+// x picks a moment in the sound, y the pitch, and the stroke's speed its grain: fast scribbles crackle fine, slow ones swell.
 import { kit } from './lib/kit.js'
-import { withPointer, view, theme, subSlots, SLOTS, clamp, dist, flashes, TAU, tint, mtof, stepSpan } from './lib/util.js'
+import { withPointer, view, theme, subSlots, SLOTS, clamp, dist, flashes, TAU, tint, stepSpan } from './lib/util.js'
 
 const MAX_PTS = 400
-const SRC_SECONDS = 3
-const F0 = 110
 // grain length from stroke speed, in sheet-widths a second: a slow drag swells, a fast scribble crackles
 const SLOW = 0.1,
 	FAST = 1.6,
@@ -14,44 +12,6 @@ const SLOW = 0.1,
 export function grainOf(speed) {
 	const u = clamp(Math.log(Math.max(speed, 1e-3) / SLOW) / Math.log(FAST / SLOW), 0, 1)
 	return +(COARSE * (FINE / COARSE) ** u).toFixed(3)
-}
-
-function vowelBuffer(audio) {
-	const sr = audio.sampleRate
-	const len = Math.floor(sr * SRC_SECONDS)
-	const buf = audio.createBuffer(1, len, sr)
-	const d = buf.getChannelData(0)
-	const F = [
-		[300, 870],
-		[730, 1090],
-		[270, 2290],
-	] // oo, ah, ee
-	const lerp = (a, b, t) => a + (b - a) * t
-	const formants = (u) => {
-		const seg = u < 0.5 ? 0 : 1
-		const t = u < 0.5 ? u * 2 : (u - 0.5) * 2
-		return [lerp(F[seg][0], F[seg + 1][0], t), lerp(F[seg][1], F[seg + 1][1], t)]
-	}
-	const H = 36
-	const phase = new Float64Array(H)
-	let peak = 0
-	for (let i = 0; i < len; i++) {
-		const u = i / len
-		const [f1, f2] = formants(u)
-		let v = 0
-		const vib = 1 + 0.004 * Math.sin((TAU * 5.2 * i) / sr)
-		for (let h = 1; h <= H; h++) {
-			const f = F0 * h
-			const a = Math.exp(-(((f - f1) / 120) ** 2)) + 0.6 * Math.exp(-(((f - f2) / 180) ** 2)) + 0.02 / h
-			phase[h - 1] += (TAU * f * vib) / sr
-			v += a * Math.sin(phase[h - 1])
-		}
-		v += (Math.random() * 2 - 1) * 0.02
-		d[i] = v
-		peak = Math.max(peak, Math.abs(v))
-	}
-	for (let i = 0; i < len; i++) d[i] /= peak
-	return buf
 }
 
 function gen() {
@@ -85,14 +45,11 @@ export default {
 	},
 	sample: (steps) => gen(steps),
 	create(ctx) {
-		const { audio, out, params, clock } = ctx
+		const { audio, params, clock } = ctx
 		const engine = kit(audio)
 		const th = theme(ctx)
 		const size = [1, 1]
 		const state = { pts: [] } // [x, y, strokeStart, grain]: a stroke's first point carries its grain; older ones lack it and use params.grain
-		// A host can scan its own sound instead of the vowels. Both callbacks get
-		// { scan, midi, duration, time }; only the drawing keeps the stroke's pace.
-		const src = ctx.playNote || ctx.previewNote ? null : vowelBuffer(audio)
 		const fx = flashes()
 		let last = null
 		let stroke = null // the stroke being drawn: { head, dist, t0 }
@@ -127,18 +84,7 @@ export default {
 		function grain(x, y, time, d, send = ctx.playNote) {
 			const deg = Math.round((1 - y) * params.range)
 			const midi = engine.degree(deg, params.octave)
-			if (!src) return send?.({ scan: x, midi, duration: d, time })
-			const s = audio.createBufferSource()
-			s.buffer = src
-			s.playbackRate.value = mtof(midi) / F0
-			const g = audio.createGain()
-			g.gain.setValueAtTime(0, time)
-			g.gain.linearRampToValueAtTime(params.level, time + d * 0.4)
-			g.gain.linearRampToValueAtTime(0, time + d)
-			s.connect(g).connect(out)
-			const off = clamp(x + (Math.random() - 0.5) * params.jitter, 0, 0.98) * SRC_SECONDS
-			s.start(time, off)
-			s.stop(time + d + 0.01)
+			send?.({ scan: x, midi, duration: d, time })
 		}
 
 		return {
@@ -200,21 +146,6 @@ export default {
 				size[1] = h
 				const t = view(clock)
 				const N = state.pts.length
-				// the vowels along the bottom, as mouths: a pursed oo, an open ah, a wide ee
-				if (src) {
-					g.strokeStyle = th.faint
-					g.lineWidth = 1.4
-					const m0 = Math.max(4, h / 50)
-					for (const [x, rx, ry] of [
-						[14, m0 * 0.7, m0 * 0.7],
-						[w / 2, m0, m0 * 1.3],
-						[w - 14 - m0 * 1.5, m0 * 1.5, m0 * 0.35],
-					]) {
-						g.beginPath()
-						g.ellipse(x, h - 10 - m0, rx, ry, 0, 0, Math.PI * 2)
-						g.stroke()
-					}
-				}
 				// coarse grains draw a fat soft line, fine ones a thin bright one
 				const gs = grains()
 				const m = Math.min(w, h)
@@ -234,7 +165,7 @@ export default {
 					g.stroke()
 					k = j
 				}
-				if (!src && !t.playing) return
+				if (!t.playing) return
 				for (let k = 0; k < N; k++) {
 					const glow = fx.glow(k, t.now, 0.5)
 					if (!glow) continue
@@ -244,7 +175,7 @@ export default {
 					g.arc(x * w, y * h, 2 + (1 - glow) * Math.min(w, h) * 0.03, 0, TAU)
 					g.fill()
 				}
-				if (N && t.playing) {
+				if (N) {
 					const [x, y] = state.pts[Math.min(N - 1, Math.floor(t.phase * N))]
 					g.fillStyle = th.fg
 					g.beginPath()

@@ -18,7 +18,6 @@ import {
 	tint,
 	isStrip,
 	TAU,
-	mtof,
 	stepSpan,
 } from './lib/util.js'
 
@@ -88,7 +87,7 @@ export default {
 	optional: ['flies'],
 	sample: (steps) => gen(steps),
 	create(ctx) {
-		const { audio, out, params, clock } = ctx
+		const { audio, params, clock } = ctx
 		const engine = kit(audio)
 		const th = theme(ctx)
 		const size = [1, 1]
@@ -196,58 +195,14 @@ export default {
 							const deg = Math.round((1 - ym) * params.range) + (f.k % 3 === 0 ? 2 : 0)
 							const tt = t + stepSpan(clock, t, (u * clock.steps) / SLOTS, dur)
 							const midi = engine.degree(deg, 0)
-							const freq = mtof(midi)
-							const form = FORMS[f.k % FORMS.length]
-							if (ctx.playNote)
-								ctx.playNote({
-									midi,
-									time: tt,
-									duration: params.decay,
-									velocity: 0.6,
-									wire: wi,
-									fly: f.k,
-								})
-							else if (form === 'circle') {
-								engine.voices.tone(out, {
-									freq,
-									time: tt,
-									gain: 0.12,
-									type: 'sine',
-									d: params.decay * 1.4,
-								})
-								engine.voices.tone(out, {
-									freq: freq * 2,
-									time: tt,
-									gain: 0.035,
-									d: params.decay * 0.5,
-								})
-							} else if (form === 'triangle') {
-								engine.voices.tone(out, {
-									freq: freq * 2,
-									time: tt,
-									gain: 0.07,
-									type: 'triangle',
-									d: params.decay * 0.45,
-									a: 0.001,
-								})
-								engine.voices.tone(out, { freq: freq * 6, time: tt, gain: 0.02, d: 0.04, a: 0.001 })
-							} else {
-								engine.voices.tone(out, {
-									freq,
-									time: tt,
-									gain: 0.05,
-									type: 'square',
-									d: params.decay * 0.8,
-									a: 0.01,
-								})
-								engine.voices.tone(out, {
-									freq: freq / 2,
-									time: tt,
-									gain: 0.05,
-									type: 'sine',
-									d: params.decay,
-								})
-							}
+							ctx.playNote({
+								midi,
+								time: tt,
+								duration: params.decay,
+								velocity: 0.6,
+								wire: wi,
+								fly: f.k,
+							})
 							fx.hit(`w${wi}`, tt)
 							fx.hit(`f${f.k}`, tt)
 							n++

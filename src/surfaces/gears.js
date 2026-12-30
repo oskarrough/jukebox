@@ -1,16 +1,13 @@
 // 03 Gears: three euclidean rhythms on concentric gears, each with its own length.
 // Gear lengths that differ from 16 drift against the loop (polymeter).
 //
-// A host with its own sound can pass, both optional:
-//   playNote(note) for scheduled hits, previewNote(note) for a pulse just put there by hand
+// The host plays every hit: playNote(note) for scheduled hits, and optionally previewNote(note) for a pulse
+// just put there by hand.
 // note = { row, step, time, duration, velocity, gear, tooth }; row 0 is the inner (kick) gear, 2 the outer.
 import { rubbing } from './lib/erase.js'
-import { hat } from './lib/sounds.js'
-import { kit } from './lib/kit.js'
 import { isStrip, withPointer, view, absNow, absOf, theme, clamp, TAU, flashes } from './lib/util.js'
 
 const RADII = [1, 0.7, 0.42]
-const VOICES = ['hat', 'snare', 'kick']
 
 export const hit = (j, n, k, rot) => (((((j - rot) % n) + n) % n) * k) % n < k
 
@@ -61,8 +58,7 @@ export default {
 	},
 	sample: (steps) => gen(steps),
 	create(ctx) {
-		const { params, out, audio, clock } = ctx
-		const { voices } = kit(audio)
+		const { params, audio, clock } = ctx
 		const th = theme(ctx)
 		const size = [1, 1] // seat size from the last frame, for pointer maths
 		const state = {
@@ -224,11 +220,7 @@ export default {
 					const j = abs % n
 					if (!hit(j, n, Math.min(k, n), rot)) return
 					fx.hit(`${r}:${j}`, time)
-					if (ctx.playNote) return ctx.playNote(hitNote(r, j, i, time, dur))
-					const v = VOICES[r]
-					if (v === 'kick') voices.kick(out, { time, pitch: params.kickPitch })
-					else if (v === 'snare') voices.snare(out, { time, gain: 0.22 })
-					else hat(ctx, time, 0.6, open(j))
+					ctx.playNote?.(hitNote(r, j, i, time, dur))
 				})
 			},
 			frame(g, w, h, clock, shape) {

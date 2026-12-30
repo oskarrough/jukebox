@@ -5,8 +5,6 @@ import { compile } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 import { strikeHat } from '../src/dsp.js'
 import { RingingDrum } from '../src/hat.js'
-import drums from '../src/surfaces/drums.js'
-import gears from '../src/surfaces/gears.js'
 
 const rate = 44100
 function pair() {
@@ -78,25 +76,4 @@ test('the live 128-frame stream matches the score across a late hand strike and 
 	expect(rms(live, 0.6, 0.7)).toBeGreaterThan(3 * rms(live, 0.3, 0.4))
 	const level = session.ch[0].input.gain.value
 	expect(live.every((x, i) => Math.abs(x * level - pcm[i]) < 0.000001)).toBe(true)
-})
-
-test('native Drums and Gears play the same hat in separate seats', async () => {
-	const { audio, outs } = pair()
-	const clock = { steps: 16, stepDur: 0.125, startTime: 0, now: () => 0 }
-	const drum = drums.create({ audio, out: outs[0], clock, params: { decay: 0.045 } })
-	const gear = gears.create({ audio, out: outs[1], clock, params: { outer: 16, middle: 16, inner: 16, hatOpen: true } })
-	drum.setState({ hits: Array(16).fill(4), vel: Array.from({ length: 16 }, () => [6, 6, 4]) })
-	gear.setState({
-		gears: [
-			{ k: 16, rot: 0 },
-			{ k: 0, rot: 0 },
-			{ k: 0, rot: 0 },
-		],
-	})
-	for (const i of [0, 2]) for (const part of [drum, gear]) part.step(i, i / 8, 0.125)
-	const sound = await audio.startRendering()
-	const [tick, ring] = [0, 1].map((i) => sound.getChannelData(i).slice())
-	expect(tick.slice(0, 11025)).toEqual(ring.slice(0, 11025))
-	expect(rms(tick, 0, 0.02)).toBeGreaterThan(0.005)
-	expect(rms(ring, 0.5, 0.7)).toBeGreaterThan(10 * rms(tick, 0.5, 0.7))
 })

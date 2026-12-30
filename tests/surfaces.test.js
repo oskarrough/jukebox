@@ -1,7 +1,6 @@
 // Flip's playing surfaces, silently: offline contexts, and a playNote that only writes notes down.
 import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
-import { registry } from '../src/surfaces/index.js'
 import { createSurfaces, madeBy, stepsGesture } from '../tools/surfaces.js'
 
 const DUR = 0.15625 // a 16th at 96 bpm
@@ -134,20 +133,6 @@ test('drawing and playing one surface leaves the other as it was', () => {
 	expect(play(steps)).toEqual(heard)
 })
 
-test('Steps still plays its own sound when nobody takes its notes', async () => {
-	const peak = async (extra) => {
-		const audio = new OfflineAudioContext(1, 22050, 44100)
-		const params = { wave: 'square', octave: 0, tone: 0.55, swing: 0 }
-		const clock = { steps: 16, stepDur: DUR, startTime: 0 }
-		const part = registry.get('steps').create({ audio, out: audio.destination, clock, params, ...extra })
-		part.setState({ v: 2, len: 16, s: bar({ 0: [5, 2, 7, 9] }) })
-		part.step(0, 0, DUR)
-		return Math.max(...(await audio.startRendering()).getChannelData(0))
-	}
-	expect(await peak()).toBeGreaterThan(0.02)
-	expect(await peak({ playNote() {} })).toBe(0)
-})
-
 test('Drums hands over simultaneous hits by row, step and loudness, across the seam', () => {
 	const { drums, play } = setup()
 	const { hits, vel } = drums.surface.state
@@ -183,18 +168,4 @@ test('Painting a drum row previews changes without recording notes or touching t
 		[1, 3],
 	])
 	expect([play(steps), play(swarm)]).toEqual(before)
-})
-
-test('Drums keeps its kit and 808 sounds unless the host takes the hits', async () => {
-	const peak = async (ink, extra) => {
-		const audio = new OfflineAudioContext(1, 22050, 44100)
-		const drums = registry.get('drums').create({ audio, out: audio.destination, clock: { steps: 16 }, params: { decay: 0.045 }, ...extra })
-		drums.setState({ hits: bar({ 0: 7 }), k: bar({ 0: ink }) })
-		drums.step(0, 0, DUR)
-		return Math.max(...(await audio.startRendering()).getChannelData(0))
-	}
-	for (const ink of [0, 7]) {
-		expect(await peak(ink)).toBeGreaterThan(0.02)
-		expect(await peak(ink, { playNote() {} })).toBe(0)
-	}
 })

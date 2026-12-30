@@ -3,14 +3,11 @@
 //
 // state = { marbles } 't,y,h,i;…' (a string, so the engine's loop-length resize leaves it alone)
 //   t  where it first lands, 0..1 of the loop    y  pitch, 0 low .. 1 high    h  drop height, 0 (a tap) .. 1
-//   i  its ink, picked in the tool strip per marble; absent on parts from before inks (the seat's old voice)
-// A host with its own sound can pass playNote(note) for scheduled strikes and previewNote(note) for the bell
-// under your hand, both optional.
+//   i  its saved ink; absent on parts from before inks (the seat's old voice)
 
-import { sound as jukebox } from './lib/sounds.js'
-import { voiced, head, dash } from './lib/voiced.js'
+import { inks, head, dash } from './lib/voiced.js'
 import { kit } from './lib/kit.js'
-import { mtof, env, osc, val, rgba, clamp, withPointer, isStrip, flashes, dist, stepSpan } from './lib/util.js'
+import { val, rgba, clamp, withPointer, isStrip, flashes, dist, stepSpan } from './lib/util.js'
 import { rub } from './lib/erase.js'
 import { INK } from '../palette.js'
 
@@ -58,33 +55,13 @@ const SAMPLE = marblesOf([
 	{ t: 0.8125, y: 0.65, h: 0.9, i: 0 },
 ])
 
-function fm({ audio: ac, out, params }, m, t, _d, vel = 0.7) {
-	const f = mtof(m),
-		g = ac.createGain(),
-		mg = ac.createGain()
-	env(g, t, 0.002, 0.17 * vel, 1.5)
-	g.connect(out)
-	const car = osc(ac, 'sine', f, t, 1.8, g)
-	mg.gain.setValueAtTime(f * val(params.index) + 1, t)
-	mg.gain.exponentialRampToValueAtTime(1, t + 0.7)
-	osc(ac, 'sine', f * val(params.ratio), t, 1.8, mg)
-	mg.connect(car.frequency)
-}
-
-const V = voiced(
-	[
-		['glock', jukebox('glock', -10.7), 'dot'],
-		['fm', fm, 'ring'],
-		['marimba', jukebox('marimba', -7.2), 'bar'],
-		['celesta', jukebox('celesta', -12.0), 'diamond'],
-		['music box', jukebox('musicbox', -12.0), 'tri'],
-	],
-	{
-		octave: { value: 0, min: -1, max: 1, step: 1 },
-		ratio: { value: 3.5, min: 1, max: 8, step: 0.01 },
-		index: { value: 2.2, min: 0, max: 8, step: 0.1 },
-	},
-)
+const marks = inks([
+	['glock', 'dot'],
+	['fm', 'ring'],
+	['marimba', 'bar'],
+	['celesta', 'diamond'],
+	['music box', 'tri'],
+])
 
 export default {
 	id: 'bell',
@@ -93,8 +70,11 @@ export default {
 	name: 'Bell',
 	trim: 8,
 	how: 'Tap for a bell; higher is a higher note. Press and drag up to drop a marble from higher: it bounces, ringing on every bounce. Tap a marble to take it away; drag it to move it. Shift-drag erases.',
-	inks: V.inks,
-	params: V.params,
+	params: {
+		octave: { value: 0, min: -1, max: 1, step: 1 },
+		ratio: { value: 3.5, min: 1, max: 8, step: 0.01 },
+		index: { value: 2.2, min: 0, max: 8, step: 0.1 },
+	},
 	optional: ['marbles'],
 	sample: () => ({ marbles: SAMPLE }),
 	create(ctx) {
@@ -105,7 +85,7 @@ export default {
 		let list = parseMarbles(SAMPLE)
 		let g = null
 		let ink = 0 // the brush in your hand; local, but every marble keeps its own
-		const inkOf = (m) => (m.i ?? V.legacy(ctx)) % V.names.length
+		const inkOf = (m) => (m.i ?? marks.legacy(ctx)) % marks.names.length
 		const midi = (m) => harmony.degree(Math.round(m.y * RANGE), 1 + val(ctx.params.octave))
 		// one strike of marble j; each bounce is quieter
 		const strike = (j, s, step, time, dur) => ({
@@ -193,25 +173,22 @@ export default {
 				list = []
 			},
 			get ink() {
-				return V.names[ink]
+				return marks.names[ink]
 			},
 			set ink(v) {
-				ink = V.index(v)
+				ink = marks.index(v)
 			},
 			pointer: withPointer(size, pointer),
 			step(i, time, dur) {
 				const steps = clock.steps
 				list.forEach((m, j) => {
-					const t0 = m.t * steps,
-						fn = V.fn(inkOf(m))
+					const t0 = m.t * steps
 					for (const s of strikes(m, steps)) {
 						// where this strike falls in the loop, wrapped
 						const at = (((t0 + s.at - i) % steps) + steps) % steps
 						if (at >= 1) continue
 						const when = time + stepSpan(clock, time, at, dur)
-						const x = strike(j, s, i, when, dur)
-						if (ctx.playNote) ctx.playNote(x)
-						else fn(ctx, x.midi, x.time, x.duration, x.velocity)
+						ctx.playNote(strike(j, s, i, when, dur))
 						fx.hit(j * 100 + s.k, when)
 					}
 				})
@@ -234,7 +211,7 @@ export default {
 						fy = Y(m.y),
 						ss = strikes(m, steps)
 					const g0 = ss[0].gap || 1,
-						mark = V.mark(inkOf(m))
+						mark = marks.mark(inkOf(m))
 					// the path: a fall from its height, then shrinking hops, drawn once more a loop
 					// earlier so hops that wrap past the end come round at the start
 					for (const off of [0, -steps]) {

@@ -2,10 +2,9 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
-import { createSynth } from '../src/synth.js'
+import { createSynth, playSound } from '../src/synth.js'
 import { isPhysical } from '../src/dsp.js'
 import { RingingDrum } from '../src/hat.js'
-import { sound } from '../src/surfaces/lib/sounds.js'
 
 const rate = 44100
 function crash() {
@@ -23,11 +22,10 @@ test('one crash carries a quiet stroke into an accent, in live blocks, the score
 	session.ch[0].input.connect(merge, 0, 0)
 	const out = audio.createGain()
 	out.connect(merge, 0, 1)
-	const hit = sound('crash')
 	const plate = crash()
 	for (const ev of song.loop.events.toReversed()) {
 		session.play(ev, ev.t)
-		hit({ audio, out }, 60, ev.t, ev.d, ev.vel)
+		playSound(audio, out, 'crash', { midi: 60, t: ev.t, d: ev.d, vel: ev.vel })
 		plate.queue({ frame: Math.round(ev.t * rate), spot: 0.9, vel: ev.vel, tail: 9 * rate })
 	}
 	const buffer = await audio.startRendering()

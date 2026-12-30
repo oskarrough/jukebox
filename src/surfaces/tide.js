@@ -4,19 +4,16 @@
 //
 // state = { tide } one character per sample, W samples across the loop: '.' is dry, otherwise a height
 // (LEVELS of them, '0' the bottom). A string, so the engine's loop-length resize leaves it alone.
-// state.ink: the ink of each sample, one digit each, picked in the tool strip per stretch of water.
+// state.ink: one digit per sample. Keep the saved ink even though the whole wave plays one sound.
 // Parts from before inks have none: their water is all the seat's old voice.
 //
-// A host with its own sound and harmony can pass, all optional:
 //   playNote(note) for scheduled crossings, previewNote(note) for the ones under your hand
 //     note = { midi, time, duration, velocity, step, sample, chord }
-//     With playNote set every ink is only paint: the host's sound plays, and the water is drawn one way.
 //   strings(step) -> { chord, midi: [low to high] }, or null for silence: the threads are its pitch classes
 
-import { sound as jukebox } from './lib/sounds.js'
-import { voiced, head, dash } from './lib/voiced.js'
+import { inks, head } from './lib/voiced.js'
 import { kit } from './lib/kit.js'
-import { mtof, env, osc, val, rgba, clamp, withPointer, isStrip, flashes, absOf, absNow, stepSpan } from './lib/util.js'
+import { val, rgba, clamp, withPointer, isStrip, flashes, absOf, absNow, stepSpan } from './lib/util.js'
 import { INK } from '../palette.js'
 
 export const W = 256
@@ -72,34 +69,13 @@ const SAMPLE = tideOf(
 const SAMPLE_INK = '0'.repeat(128) + '3'.repeat(64) + '0'.repeat(64)
 const parseInk = (s) => Array.from({ length: W }, (_, j) => +s[j] || 0)
 
-function triangles({ audio: ac, out, params }, m, t) {
-	const f = mtof(m),
-		g = ac.createGain(),
-		lp = ac.createBiquadFilter()
-	lp.type = 'lowpass'
-	lp.frequency.value = 2600
-	env(g, t, 0.012, 0.15, val(params.decay))
-	lp.connect(g)
-	g.connect(out)
-	const d = val(params.decay) + 0.3
-	osc(ac, 'triangle', f, t, d, lp).detune.value = -7
-	osc(ac, 'triangle', f, t, d, lp).detune.value = 7
-	osc(ac, 'sine', f * 2, t, d, lp)
-}
-
-const V = voiced(
-	[
-		['rhodes', jukebox('rhodes', -9.0), 'dot'],
-		['triangles', triangles, 'tri'],
-		['organ', jukebox('organ', -3.9), 'bar'],
-		['harp', jukebox('harp', -4.4), 'tall'],
-		['chip', jukebox('chip', -3.7), 'square'],
-	],
-	{
-		octave: { value: 0, min: -1, max: 1, step: 1 },
-		decay: { value: 0.8, min: 0.1, max: 3, step: 0.05 },
-	},
-)
+const marks = inks([
+	['rhodes', 'dot'],
+	['triangles', 'tri'],
+	['organ', 'bar'],
+	['harp', 'tall'],
+	['chip', 'square'],
+])
 
 // the threads for one bar: chord tones (midi) and their heights 0..1
 function threads(harmony, absStep, oct = 0) {
@@ -182,8 +158,10 @@ export default {
 	name: 'Tide',
 	trim: 3,
 	how: 'Draw a wave. The threads are this bar’s chord; a note sounds wherever the water crosses one. Steep is a chord, a slope an arpeggio, flat water holds. Shift-drag dries it up.',
-	inks: V.inks,
-	params: V.params,
+	params: {
+		octave: { value: 0, min: -1, max: 1, step: 1 },
+		decay: { value: 0.8, min: 0.1, max: 3, step: 0.05 },
+	},
 	optional: ['tide', 'ink'],
 	sample: () => ({ tide: SAMPLE, ink: SAMPLE_INK }),
 	create(ctx) {
@@ -194,7 +172,6 @@ export default {
 		let ys = parseTide(SAMPLE)
 		let ks = parseInk(SAMPLE_INK) // each sample's ink
 		let ink = 0 // the brush in your hand; local, but every stretch of water keeps its own
-		const inkAt = (at) => ks[Math.ceil(at) % W]
 		let wave = null
 		let last = null // last painted sample, so a fast drag leaves no holes
 		// A seat can start mid-bar. Resolve each bar once per draw or scheduling pass.
@@ -268,7 +245,7 @@ export default {
 			setState(s) {
 				wave = null
 				// water from before inks rings in the seat's old voice; it keeps that ink for good
-				ks = typeof s?.ink === 'string' ? parseInk(s.ink).map((k) => k % V.names.length) : new Array(W).fill(V.legacy(ctx))
+				ks = typeof s?.ink === 'string' ? parseInk(s.ink).map((k) => k % marks.names.length) : new Array(W).fill(marks.legacy(ctx))
 				if (typeof s?.tide === 'string') ys = parseTide(s.tide)
 				else if (Array.isArray(s?.notes)) {
 					// a part saved by the old line-drawing instrument: a wave through its notes
@@ -284,10 +261,10 @@ export default {
 				ys = new Array(W).fill(null)
 			},
 			get ink() {
-				return V.names[ink]
+				return marks.names[ink]
 			},
 			set ink(v) {
-				ink = V.index(v)
+				ink = marks.index(v)
 			},
 			pointer: withPointer(size, (e) => {
 				const x = clamp(e.x, 0, 1 - Number.EPSILON),
@@ -337,17 +314,15 @@ export default {
 					const when = time + stepSpan(clock, time, Math.max(0, t - i), dur)
 					const d = stepSpan(clock, when, Math.max(0.5, (end * steps) / W - t), dur)
 					const velocity = c.entry ? 0.75 : 0.62
-					if (ctx.playNote)
-						ctx.playNote({
-							midi: c.m,
-							time: when,
-							duration: d,
-							velocity,
-							step: i,
-							sample: Math.round(c.at) % W,
-							chord: ctx.strings?.(loopStart + i)?.chord ?? harmony.chord(loopStart + i).name,
-						})
-					else V.fn(inkAt(c.at))(ctx, c.m, when, d, velocity)
+					ctx.playNote({
+						midi: c.m,
+						time: when,
+						duration: d,
+						velocity,
+						step: i,
+						sample: Math.round(c.at) % W,
+						chord: ctx.strings?.(loopStart + i)?.chord ?? harmony.chord(loopStart + i).name,
+					})
 					fx.hit(c.m * 1000 + Math.round(c.at), when)
 				}
 			},
@@ -383,8 +358,6 @@ export default {
 						gx.stroke()
 					}
 				}
-				// under a host's sound the inks mean nothing, so don't draw them apart
-				const markAt = (k) => V.mark(ctx.playNote ? 0 : k)
 				if (!wave || wave.w !== w || wave.h !== h) wave = { ...wavePaths(ys, ks, X, Y, h), w, h }
 				gx.fillStyle = rgba(color, strip ? 0.3 : 0.18)
 				gx.fill(wave.water)
@@ -394,11 +367,7 @@ export default {
 				for (const e of wave.edges.values()) gx.stroke(e)
 				gx.lineWidth = lw
 				gx.strokeStyle = color
-				for (const [k, e] of wave.edges) {
-					gx.setLineDash(dash(markAt(k), lw))
-					gx.stroke(e)
-				}
-				gx.setLineDash([])
+				for (const e of wave.edges.values()) gx.stroke(e)
 				// where the water crosses a thread: the notes
 				const r0 = Math.max(strip ? 3 : 2, Math.min(6.5, h * 0.05))
 				gx.lineWidth = 1.1
@@ -414,7 +383,7 @@ export default {
 					}
 					gx.fillStyle = glow > 0.3 ? INK : color
 					gx.strokeStyle = INK
-					head(gx, markAt(inkAt(c.at)), x, y, r0 + glow * 2)
+					head(gx, 'dot', x, y, r0 + glow * 2)
 				}
 			},
 			dispose() {},

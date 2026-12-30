@@ -2,21 +2,19 @@
 // Sparks keep popping each loop until they burn out. Blow on the fire (a fast upward drag)
 // and the sparks near your stroke flare up and live again.
 //
-// A host with its own sound can pass these, all optional; with any of them set nothing goes to ctx.out.
 //   playNote(note)     each scheduled pop: { midi, time, duration, velocity, ember, x, y, step }
 //   previewNote(note)  a throw while the clock is stopped, to be heard at once
 //   playFire(noise)    the fire's own sound beside the notes, kind 'pop' | 'crackle' | 'gust'. Sound it
 //                      with fireSound into the same gain as the notes, so mute and fader reach both.
-// A blank hosted fire is silent. `ember` names one spark, and is kept by snapshot() as `id`.
-// For a host:
+// A blank fire is silent. `ember` names one spark, and is kept by snapshot() as `id`.
 //   snapshot()    { sparks } to save: `born` counts from the next loop played, so ages survive a restart
 //   pause()       the same, in place. Call it on stop, seek and switching away.
 //   hasEmber(id)  false once a spark is erased or cleared: drop its pending notes
-// A hosted setState takes what snapshot() gave.
+// setState takes what snapshot() gave.
 import { GROUNDS, SEAT_COLORS } from '../palette.js'
 import { rub } from './lib/erase.js'
 import { kit } from './lib/kit.js'
-import { withPointer, view, absNow, absOf, theme, SLOTS, clamp, dist, TAU, isStrip, mtof } from './lib/util.js'
+import { withPointer, view, absNow, absOf, theme, SLOTS, clamp, dist, TAU, isStrip } from './lib/util.js'
 
 const MAX = 48
 const FLIGHT = 0.45 // seconds a spark takes to rise
@@ -103,7 +101,7 @@ export default {
 	},
 	sample: (steps) => gen(steps),
 	create(ctx) {
-		const { audio, out, params, clock } = ctx
+		const { audio, params, clock } = ctx
 		const engine = kit(audio)
 		const th = theme(ctx)
 		const size = [1, 1]
@@ -111,17 +109,15 @@ export default {
 		let lastThrow = null,
 			lastMove = null,
 			gust = -1 // gust: audio time of the last blow
-		const hosted = !!(ctx.playNote || ctx.previewNote || ctx.playFire)
-		const fire = (noise) => (hosted ? ctx.playFire?.(noise) : fireSound(audio, out, noise))
-		let embers = 0 // the last ember number given out, hosted only
-		const emberOf = (sp) => (hosted ? (sp.id ??= ++embers) : undefined)
+		const fire = (noise) => ctx.playFire?.(noise)
+		let embers = 0
+		const emberOf = (sp) => (sp.id ??= ++embers)
 		const burned = new Set() // embers that died of age: their last notes still play
 		let lastLoop = null // the last loop stepped, to notice a host's clock jumping
 		// born as counted from the next loop played: always before it, so every spark pops there
 		const rebased = (sp) => Math.min(sp.born - (lastLoop ?? 0), -1)
 		// a stopped host's clock reads zero: count on from the last loop it played, so sparks don't age
-		const loopNow = () =>
-			hosted && (clock.playing === false || !clock.now) ? (lastLoop ?? -1) + 1 : Math.floor(absNow(clock) / clock.steps)
+		const loopNow = () => (clock.playing === false || !clock.now ? (lastLoop ?? -1) + 1 : Math.floor(absNow(clock) / clock.steps))
 
 		function pop(sp, time, step, send) {
 			const deg = Math.round((1 - sp.y) * params.range)
@@ -136,26 +132,16 @@ export default {
 				d: 0.03 + sp.y * 0.08,
 				pan,
 			})
-			if (hosted) {
-				send?.({
-					midi: engine.degree(deg, 1),
-					time,
-					duration: 0.12,
-					velocity: 0.7,
-					ember: emberOf(sp),
-					x: sp.x,
-					y: sp.y,
-					step,
-				})
-			} else if (params.tone > 0) {
-				engine.voices.tone(out, {
-					freq: mtof(engine.degree(deg, 1)),
-					time,
-					gain: 0.1 * params.tone,
-					d: 0.12,
-					type: 'sine',
-				})
-			}
+			send?.({
+				midi: engine.degree(deg, 1),
+				time,
+				duration: 0.12,
+				velocity: 0.7,
+				ember: emberOf(sp),
+				x: sp.x,
+				y: sp.y,
+				step,
+			})
 		}
 
 		function throwAt(x, y) {
@@ -173,7 +159,7 @@ export default {
 			state.sparks.push(sp)
 			if (state.sparks.length > MAX) state.sparks.shift()
 			if (clock.playing ?? true) pop(sp, clock.timeAt ? clock.timeAt(target) : clock.startTime + target * clock.stepDur, step, ctx.playNote)
-			else if (hosted) {
+			else {
 				// heard now, and due in the first loop once the host plays
 				sp.born = loopNow() - 1
 				pop(sp, audio.currentTime, step, ctx.previewNote)
@@ -248,16 +234,16 @@ export default {
 				const abs = absOf(clock, time)
 				const loop = Math.floor(abs / clock.steps)
 				// a new take, or a surface switched back to, jumps the count: sparks keep their age
-				if (hosted && lastLoop === null) {
+				if (lastLoop === null) {
 					// rebased sparks count from this loop; live throws already carry its number
 					for (const sp of state.sparks) if (sp.born < 0) sp.born += loop
-				} else if (hosted && loop !== lastLoop && loop !== lastLoop + 1)
+				} else if (loop !== lastLoop && loop !== lastLoop + 1)
 					for (const sp of state.sparks) if (sp.born !== loop) sp.born = Math.min(sp.born + loop - lastLoop - 1, loop - 1)
 				lastLoop = loop
 				if (params.life > 0)
 					state.sparks = state.sparks.filter((sp) => {
 						const alive = loop - sp.born <= params.life
-						if (!alive && hosted) burned.add(sp.id)
+						if (!alive) burned.add(sp.id)
 						return alive
 					})
 				const per = SLOTS / clock.steps
@@ -266,7 +252,7 @@ export default {
 					if (Math.floor(sp.s / per) !== i) continue
 					pop(sp, time, i, ctx.playNote)
 				}
-				if (hosted && !state.sparks.length) return
+				if (!state.sparks.length) return
 				const heat = Math.min(1, state.sparks.length / 12)
 				if (Math.random() < params.crackle * (0.15 + heat * 0.6)) {
 					fire({
@@ -295,7 +281,7 @@ export default {
 					const life = params.life > 0 ? 1 - clamp(age / (params.life + 1), 0, 1) : 1
 					const since = (age % 1) * loopDur
 					const hit = t.playing && age >= 0 ? Math.max(0, 1 - since / 0.34) ** 2 : 0
-					const wait = hosted && t.playing ? due(sp, loop, t.phase) : undefined
+					const wait = t.playing ? due(sp, loop, t.phase) : undefined
 					const pitch = Math.round((1 - sp.y) * params.range)
 					const tilt = Math.sin(sp.x * 6 + sp.y * 3) * 1.1 + (0.5 - sp.y) * 2.3
 					return {
@@ -315,13 +301,9 @@ export default {
 				print(g, marks, Math.max(strip ? 2 : 4, m * 0.011), th.fg)
 			},
 			setState(s) {
-				// a host's sparks count from the next loop, so it needs no clock here
-				const loop = hosted ? 0 : loopNow()
-				if (hosted) {
-					lastLoop = null
-					burned.clear()
-				}
-				state.sparks = (s?.sparks ?? []).map((p) => ({ ...p, born: p.born ?? loop - 1 }))
+				lastLoop = null
+				burned.clear()
+				state.sparks = (s?.sparks ?? []).map((p) => ({ ...p, born: p.born ?? -1 }))
 				for (const sp of state.sparks) embers = Math.max(embers, sp.id ?? 0)
 			},
 			clear() {

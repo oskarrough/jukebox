@@ -1,7 +1,7 @@
 // 02 Steps: a pocket step sequencer. Tap a step to toggle it, drag to draw a value across steps.
 // Each note has a tail, piano-roll style: pull its knob sideways to hold the note for more steps.
 // A drag draws pitch (height). Press and hold a note to swell it: its dot breathes bigger and smaller, and you let go
-// at the loudness you want. Fog, the last ink in the strip, paints mist over notes: the thicker it is, the less often
+// at the loudness you want. Fog, a tool rather than an ink, paints mist over notes: the thicker it is, the less often
 // the note plays; rub it away with the eraser. Drag the bracket on the right edge to double or halve the pattern
 // (1 to 8 bars); drag the offbeat ticks under the grid sideways to swing them (params.swing, in steps).
 //
@@ -9,21 +9,13 @@
 // Mono: a note that sounds cuts the tail it lands on. Parts without v (length 0..9) are migrated on load.
 // Chance rolls are seeded by the absolute step, so every peer hears the same notes.
 import { kit } from './lib/kit.js'
-import { withPointer, absNow, absOf, clamp, flashes, tint, mtof, isStrip, TAU } from './lib/util.js'
+import { withPointer, absNow, absOf, clamp, flashes, tint, isStrip, TAU } from './lib/util.js'
 import { INK } from '../palette.js'
-import { sound as jukebox } from './lib/sounds.js'
 
-// Inks, one per note, picked in the tool strip. pluck is today's sound (the wave knob); keys a Rhodes,
-// organ holds flat for the whole tail, reed breathes in and wavers. A note's ink is step[4], absent = pluck.
-const INKS = [
-	['pluck', '<path d="M6 24c3-14 5-16 7-16s3 10 15 14" stroke-width="1.6"/>'],
-	['keys', '<circle cx="16" cy="16" r="6"/><circle cx="16" cy="16" r="11" opacity=".45"/>'],
-	['organ', '<rect class="f" x="5" y="11" width="22" height="10" rx="2"/>'],
-	['reed', '<path d="M4 16c3-5 5 5 8 0s5 5 8 0 5 5 8 0" stroke-width="1.8"/>'],
-]
+// Inks, one per note: a note's ink is step[4], absent = pluck. The host plays them all with the track's sound;
+// a saved part keeps its inks and the sheet still draws each one its own way.
+const INKS = ['pluck', 'keys', 'organ', 'reed']
 const inkOf = (st) => (st && st[4]) | 0
-const rhodes = jukebox('rhodes', -8),
-	organ = jukebox('organ', -7)
 
 const BARS = [1, 2, 4, 8]
 // a pattern's cell count from a saved part's: whole bars, 1 to 8 (older parts were all one bar)
@@ -33,20 +25,7 @@ const fresh = (p = 7) => [p, 1, 7, 9]
 // version 1 kept length as 0..9, a pluck's decay; roughly the steps that pluck was heard for
 const oldLen = (d) => clamp(Math.round(d / 2), 1, 5)
 
-// Fog: not a voice but a tool in the same strip. Its chip is a dithered puff.
-const FOG = [
-	'fog',
-	(() => {
-		let s = ''
-		for (let y = 6; y <= 26; y += 4)
-			for (let x = 6; x <= 26; x += 4) {
-				const u = (x - 16) / 11,
-					v = (y - 16) / 9
-				if (u * u + v * v < 1 && ((x + y) / 4) % 2 === 0) s += `<circle class="f" cx="${x}" cy="${y}" r="1.4"/>`
-			}
-		return s
-	})(),
-]
+// Fog is not an ink but a tool the host hands you (`ink = 'fog'`).
 // hold this long, still, before a note starts to swell; then it breathes this many loudness steps a second
 const HOLD = 0.3,
 	SWELL = 7
@@ -121,7 +100,6 @@ export default {
 	name: 'Steps',
 	how: 'Tap a step for a note, higher is higher. Hold a note to swell it louder or softer. Pull the knob on its tail right to hold it longer. Fog from the strip mists notes so they play less often; the eraser rubs it away. Drag the bracket on the right edge to double or halve the pattern; drag the little ticks under the grid sideways to swing.',
 	optional: ['v'],
-	inks: [...INKS, FOG],
 	params: {
 		wave: { value: 'square', options: ['square', 'triangle', 'sawtooth', 'bell'] },
 		octave: { value: 0, min: -2, max: 1, step: 1 },
@@ -137,7 +115,7 @@ export default {
 	},
 	create(ctx) {
 		// Steps starts with sixteen cells per bar. A host can give a waltz its own sheet.
-		const { params, out, audio, clock, barSteps = 16, beatSteps = 4 } = ctx
+		const { params, audio, clock, barSteps = 16, beatSteps = 4 } = ctx
 		const engine = kit(audio)
 		const size = [1, 1]
 		let shape = 'ring'
@@ -146,7 +124,6 @@ export default {
 		const fx = flashes()
 		const ui = { pull: -1, swinging: false, fog: false } // the tail being pulled, and whether fog is in hand; local to this player
 		let press = null
-		let held = null // the note still sounding, so the next one can cut it
 		let ink = 0 // the brush in your hand; local, but every note keeps its own
 		let marked = null // a step a host points at on the sheet; local, never shared
 
@@ -158,18 +135,6 @@ export default {
 		const lenOf = (st) => clamp(st[1], 1, state.len)
 		// how long it really sounds, cut by the next note (mono)
 		const heard = (k, st) => Math.min(lenOf(st), gap(k))
-
-		function cut(at) {
-			if (!held || at >= held.off + 0.2) return
-			const { g, o } = held
-			g.gain.cancelScheduledValues(at)
-			g.gain.setTargetAtTime(0, at, 0.008)
-			for (const x of [].concat(o))
-				try {
-					x.stop(at + 0.08)
-				} catch {}
-			held = null
-		}
 
 		// the note that plays at an absolute step, or nothing: fog may swallow it
 		function noteAt(abs) {
@@ -186,98 +151,19 @@ export default {
 		}
 
 		function voice(st, time, dur, k, abs, send = ctx.playNote) {
+			if (!send) return
 			const [p, , v] = st
 			const steps = lenOf(st)
 			const midi = engine.degree(p, params.octave + 1)
-			const f = mtof(midi)
 			// a held note: full steps, a short release; a one-step note stays a snappy blip
 			const bent = clock.timeAt && send === ctx.playNote
 			const end = abs + steps
 			const span = bent ? clock.timeAt(end + late(end, 1)) - time : steps * dur
 			const hold = steps === 1 ? dur * 0.55 : span - 0.03
-			const gain = 0.03 + (v / 9) * 0.16
 			const velocity = 0.35 + (v / 9) * 0.6
-			// a host with its own sound can't be cut later, so it's told now when the note ends
-			if (send) {
-				const duration = Math.min(hold, nextIn(abs, steps, dur, time, bent))
-				return send({ midi, time, duration, velocity, step: k })
-			}
-			cut(time)
-			const kind = INKS[inkOf(st)]?.[0]
-			// keys and organ come from the jukebox; mono still holds, so they stop where the next note starts
-			if (kind === 'keys' || kind === 'organ') {
-				const d = Math.min(steps, k == null ? steps : gap(k)) * dur - 0.02
-				return (kind === 'keys' ? rhodes : organ)(ctx, midi, time, Math.max(0.08, d), velocity)
-			}
-			if (kind === 'reed') {
-				const off = time + Math.max(dur * 0.8, steps * dur - 0.03)
-				const g = audio.createGain(),
-					bp = audio.createBiquadFilter(),
-					lp = audio.createBiquadFilter()
-				bp.type = 'bandpass'
-				bp.frequency.value = Math.min(f * 3, 3000)
-				bp.Q.value = 0.9
-				lp.type = 'lowpass'
-				lp.frequency.value = 1800 + params.tone * 2500
-				const a = audio.createOscillator(),
-					b = audio.createOscillator(),
-					lfo = audio.createOscillator(),
-					lg = audio.createGain()
-				a.type = 'sawtooth'
-				b.type = 'square'
-				a.frequency.value = f
-				b.frequency.value = f * 1.003
-				lfo.frequency.value = 5.2
-				lg.gain.value = 9 // cents of waver, after it has breathed in
-				lg.gain.setValueAtTime(0, time)
-				lg.gain.linearRampToValueAtTime(9, time + 0.25)
-				lfo.connect(lg)
-				lg.connect(a.detune)
-				lg.connect(b.detune)
-				const mix = audio.createGain()
-				mix.gain.value = 0.5
-				a.connect(mix)
-				b.connect(mix)
-				mix.connect(bp).connect(lp).connect(g).connect(out)
-				g.gain.setValueAtTime(0.0001, time)
-				g.gain.linearRampToValueAtTime(gain * 2.4, time + 0.045)
-				g.gain.setTargetAtTime(gain * 2, time + 0.045, 0.2)
-				g.gain.setTargetAtTime(0, off, 0.03)
-				for (const o of [a, b, lfo]) {
-					o.start(time)
-					o.stop(off + 0.25)
-				}
-				held = { g, o: [a, b, lfo], off }
-				return
-			}
-			if (params.wave === 'bell')
-				return engine.voices.bell(out, {
-					freq: f,
-					time,
-					gain: gain * 0.9,
-					d: hold + 0.2,
-					ratio: 3.5,
-					index: 1.4,
-				})
-			const o = audio.createOscillator(),
-				lp = audio.createBiquadFilter(),
-				g = audio.createGain()
-			o.type = params.wave
-			o.frequency.value = f
-			lp.type = 'lowpass'
-			lp.Q.value = 3
-			const top = f * (1.5 + params.tone * 14)
-			lp.frequency.setValueAtTime(top, time)
-			lp.frequency.setTargetAtTime(Math.max(120, f * (1.2 + params.tone * 4)), time + 0.005, 0.07)
-			const off = time + hold
-			g.gain.setValueAtTime(0.0001, time)
-			g.gain.exponentialRampToValueAtTime(gain, time + 0.004)
-			g.gain.setTargetAtTime(gain * 0.7, time + 0.004, 0.08)
-			g.gain.setTargetAtTime(0, off, 0.025)
-			o.connect(lp).connect(g).connect(out)
-			o.start(time)
-			o.stop(off + 0.2)
-			held = { g, o, off }
+			// the host can't cut a note later, so it's told now when the note ends
+			const duration = Math.min(hold, nextIn(abs, steps, dur, time, bent))
+			send({ midi, time, duration, velocity, step: k })
 		}
 
 		const loopStart = () => Math.floor(absNow(clock) / clock.steps) * clock.steps
@@ -535,7 +421,7 @@ export default {
 					// a..b in columns from k's centre; wraps past the pattern's end
 					const x0 = k + a,
 						x1 = k + b
-					const kind = INKS[inkOf(st)][0]
+					const kind = INKS[inkOf(st)]
 					const seg = (u0, u1) => {
 						if (solid && kind === 'reed') {
 							// reed: a breathing wave along the tail
@@ -588,7 +474,7 @@ export default {
 				const y = noteY(p, top)
 				const r = rOf(v)
 				const glow = fx.glow(k, t.now, 0.3)
-				const kind = INKS[inkOf(st)][0],
+				const kind = INKS[inkOf(st)],
 					rr = r * (1 + glow * 0.35)
 				if (kind === 'keys') {
 					g.strokeStyle = tint(col, inPat ? 0.6 : 0.2)
@@ -697,7 +583,7 @@ export default {
 				}
 				if (s < 0) continue
 				const glow = fx.glow(`a${(base + s) % 256}`, t.now, 0.3)
-				const kind = INKS[inkOf(st)][0],
+				const kind = INKS[inkOf(st)],
 					rr = r * (1 + glow * 0.4)
 				g.beginPath()
 				if (kind === 'organ') g.rect(x - rr, y - rr * 0.8, rr * 2, rr * 1.6)
@@ -734,15 +620,12 @@ export default {
 			},
 			// the brush in your hand; fog is a tool, so a note never records it
 			get ink() {
-				return ui.fog ? 'fog' : INKS[ink][0]
+				return ui.fog ? 'fog' : INKS[ink]
 			},
 			set ink(v) {
 				ui.fog = v === 'fog'
 				if (ui.fog) return
-				ink = Math.max(
-					0,
-					INKS.findIndex((i) => i[0] === v),
-				)
+				ink = Math.max(0, INKS.indexOf(v))
 			},
 			pointer: withPointer(size, (e) => {
 				// a press the host lost: let go without the tap an 'up' would mean
@@ -805,9 +688,7 @@ export default {
 				state.s = Array.from({ length: N }, (_, k) => structuredClone(state.s[k % from]) || 0)
 				state.len = N
 			},
-			dispose() {
-				held = null
-			},
+			dispose() {},
 		}
 	},
 }

@@ -8,17 +8,21 @@ const DUR = 0.125
 const START = 0.1
 const SPARK = { s: 0, x: 0.5, y: 0.5, born: null }
 
-function setup({ hooks = true, playing = true, audio = new OfflineAudioContext(1, 44100, 44100) } = {}) {
+function setup({ playing = true, audio = new OfflineAudioContext(1, 44100, 44100) } = {}) {
 	const played = []
 	const previewed = []
 	const fire = []
 	const params = Object.fromEntries(Object.entries(embers.params).map(([k, spec]) => [k, val(spec)]))
 	params.crackle = 1
 	const clock = { steps: 64, stepDur: DUR, startTime: START, playing, now: () => START, pos: () => 0 }
-	const send = hooks
-		? { playNote: (n) => played.push(n), previewNote: (n) => previewed.push(n), playFire: (n) => fire.push(n) }
-		: { out: audio.destination }
-	const surface = embers.create({ audio, clock, params, ...send })
+	const surface = embers.create({
+		audio,
+		clock,
+		params,
+		playNote: (n) => played.push(n),
+		previewNote: (n) => previewed.push(n),
+		playFire: (n) => fire.push(n),
+	})
 	const play = (from = 0, steps = 64) => {
 		played.length = fire.length = 0
 		for (let i = from; i < from + steps; i++) surface.step(i % 64, START + i * DUR, DUR)
@@ -93,7 +97,7 @@ test('blowing sends the gust and relights the spark', () => {
 	expect(surface.state.sparks[0].born).toBe(2)
 })
 
-test('hosted stays off ctx.out; its fire and the native surface both sound', async () => {
+test('only the track plays the fire', async () => {
 	const hosted = setup()
 	const note = setup()
 	// no `out` was given: touching it would throw
@@ -104,10 +108,6 @@ test('hosted stays off ctx.out; its fire and the native surface both sound', asy
 	note.play(0, 4)
 	for (const n of note.fire) fireSound(note.audio, note.audio.destination, n)
 	expect(await peak(note.audio)).toBeGreaterThan(0.001)
-	const jam = setup({ hooks: false })
-	jam.surface.setState({ sparks: [SPARK] })
-	jam.play(0, 4)
-	expect(await peak(jam.audio)).toBeGreaterThan(0.001)
 })
 
 test('snapshot and pause keep ages and ids, a throw yet to land included', () => {

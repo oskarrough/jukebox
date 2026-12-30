@@ -9,13 +9,13 @@ const START = 0.1
 const EMPTY = { bass: { riff: '.'.repeat(64), ink: '0'.repeat(64) }, bell: { marbles: '' }, orbits: { planets: [] } }
 const ids = Object.keys(EMPTY)
 
-function setup(id, { hooks = true, state = EMPTY[id], audio = new OfflineAudioContext(1, 1, 44100), ...more } = {}) {
+function setup(id, { state = EMPTY[id], audio = new OfflineAudioContext(1, 1, 44100), ...more } = {}) {
 	const played = []
 	const previewed = []
 	const { params: specs, create } = registry.get(id)
 	const params = Object.fromEntries(Object.entries(specs).map(([k, spec]) => [k, val(spec)]))
 	const clock = { bpm: 120, steps: 64, stepDur: DUR, startTime: START, playing: false, now: () => 0, pos: () => 0 }
-	const send = hooks ? { playNote: (n) => played.push(n), previewNote: (n) => previewed.push(n) } : {}
+	const send = { playNote: (n) => played.push(n), previewNote: (n) => previewed.push(n) }
 	const surface = create({ audio, out: audio.destination, clock, params, color: '#d64a28', ...send, ...more })
 	surface.setState(structuredClone(state))
 	return {
@@ -152,22 +152,27 @@ test('Orbits keeps its drawing when handed one that does not fit', () => {
 	}
 })
 
-test('one sound at a time: a hooked surface stays quiet itself, and without hooks the surface plays as before', async () => {
-	const peak = async (id, hooks) => {
+test('a surface sends notes to its track without doubling them on the audio output', async () => {
+	for (const id of ids) {
 		const audio = new OfflineAudioContext(1, 44100, 44100)
-		const { surface, touch, play } = setup(id, {
+		const { touch, play } = setup(id, {
 			audio,
-			hooks,
 			state: id === 'orbits' ? { planets: [{ r: 0.5, a: 0, m: 0.5 }] } : registry.get(id).sample(64),
 		})
 		touch('down', 0.52, 0.31)
 		touch('up', 0.52, 0.31)
-		if (hooks) expect(play(8).length).toBeGreaterThan(0)
-		else for (let i = 0; i < 8; i++) surface.step(i, START + i * DUR, DUR)
-		return (await audio.startRendering()).getChannelData(0).reduce((m, x) => Math.max(m, Math.abs(x)), 0)
+		expect(play(8).length).toBeGreaterThan(0)
+		expect((await audio.startRendering()).getChannelData(0).every((x) => x === 0)).toBe(true)
 	}
-	for (const id of ids) {
-		expect(await peak(id, true)).toBe(0)
-		expect(await peak(id, false)).toBeGreaterThan(0.001)
+})
+
+test('older drawings keep their seat’s ink', () => {
+	const audio = new OfflineAudioContext(1, 1, 44100)
+	const ink = (id, voice, state) => {
+		const part = registry.get(id).create({ audio, clock: { steps: 16 }, params: { voice } })
+		part.setState(state)
+		return part.state.ink
 	}
+	expect(ink('bass', 'upright', { riff: '0..3' })).toBe('4444')
+	expect(ink('tide', 'harp', { tide: 'z'.repeat(256) })).toBe('3'.repeat(256))
 })

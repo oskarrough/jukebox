@@ -5,8 +5,7 @@
 //   hits[s]  bitmask per step: 1 kick, 2 snare, 4 hat
 //   vel[s]   [kick, snare, hat] levels 1..9 (6 is a plain hit, 9 an accent, 2 a ghost)
 
-import { env, osc, noiseSrc, fit, rgba, val, clamp, isStrip } from './lib/util.js'
-import { hat } from './lib/sounds.js'
+import { fit, rgba, clamp, isStrip } from './lib/util.js'
 import { INK } from '../palette.js'
 
 const ROWS = 3
@@ -60,126 +59,6 @@ function drumSample() {
 	return { d, v }
 }
 
-// a little steeper than linear: level 2 is a ghost note about 11 dB under a plain hit (still heard), 9 an accent
-const gainOf = (lv) => Math.pow(lv / LV, 1.2)
-// accents (8, 9) go through a soft clipper: louder peak, harder transient, compressor sees it
-let clip
-const punchBus = (ac, out, lv) => {
-	if (lv < 8) return out
-	if (!clip || clip.ac !== ac) {
-		const c = new Float32Array(1024)
-		for (let i = 0; i < 1024; i++) c[i] = Math.tanh((i / 511.5 - 1) * 2.2) / Math.tanh(2.2)
-		clip = { ac, c }
-	}
-	const sh = ac.createWaveShaper(),
-		pre = ac.createGain()
-	sh.curve = clip.c
-	pre.gain.value = lv >= 9 ? 1.6 : 1.2
-	pre.connect(sh)
-	sh.connect(out)
-	return pre
-}
-// the stick's attack: a short burst of bright noise that only a hard hit really has
-const snap = (ac, out, t, lv, hz, peak, dur) => {
-	const k = Math.pow(lv / 9, 3)
-	if (k < 0.02) return
-	const g = ac.createGain(),
-		hp = ac.createBiquadFilter()
-	hp.type = 'highpass'
-	hp.frequency.value = hz
-	env(g, t, 0.0005, peak * k, dur)
-	hp.connect(g)
-	g.connect(out)
-	noiseSrc(ac, t, dur + 0.01, hp)
-}
-// the 808 ink: a boomy sub kick, a clicky snare, a tight hat
-const hit808 = {
-	1({ audio: ac, out: dry }, t, lv) {
-		const out = punchBus(ac, dry, lv)
-		const g = ac.createGain()
-		env(g, t, 0.001, 0.95 * gainOf(lv), 0.7 + lv * 0.06)
-		g.connect(out)
-		const o = osc(ac, 'sine', 150, t, 1.4, g)
-		o.frequency.setValueAtTime(150, t)
-		o.frequency.exponentialRampToValueAtTime(46, t + 0.07)
-		o.frequency.exponentialRampToValueAtTime(40, t + 0.9)
-		const c = ac.createGain()
-		env(c, t, 0.0005, 0.25 * gainOf(lv), 0.006)
-		c.connect(out)
-		osc(ac, 'square', 1800, t, 0.02, c)
-	},
-	2({ audio: ac, out: dry }, t, lv) {
-		const out = punchBus(ac, dry, lv)
-		for (const [f, a] of [
-			[238, 0.28],
-			[476, 0.14],
-		]) {
-			const g = ac.createGain()
-			env(g, t, 0.001, a * gainOf(lv), 0.06)
-			g.connect(out)
-			osc(ac, 'triangle', f, t, 0.12, g)
-		}
-		const g = ac.createGain(),
-			hp = ac.createBiquadFilter()
-		hp.type = 'highpass'
-		hp.frequency.value = 2500
-		env(g, t, 0.0005, 0.55 * gainOf(lv), 0.045 + lv * 0.004)
-		hp.connect(g)
-		g.connect(out)
-		noiseSrc(ac, t, 0.15, hp)
-	},
-	4({ audio: ac, out: dry }, t, lv) {
-		const out = punchBus(ac, dry, lv)
-		const g = ac.createGain(),
-			hp = ac.createBiquadFilter()
-		hp.type = 'highpass'
-		hp.frequency.value = 9000
-		env(g, t, 0.0005, 0.26 * gainOf(lv), 0.018 + lv * 0.002)
-		hp.connect(g)
-		g.connect(out)
-		noiseSrc(ac, t, 0.06, hp)
-	},
-}
-const INKS = [
-	['kit', '<circle cx="12" cy="18" r="7"/><path d="M20 10h8v8h-8z"/>'],
-	['808', '<circle cx="16" cy="16" r="11" stroke-width="3"/><circle class="f" cx="16" cy="16" r="3"/>'],
-]
-const hitVoice = {
-	1({ audio: ac, out: dry }, t, lv) {
-		const out = punchBus(ac, dry, lv)
-		const g = ac.createGain()
-		env(g, t, 0.002, 0.7 * gainOf(lv), 0.3 + lv * 0.01)
-		g.connect(out)
-		// harder hits start higher and drop faster: more thump, less boom
-		const f0 = 90 + lv * 18
-		const o = osc(ac, 'sine', f0, t, 0.5, g)
-		o.frequency.setValueAtTime(f0, t)
-		o.frequency.exponentialRampToValueAtTime(42, t + 0.15 - lv * 0.007)
-		snap(ac, out, t, lv, 2500, 0.18, 0.012)
-	},
-	2({ audio: ac, out: dry }, t, lv) {
-		const out = punchBus(ac, dry, lv)
-		const g = ac.createGain(),
-			bp = ac.createBiquadFilter()
-		bp.type = 'bandpass'
-		bp.frequency.value = 1300 + lv * 110
-		bp.Q.value = 0.8
-		env(g, t, 0.002, 0.5 * gainOf(lv), 0.1 + lv * 0.012)
-		bp.connect(g)
-		g.connect(out)
-		noiseSrc(ac, t, 0.25, bp)
-		const g2 = ac.createGain()
-		env(g2, t, 0.002, 0.3 * gainOf(lv), 0.07)
-		g2.connect(out)
-		osc(ac, 'triangle', 190, t, 0.12, g2)
-		snap(ac, out, t, lv, 4000, 0.35, 0.03)
-	},
-	4(ctx, t, lv) {
-		// A shorter decay means a tighter pair. Leave the 808 ink electronic.
-		hat(ctx, t, velocity(lv), false, 0.045 / val(ctx.params.decay))
-	},
-}
-
 export default {
 	id: 'drums',
 	glyph: '<circle cx="11" cy="18" r="6"/><path class="f" d="M20 11h8v8h-8z"/><circle class="f" cx="23" cy="25" r="1.6"/>',
@@ -187,7 +66,6 @@ export default {
 	trim: -3,
 	how: 'Kick, snare and hat in three rows. Tap a step for a hit: higher in the row hits harder. Drag up or down to adjust, sideways to paint. Shift-drag erases.',
 	optional: ['vel', 'k'],
-	inks: INKS,
 	params: { decay: { value: 0.045, min: 0.01, max: 0.3, step: 0.005 } },
 	sample: (steps) => {
 		const { d, v } = drumSample()
@@ -198,8 +76,8 @@ export default {
 		const { clock } = ctx
 		let hits = new Array(clock.steps).fill(0)
 		let vel = blankVel(clock.steps)
-		let k8 = new Array(clock.steps).fill(0) // bitmask like hits: which of them are 808 ink
-		let ink = 'kit'
+		// bitmask like hits: which of them a part saved with the 808 ink; drawing over a hit clears it
+		let k8 = new Array(clock.steps).fill(0)
 		let g = null
 		const ensure = () => {
 			if (hits.length !== clock.steps) hits = fit(hits, clock.steps, 0)
@@ -211,7 +89,7 @@ export default {
 			const b = 1 << row
 			hits[s] = on ? hits[s] | b : hits[s] & ~b
 			if (on && lv) vel[s][row] = lv
-			if (on && inked) k8[s] = ink === '808' ? k8[s] | b : k8[s] & ~b
+			if (on && inked) k8[s] &= ~b
 		}
 		const is808 = (s, row) => !!(k8[s] & (1 << row))
 		const lvOf = (s, row) => vel[s]?.[row] || LV
@@ -219,22 +97,15 @@ export default {
 		const lvAt = (y, row) => clamp(Math.round((((1 - y) * ROWS - row - 0.1) / 0.68) * 9), 1, 9)
 		// play the hit you're placing, just for you, once per change of level
 		const hear = (row, lv) => {
-			if (g.heard === lv || (!ctx.playNote && ctx.audio.state !== 'running')) return
+			if (g.heard === lv) return
 			g.heard = lv
-			if (ctx.playNote) return ctx.previewHit?.(row, velocity(lv))
-			;(is808(g.s, row) ? hit808 : hitVoice)[1 << row](ctx, ctx.audio.currentTime + 0.005, lv)
+			ctx.previewHit?.(row, velocity(lv))
 		}
 		// "soft" and "hard" at the bottom and top of the row you're pressing in, fading after you let go
 		let scale = null
 		return {
 			get state() {
 				return { hits, vel, k: k8 }
-			},
-			get ink() {
-				return ink
-			},
-			set ink(v) {
-				ink = v
 			},
 			setState(s) {
 				hits = s?.hits ? s.hits.slice() : new Array(clock.steps).fill(0)
@@ -303,8 +174,7 @@ export default {
 				for (let row = 0; row < ROWS; row++) {
 					if (!has(step, row)) continue
 					const level = lvOf(step, row)
-					if (ctx.playNote) ctx.playNote({ row, step, time, duration, level, velocity: velocity(level) })
-					else (is808(step, row) ? hit808 : hitVoice)[1 << row](ctx, time, level)
+					ctx.playNote?.({ row, step, time, duration, level, velocity: velocity(level) })
 				}
 			},
 			frame(gx, w, h, clock, shape) {

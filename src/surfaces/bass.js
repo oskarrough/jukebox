@@ -4,15 +4,12 @@
 //
 // state = { riff, ink, len? }
 //   riff  one character per cell: '0'..'7' a scale degree, '.' a rest. The cells spread evenly over the loop.
-//   ink   one digit per cell, its ink, picked in the tool strip per note. Absent before inks: the seat's old voice.
+//   ink   one digit per cell, its saved ink. Absent before inks: the seat's old voice.
 //   len   only on hosts without ctx.setLen: the loop length in steps the riff stretches over.
-// A host with its own sound can pass playNote(note) for scheduled notes and previewNote(note) for the one
-// under your hand, both optional.
 
-import { sound as jukebox } from './lib/sounds.js'
-import { voiced, head, dash } from './lib/voiced.js'
+import { inks, head, dash } from './lib/voiced.js'
 import { kit } from './lib/kit.js'
-import { mtof, env, osc, val, rgba, clamp, withPointer, isStrip, fit, stepSpan } from './lib/util.js'
+import { val, rgba, clamp, withPointer, isStrip, fit, stepSpan } from './lib/util.js'
 import { INK } from '../palette.js'
 
 const PAD = 0.03 // side inset so a first-step note isn't clipped
@@ -38,34 +35,13 @@ function regrid(a, n, ks = []) {
 	return out
 }
 
-function saw({ audio: ac, out, params }, m, t, dur) {
-	const f = mtof(m),
-		g = ac.createGain(),
-		lp = ac.createBiquadFilter()
-	lp.type = 'lowpass'
-	lp.Q.value = 7
-	lp.frequency.setValueAtTime(f * val(params.cutoff), t)
-	lp.frequency.exponentialRampToValueAtTime(f * 1.6, t + 0.22)
-	env(g, t, 0.006, 0.32, dur * 2.4)
-	lp.connect(g)
-	g.connect(out)
-	osc(ac, 'sawtooth', f, t, 0.9, lp)
-	osc(ac, 'sine', f / 2, t, 0.9, g)
-}
-
-const V = voiced(
-	[
-		['synbass', jukebox('synbass', -5.4), 'dot'],
-		['saw', saw, 'tri'],
-		['808', jukebox('808', -9.9), 'ring'],
-		['log drum', jukebox('logdrum', -10.5), 'bar'],
-		['upright', jukebox('upright', -4.4), 'tall'],
-	],
-	{
-		octave: { value: 0, min: -1, max: 1, step: 1 },
-		cutoff: { value: 9, min: 2, max: 24, step: 0.5 },
-	},
-)
+const marks = inks([
+	['synbass', 'dot'],
+	['saw', 'tri'],
+	['808', 'ring'],
+	['log drum', 'bar'],
+	['upright', 'tall'],
+])
 
 const SAMPLE = [
 	0, -1, -1, 0, -1, -1, 5, -1, 0, -1, -1, 0, -1, -1, 3, -1, 1, -1, -1, 1, -1, -1, 6, -1, 1, -1, -1, 1, -1, -1, 4, -1, 2, -1, -1, 2, -1, -1,
@@ -81,8 +57,10 @@ export default {
 	glyph: '<path d="M3 19c4-9 8 9 13 0s9 9 13 0" stroke-width="2.4"/><circle class="f" cx="29" cy="19" r="2.6"/>',
 	name: 'Bass',
 	how: 'An elastic riff: draw notes, higher is higher. Pull the knot at the end to stretch the whole riff longer or squeeze it shorter. Tap a note to lift it off; Shift-drag erases.',
-	inks: V.inks,
-	params: V.params,
+	params: {
+		octave: { value: 0, min: -1, max: 1, step: 1 },
+		cutoff: { value: 9, min: 2, max: 24, step: 0.5 },
+	},
 	optional: ['len', 'ink'],
 	sample: (steps) => ({
 		riff: riffOf(fit(SAMPLE, steps, -1)),
@@ -217,8 +195,8 @@ export default {
 				// notes from before inks ring in the seat's old voice; they keep that ink for good
 				ks =
 					typeof s?.ink === 'string'
-						? inksOf(s.ink, cells.length).map((k) => k % V.names.length)
-						: new Array(cells.length).fill(V.legacy(ctx))
+						? inksOf(s.ink, cells.length).map((k) => k % marks.names.length)
+						: new Array(cells.length).fill(marks.legacy(ctx))
 				len = !own && Number.isInteger(s?.len) ? clamp(s.len, 1, MAX) : null
 			},
 			clear() {
@@ -226,10 +204,10 @@ export default {
 				ks = new Array(cells.length).fill(0)
 			},
 			get ink() {
-				return V.names[ink]
+				return marks.names[ink]
 			},
 			set ink(v) {
-				ink = V.index(v)
+				ink = marks.index(v)
 			},
 			pointer: withPointer(size, pointer),
 			step(i, time, dur) {
@@ -243,9 +221,7 @@ export default {
 					const t = k * l + (c * l) / n
 					if (t >= at + 1 - 1e-9) break
 					if (cells[c] < 0) continue
-					const x = note(c, i, time + stepSpan(clock, time, t - at, dur), dur)
-					if (ctx.playNote) ctx.playNote(x)
-					else V.fn(ks[c])(ctx, x.midi, x.time, x.duration)
+					ctx.playNote(note(c, i, time + stepSpan(clock, time, t - at, dur), dur))
 				}
 			},
 			frame(gx, w, h, clock, shape) {
@@ -305,7 +281,7 @@ export default {
 					}
 					gx.strokeStyle = pass >= 0 ? color : INK
 					gx.lineWidth = pass >= 0 ? lw : lw + 2.2
-					gx.setLineDash(pass >= 0 ? dash(V.mark(pass), lw) : [])
+					gx.setLineDash(pass >= 0 ? dash(marks.mark(pass), lw) : [])
 					gx.stroke()
 				}
 				gx.setLineDash([])
@@ -323,7 +299,7 @@ export default {
 					}
 					gx.strokeStyle = INK
 					gx.fillStyle = f > 0.3 ? INK : faded ? rgba(color, 0.55) : color
-					head(gx, V.mark(x.i), X(x.t), Y(x.v), r + f * 2)
+					head(gx, marks.mark(x.i), X(x.t), Y(x.v), r + f * 2)
 				}
 				if (strip) return
 				// the elastic: a band from the start to the knot, thinner and straighter the more it's stretched

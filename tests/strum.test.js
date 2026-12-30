@@ -3,7 +3,6 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import strum from '../src/surfaces/strum.js'
-import { kit } from '../src/surfaces/lib/kit.js'
 import { val } from '../src/surfaces/lib/util.js'
 import { CHORDS, compile, parseChord } from '../src/score.js'
 import { stringsFor, strumStrings } from '../tools/strum.js'
@@ -53,13 +52,13 @@ function setup(hooks) {
 	const audio = new OfflineAudioContext(1, 1, 44100)
 	const clock = { bpm: 96, steps: 64, stepDur: DUR, startTime: START, playing: true, now: () => START + 50.5 * DUR, pos: () => 50.5 }
 	const params = Object.fromEntries(Object.entries(strum.params).map(([k, spec]) => [k, val(spec)]))
-	return { audio, surface: strum.create({ audio, clock, params, out: audio.destination, ...hooks }) }
+	return strum.create({ audio, clock, params, ...hooks })
 }
 
 test('scheduled notes say where they came from and stop at the change', () => {
 	const played = []
 	const previewed = []
-	const { surface } = setup({
+	const surface = setup({
 		strings: strumStrings([octet]),
 		playNote: (n) => played.push(n),
 		previewNote: (n) => previewed.push(n),
@@ -85,7 +84,7 @@ test('scheduled notes say where they came from and stop at the change', () => {
 test('a hand on the strings previews at the playhead and writes where it swiped', () => {
 	const played = []
 	const previewed = []
-	const { surface } = setup({
+	const surface = setup({
 		strings: strumStrings([octet]),
 		playNote: (n) => played.push(n),
 		previewNote: (n) => previewed.push(n),
@@ -96,16 +95,6 @@ test('a hand on the strings previews at the playhead and writes where it swiped'
 	expect(previewed).toMatchObject([{ chord: 'Fmaj9', string: 0, slot: 6 }])
 	expect(previewed[0].duration).toBeCloseTo(5.5 * DUR)
 	expect(surface.state.hits).toEqual([[6, 0, 0.6]])
-})
-
-test('without hooks Strum still plucks for itself', () => {
-	const plucks = []
-	const { audio, surface } = setup({})
-	kit(audio).voices.pluck = (_, note) => plucks.push(note)
-	surface.setState({ hits: [[0, 2, 0.8]] })
-	surface.step(0, START, DUR)
-	// A2, the third string's root in the jam's default key
-	expect(plucks).toMatchObject([{ freq: 220, time: START }])
 })
 
 test('in Flip the drawing comes round under a longer passage and follows its chords', () => {
