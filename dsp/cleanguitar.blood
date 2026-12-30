@@ -10,8 +10,26 @@
 /// - Standard tuning, G, B and high E plain, the others wound.
 /// - Fitted to EGFxSet (CC BY 4.0), a Stratocaster straight from this pickup setting, 24 notes, E2 to E5: `CLEAN_RING`,
 ///   the treble losses, the place of the pick and how fast it lets go (`CLEAN_SLIP`).
-/// - Assumed: how fast the fretting hand stops the string when a chop ends (`rel`), and how dead the strings are under
-///   `mute`. The scrape of the pick along a wound string is left out.
+/// - Assumed: how fast the fretting hand stops the string when a chop ends (`rel`).
+///
+/// Under `:mute` and `:half` the string isn't stopped at the fret. It is an open string with fingers resting on it:
+/// - Each finger is a dashpot on both polarizations, the junction of `eguitar_palm`. What it turns back is R / (2Z + R), with
+///   Z the string's own impedance, so one hand kills a thick string in fewer swings than a thin one. Z follows from the
+///   maker's tensions for a 10-46 set (D'Addario EXL110) on a 648 mm scale.
+/// - Two fingers, because one alone at the fifth fret lets a harmonic ring, as it does on a guitar.
+/// - Fitted to 72 dead notes (18 places, four each) on each of three guitars, straight from the pickup (IDMT-SMT-Guitar,
+///   Kehling et al., DAFx-14; CC BY-NC-ND, measured, nothing copied): `CLEAN_LAID`. They start about as loud as a ringing
+///   note and are 10 dB down in 10-20 ms. Ours fall within about 2 dB of them (median) over the first 60 ms; at
+///   7 of the 18 places they stray more than 5 somewhere in it.
+/// - Tuned: `CLEAN_HALF`, a finger pressing harder, and `CLEAN_DIG`, how much further the pick pulls a string that can't
+///   ring. In their first 10 ms the recorded ones are 3 dB under a ringing note on one guitar and 8 over on the Stratocaster.
+///
+/// The scrape is the pick's edge dragging before the string gets away: a force that builds and slips, over and over, where
+/// the pick is. On a wound string it slips from one turn of the winding to the next, so its pitch is speed over spacing; on
+/// a plain one, at random.
+/// - Assumed: the wrap wires' thickness, the pick's speed along the string, the spacing on a plain string, how long it drags.
+/// - From the same dead notes, only an upper bound: 2 ms before a release they are 15-20 dB under it. No recording of a
+///   deliberate scrape was found, so `:scrape`'s level is tuned.
 namespace jukebox.dsp
 
 const CLEAN_BRIDGE: f64 = 0.0633
@@ -21,6 +39,26 @@ const CLEAN_PICK: f64 = 0.17
 const CLEAN_PLAIN: f64 = 2.5 // seconds at 4 kHz
 const CLEAN_WOUND: f64 = 0.13
 const CLEAN_SLIP: f64 = 1.6 // how much longer a thin pick holds on than the acoustic one
+
+const CLEAN_LAID: f64 = 1.2 // kg/s, a finger resting on the string
+const CLEAN_HALF: f64 = 4.0 // and one half pressing it down
+const CLEAN_BEHIND: f64 = 0.03 // of the open string, from one finger to the next
+const CLEAN_DIG: f64 = 1.8 // on dead strings
+const CLEAN_DIG_HALF: f64 = 1.3
+const CLEAN_DRAG: f64 = 0.0022 // seconds the edge drags on a dead string
+const CLEAN_SCRAPE: f64 = 0.009 // and under :scrape, at a middling stroke
+const CLEAN_RASP: f64 = 0.08 // of the pull
+const CLEAN_LEAN: f64 = 2.5 // times that when the pick is leant on, under :scrape
+
+/// The string's impedance in kg/s, and the spacing of its winding in mm, 0 when plain.
+priv fn clean_string(open: f64) -> (f64, f64) {
+    if open > 290.0 { return (0.169, 0.0) }
+    if open > 220.0 { return (0.214, 0.0) }
+    if open > 170.0 { return (0.290, 0.0) }
+    if open > 128.0 { return (0.430, 0.15) }
+    if open > 96.0 { return (0.608, 0.25) }
+    (0.729, 0.36)
+}
 
 /// Pitch over the open pitch of the string: `open` when the hand chose one, else the highest that reaches the note.
 priv fn clean_stop(f: f64, open: f64) -> f64 {
@@ -34,29 +72,43 @@ priv fn clean_magnet(x: f64) -> f64 {
     1.0 + 0.18 * y + 0.0844 * y * y
 }
 
-pub fn render_clean_guitar_into(
-    mut out: [f32], sr: f32, freq: f32, from_freq: f32, glide: f32, dur: f32, vel: f32, bright: f32, rel: f32, open: f32, mute: u32, seed: u32,
+/// A push on the string at `x` (0 bridge, 1 stop), sent out both ways.
+@inline
+priv fn clean_drag(mut wave: Vec<f64>, w_idx: u64, d: f64, x: f64, push: f64) {
+    let a = (x * 0.5 * d).max(1.0).to_u64()
+    let b = (d - x * 0.5 * d).max(1.0).to_u64()
+    wave[(w_idx + DELAY_LEN - a) & DELAY_MASK] += push
+    wave[(w_idx + DELAY_LEN - b) & DELAY_MASK] -= push
+}
+
+/// `touch` 0 stops the string at its fret, 1 rests the fingers on it, 2 presses halfway. `scrape` 1 drags the pick.
+priv fn render_clean_guitar_into(
+    mut out: [f32], sr: f32, freq: f32, from_freq: f32, glide: f32, dur: f32, vel: f32, bright: f32, rel: f32, open: f32, touch: u32, scrape: u32, seed: u32,
 ) -> u32 {
     let max_frames = out.len()
     if max_frames == 0 { return 0 }
     let sr64 = sr.to_f64().clamp(8000.0, 192000.0)
     let fs2 = sr64 * 2.0
     let dt = 1.0 / sr64
-    let f_target = freq.to_f64().clamp(50.0, 1400.0)
+    let f_note = freq.to_f64().clamp(50.0, 1400.0)
+    let stop_note = clean_stop(f_note, open.to_f64())
+    let laid = touch > 0u32
+    let f_target = if laid { f_note / stop_note } else { f_note }
     let f_start = if from_freq > 20.0 { from_freq.to_f64().clamp(50.0, 1400.0) } else { f_target }
     let glide_t = glide.to_f64().clamp(0.005, 2.0)
-    let dur_t = dur.to_f64().clamp(0.02, 18.0)
     let v_in = vel.to_f64().clamp(0.05, 1.5)
+    // How long the pick's edge drags before the string gets away. The note is counted from there.
+    let drag_t = if scrape > 0u32 { CLEAN_SCRAPE / (0.55 + 0.5 * v_in) } else if laid { CLEAN_DRAG } else { 0.0 }
+    let dur_t = dur.to_f64().clamp(0.02, 18.0) + drag_t
     let br = 1.5 * bright.to_f64().clamp(0.25, 2.0)
     let rel_t = if rel > 0.0 { rel.to_f64().clamp(0.01, 2.0) } else { 0.015 }
-    let stop = clean_stop(f_target, open.to_f64())
+    let stop = if laid { 1.0 } else { stop_note }
 
     let ring_tau = (3.4 * (146.83 / f_target).pow(0.54)).clamp(0.9, 5.2) * CLEAN_RING
     let treble = if f_target / stop < 170.0 { CLEAN_WOUND } else { CLEAN_PLAIN }
-    let dead = mute > 0u32
-    let t60_v = if dead { 0.09 } else { ring_tau * 0.68 }
-    let t60_h = if dead { 0.09 } else { ring_tau * 1.18 }
-    let t60_hi = if dead { 0.045 } else { 1.0 / (1.0 / t60_v + 1.0 / (treble * br / 1.5)) }
+    let t60_v = ring_tau * 0.68
+    let t60_h = ring_tau * 1.18
+    let t60_hi = 1.0 / (1.0 / t60_v + 1.0 / (treble * br / 1.5))
     let (g_v_base, b_loss) = solve_iir_loss(fs2, f_target, 4000.0, t60_v, t60_hi, 0.88)
     let (g_h_base, _b_h) = solve_iir_loss(fs2, f_target, 4000.0, t60_h, t60_hi, 0.88)
     let om_b = 1.0 - b_loss
@@ -80,7 +132,8 @@ pub fn render_clean_guitar_into(
     let init_d = ((fs2 / f_start) - 1.0 - iir1_phase_delay(b_loss, w0i) - allpass1_phase_delay(disp_c, w0i)).clamp(12.0, top)
     let init_n = init_d.round().to_u64()
     let alpha_p = 0.80 + 0.10 * j2
-    let amp = 0.82 * v_in * (0.78 + 0.32 * v_in)
+    let dig = if touch == 1u32 { CLEAN_DIG } else if laid { CLEAN_DIG_HALF } else { 1.0 }
+    let amp = 0.82 * v_in * (0.78 + 0.32 * v_in) * dig
     let ah = amp * alpha_p.cos()
     let av = amp * alpha_p.sin()
     let rng = if seed == 0 { 0x1337_cafeu32 } else { seed }
@@ -99,16 +152,37 @@ pub fn render_clean_guitar_into(
     let init_v: Vec<f64> = Vec.filled(init_n, 0.0)
     guitar_round(raw_h, mut init_h, init_n, width)
     guitar_round(raw_v, mut init_v, init_n, width)
-    for k in 0..init_n {
-        let idx = (DELAY_LEN - init_n + k) & DELAY_MASK
-        wave_h[idx] = init_h[k]
-        wave_v[idx] = init_v[k]
-    }
-    guitar_frets_press(mut frets, av * beta)
+    // The fingers on the string, and what each turns back.
+    let (z, ridge) = clean_string(f_note / stop_note)
+    let press = if touch == 2u32 { CLEAN_HALF } else { CLEAN_LAID }
+    // Over an open string the hand still has to lie somewhere: near the fourth fret.
+    let finger = if stop_note < 1.05 { 0.79 } else { 1.0 / stop_note }
+    let behind = (finger + CLEAN_BEHIND).min(0.985)
+    let k_finger = press / (2.0 * z + press)
+    let k_behind = CLEAN_LAID / (2.0 * z + CLEAN_LAID)
+    // The pick's edge: how fast the force builds, and when it next slips.
+    let along = if scrape > 0u32 { 900.0 } else { 1500.0 } // mm a second
+    let rasp = CLEAN_RASP * amp * if scrape > 0u32 { CLEAN_LEAN } else { 1.0 }
+    let grip: f64 = 0.0
+    let grip_n: f64 = 1.0
+    let grip_i: f64 = 0.0
+    let grip_a: f64 = 0.0
+    let pick_rng = rng ^ 0x5c4a_9e37u32
+    let drag_n = (drag_t * sr64).round().to_u64()
 
     let w_idx: u64 = DELAY_LEN - 1
-    let lph = init_h[0]
-    let lpv = init_v[0]
+    let lph = 0.0
+    let lpv = 0.0
+    if drag_n == 0 {
+        for k in 0..init_n {
+            let idx = (DELAY_LEN - init_n + k) & DELAY_MASK
+            wave_h[idx] = init_h[k]
+            wave_v[idx] = init_v[k]
+        }
+        guitar_frets_press(mut frets, av * beta)
+        lph = init_h[0]
+        lpv = init_v[0]
+    }
     let ap_h = allpass1_new(disp_c)
     let ap_v = allpass1_new(disp_c)
     ap_h.x1 = lph
@@ -141,11 +215,46 @@ pub fn render_clean_guitar_into(
         let s_hh = g_v * s2 + g_h * c2
         let s_vh = (g_v - g_h) * cs
         let mix = 0.0
+        // Dragged long enough: the string gets away, on top of what the edge has already set going.
+        if drag_n > 0 && i == drag_n {
+            for k in 0..init_n {
+                let idx = (w_idx + 1 + DELAY_LEN - init_n + k) & DELAY_MASK
+                wave_h[idx] += init_h[k]
+                wave_v[idx] += init_v[k]
+            }
+            lph += init_h[0]
+            lpv += init_v[0]
+            ap_h.x1 += init_h[0]
+            ap_h.y1 += init_h[0]
+            ap_v.x1 += init_v[0]
+            ap_v.y1 += init_v[0]
+            guitar_frets_press(mut frets, av * beta)
+        }
         for _sub in 0..2 {
             let f_eff = f_now * (1.0 + (gamma_tm * env_e).min(0.032)).sqrt()
             let d_h = ((fs2 / f_eff) - fd).clamp(8.0, top)
             let d_v = ((fs2 / (f_eff * 1.00055)) - fd).clamp(8.0, top)
             if frets.on { guitar_frets_tick(mut frets, mut wave_v, w_idx, d_v) }
+            if laid {
+                eguitar_palm(mut wave_h, w_idx, d_h, finger, k_finger)
+                eguitar_palm(mut wave_v, w_idx, d_v, finger, k_finger)
+                eguitar_palm(mut wave_h, w_idx, d_h, behind, k_behind)
+                eguitar_palm(mut wave_v, w_idx, d_v, behind, k_behind)
+            }
+            if i < drag_n {
+                if grip_i >= grip_n {
+                    let some = 0.5 + 0.5 * next_noise(mut pick_rng)
+                    // A turn of the winding, give or take a tenth, or any distance on a plain string.
+                    let way = if ridge > 0.0 { ridge * (0.9 + 0.2 * some) } else { 0.04 + 0.32 * some }
+                    grip_n = (way / along * fs2).max(2.0)
+                    grip_i = 0.0
+                    grip_a = 0.5 + 0.5 * next_noise(mut pick_rng).abs()
+                }
+                grip = rasp * grip_a * (2.0 * grip_i / grip_n - 1.0) * (0.3 + 0.7 * i.to_f64() / drag_n.to_f64())
+                grip_i += 1.0
+                clean_drag(mut wave_h, w_idx, d_h, beta, grip * ah / amp)
+                clean_drag(mut wave_v, w_idx, d_v, beta, grip * av / amp)
+            }
             let n_v = near * 0.5 * d_v
             let m_v = far * 0.5 * d_v
             let n_h = near * 0.5 * d_h
@@ -182,9 +291,21 @@ pub fn render_clean_guitar_into(
     frames.to_u32()
 }
 
+/// Clean electric guitar string at its pickups (`cleanguitar`), for the clean amp.
+@export("dsp_clean_guitar_note")
+pub fn dsp_clean_guitar_note(mut out: [f32], sr: f32, freq: f32, from_freq: f32, glide: f32, dur: f32, vel: f32, bright: f32, rel: f32, open: f32, touch: u32, scrape: u32, seed: u32) -> u32 {
+    render_clean_guitar_into(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, open, touch, scrape, seed)
+}
+
+priv fn clean_stroke(f: f32, open: f32, touch: u32, scrape: u32) -> Vec<f32> {
+    let buf: Vec<f32> = Vec.filled(44100, 0.0f32)
+    let _ = render_clean_guitar_into(mut buf.slice_mut(0, 44100), 44100.0f32, f, 0.0f32, 0.07f32, 0.5f32, 0.8f32, 1.0f32, 0.0f32, open, touch, scrape, 7u32)
+    buf
+}
+
 priv fn clean_note(f: f32, dur: f32, vel: f32, rel: f32, mute: u32) -> Vec<f32> {
     let buf: Vec<f32> = Vec.filled(44100, 0.0f32)
-    let _ = render_clean_guitar_into(mut buf.slice_mut(0, 44100), 44100.0f32, f, 0.0f32, 0.07f32, dur, vel, 1.0f32, rel, 0.0f32, mute, 7u32)
+    let _ = render_clean_guitar_into(mut buf.slice_mut(0, 44100), 44100.0f32, f, 0.0f32, 0.07f32, dur, vel, 1.0f32, rel, 0.0f32, mute, 0u32, 7u32)
     buf
 }
 
@@ -206,6 +327,30 @@ test "a chop stops when the hand lifts, and a muted string hardly rings at all" 
     let open = clean_note(392.0f32, 1.0f32, 0.8f32, 0.0f32, 0u32)
     let dead = clean_note(392.0f32, 1.0f32, 0.8f32, 0.0f32, 1u32)
     assert rms_slice(dead, 4410, 6615) < 0.02 * rms_slice(open, 4410, 6615)
+}
+
+test "a scratch starts as loud as a ringing string, and half-muted dies between the two" {
+    let opens: [f32; 4] = [82.41f32, 146.83f32, 246.94f32, 329.63f32]
+    for k in 0..4u64 {
+        let f = opens[k] * 1.3348f32
+        let ring = clean_stroke(f, opens[k], 0u32, 0u32)
+        let half = clean_stroke(f, opens[k], 2u32, 0u32)
+        let dead = clean_stroke(f, opens[k], 1u32, 0u32)
+        // The first 12 ms, then 40 to 60.
+        assert rms_slice(dead, 0, 529) > 0.8 * rms_slice(ring, 0, 529)
+        assert rms_slice(dead, 1764, 2646) < 0.7 * rms_slice(half, 1764, 2646)
+        assert rms_slice(half, 1764, 2646) < 0.6 * rms_slice(ring, 1764, 2646)
+        assert rms_slice(dead, 4410, 6615) < 0.05 * rms_slice(ring, 4410, 6615)
+    }
+}
+
+test "a scrape is heard before the string gets away, and leaves the note as loud" {
+    let plain = clean_stroke(392.0f32, 329.63f32, 0u32, 0u32)
+    let scraped = clean_stroke(392.0f32, 329.63f32, 0u32, 1u32)
+    let rasp = rms_slice(scraped, 88, 352)
+    let note = rms_slice(scraped, 2205, 6615)
+    assert rasp > 0.1 * note && rasp < note
+    assert note / rms_slice(plain, 2205, 6615) > 0.85 && note / rms_slice(plain, 2205, 6615) < 1.18
 }
 
 test "the magnet is straight at rest and pulls harder up close" {

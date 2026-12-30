@@ -211,12 +211,15 @@ function voicing(c, center, prev) {
 	return best
 }
 
-// Whose strings take :down, :up and :mute. The other strokes are guitar's alone.
+// Whose strings take :down, :up and :mute. The other strokes are guitar's alone; :half, :scrape and :gate cleanguitar's.
 const STRUMMED = new Set(['guitar', 'cleanguitar'])
 const SHAPED = new Set(['flute', 'trumpet', 'sax', 'bassclarinet', 'cello', 'eguitar'])
-const BREATH_TAGS = new Set(['vib', 'novib', 'flutter', 'scoop', 'palm', 'mute', ...STROKES])
-const VALID_MARK_SRC = '(?:[!?<>]|:(?:novib|vib|flutter|scoop|palm|mute|picado|thumb|down|up)(?![A-Za-z]))'
-const MARK_SRC = '(?:[!?<>]|:[A-Za-z]+)'
+const BREATH_TAGS = new Set(['vib', 'novib', 'flutter', 'scoop', 'palm', 'mute', 'half', 'scrape', 'gate', ...STROKES])
+// A share of the note, as in gate=, on one stroke: :gate=0.4.
+export const GATE_SRC = ':gate=(?:\\d*\\.\\d+|\\d+)(?![\\d.])'
+export const TAG_SRC = ':(?:novib|vib|flutter|scoop|palm|mute|half|scrape|picado|thumb|down|up)(?![A-Za-z=])'
+const VALID_MARK_SRC = `(?:[!?<>]|${TAG_SRC}|${GATE_SRC})`
+const MARK_SRC = '(?:[!?<>]|:[A-Za-z]+(?:=[\\d.]*)?)'
 const T_HOLD = new RegExp(`^(${MARK_SRC}*)(-+)(${MARK_SRC}*)$`)
 const T_REST = /^(\.+)(-*)$/
 const NOTE_SRC = '[A-Ga-g](?:##|bb|#|b|q)?[0-8]'
@@ -276,22 +279,34 @@ function parseMarks(raw, err, inst, word, hold) {
 	let palm = false
 	let stroke = null
 	let mute = false
-	for (const m of raw.matchAll(/[!?<>]|:[A-Za-z]+/g)) {
+	let half = false
+	let scrape = false
+	let gate = null
+	for (const m of raw.matchAll(/[!?<>]|:[A-Za-z]+(?:=[\d.]*)?/g)) {
 		const tok = m[0]
 		if (tok === '!' || tok === '?') dyn += tok
 		else if (tok === '<' || tok === '>') {
 			if (!shape.endsWith(tok) && shape.length < 2) shape += tok
 		} else {
-			const tag = tok.slice(1).toLowerCase()
+			const [tag, value] = tok.slice(1).toLowerCase().split('=')
 			if (!BREATH_TAGS.has(tag))
 				err(
-					`No mark called ${tok} (use :vib or :novib on flute and trumpet, :flutter on flute, :scoop on trumpet, :palm on eguitar, :picado, :thumb, :down, :up or :mute on guitar, :down, :up or :mute on cleanguitar)`,
+					`No mark called ${tok} (use :vib or :novib on flute and trumpet, :flutter on flute, :scoop on trumpet, :palm on eguitar, :picado, :thumb, :down, :up or :mute on guitar, :down, :up, :mute, :half, :scrape or :gate=0.4 on cleanguitar)`,
 					{
 						kind: 'mark',
 						word: tok,
 					},
 				)
+			else if (tag === 'gate') {
+				gate = Number(value || NaN)
+				if (!(gate >= 0.05 && gate <= 1)) {
+					err(':gate takes 0.05 to 1, how much of this note sounds, like :gate=0.4', { kind: 'mark', word })
+					gate = null
+				}
+			} else if (value != null) err(`Only :gate takes a number, not :${tag}`, { kind: 'mark', word })
 			else if (tag === 'mute') mute = true
+			else if (tag === 'half') half = true
+			else if (tag === 'scrape') scrape = true
 			else if (STROKES.includes(tag)) {
 				if (stroke) err('One stroke for each note', { kind: 'mark', word })
 				stroke = tag
@@ -308,8 +323,12 @@ function parseMarks(raw, err, inst, word, hold) {
 			kind: 'mark',
 			word,
 		})
+	else if ((half || scrape || gate != null) && (hold || inst !== 'cleanguitar'))
+		err('Only cleanguitar plays :half, :scrape and :gate, written on the note you strike', { kind: 'mark', word })
+	else if ((half || scrape) && !stroke) err(':half and :scrape go with a stroke, like :down:half', { kind: 'mark', word })
+	else if (half && mute) err(':half is halfway to :mute. Keep one', { kind: 'mark', word })
 	else if (inst === 'cleanguitar' && (stroke === 'picado' || stroke === 'thumb'))
-		err('cleanguitar is played with a pick: use :down or :up, and :mute with either', { kind: 'mark', word })
+		err('cleanguitar is played with a pick: use :down or :up, and :mute, :half or :scrape with either', { kind: 'mark', word })
 	else if (mute && !stroke) err(':mute goes with a stroke, like :down:mute', { kind: 'mark', word })
 	if (inst !== 'flute') {
 		const unsupported = (msg) => err(msg, { kind: 'mark', word })
@@ -318,7 +337,7 @@ function parseMarks(raw, err, inst, word, hold) {
 			unsupported('Only flute plays :flutter, and only flute and trumpet :vib and :novib. Remove the tag or switch sound')
 		else if (shape && !SHAPED.has(inst)) unsupported(`${inst} can't swell or fade mid-note. Use ? or ! on the note instead`)
 	}
-	return { dyn, shape, vib, flutter, scoop, palm, stroke, mute, hasBreath: !!(shape || vib || flutter) }
+	return { dyn, shape, vib, flutter, scoop, palm, stroke, mute, half, scrape, gate, hasBreath: !!(shape || vib || flutter) }
 }
 
 /* ------------------------------------------------------------------ parse */
@@ -803,6 +822,9 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 					scoop: marks.scoop,
 					stroke: marks.stroke,
 					mute: marks.mute,
+					half: marks.half,
+					scrape: marks.scrape,
+					gate: marks.gate,
 				}
 				if (last.glide && last.scoop) err('~ and :scoop both slide into the note. Keep one', { kind: 'mark', word: tok })
 				// After a stroke, ~ is the left hand's: the string rings on at the new length.
@@ -1265,7 +1287,8 @@ function compile(text, only) {
 						if (pumped && voice.inst === 'kick') ev.bt = p.bend ? stepTime(p, e.step + p.steps) - stepTime(p, e.step) : 60 / p.tempo
 						if (!voice.drum) {
 							ev.m = e.notes.map((n) => n + voice.trans + ref.trans)
-							ev.d = Math.max(0.02, d * voice.gate)
+							ev.d = Math.max(0.02, d * (e.gate ?? voice.gate))
+							if (e.gate != null) ev.gated = true
 							// Joining halfway through a bend should pick up a held note, too.
 							if (p.bend && e.len > 1) ev.carried = true
 							if (e.glide && prev != null) ev.g = prev
@@ -1273,6 +1296,8 @@ function compile(text, only) {
 							if (e.scoop) ev.scoop = true
 							if (e.stroke) ev.stroke = e.stroke
 							if (e.mute) ev.mute = true
+							if (e.half) ev.half = true
+							if (e.scrape) ev.scrape = true
 							prev = ev.m[ev.m.length - 1]
 							if (e.step + e.len >= total) ringing[vName] = { ev, held: d }
 							// Breath marks on winds, or one continuous bow stroke on cello.

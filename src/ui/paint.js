@@ -1,10 +1,10 @@
 // Colours for the score: splits a line of a .song into pieces, each with a
 // kind the page paints, and the voice it belongs to when it has one. The
 // pieces always join back into the line, character for character.
-import { HOLD_TOKEN, NOTE_TOKEN, SETTINGS } from '../score.js'
+import { GATE_SRC, HOLD_TOKEN, NOTE_TOKEN, SETTINGS, TAG_SRC } from '../score.js'
 
 const HEAD = new RegExp(`^(${SETTINGS.join('|')})\\b`, 'i')
-const BREATH_PART = /(<|>|:(?:novib|vib|flutter|scoop|palm|mute|picado|thumb|down|up)(?![A-Za-z]))|([^<>:]+|:)/g
+const BREATH_PART = new RegExp(`(<|>|${TAG_SRC}|${GATE_SRC})|([^<>:]+|:)`, 'g')
 
 function paintMarks(text, base, voice, push) {
 	for (const p of text.matchAll(BREATH_PART)) {
@@ -64,7 +64,7 @@ export function paint(line, voices) {
 		push('name', m[2], voice)
 		push('opt', m[3])
 		push('space', m[4])
-		for (const n of m[5].matchAll(/(\|)|(\s+)|([%_=])|(\.+)|([^\s|.]+)/g)) {
+		for (const n of m[5].matchAll(/(\|)|(\s+)|([%_=])|(\.+)|((?:[^\s|.]|\.(?=\d))+)/g)) {
 			if (n[1]) push('bar', n[1])
 			else if (n[2]) push('space', n[2])
 			else if (n[3]) push('same', n[3])

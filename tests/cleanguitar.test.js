@@ -3,6 +3,8 @@ import { expect, test } from 'bun:test'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
 import { cleanAmp, toneControls } from '../src/amp.js'
+import { transposeToken } from '../src/key.js'
+import { paint } from '../src/ui/paint.js'
 import { createSynth } from '../src/synth.js'
 import { render } from '../scripts/render.js'
 
@@ -44,6 +46,50 @@ test('a chop is cut short, a note rings, and a muted stroke is only a scratch', 
 	expect(db(rms(chop, 0.25, 0.3) / rms(chop, 0.02, 0.1))).toBeLessThan(-35)
 	expect(db(rms(note, 1, 1.1) / rms(note, 0.02, 0.1))).toBeGreaterThan(-20)
 	expect(db(rms(dead, 0.25, 0.3) / rms(dead, 0, 0.05))).toBeLessThan(-30)
+})
+
+test('a scratch stands up to a chop, and :half lands between them', async () => {
+	const [chop, half, dead] = await Promise.all(['', ':half', ':mute'].map((mark) => play(`F3+Bb3+D4+A4:down${mark}- .. .... .... ....`)))
+	// The amp and the compressor delay everything by some 25 ms.
+	expect(db(rms(dead, 0.02, 0.05) / rms(chop, 0.02, 0.05))).toBeGreaterThan(-3)
+	const later = [chop, half, dead].map((x) => db(rms(x, 0.07, 0.11)))
+	expect(later[0] - later[1]).toBeGreaterThan(4)
+	expect(later[1] - later[2]).toBeGreaterThan(4)
+})
+
+test(':gate= shortens one stroke and leaves the next to the voice', async () => {
+	const { errors, loop, intro } = song('F3+Bb3+D4:down:gate=0.4 . F3+Bb3+D4!:up . D4:gate=0.25--- .... ....')
+	expect(errors).toEqual([])
+	const [short, plain, note] = (intro.events.length ? intro : loop).events
+	expect(short.d).toBeCloseTo(0.05)
+	expect(short.hand[0].d).toBeCloseTo(0.05)
+	expect(plain.d).toBeCloseTo(0.125)
+	expect(note.d).toBeCloseTo(0.125)
+})
+
+test('a scrape takes its time over the strings', () => {
+	const strum = song('G3+Bb3+D4:down:mute:scrape . G3+Bb3+D4:down . .... .... ....')
+	expect(strum.errors).toEqual([])
+	const [slow, quick] = strum.intro.events.map((e) => e.hand.at(-1).at - e.hand[0].at)
+	expect(slow).toBeGreaterThan(2 * quick)
+})
+
+test('marks that make no sense say so', () => {
+	const said = (line, sound) => song(line, sound).errors[0]?.msg ?? ''
+	expect(said('G3:half--- .... .... ....')).toContain('go with a stroke')
+	expect(said('G3:down:half:mute--- .... .... ....')).toContain('Keep one')
+	expect(said('G3:down:gate=2--- .... .... ....')).toContain('0.05 to 1')
+	expect(said('G3:down:gate--- .... .... ....')).toContain('0.05 to 1')
+	expect(said('G3:down:mute=0.5--- .... .... ....')).toContain('Only :gate takes a number')
+	expect(said('G3:down:scrape--- .... .... ....', 'guitar')).toContain('Only cleanguitar')
+	expect(said('G3:gate=0.5--- .... .... ....', 'piano')).toContain('Only cleanguitar')
+})
+
+test('the score paints a :gate= as one mark, and moves its note', () => {
+	const pieces = paint('g | F3+Bb3!:down:gate=0.4 . |', ['g'])
+	expect(pieces.map(([, text]) => text).join('')).toBe('g | F3+Bb3!:down:gate=0.4 . |')
+	expect(pieces).toContainEqual(['opt', ':gate=0.4', undefined])
+	expect(transposeToken('F3:down:gate=0.4--', 2)).toBe('G3:down:gate=0.4--')
 })
 
 test('played harder it is louder, where the pushed amp only gets dirtier', async () => {

@@ -114,7 +114,9 @@ export function Guide() {
 			<p>
 				<code>cleanguitar</code> is an electric guitar through a clean amp. A chord on a short step is a chop, and a held note rings. It
 				takes <code>:down</code>, <code>:up</code> and <code>:mute</code>, played with a pick:{' '}
-				<code>G3+Bb3+D4!:up . G3+Bb3+D4?:down:mute .</code> is a chop and its scratch. <code>drive=</code> pushes the amp.
+				<code>G3+Bb3+D4!:up . G3+Bb3+D4?:down:mute .</code> is a chop and its scratch. <code>:half</code> is halfway to <code>:mute</code>,{' '}
+				<code>:scrape</code> drags the pick over the strings first, and <code>:gate=0.4</code> cuts that one stroke short.{' '}
+				<code>drive=</code> pushes the amp.
 			</p>
 			<p>
 				<code>action=low</code> on a <code>guitar</code> voice makes it a flamenco one: dry, with its strings so low that they buzz on the

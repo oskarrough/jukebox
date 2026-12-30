@@ -10,7 +10,8 @@ const OPEN = [40, 45, 50, 55, 59, 64]
 // moderate tempo (Freire et al., Sound and Music Computing 2018, Table 6). Fingers flung out are assumed to be at the quick end.
 export const SWEEP = { thumb: 0.009, down: 0.0055, up: 0.005 }
 // A pick on an electric's light strings, and how hard it hits each of them in a strum: assumed, quicker than Freire's.
-const PICK = { sweep: 0.0035, down: 0.9, up: 0.8 }
+// Under :scrape it drags over every string on its way (dsp/cleanguitar.blood), so it takes as long as it drags: tuned.
+const PICK = { sweep: 0.0035, scrape: 0.009, down: 0.9, up: 0.8 }
 // How long a finger rests on a string before it lets go: assumed.
 const TOUCH = { picado: 0.012, thumb: 0.012, down: 0.002, up: 0.002 }
 // How hard each string is hit in a sweep, against a single note: tuned. The nail on its way back is lighter.
@@ -108,7 +109,7 @@ export function playHands(events, capo, low = false, pick = false) {
 		const end = left ? slurred.at(-1) : ev
 		const rings = end.t + end.d - ev.t
 		const single = notes.length === 1
-		const gap = single ? 0 : (pick ? PICK.sweep : SWEEP[ev.stroke]) / (0.55 + 0.5 * ev.vel)
+		const gap = single ? 0 : (pick ? (ev.scrape ? PICK.scrape : PICK.sweep) : SWEEP[ev.stroke]) / (0.55 + 0.5 * ev.vel)
 		const order = notes.map((m, i) => ({ m, s: strings[i] }))
 		if (ev.stroke === 'up') order.reverse()
 		// No hand is a machine: a few milliseconds late, a shade harder or softer. Freire's players strayed by 11 ms or more on
@@ -121,11 +122,14 @@ export function playHands(events, capo, low = false, pick = false) {
 			const note = {
 				m,
 				at,
-				d: tidy(Math.max(0.02, rings)),
+				// A length written on the stroke is kept to a hundredth.
+				d: ev.gated ? Math.round(rings * 100) / 100 : tidy(Math.max(0.02, rings)),
 				vel: ev.vel * share * touch,
 				hand: { open: OPEN[s], stroke: ev.stroke, mute: !!ev.mute, take: n % 2 },
 			}
 			if (low) note.hand.low = true
+			if (ev.half) note.hand.half = true
+			if (ev.scrape) note.hand.scrape = true
 			if (left && s === strings[left.i]) {
 				note.hand.ligado = slurred.map((e) => [
 					Math.round((e.t - ev.t - at + 0.004 * r()) * 500) / 500,

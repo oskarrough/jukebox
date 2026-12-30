@@ -2,6 +2,7 @@
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
 
+import { cleanguitar } from './cleanguitar.js'
 import { trumpet } from './trumpet.js'
 import { upcoming } from './sequence.js'
 import { crush, push } from './crush.js'
@@ -929,12 +930,7 @@ const INST = {
 		play: physicalVoice('eguitar'),
 	},
 	// The same idea, clean: single coils into an amp that hardly bends until `drive` asks.
-	cleanguitar: {
-		rev: 0.12,
-		level: 2,
-		amp: cleanAmp,
-		play: physicalVoice('cleanguitar'),
-	},
+	cleanguitar: { ...cleanguitar.mix, amp: cleanAmp, play: physicalVoice('cleanguitar') },
 	// Electric guitar through a cranked amp: two saws a few cents apart and a
 	// square an octave down, clipped hard, then a speaker cabinet that scoops
 	// the mud at 400 Hz, pushes the bite at 1.8 kHz and cuts the fizz above.
