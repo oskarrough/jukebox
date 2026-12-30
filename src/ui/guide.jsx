@@ -153,6 +153,8 @@ export function Guide() {
 				<code>808</code>, <code>logdrum</code> and <code>drive</code>, gain for the <code>eguitar</code> amp. <code>echo=3</code> repeats
 				the sound every 3 steps, in time with the song; <code>tail</code> 0 to 0.9 (0.5) is how much of each repeat comes back.
 				<code>pump=0.6</code> ducks the voice on every kick and lets it swell back over a beat, 0 to 1 (off).
+				<code>crush=0.6</code> drives the voice into one dirty channel with every other crushed voice, so loud hits squash what’s under
+				them, 0 to 1 (off).
 				<code>motor=4</code> gives <code>vibes</code> one motor, so every bar pulses together, 0 (off) to 12 pulses a second.{' '}
 				<code>near=0.65</code> is how many metres from its amp a <code>&lt;</code> brings an <code>eguitar</code>, 0.2 to 3.
 			</p>

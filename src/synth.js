@@ -3,6 +3,7 @@
 // Ours now: change it to whatever the game needs.
 
 import { amp } from './amp.js'
+import { crush, push } from './crush.js'
 import { handNotes } from './guitar-hand.js'
 import {
 	isPhysical,
@@ -2034,20 +2035,25 @@ function createSynth(ctx, dest, opts = {}) {
 			sendBus.connect(wet)
 			wetness = 0.25 + 1.6 * (song.reverb != null ? song.reverb : 0.3)
 			verbRet.gain.setValueAtTime(wetness, ctx.currentTime)
+			// The one channel every voice with crush= is driven through.
+			const dirt = song.voices.some((v) => v.crush > 0) ? crush(ctx) : null
+			dirt?.output.connect(bus)
 			const ch = song.voices.map((v) => {
 				const def = v.drum ? DRUM[v.inst] : INST[v.inst]
 				const input = G(S, v.vol * def.level)
 				// A pumping voice goes out through a gain the kick pulls down.
 				const duck = v.pump > 0 ? G(S, 1) : null
-				duck?.connect(bus)
+				const to = v.crush > 0 ? G(S, push(v.crush)) : bus
+				if (to !== bus) to.connect(dirt.input)
+				duck?.connect(to)
 				const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null
 				if (pan) {
 					pan.pan.value = v.pan
-					input.connect(pan).connect(duck ?? bus)
-				} else input.connect(duck ?? bus)
+					input.connect(pan).connect(duck ?? to)
+				} else input.connect(duck ?? to)
 				const send = G(S, v.rev != null ? v.rev : def.rev)
 				input.connect(send).connect(sendBus)
-				return { v, def, input, amp: null, duck, last: -1, slur: null, echo: v.echo > 0 ? echo(S, input, duck ?? bus, send, v) : null }
+				return { v, def, input, amp: null, duck, last: -1, slur: null, echo: v.echo > 0 ? echo(S, input, duck ?? to, send, v) : null }
 			})
 			const pumping = ch.filter((c) => c.duck)
 			const holding = new Set()
@@ -2167,6 +2173,7 @@ function createSynth(ctx, dest, opts = {}) {
 								c.echo?.end()
 								c.amp?.end()
 							}
+							dirt?.end()
 						} catch (e) {}
 					}, 1500)
 				},

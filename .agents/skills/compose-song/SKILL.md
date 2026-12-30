@@ -85,6 +85,7 @@ low  | E2--------------- |
 | Dub echoes played by musicians     | `night-ferry`                                 |
 | Tenor over conga                   | `six-in-the-bath`                             |
 | Techno, dub, anything kick and sub | `hermannstrasse-um-drei`, `wriezener-bahnhof` |
+| Broken beat, a kit crushed as one  | `bruxism`                                     |
 | Trap, phonk                        | `tempo-30`                                    |
 | Amapiano                           | `schiller-amapiano`                           |
 | Cumbia, reggaeton                  | `doble-fila`                                  |
