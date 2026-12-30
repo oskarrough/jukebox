@@ -1,5 +1,5 @@
 title    Generator Hour
-about    Slow desert rock for one low guitar and a small amp: the band stops, one chord burns down, and the riff comes back slower and lower.
+about    Slow desert rock for one low guitar, a small amp and a bass that disagrees: the band stops, one chord burns down, and the same riff comes back in daylight.
 tags     physical
 key      Cm
 tempo    88
@@ -7,7 +7,7 @@ steps    3
 reverb   0.12
 
 # Kept low: any louder and the player’s compressor flattens the drop.
-voice riff  eguitar vol=0.48 pan=-0.1 drive=1 bright=0.8 glide=0.12
+voice riff  eguitar vol=0.48 pan=-0.1 drive=1 bright=0.8 glide=0.12 near=0.75
 voice bass  upright vol=0.85 rev=0.02
 voice kick  akick   vol=0.3
 voice snare asnare  vol=0.27 spot=0.1
@@ -19,36 +19,55 @@ voice crash crash   vol=0.34 pan=0.3
 pattern alone
 riff  | C2!---- G2 Bb2- ~C3 G2-- | F2!-- ~Gb2- F2 [Ab5]!----- |
 
-# the band falls in behind it
+# the band falls in; when the guitar holds its last chord, the bass answers it
 pattern band
-riff  | [C5]!---- G2 Bb2- ~C3 G2-- | F2!-- ~Gb2- F2 [Ab5]!----- | [C5]!---- G2 Bb2- ~C3 G2-- | F2!-- ~Gb2- F2 [Ab5]!-- [Gb5]!-- |
-bass  | C2---- G1 Bb1- C2 G1-- | F1-- Gb1- F1 Ab1----- | C2---- G1 Bb1- C2 G1-- | F1-- Gb1- F1 Ab1-- Gb1-- |
-kick  | X.. ..x X.. ... | x.. x.x X.. ..x | X.. ..x X.. ... | x.. x.x X.. X.. |
-snare | ... X.. ... X.. | ... X.. ... X.. | ... X.. ... X.. | ... X.. ... X.. |
-ride  | b.. x.o x.. x.o | x.. x.o x.. x.o | b.. x.o x.. x.o | x.. x.o x.. x.. |
-crash | X.. ... ... ... | _ | _ | _ |
+riff  | [C5]!---- G2 Bb2- ~C3 G2-- | F2!-- ~Gb2- F2 [Ab5]!----- |
+bass  | C2-------- Eb2- E2 | F2-- Gb2- F2 Ab1-- C2- Eb2 |
+kick  | X.. ..x X.. ... | X.. x.. X.. ..x |
+snare | ... X.. ... X.. | ... X.. ... X.o |
+ride  | b.. x.o x.. x.o | x.. x.. b.. x.o |
+crash | X.. ... ... ... | _ |
 
-# everyone stops but the amp; two tom strokes give away the new, slower time
+# the riff's tail breaks off and climbs, then four chords everyone hits, on their way to a fifth
+pattern climb
+riff  | Bb2!- ~C3 G2-- Bb2!- ~C3 G2-- | [F5]!-- [Gb5]!-- [Ab5]!-- [Bb5]!!-- |
+bass  | C2----- Eb2-- E2-- | F1!-- Gb1!-- Ab1!-- Bb1!-- |
+kick  | X.x ... X.x ... | X.. X.. X.. X.. |
+snare | ... X.. ... X.o | X.. X.. X.. X.x |
+tom   | ... ..x ... x.x | ... ..x ..x ... |
+ride  | x.. x.. x.. x.. | _ |
+
+# the fifth: everyone stops but the amp; two tom strokes give away the new, slower time
 pattern burn tempo=56
 riff  | [C5]!!----------- |
 bass  | C2----- ...... |
 kick  | X.. ... ... ... |
 crash | X.. ... ... ... |
-tom   | ... ... ... x.X |
+tom   | ... ... ... o.x |
 
-# the same riff, a third slower, the bass an octave down, the snare once a bar
-pattern sand tempo=56
-riff  | [C5]!!---- G2! Bb2!- ~C3! G2!-- | F2!!-- ~Gb2!- F2! [Ab5]!!-- [Gb5]!!-- |
-bass  | C1!---- G1 Bb1- C2 G1-- | F1!-- Gb1- F1 Ab1!-- Gb1!-- |
-kick  | X.. ..x ... ..x | X.. ..x ... X.. |
-snare | ... ... X!.. ... | ... ... X!.. ..o |
-ride  | b.. b.. b.. b.. | b.. b.. b.. b.. |
+# the same riff an octave up and hardly picked, but the bass has moved to A flat: now it's in the major
+# the bass answers again in bar 2; in bar 3 the riff's last note opens upwards instead of falling
+pattern day tempo=56
+riff  | C3?---- G3? Bb3?- ~C4? G3??-- | F3?-- ~Gb3?- F3? Ab3?----- | C3?---- G3? Bb3!?- ~C4!? ~Eb4!?-- | F3!?-- ~Gb3!?- F3!? Ab3-- Bb3!-- |
+bass  | Ab1!----- Ab1+Eb2!-- ... | Db2!----- Ab2!- C3! Eb3!-- | F1!----- F1+C2!-- ... | Db2!----- Eb2!!----- |
+kick  | x.. ... ... ... | x.. ... ... ..o | x.. ... ... ... | x.. ..o x.. ..x |
+tom   | ... ... o.. ... | _ | ... ... o.. ..o | ... ... x.. x.x |
+ride  | O.. ... o.. ... | O.. ... ... ... | O.. ... o.. ... | O.. o.. x.. x.. |
+
+# down in the low strings at full weight, and still over A flat; the four-chord climb comes back as two
+pattern weight tempo=56
+riff  | [C5]!!---- G2! Bb2!- ~C3! G2!-- | F2!!-- ~Gb2!- F2! [Ab5]!!-- [Bb5]!!-- |
+bass  | Ab1!!----- Ab1!-- Eb2!-- | Db2!----- F1!-- G1!-- |
+kick  | X.. ..x ... ..x | X.. ... X.. X.. |
+snare | ... ... X!.. ... | ... ... X.. X.x |
+ride  | b.. b.. b.. b.. | b.. b.. ... ... |
 crash | X.. ... ... ... | X.. ... ... ... |
 
-pattern out tempo=56 beats=3
-riff  | [C5]!!-------- |
-bass  | C1!-------- |
-kick  | X.. ... ... |
-crash | X.. ... ... |
+# the chord that burned down doesn't this time: its G howls, and the bass changes what that G means
+pattern howl tempo=56
+riff  | [C5]!!- <--- ------- | --------- >--- |
+bass  | C2!-------- ... | Ab1!!----- Ab1!-- G1!-- |
+kick  | X.. ... ... ... | _ |
+crash | X.. ... ... ... | _ |
 
-loop alone band burn sand out
+loop alone band climb burn day weight howl
