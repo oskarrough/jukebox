@@ -51,17 +51,26 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 
 export function TopBar(props) {
 	const [copied, setCopied] = createSignal(false)
+	const [why, setWhy] = createSignal('')
 	let copiedTimer
+	let whyTimer
 	function copy(url) {
 		navigator.clipboard?.writeText(url).catch(() => {})
 		setCopied(true)
 		clearTimeout(copiedTimer)
 		copiedTimer = setTimeout(() => setCopied(false), 2000)
 	}
-	function startOrCopy() {
-		if (jb.loopjamId()) return copy(window.location.href)
-		const path = jb.startLoopjam()
-		copy(new URL(path, window.location.origin).href)
+	function showWhy(msg) {
+		setWhy(msg)
+		clearTimeout(whyTimer)
+		whyTimer = setTimeout(() => setWhy(''), 5000)
+	}
+	function startOrCopy(fresh = false) {
+		setWhy('')
+		if (!fresh && jb.loopjamId()) return copy(window.location.href)
+		const res = jb.startLoopjam({ fresh })
+		if (!res?.ok) return showWhy(res?.why || 'Can’t start a loopjam from this part.')
+		copy(new URL(res.path, window.location.origin).href)
 	}
 	return (
 		<header class="top">
@@ -128,8 +137,8 @@ export function TopBar(props) {
 				<button
 					type="button"
 					aria-pressed={String(Boolean(jb.loopjamId()))}
-					aria-label={jb.loopjamId() ? 'Copy loopjam link' : 'Start a loopjam with friends'}
-					onClick={startOrCopy}
+					aria-label={jb.loopjamId() ? 'Copy loopjam link' : 'Start a loopjam on this part'}
+					onClick={() => startOrCopy(false)}
 				>
 					<TogetherIcon />
 					<span>
@@ -143,7 +152,17 @@ export function TopBar(props) {
 					</span>
 				</button>
 			</span>
+			<Show when={why()}>
+				<output class="loopjam-why" role="status">
+					{why()}
+				</output>
+			</Show>
 			<Show when={jb.loopjamId()}>
+				<span class="k wobbly loopjam-fresh">
+					<button type="button" aria-label="Start a fresh empty loopjam" onClick={() => startOrCopy(true)}>
+						Fresh
+					</button>
+				</span>
 				<span class="k wobbly loopjam-leave">
 					<button type="button" aria-label="Leave loopjam" onClick={jb.leaveLoopjam}>
 						Leave
@@ -232,13 +251,18 @@ function Display() {
 // The song's title, written in place: click, type, Enter or click away to keep
 // it, Esc to leave it as it was.
 function Title() {
-	const shown = () => jb.parsed().title
+	const shown = () => {
+		const b = jb.loopjamBacking()
+		if (b) return `${b.title} · ${b.pattern}`
+		return jb.parsed().title
+	}
 	return (
 		<input
 			class="title"
 			aria-label="Title"
 			data-inspect="Song"
-			aria-description="Rename the song"
+			aria-description={jb.loopjamId() ? 'Loopjam' : 'Rename the song'}
+			readOnly={Boolean(jb.loopjamId())}
 			spellcheck="false"
 			value={shown()}
 			onKeyDown={(e) => {
@@ -246,6 +270,7 @@ function Title() {
 				if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
 			}}
 			onBlur={(e) => {
+				if (jb.loopjamId()) return
 				jb.rename(e.currentTarget.value)
 				flush()
 				e.currentTarget.value = shown()

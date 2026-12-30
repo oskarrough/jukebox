@@ -127,6 +127,11 @@ svg {
 	grid-auto-flow: column;
 	gap: 0.35rem;
 }
+.top .loopjam-why {
+	font-size: 0.78rem;
+	color: var(--c-vermilion);
+	white-space: nowrap;
+}
 /* the volume dial: a key's face with a hand that turns, black while its fader is open */
 .volume > div {
 	box-sizing: border-box;

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { trackData } from '../src/room-protocol.js'
 import { compile } from '../src/score.js'
 import { read, write } from '../src/ui/address.js'
-import { LOOPJAM_NAME, loopScore, newLoopjamId, relayUrlOf } from '../src/ui/together.js'
+import { LOOPJAM_NAME, loopScore, newLoopjamId, relayUrlOf, shareablePart } from '../src/ui/together.js'
 import { loadBacking, whyNotLoaded, WHOLE } from '../tools/backings.js'
 
 test('loopScore compiles to a valid silent 4-bar chord loop', () => {
@@ -60,4 +60,57 @@ test('Jam room.js trackData accepts Jukebox seat snapshots untouched', () => {
 		params: { swing: 0, octave: 0 },
 	}
 	expect(trackData(undefined, seat)).toEqual(seat)
+})
+
+test('shareablePart accepts a steady song pattern and explains why an unshareable one cannot be shared', () => {
+	const good = `title Demo
+key Dm
+tempo 104
+voice bass upright
+
+pattern A
+chords | Dm | Gm | C | F |
+bass | D2--- .... .... .... | G2--- .... .... .... | C2--- .... .... .... | F2--- .... .... .... |
+
+loop A
+`
+	const ok = shareablePart(good, 'A')
+	expect(ok.ok).toBe(true)
+	expect(ok.loop).toEqual({ bpm: 104, beatsPerBar: 4, bars: 4 })
+	expect(ok.backing.pattern).toBe('A')
+	expect(ok.backing.title).toBe('Demo')
+
+	const oddMeter = `title Odd
+key Dm
+tempo 104
+beats 5
+voice bass upright
+
+pattern A
+chords | Dm | Gm | C | F |
+bass | D2--- .... .... .... .... | G2--- .... .... .... .... | C2--- .... .... .... .... | F2--- .... .... .... .... |
+
+loop A
+`
+	const badMeter = shareablePart(oddMeter, 'A')
+	expect(badMeter.ok).toBe(false)
+	expect(badMeter.why).toContain('3 or 4 beats a bar')
+
+	const twoBars = `title Short
+key Am
+tempo 96
+voice pad pad
+
+pattern A
+chords | Am | G |
+pad | x... .... .... .... | x... .... .... .... |
+
+loop A
+`
+	const badBars = shareablePart(twoBars, 'A')
+	expect(badBars.ok).toBe(false)
+	expect(badBars.why).toContain('multiple of 4 bars')
+
+	const noKey = good.replace('key Dm\n', '')
+	expect(shareablePart(noKey, 'A')).toEqual({ ok: false, why: 'Add a key to the song before sharing this part.' })
 })

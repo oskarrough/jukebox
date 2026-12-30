@@ -44,9 +44,10 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 	const played = new Map()
 	const mixed = new Map()
 	let on = null
-	const take = createTake(() => here() && on.passage === (jb.only() ?? WHOLE))
+	const currentPassage = () => (loopjam ? (jb.loopjamBacking()?.pattern ?? WHOLE) : (jb.only() ?? WHOLE))
+	const take = createTake(() => here() && on.passage === currentPassage())
 	function load() {
-		const passage = jb.only() ?? WHOLE
+		const passage = currentPassage()
 		const text = jb.text()
 		const same = on?.passage === passage
 		if (same && on.text === text) return false

@@ -2,6 +2,7 @@
 // Four open seats (seat1..seat4) round the table: anyone can sit at a free ring, draw with their own
 // surface and sound, move to another free ring, or leave with their drawing still playing.
 import { triadOf } from '../../jam/src/instruments/lib/kit.js'
+import { loadBacking, whyNotLoaded } from '../../tools/backings.js'
 import { fromMidi } from '../key.js'
 
 export const LOOPJAM_NAME = /^[a-z0-9][a-z0-9-]{2,31}$/
@@ -82,8 +83,36 @@ async function probeOriginRelay() {
 	}
 }
 
+// Checks whether a song's pattern can be shared as a loopjam backing, and returns either
+// { ok: true, backing: { text, pattern, title }, loop: { bpm, beatsPerBar, bars } }
+// or { ok: false, why } in plain words.
+export function shareablePart(text, pattern) {
+	if (!pattern) return { ok: false, why: 'This song has no pattern to loop yet.' }
+	if (typeof text !== 'string' || text.length > 60_000) return { ok: false, why: 'This score is too large to share.' }
+	const loaded = loadBacking(text, pattern)
+	const why = whyNotLoaded(loaded, pattern)
+	if (why) {
+		if (why === 'has mistakes') return { ok: false, why: 'Fix the score mistakes before sharing this part.' }
+		if (why === 'no key set') return { ok: false, why: 'Add a key to the song before sharing this part.' }
+		if (why === 'nothing written') return { ok: false, why: 'This part has nothing written in it yet.' }
+		if (why.endsWith('beats a bar')) return { ok: false, why: `Loopjams only support 3 or 4 beats a bar (this part has ${why}).` }
+		if (why.endsWith('steps a beat')) return { ok: false, why: `Loopjams need 4 steps a beat (this part has ${why}).` }
+		if (why.endsWith('bars')) return { ok: false, why: `This part is ${why} long; loopjams need a multiple of 4 bars.` }
+		return { ok: false, why: `Can’t jam on this part yet: ${why}.` }
+	}
+	const [sec] = loaded.sections
+	if (!sec) return { ok: false, why: 'This part has nothing written in it yet.' }
+	if (sec.tempo < 30 || sec.tempo > 300) return { ok: false, why: `Loopjams support 30 to 300 BPM (this part is ${sec.tempo}).` }
+	if (sec.bars > 64) return { ok: false, why: `Loopjams support up to 64 bars (this part has ${sec.bars}).` }
+	return {
+		ok: true,
+		backing: { text, pattern, title: loaded.song.title || pattern },
+		loop: { bpm: sec.tempo, beatsPerBar: sec.beats, bars: sec.bars },
+	}
+}
+
 // Joins a loopjam room. Returns a controller for the table, clock anchor, seats, cursors and cleanup.
-export async function joinLoopjam(roomId, { resync, onLoop, onPeers } = {}) {
+export async function joinLoopjam(roomId, { initial, resync, onLoop, onBacking, onPeers } = {}) {
 	if (!LOOPJAM_NAME.test(roomId)) return null
 	const url =
 		relayUrlOf({
@@ -102,6 +131,7 @@ export async function joinLoopjam(roomId, { resync, onLoop, onPeers } = {}) {
 	let mySeat = -1
 	let dirtySnapshot = null
 	let closed = false
+	let seeded = false
 	const latestSeats = new Map()
 	const subs = new Set()
 
@@ -205,7 +235,17 @@ export async function joinLoopjam(roomId, { resync, onLoop, onPeers } = {}) {
 	transport.on('welcome', ({ loop, seats }) => {
 		welcomed = true
 		connected = true
-		onLoop?.(loop)
+		const existingBacking = seats?.backing?.data
+		if (existingBacking?.text && existingBacking?.pattern) {
+			seeded = true
+			onBacking?.(existingBacking)
+		} else if (initial?.backing && !seeded) {
+			seeded = true
+			if (initial.loop) transport.setLoop(initial.loop)
+			transport.edit('backing', initial.backing, { now: true })
+			onBacking?.(initial.backing)
+		}
+		onLoop?.(initial?.loop && !existingBacking ? { ...loop, ...initial.loop } : loop)
 		// Apply existing seat snapshots from the room, except a seat we kept editing while briefly offline.
 		for (const [id, entry] of Object.entries(seats || {})) {
 			const i = seatIndex(id)
@@ -251,6 +291,11 @@ export async function joinLoopjam(roomId, { resync, onLoop, onPeers } = {}) {
 	})
 
 	transport.on('apply', ({ seat, data, local }) => {
+		if (seat === 'backing' && data?.text && data?.pattern) {
+			seeded = true
+			onBacking?.(data)
+			return
+		}
 		const i = seatIndex(seat)
 		if (i < 0 || !data) return
 		latestSeats.set(i, data)

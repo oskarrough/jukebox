@@ -18,7 +18,7 @@ import { slug } from './slug.js'
 import { read } from './address.js'
 import { playingScore } from './playing-score.js'
 import { blank, draftsFor, LAST, load, persist, store } from './drafts.js'
-import { loopScore, newLoopjamId } from './together.js'
+import { loopScore, newLoopjamId, shareablePart } from './together.js'
 import { drawing, forgetDrawing, moveDrawing, removeDrawing, restoreDrawing } from './surface-draft.js'
 import { kept } from '../../tools/keep-store.js'
 export { load, store } from './drafts.js'
@@ -60,7 +60,8 @@ export const jb = createRoot(() => {
 	const [loopjam, setLoopjam] = createSignal(null)
 	const [loopjamPeers, setLoopjamPeers] = createSignal(0)
 	const [loopjamScore, setLoopjamScore] = createSignal(loopScore())
-	const text = () => (loopjamId() ? loopjamScore() : (texts[name()] ?? ''))
+	const [loopjamBacking, setLoopjamBacking] = createSignal(null)
+	const text = () => (loopjamId() ? (loopjamBacking()?.text ?? loopjamScore()) : (texts[name()] ?? ''))
 	// Whether a song has changes that aren't in music/ yet.
 	const unsaved = (n) => texts[n] !== files()[n]
 	// Let the score and its identity settle together, but don't wait if the tab is closing.
@@ -101,9 +102,11 @@ export const jb = createRoot(() => {
 		if (!only) lastGood.set(n, s)
 		return s
 	}
-	const song = createMemo(() => songOf(loopjamId() ? '__loopjam__' : name(), loopjamId() ? null : only()))
+	const song = createMemo(() => songOf(loopjamId() ? '__loopjam__' : name(), loopjamId() ? (loopjamBacking()?.pattern ?? null) : only()))
 	// The whole song, even while one pattern loops, and its sections in play order.
-	const whole = createMemo(() => songOf(loopjamId() ? '__loopjam__' : name()))
+	const whole = createMemo(() =>
+		songOf(loopjamId() ? '__loopjam__' : name(), loopjamId() ? (loopjamBacking()?.pattern ?? null) : undefined),
+	)
 	const sections = createMemo(() => sectionsOf(text(), whole()))
 	// The arrangement a section being dragged would make, while it's held: the
 	// score with it, which the score and the tape show instead; and its song.
@@ -472,21 +475,25 @@ export const jb = createRoot(() => {
 		setLoopjam(null)
 		setLoopjamId(null)
 		setLoopjamPeers(0)
+		setLoopjamBacking(null)
 		delete window.jukeboxLoopjam
 	}
-	async function enterLoopjam(id) {
+	async function enterLoopjam(id, initial = null) {
 		if (untrack(loopjamId) === id && untrack(loopjam)) return
 		leaveLoopjam()
 		setLoopjamId(id)
-		setLoopjamScore(loopScore())
+		setLoopjamScore(loopScore(initial?.loop))
+		setLoopjamBacking(initial?.backing ?? null)
 		setLoopjamPeers(1)
 		setOnly(null)
 		setPair(null)
 		setView('surface')
 		const { joinLoopjam } = await import('./together.js')
 		const session = await joinLoopjam(id, {
+			initial,
 			resync: keepTime,
 			onLoop: (l) => setLoopjamScore(loopScore(l)),
+			onBacking: (b) => setLoopjamBacking(b),
 			onPeers: (p) => setLoopjamPeers(p.length),
 		})
 		if (!session || untrack(loopjamId) !== id) {
@@ -496,11 +503,25 @@ export const jb = createRoot(() => {
 		window.jukeboxLoopjam = session
 		setLoopjam(session)
 	}
-	function startLoopjam() {
+	function startLoopjam({ fresh = false } = {}) {
+		if (!fresh && !untrack(loopjamId)) {
+			const pat =
+				untrack(only) ??
+				untrack(caret)?.pattern ??
+				sectionAt(untrack(nowPlaying), untrack(pos))?.sec.name ??
+				untrack(whole)?.loop?.sections?.[0]?.name ??
+				untrack(whole)?.intro?.sections?.[0]?.name
+			const check = shareablePart(untrack(playable), pat)
+			if (!check.ok) return check
+			const id = newLoopjamId()
+			setVisit((v) => v + 1)
+			enterLoopjam(id, { backing: check.backing, loop: check.loop })
+			return { ok: true, path: `/room/${id}` }
+		}
 		const id = newLoopjamId()
 		setVisit((v) => v + 1)
 		enterLoopjam(id)
-		return `/room/${id}`
+		return { ok: true, path: `/room/${id}` }
 	}
 
 	// Outside the music (e.g. on the title) there’s no bar or pattern to highlight.
@@ -1232,6 +1253,7 @@ export const jb = createRoot(() => {
 		loopjamId,
 		loopjam,
 		loopjamPeers,
+		loopjamBacking,
 		startLoopjam,
 		leaveLoopjam() {
 			if (!untrack(loopjamId)) return
