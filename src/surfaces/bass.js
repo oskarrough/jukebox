@@ -5,7 +5,7 @@
 // state = { riff, ink, len? }
 //   riff  one character per cell: '0'..'7' a scale degree, '.' a rest. The cells spread evenly over the loop.
 //   ink   one digit per cell, its saved ink. Absent before inks: the seat's old voice.
-//   len   only on hosts without ctx.setLen: the loop length in steps the riff stretches over.
+//   len   length in steps the riff stretches over; absent for a full sheet.
 
 import { inks, head, dash } from './lib/voiced.js'
 import { kit } from './lib/kit.js'
@@ -77,20 +77,14 @@ export default {
 			cells[c] = v
 			if (v >= 0) ks[c] = ink
 		}
-		let len = null // fallback loop length when the host can't set the seat's own
+		let len = null
 		let g = null // gesture in progress
-		const own = typeof ctx.setLen === 'function'
-		const L = () => (own ? clock.steps : clamp(len || clock.steps, 1, clock.steps))
-		const setL = (n) => {
-			if (n === L()) return
-			if (own) ctx.setLen(n)
-			else len = n === clock.steps ? null : n
-		}
-		// onsets in steps across the loop: copy k of the riff starts at k * L()
+		const length = () => clamp(len || clock.steps, 1, clock.steps)
+		// onsets in steps across the loop: copy k of the riff starts at k * length()
 		const onsets = function* () {
-			const l = L(),
+			const l = length(),
 				n = cells.length,
-				steps = span()
+				steps = clock.steps
 			for (let k = 0; k * l < steps; k++)
 				for (let c = 0; c < n; c++) {
 					if (cells[c] < 0) continue
@@ -103,7 +97,7 @@ export default {
 		const note = (c, step, time, dur) => ({
 			midi: harmony.degree(cells[c], val(ctx.params.octave) - 2), // the key's A3 is 57; bass sits two octaves down
 			time,
-			duration: stepSpan(clock, time, Math.max(0.5, L() / cells.length), dur),
+			duration: stepSpan(clock, time, Math.max(0.5, length() / cells.length), dur),
 			velocity: 0.7,
 			cell: c,
 			step,
@@ -112,12 +106,10 @@ export default {
 		const hear = (c) => {
 			if (!ctx.previewNote || g.erase || g.heard === cells[c]) return
 			g.heard = cells[c]
-			const step = Math.floor((c * L()) / cells.length)
+			const step = Math.floor((c * length()) / cells.length)
 			ctx.previewNote(note(c, step, ctx.audio.currentTime, clock.stepDur))
 		}
-		// steps the sheet spans: the loop, or while the knot is held, room to pull it either way
-		const span = () => (g?.mode === 'knot' ? g.ref : clock.steps)
-		const knotX = (w) => w * PAD + (L() / span()) * w * (1 - 2 * PAD)
+		const knotX = (w) => w * PAD + (length() / clock.steps) * w * (1 - 2 * PAD)
 
 		function pointer(e) {
 			const strip = isStrip(e.w, e.h, e.shape)
@@ -128,25 +120,26 @@ export default {
 				if (!strip && Math.abs(e.px - knotX(e.w)) < 26 && e.py > e.h * (1 - gut * 2.4))
 					return (g = {
 						mode: 'knot',
-						ref: own ? clamp(L() * 2, 2, MAX) : clock.steps,
+						ref: clock.steps,
 						x0: x,
-						l0: L(),
+						l0: length(),
 					})
 			}
 			if (g?.mode === 'knot') {
 				if (e.type === 'up' || e.type === 'cancel') return (g = null)
-				// relative, so the knot doesn't jump to the finger when the sheet makes room
-				setL(clamp(Math.round(g.l0 + (x - g.x0) * g.ref), 1, g.ref))
+				// relative, so the knot doesn't jump to the finger
+				const next = clamp(Math.round(g.l0 + (x - g.x0) * g.ref), 1, g.ref)
+				if (next !== length()) len = next === clock.steps ? null : next
 				return
 			}
-			const l = L()
+			const l = length()
 			// drawing snaps the riff back to one cell per step
 			if (e.type === 'down' && cells.length !== l) {
 				cells = regrid(cells, l, ks)
 				ks = cells.ink
 			}
 			const n = cells.length
-			const s = Math.floor((x * span()) % l)
+			const s = Math.floor((x * clock.steps) % l)
 			const c = clamp(s, 0, n - 1)
 			const v = clamp(Math.floor((1 - e.y / (1 - gut)) * 8), 0, 7)
 			const erase = e.alt || e.button === 2
@@ -197,10 +190,10 @@ export default {
 					typeof s?.ink === 'string'
 						? inksOf(s.ink, cells.length).map((k) => k % marks.names.length)
 						: new Array(cells.length).fill(marks.legacy(ctx))
-				len = !own && Number.isInteger(s?.len) ? clamp(s.len, 1, MAX) : null
+				len = Number.isInteger(s?.len) ? clamp(s.len, 1, MAX) : null
 			},
 			clear() {
-				cells = new Array(L()).fill(-1)
+				cells = new Array(length()).fill(-1)
 				ks = new Array(cells.length).fill(0)
 			},
 			get ink() {
@@ -211,17 +204,16 @@ export default {
 			},
 			pointer: withPointer(size, pointer),
 			step(i, time, dur) {
-				const l = L()
-				const at = own ? i % l : i
-				// only this step's onsets: copy floor(at / l), cells whose onset falls in [at, at + 1)
-				const k = Math.floor(at / l),
+				const l = length()
+				// only this step's onsets: copy floor(i / l), cells whose onset falls in [i, i + 1)
+				const k = Math.floor(i / l),
 					n = cells.length
-				const c0 = Math.max(0, Math.ceil(((at - k * l) * n) / l - 1e-9))
+				const c0 = Math.max(0, Math.ceil(((i - k * l) * n) / l - 1e-9))
 				for (let c = c0; c < n; c++) {
 					const t = k * l + (c * l) / n
-					if (t >= at + 1 - 1e-9) break
+					if (t >= i + 1 - 1e-9) break
 					if (cells[c] < 0) continue
-					ctx.playNote(note(c, i, time + stepSpan(clock, time, t - at, dur), dur))
+					ctx.playNote(note(c, i, time + stepSpan(clock, time, t - i, dur), dur))
 				}
 			},
 			frame(gx, w, h, clock, shape) {
@@ -229,8 +221,8 @@ export default {
 				size[1] = h
 				const strip = isStrip(w, h, shape)
 				const gut = strip ? 0 : GUT
-				const steps = span(),
-					l = L(),
+				const steps = clock.steps,
+					l = length(),
 					n = cells.length,
 					pos = clock.pos()
 				const iw = w * (1 - 2 * PAD),
