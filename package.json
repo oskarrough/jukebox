@@ -48,6 +48,7 @@
 		"@solidjs/web": "2.0.6",
 		"cf": "^1.4.0",
 		"eslint-plugin-solid": "~0.20.1",
+		"marked": "^18.4.5",
 		"node-web-audio-api": "^2.3.0",
 		"oxfmt": "^0.85.0",
 		"oxlint": "^1.100.0",

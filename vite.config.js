@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import solid from '@solidjs/vite-plugin'
+import { marked } from 'marked'
 
 // The git commit the build came from, else the day it was built; sent along with feedback.
 let version = new Date().toISOString().slice(0, 10)
@@ -76,10 +77,22 @@ const saveSongs = {
 	},
 }
 
+// Only the checked-in reference becomes HTML, never a player's score. Leave the live option list to Guide.
+const guide = {
+	name: 'jukebox-guide',
+	transform(text, id) {
+		if (!id.endsWith('/compose-song/reference.md')) return
+		const parts = text.split('<!-- Voice options -->')
+		if (parts.length !== 2) throw new Error('The song reference needs one <!-- Voice options -->')
+		const html = parts.map((part) => marked.parse(part).replaceAll('<a href="?song=', '<a link href="?song='))
+		return `export default ${JSON.stringify(html)}`
+	},
+}
+
 // Solid's start mode: no index.html or entry file. It renders src/app.jsx
 // inside src/document.jsx, and `vite build` writes a static site to dist/client.
 export default {
-	plugins: [solid({ start: { document: 'src/document.jsx' }, diagnostics: true }), saveSongs],
+	plugins: [solid({ start: { document: 'src/document.jsx' }, diagnostics: true }), saveSongs, guide],
 	define: { __JUKEBOX_VERSION__: JSON.stringify(version) },
 	server: { host: true, allowedHosts: ['.ts.net'] },
 	build: { target: 'esnext' },

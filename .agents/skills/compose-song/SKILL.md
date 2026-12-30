@@ -31,7 +31,7 @@ At most four short lines, no tour of the sections:
 
 ## The score
 
-Songs live in `music/<name>.song`, one per file; the page and `bun test` find new ones on their own. Everything the format can say is in [reference.md](reference.md), which ends with what it can't do yet; every sound, with a line on it, is in `src/instruments.js`. Then read one or two of the examples below, nearest your style first: they show how much goes in a bar, not how long to write.
+Songs live in `music/<name>.song`, one per file; the page and `bun test` find new ones on their own. Everything the format can say is in [reference.md](reference.md), which ends with what it can't do yet; every sound and voice option, with its range, choices and defaults, is in `src/instruments.js` (`GROUPS` and `VOICE_OPTIONS`). Then read one or two of the examples below, nearest your style first: they show how much goes in a bar, not how long to write.
 
 A Sound is what you hear. An Instrument is a playing surface plus a sound. A score names only the sound: `voice bass upright part=root` is the voice `bass`, its sound `upright` and its chord role `root`. A track is what someone draws on a surface, never a line in a score.
 
@@ -130,7 +130,7 @@ Start one pattern earlier if the lead-in matters: `--from` starts at the first o
 
 If a pattern average hides a quiet hit, add `--events snare` to check just that voice. For example, compare the guitar chops and scratches with `bun run render nobody-on-one --from A --seconds 2 --events skank --no-wav`.
 
-`--voices` and `--events` without a voice name render every voice again. A solo misses interactions: in a shared `crush` channel a harder kick can swallow the snare. Check the change in the mix.
+`--voices` and `--events` without a voice name render every voice again. A solo misses interactions: in a shared `crush` channel a harder kick can swallow the snare, so the snare alone reads louder than its share of the mix. Check the change in the mix.
 
 Finished mixes sit around −14 to −18 dBFS RMS with no clipping. A deliberately quiet piece can sit lower.
 

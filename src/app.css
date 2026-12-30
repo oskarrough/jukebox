@@ -1076,14 +1076,22 @@ input[type='range']::-moz-range-thumb {
 	line-height: 1.5;
 	padding: 0.3rem 1rem 1rem;
 }
-.guide h3 {
+.guide :is(h1, h2, h3) {
 	font: 650 0.8rem var(--sans);
 	margin: 1rem 0 0.2rem;
+}
+.guide ul {
+	padding-left: 1.2rem;
+}
+.guide summary {
+	padding-block: 0.2rem;
+	cursor: pointer;
 }
 .guide a {
 	color: var(--blue);
 }
 .guide pre {
+	overflow: auto;
 	margin: 0.5rem 0;
 	padding: 0.6rem 0.8rem;
 	font: 0.85rem/1.5 var(--score);

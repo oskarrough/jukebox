@@ -25,6 +25,9 @@ await screenshot('/song/midnight-octet', async (page) => {
 	await page.locator('.hello-toggle button').click()
 	await page.locator('#hello').getByRole('button', { name: 'How to write a song' }).click()
 	await guide.waitFor()
+	for (const piece of [':novib', ':vib', ':flutter', 'G5<-------:novib --------:vib', 'b B O', 'spot', 'O.p.'])
+		assert.ok((await guide.textContent()).includes(piece), piece)
+	assert.equal(await guide.locator('a[link][href="?song=the-fourth-tumbler"]').count(), 1)
 	await page
 		.locator('.cm-line')
 		.first()
