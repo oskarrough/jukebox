@@ -1,6 +1,6 @@
 // Standalone audio engine and clock for the instrument lab page.
 import { kit } from '../src/instruments/lib/kit.js'
-export { SCALES, ROOTS, mtof } from '../src/instruments/lib/kit.js'
+export { SCALES, ROOTS } from '../src/instruments/lib/kit.js'
 
 export function createClock(audio, { bpm = 96, steps = 16 } = {}) {
 	const c = {
@@ -11,9 +11,6 @@ export function createClock(audio, { bpm = 96, steps = 16 } = {}) {
 		frozen: 0,
 		get stepDur() {
 			return 60 / c.bpm / 4
-		},
-		get loopDur() {
-			return c.stepDur * c.steps
 		},
 		now: () => audio.currentTime,
 		abs(t = audio.currentTime) {

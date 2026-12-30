@@ -164,7 +164,6 @@ const occupant = (i) => {
 			label: 'you',
 			initial: name ? name[0] : 'Y',
 			me: true,
-			human: true,
 			dim: presence?.dim(i) || 0,
 		}
 	if (p)
@@ -172,7 +171,6 @@ const occupant = (i) => {
 			name: p.name || playerName(i),
 			label: p.name || playerName(i),
 			initial: p.name ? p.name[0] : String(i + 1),
-			human: true,
 			dim: presence?.dim(i) || 0,
 		}
 	if (bots?.opts.on && seats[i].module.generate) {

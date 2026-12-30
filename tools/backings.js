@@ -126,15 +126,8 @@ export function loadBacking(text, passage) {
 	return { song, original, sections, events, loopAt, swing: from?.opts.swing ?? original.swing }
 }
 
-// The `n`th section you hear, counted on through every repeat, and when it starts.
-export function nthSection({ song, sections, loopAt }, n) {
-	const turn = n < sections.length ? 0 : Math.floor((n - loopAt) / (sections.length - loopAt))
-	const section = sections[n - turn * (sections.length - loopAt)]
-	return { section, start: section.start + turn * song.loop.dur }
-}
-
-// Where `t` seconds from the start is: which section you hear, its number for nthSection, how far into
-// it, and how often the loop has come round. A hair late rather than early, as bars don't add up exactly.
+// Where `t` seconds from the start is: which section you hear, its number
+// counted on through every repeat, how far into it, and how often the loop has come round. A hair late rather than early, as bars don't add up exactly.
 export function placeAt({ song, sections, loopAt }, t) {
 	t = Math.max(0, t) + 1e-6
 	const { intro, loop } = song

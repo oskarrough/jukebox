@@ -5,7 +5,7 @@
 
 import { partOf, mixData, readMix } from './engine.js'
 
-export const VERSION = 1
+const VERSION = 1
 
 export function songOf(engine, transport) {
 	const { bpm, beatsPerBar, bars, root, scale, chords } = transport.clock.latestLoop()
@@ -27,7 +27,7 @@ export function songOf(engine, transport) {
 }
 
 // throws with a message fit for the page when a song can't be played here
-export function checkSong(s) {
+function checkSong(s) {
 	if (!s || typeof s !== 'object' || !Number.isInteger(s.v))
 		throw new Error('that song link is broken')
 	if (s.v > VERSION) throw new Error('that song is from a newer jam: reload and try again')

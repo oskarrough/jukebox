@@ -275,7 +275,8 @@ export function growRepeats(text, before) {
 }
 
 const MUSIC = /^([A-Za-z_]\w*)(?:@\d+)?\s*\|/
-const strip = (line) => line.replace(/(^|\s)#.*$/, '').trim()
+// A line without its comment.
+export const strip = (line) => line.replace(/(^|\s)#.*$/, '').trim()
 
 // The song `text` with `brick` added: a voice, and a line of it in every
 // pattern, as many bars long as the pattern. A song that already has the
@@ -292,19 +293,10 @@ export function addBrick(text, brick) {
 		const bars = Math.max(1, ...Object.values(spans(song, p.name)))
 		// A melodic brick needs chords to play: the key's own, where there are none.
 		if (row && !rowed(song, p.name)) inserts.push([p.ln - 1, row, 0])
-		let last = p.ln - 1
-		let own = -1 // the voice's first line in this pattern
-		for (let i = p.ln; i < lines.length; i++) {
-			const l = strip(lines[i] ?? '')
-			if (!l) continue
-			const m = MUSIC.exec(l)
-			if (!m && !/^mute\b/i.test(l)) break
-			if (!m) continue
-			last = i
-			if (m[1] !== name) continue
-			if (own < 0) own = i
-			else lines[i] = null
-		}
+		const { music } = bodyOf(lines, p)
+		const last = music.at(-1)?.[0] ?? p.ln - 1
+		const [own = -1, ...rest] = music.flatMap(([i, v]) => (v === name ? [i] : []))
+		for (const i of rest) lines[i] = null
 		const line = `${name.padEnd(4)} | ${[brickBar(brick, beats * steps), ...Array(bars - 1).fill('%')].join(' | ')} |`
 		if (own >= 0) lines[own] = line
 		else if (!(song.voiceMap[name] && p.from)) inserts.push([last, line, 1])
@@ -341,7 +333,7 @@ function ownerOf(song, name, v, seen = []) {
 	return p.voiceOrder.includes(v) ? p : p.from ? ownerOf(song, p.from, v, [...seen, name]) : null
 }
 // Where pattern `p` ends in `lines`, and which of its lines are music or mute.
-function bodyOf(lines, p) {
+export function bodyOf(lines, p) {
 	let last = p.ln - 1
 	const music = []
 	const mutes = []

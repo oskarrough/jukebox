@@ -1,6 +1,7 @@
 // The song's shape as you arrange it: the words on its play and loop lines,
 // each a section of the song, and the score rewritten when you move, copy,
 // remove or add one. The play line plays once, then the loop line goes round.
+import { bodyOf } from '../bricks.js'
 import { parse } from '../score.js'
 
 const comment = (line) => {
@@ -12,7 +13,7 @@ const isLine = (kw) => (l) => new RegExp(`^\\s*${kw}\\b`, 'i').test(l)
 
 // The play and loop words of `text`, as { line, word, name, trans, times }.
 // A song without either loops every pattern in order.
-export function arrangement(text) {
+function arrangement(text) {
 	const lines = text.split('\n')
 	const out = { play: [], loop: [], implicit: false }
 	for (const kw of ['play', 'loop'])
@@ -61,7 +62,7 @@ export function sectionsOf(text, song) {
 // The sections `list` with section `from` moved, or copied, to the gap before
 // `to` (counted before the move). It stays on its own line unless it lands
 // well inside the other one. Returns null if that would leave nothing to loop.
-export function reorder(list, from, to, copy) {
+function reorder(list, from, to, copy) {
 	const intro = list.filter((s) => s.line === 'play').length
 	const item = list[from]
 	const line = to < intro ? 'play' : to > intro ? 'loop' : item.line
@@ -110,9 +111,6 @@ export function removeSection(text, i) {
 	return list.some((s) => s.line === 'loop') ? writeOrder(text, list) : text
 }
 
-const MUSIC = /^([A-Za-z_]\w*)(?:@\d+)?\s*\|/
-const strip = (line) => line.replace(/(^|\s)#.*$/, '').trim()
-
 // A new pattern from pattern `base`, written after the last pattern and
 // added to the end of the loop: { text, name }. It's named after its base,
 // counting up: A2 from A, A3 from A2.
@@ -124,15 +122,8 @@ export function addSection(text, base) {
 	while (song.patterns[stem + n]) n++
 	const name = stem + n
 	const lines = text.split('\n')
-	const lastPattern = Math.max(...Object.values(song.patterns).map((p) => p.ln - 1))
-	let end = lastPattern
-	for (let i = lastPattern + 1; i < lines.length; i++) {
-		const l = strip(lines[i])
-		if (!l) continue
-		if (!MUSIC.test(l) && !/^mute\b/i.test(l)) break
-		end = i
-	}
-	lines.splice(end + 1, 0, '', `pattern ${name} from ${base}`)
+	const lastPattern = Object.values(song.patterns).reduce((a, b) => (b.ln > a.ln ? b : a))
+	lines.splice(bodyOf(lines, lastPattern).last + 1, 0, '', `pattern ${name} from ${base}`)
 	const grown = lines.join('\n')
 	const { play, loop, implicit } = arrangement(grown)
 	const list = [...play, ...loop]
@@ -140,14 +131,16 @@ export function addSection(text, base) {
 	return { text: writeOrder(grown, list), name }
 }
 
+// Section `s` as written on its line, played `times` times: A+5*2.
+const wordOf = (s, times) => s.name + (s.trans ? (s.trans > 0 ? '+' : '') + s.trans : '') + (times > 1 ? `*${times}` : '')
+
 // Section `i` played `times` times in a row: A*4.
 export function repeatSection(text, i, times) {
 	const { play, loop } = arrangement(text)
 	const list = [...play, ...loop]
 	const s = list[i]
 	if (!s) return text
-	const trans = s.trans ? (s.trans > 0 ? '+' : '') + s.trans : ''
-	list[i] = { ...s, times, word: s.name + trans + (times > 1 ? `*${times}` : '') }
+	list[i] = { ...s, times, word: wordOf(s, times) }
 	return writeOrder(text, list)
 }
 
@@ -171,11 +164,9 @@ export function layout(list) {
 export function dragStates(list, from, edge) {
 	const s = list[from]
 	if (edge) {
-		const trans = s.trans ? (s.trans > 0 ? '+' : '') + s.trans : ''
 		return Array.from({ length: 16 }, (_, k) => {
 			const times = k + 1
-			const word = s.name + trans + (times > 1 ? `*${times}` : '')
-			const held = { ...s, times, word, dur: (s.dur / s.times) * times, moved: true }
+			const held = { ...s, times, word: wordOf(s, times), dur: (s.dur / s.times) * times, moved: true }
 			return { times, list: list.map((x, i) => (i === from ? held : x)) }
 		})
 	}

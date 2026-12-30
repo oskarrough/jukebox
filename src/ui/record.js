@@ -2,10 +2,9 @@
 // lands on the step nearest when you pressed it, in the bar of the pattern
 // playing then, and lasts the steps you held it; it replaces what was in
 // those steps, so a take over a line rewrites it rather than piling up. While
-// it's stopped, a note goes in at the caret and lasts to the next beat.
+// it's stopped, each note goes in after the last and lasts to the next beat.
 import { HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, compile } from '../score.js'
-import { barAt, caretAt, columnOf } from './link.js'
-import { stepsOf } from './ruler.js'
+import { barAt, columnOf } from './link.js'
 
 const isHoldCell = (c) => c === '-' || c === ' -' || (typeof c === 'string' && HOLD_TOKEN.test(c))
 // A hold cell that attaches directly to the token before it (plain '-' or trailing marks '-:novib').
@@ -124,12 +123,6 @@ export function moment(song, t) {
 	return { s, step, stepDur: 60 / s.tempo / s.steps }
 }
 
-// The beats and steps of a bar of `pattern`.
-export function sizeOf(song, pattern) {
-	const s = [...song.intro.sections, ...song.loop.sections].find((s) => s.name === pattern)
-	return s ? { beats: s.beats, steps: s.steps } : { beats: song.beats, steps: song.steps }
-}
-
 // Writes `note` on `voice`, pressed at song time `from` and let go at `to`,
 // into the bar of `song` playing then: { text, added } with `added` the line
 // a new voice line went in at, or null when there's nowhere to write it.
@@ -232,45 +225,4 @@ export function recordStep(text, { voice, pattern, step = 0, note }) {
 	const dur = 60 / s.tempo / s.steps
 	const out = record(text, song, { voice, from: step * dur, to: (step + len) * dur, note })
 	return out && { ...out, step: (step + len) % total }
-}
-
-// Writes `note` at the caret `pos` on a voice's line, stopped: it lasts to
-// the next beat and never overfills its bar; the caret moves on past it, into
-// the next bar once this one's full. { text, caret }, or null off a bar.
-export function stepNote(text, pos, note, { beats, steps }) {
-	const at = caretAt(text, pos)
-	if (!at.voice) return null
-	const size = beats * steps
-	const lineStart = text.lastIndexOf('\n', pos - 1) + 1
-	let line = text.slice(lineStart).split('\n')[0]
-	let k = Math.max(0, at.k)
-	let found = barAt(line, k)
-	if (!found) return null
-	const col = at.k < 0 ? 0 : pos - lineStart - found.start
-	let i = (stepsOf(found.text, false) ?? []).filter((m) => m.start < col).length
-	if (i >= size) {
-		found = barAt(line, ++k)
-		if (!found) {
-			line = `${line.trimEnd()}${line.trimEnd().endsWith('|') ? '' : ' |'} `
-			found = barAt(line, k)
-		}
-		i = 0
-	}
-	const prev = k > 0 ? barAt(line, k - 1) : null
-	const cells = place(cellsOf(found.text, size, prev && cellsOf(prev.text, size)), i, steps - (i % steps), note)
-	const written = barText(cells, steps)
-	const close = line.indexOf('|', found.start) < 0 ? '|' : ''
-	line = line.slice(0, found.start) + written + close + line.slice(found.end)
-	// The caret: on the step after the note, else at the start of the next bar.
-	const end = i + steps - (i % steps)
-	let caret
-	if (end < size) caret = found.start + stepsOf(written, false)[end].start
-	else {
-		const next = barAt(line, k + 1)
-		if (!next) line = `${line.trimEnd()} `
-		caret = next ? next.start + Math.max(0, next.text.search(/\S/)) : line.length
-	}
-	const lineEnd = text.indexOf('\n', pos)
-	const after = lineEnd < 0 ? '' : text.slice(lineEnd)
-	return { text: text.slice(0, lineStart) + line + after, caret: lineStart + caret }
 }

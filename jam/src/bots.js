@@ -103,7 +103,6 @@ export function createBots(engine, { seated, view }) {
 		B.riff = {
 			id: Math.random().toString(36).slice(2, 10),
 			from: by ?? transport.id,
-			fromSeat: from,
 			color: A.color,
 			motif,
 			turn: 0,

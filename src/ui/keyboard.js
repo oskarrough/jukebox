@@ -6,9 +6,9 @@
 import { prefersFlats, scaleSteps, transposeNoteName } from '../key.js'
 import { noteToMidi } from '../score.js'
 
-export const HOME = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote']
+const HOME = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote']
 // Each sits between HOME[i] and HOME[i + 1].
-export const ABOVE = ['KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft']
+const ABOVE = ['KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft']
 export const OCTAVE_KEYS = { KeyZ: -1, KeyX: 1 }
 export const keyLabel = (code) => ({ Semicolon: ';', Quote: "'", BracketLeft: '[' })[code] ?? code.replace('Key', '')
 

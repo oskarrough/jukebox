@@ -11,7 +11,6 @@ function createLocalClock() {
 		skew: 0, // ms added to this tab's idea of "shared" time; simulates an unsynced clock
 		now: () => localNow() + self.skew,
 		toLocal: (ms) => ms - self.skew - performance.timeOrigin,
-		fromLocal: (perfMs) => perfMs + performance.timeOrigin + self.skew,
 		toAudio: (ctx, ms) => ctx.currentTime + (self.toLocal(ms) - performance.now()) / 1000,
 		setLoop(loop, from = -Infinity) {
 			if (from === -Infinity) timeline.resetLoop(loop)

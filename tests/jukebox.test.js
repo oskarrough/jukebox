@@ -11,7 +11,7 @@ import { caretAt, columnOf, marksFor } from '../src/ui/link.js'
 import { nudge } from '../src/ui/nudge.js'
 import { suggest } from '../src/ui/complete.js'
 import { HINTS } from '../src/ui/hints.js'
-import { inferKey, keyOf, setSongKey, starter, transposeScore } from '../src/key.js'
+import { inferKey, keyOf, newTitle, setSongKey, transposeScore } from '../src/key.js'
 
 const STARTER_ISH = 'voice kick kick\npattern A\nkick | x... x... x... x... |\nloop A'
 
@@ -298,10 +298,7 @@ describe('song key', () => {
 		expect(compile(readFileSync(new URL(`${name}.song`, dir), 'utf8')).tags.length, `music/${name}.song`).toBeGreaterThan(0)
 	})
 
-	test('new songs and bricks follow the key, instead of always landing in C', () => {
-		const inG = starter('G')
-		expect(inG).toMatch(/^key\s+G$/m)
-		expect(inG).not.toMatch(/^(voice|pattern)\s/m)
+	test('bricks follow the key, instead of always landing in C', () => {
 		const pulse = BRICKS.find((b) => b.id === 'pulse')
 		const root = (text) =>
 			compile(text)
@@ -584,20 +581,11 @@ describe('arranging sections', () => {
 	})
 })
 
-import { newTitle } from '../src/key.js'
-
 describe('new songs start right', () => {
-	test('a new song has no tags unless you are looking at one', () => {
-		expect(compile(starter('C')).tags).toEqual([])
-		expect(compile(starter('C')).game).toBe('')
-		expect(compile(starter('C', { tag: 'wip' })).tags).toEqual(['wip'])
-	})
-
 	test('a new song is Untitled until you name it, never a title a song has', () => {
 		const a = newTitle([])
 		expect(a).toBe('Untitled')
 		expect(newTitle([a])).toBe('Untitled 2')
-		expect(compile(starter('C', { title: a })).title).toBe(a)
 		const taken = []
 		for (let i = 0; i < 200; i++) taken.push(newTitle(taken))
 		expect(new Set(taken.map((t) => t.toLowerCase())).size).toBe(200)

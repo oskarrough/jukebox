@@ -52,7 +52,7 @@ const FORM_PIG = { circle: 'blue', triangle: 'ochre', square: 'red' }
 const PLANES = [PIG.violet, PIG.blue, PIG.green, PIG.pink, PIG.red, PIG.ochre]
 
 // seeded, so every peer derives the same swarm
-export function makeFlies(seed, count) {
+function makeFlies(seed, count) {
 	const r = rng(seed * 7919)
 	return Array.from({ length: count }, () => ({
 		a: 1 + Math.floor(r() * 3),

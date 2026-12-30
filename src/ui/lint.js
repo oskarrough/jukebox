@@ -311,7 +311,7 @@ const ALIAS = {
 	sd: 'snare',
 }
 // An instrument for a voice called `name` playing `bars`.
-export function guess(name, bars) {
+function guess(name, bars) {
 	const n = name.toLowerCase()
 	if (INSTRUMENTS.includes(n)) return n
 	const inside = INSTRUMENTS.find((i) => i.length > 2 && n.includes(i))
@@ -341,7 +341,7 @@ function freeLetter(song) {
 
 // The one word in `list` that `word` most likely meant to be: the only one it
 // starts, or the only one a slip or two away; null if none or several.
-export function closest(word, list) {
+function closest(word, list) {
 	const w = word.toLowerCase()
 	const starts = list.filter((c) => c.toLowerCase().startsWith(w))
 	if (w.length > 1 && starts.length === 1) return starts[0]

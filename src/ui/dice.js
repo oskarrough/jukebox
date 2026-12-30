@@ -12,7 +12,7 @@ import { inherited } from './cm/meaning.js'
 import { blockOf, editBar, makeNote, nameOf } from './draw.js'
 
 // The same seed rolls the same way.
-export function dice(seed) {
+function dice(seed) {
 	let a = seed >>> 0
 	return () => {
 		a = (a + 0x6d2b79f5) >>> 0

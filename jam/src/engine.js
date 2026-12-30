@@ -29,7 +29,7 @@ export function createEngine(transport, { seatIds, instruments }) {
 	// your own listening volume, last in the chain: the limiter and everything drawn from the level never see it
 	const volume = audio.createGain()
 	volume.connect(audio.destination)
-	const { master, roomIn, analyser } = mixBus(audio, volume)
+	const { master, roomIn } = mixBus(audio, volume)
 	master.gain.value = 0
 
 	// The loop a note belongs to is the one playing when it sounds. Steps are scheduled a little ahead, so
@@ -284,7 +284,6 @@ export function createEngine(transport, { seatIds, instruments }) {
 		for (let i = 0; i < b.length; i++) s += b[i] * b[i]
 		return Math.sqrt(s / b.length)
 	}
-	const level = () => rms(analyser)
 
 	return {
 		audio,
@@ -307,7 +306,6 @@ export function createEngine(transport, { seatIds, instruments }) {
 		applyMix,
 		setSound,
 		setVolume,
-		level,
 		// one seat's loudness as heard (after its level, tone and mute), about 0..0.5
 		seatLevel: (i) => rms(seats[i].meter),
 		heard: (i) => heard(seats[i]),
@@ -363,7 +361,7 @@ export const BARS = [1, 2, 4, 8]
 const okLen = (n) => (Number.isInteger(n) && n >= 1 && n <= 256 ? n : null)
 
 // step-sized arrays (one entry per step) are cut or repeated to the new length; everything else stays
-export function resize(state, from, to) {
+function resize(state, from, to) {
 	if (!state || typeof state !== 'object' || from === to) return state
 	const out = structuredClone(state)
 	for (const k in out)
@@ -427,16 +425,14 @@ export function mixBus(audio, dest = audio.destination) {
 	limiter.ratio.value = 20
 	limiter.attack.value = 0.001
 	limiter.release.value = 0.1
-	const analyser = audio.createAnalyser()
-	analyser.fftSize = 512
-	master.connect(comp).connect(limiter).connect(analyser).connect(dest)
+	master.connect(comp).connect(limiter).connect(dest)
 	const room = audio.createConvolver()
 	room.buffer = impulse(audio, 2.8, 2.4)
 	const roomIn = audio.createGain()
 	const wet = audio.createGain()
 	wet.gain.value = 0.55
 	roomIn.connect(room).connect(wet).connect(master)
-	return { master, roomIn, analyser }
+	return { master, roomIn }
 }
 
 function impulse(ac, sec, decay) {

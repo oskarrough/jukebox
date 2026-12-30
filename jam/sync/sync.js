@@ -91,7 +91,6 @@ export function createClock() {
 
 	const now = () => localNow() + offset
 	const toLocal = (serverMs) => serverMs - offset - performance.timeOrigin
-	const fromLocal = (perfMs) => perfMs + performance.timeOrigin + offset
 	const toAudio = (ctx, serverMs) =>
 		ctx.currentTime + (toLocal(serverMs) - performance.now()) / 1000
 
@@ -126,25 +125,7 @@ export function createClock() {
 	}
 
 	const timeline = loopTimeline(now)
-	const { pos, loopAt } = timeline
-
-	function instrumentClock(steps = 16) {
-		return {
-			get bpm() {
-				return loopAt()?.bpm
-			},
-			steps,
-			get startTime() {
-				return toLocal(loopAt().origin)
-			},
-			pos: () => {
-				const p = pos()
-				return p && p.loopPhase * steps
-			},
-		}
-	}
-
-	return { ...timeline, addSample, now, toLocal, fromLocal, toAudio, stats, instrumentClock }
+	return { ...timeline, addSample, now, toLocal, toAudio, stats }
 }
 
 // Shared by the relay and local tabs. Only the latest edit for a seat on a bar may fire.

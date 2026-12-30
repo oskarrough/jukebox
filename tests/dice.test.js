@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { compile, parseChord } from '../src/score.js'
-import { keyOf, scaleOf, setSongKey, starter } from '../src/key.js'
+import { keyOf, scaleOf, setSongKey } from '../src/key.js'
 import { BRICKS, addBrick } from '../src/bricks.js'
 import { roll } from '../src/ui/dice.js'
 import { stretchNote } from '../src/ui/draw.js'
@@ -14,12 +14,8 @@ const BRICKED = ['kick', 'hats', 'snare', 'bells'].reduce(
 		addBrick(
 			t,
 			BRICKS.find((b) => b.id === id),
-		).text ??
-		addBrick(
-			t,
-			BRICKS.find((b) => b.id === id),
-		),
-	starter('Am'),
+		).text,
+	'key Am\ntempo 100\n',
 )
 const linesOf = (text, voice) => text.split('\n').filter((l) => new RegExp(`^${voice}\\s*\\|`).test(l))
 // The step of each hit in a drum line's bars.

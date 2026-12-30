@@ -6,7 +6,7 @@ import { DRY } from '../src/effects.js'
 import { AHEAD, begin, cueAt, feed, shape, synthFor, tune } from '../src/player.js'
 import { createListening } from '../src/ui/listening.js'
 import { compile } from '../src/score.js'
-import { backings, chordAtStep, drawingTime, loadBacking, nthSection, placeAt, stepDrawing, WHOLE } from '../tools/backings.js'
+import { backings, chordAtStep, drawingTime, loadBacking, placeAt, stepDrawing, WHOLE } from '../tools/backings.js'
 import { keep } from '../tools/keep.js'
 import { createTake, yours } from '../tools/take.js'
 import { rendersAlike } from './fixtures/renders-alike.js'
@@ -132,6 +132,13 @@ test('the whole song schedules what Jukebox does, from the intro through two tur
 		})
 	}
 })
+
+// The `n`th section you hear, counted on through every repeat, and when it starts.
+function nthSection({ song, sections, loopAt }, n) {
+	const turn = n < sections.length ? 0 : Math.floor((n - loopAt) / (sections.length - loopAt))
+	const section = sections[n - turn * (sections.length - loopAt)]
+	return { section, start: section.start + turn * song.loop.dur }
+}
 
 test('every bar of a whole song has its place, on each turn', () => {
 	for (const name of wholes) {

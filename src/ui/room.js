@@ -11,6 +11,7 @@
 // the dev server it starts is given VITE_JAM_TEST_RELAY, a relay on that same machine. No address in a
 // link can do that, and no dev server started the ordinary way has it set.
 import { ROOTS, triadOf } from '../../jam/src/instruments/lib/kit.js'
+import { pcOf } from '../key.js'
 
 export const ROOM_NAME = /^test-[a-z0-9-]{1,40}$/
 // A relay the room may be reached over: one on this machine, by name or by number, and nothing else.
@@ -25,7 +26,6 @@ const BARS = 4
 const BEATS = 4
 // Jam's two moods a score's key can name; their seven triads are the major and natural minor key's own.
 const SCALE = { major: 'major pent', minor: 'minor pent' }
-const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 // A triad as its three pitch classes, counted from its root.
 const TRIAD = { '': [0, 4, 7], m: [0, 3, 7], dim: [0, 3, 6] }
 const mod12 = (n) => ((n % 12) + 12) % 12
@@ -53,7 +53,7 @@ export function harmonyOf(song) {
 		const sym = here[0].sym
 		const m = /^([A-G])(#|b)?(m|dim)?$/.exec(sym)
 		if (!m) return no(`${sym} is more than a triad`)
-		const pc = PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0)
+		const pc = pcOf(m[1], m[2])
 		const want = TRIAD[m[3] ?? ''].map((i) => mod12(pc + i))
 		// The degree whose triad in Jam is these same three notes, root first.
 		const deg = [0, 1, 2, 3, 4, 5, 6].find((d) => same(triadOf({ root, scale }, d).map(mod12), want))

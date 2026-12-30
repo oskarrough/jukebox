@@ -133,7 +133,7 @@ const V = voiced(
 )
 
 // the threads for one bar: chord tones (midi) and their heights 0..1
-export function threads(harmony, absStep, oct = 0) {
+function threads(harmony, absStep, oct = 0) {
 	const ch = harmony.chord(absStep)
 	const lo = harmony.degree(0, oct) + LOW
 	const out = []
@@ -146,7 +146,7 @@ export function threads(harmony, absStep, oct = 0) {
 }
 
 // every crossing in samples [j0, j1): { at sample (fractional), m, k thread index, y }
-export function crossings(ys, j0, j1, threadsAt) {
+function crossings(ys, j0, j1, threadsAt) {
 	const out = []
 	for (let j = j0; j < j1; j++) {
 		const a = ys[(j - 1 + W) % W],

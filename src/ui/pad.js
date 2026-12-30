@@ -2,17 +2,15 @@
 // circle of fifths with the key's own in the middle, and a tap written into
 // a pattern's chord row, the way you'd type it.
 import { CHORD_RE, FOLLOW_BAR, compile, parse } from '../score.js'
-import { prefersFlats } from '../key.js'
-import { BRICKS, brickVoice } from '../bricks.js'
+import { pcOf, prefersFlats, spellPc } from '../key.js'
+import { BRICKS, bodyOf, brickVoice, strip } from '../bricks.js'
 import { barAt } from './link.js'
 
-const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
-const pcOf = (n) => ((n % 12) + 12) % 12
+const mod12 = (n) => ((n % 12) + 12) % 12
 
 // What a modifier makes of a chord: major, minor, and major on the sharp
 // side of home (V, II, VI), which a seventh makes dominant.
-export const MODS = {
+const MODS = {
 	7: ['maj7', 'm7', '7'],
 	9: ['maj9', 'm9', '9'],
 	sus: ['sus4', 'sus4', 'sus4'],
@@ -24,16 +22,16 @@ export const MODS = {
 // column is from the key's own three (0 for those). With `mod`, every chord
 // gets that colour.
 export function padChords(key, mod) {
-	const home = pcOf(key.pc + (key.minor ? 3 : 0))
+	const home = mod12(key.pc + (key.minor ? 3 : 0))
 	const flats = prefersFlats(key)
 	return [-3, -2, -1, 0, 1, 2, 3].map((off) => {
-		const pc = pcOf(home + off * 7)
+		const pc = mod12(home + off * 7)
 		// sharps up the circle, flats down it; where they meet, as the key spells
-		const side = pcOf(pc * 7)
-		const names = side >= 1 && side <= 4 ? SHARP : side >= 8 ? FLAT : flats ? FLAT : SHARP
+		const side = mod12(pc * 7)
+		const name = (pc) => spellPc(pc, side >= 8 || (flats && !(side >= 1 && side <= 4)))
 		const kind = MODS[mod] ?? ['', 'm', '']
-		const major = names[pc] + kind[off > 0 ? 2 : 0]
-		const minor = names[pcOf(pc + 9)] + kind[1]
+		const major = name(pc) + kind[off > 0 ? 2 : 0]
+		const minor = name(pc + 9) + kind[1]
 		return { off, far: Math.max(0, Math.abs(off) - 1), major, minor, home: off === 0 ? (key.minor ? 'minor' : 'major') : null }
 	})
 }
@@ -71,8 +69,8 @@ export function chordLadder(sym, key) {
 	for (const off of [-1, 0, 1]) rungs.push({ sym: at(off).minor.slice(0, -1) + min, pos: off + 3, minor: true })
 	if (key.minor) rungs.push({ sym: at(1).minor.slice(0, -1) + (dom || '7'), pos: 4, minor: false })
 	// Where `sym` sits: in place of the rung on its root, or between them.
-	const home = pcOf(key.pc + (key.minor ? 3 : 0))
-	let pos = pcOf((pcOf(PCS[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0)) - home) * 7)
+	const home = mod12(key.pc + (key.minor ? 3 : 0))
+	let pos = mod12((pcOf(m[1], m[2]) - home) * 7)
 	if (pos > 7) pos -= 12
 	const minor = /^m(?!aj)/.test(suffix) || /^dim/.test(suffix)
 	const own = rungs.findIndex((r) => r.pos === pos && r.minor === minor)
@@ -81,10 +79,6 @@ export function chordLadder(sym, key) {
 	rungs.sort((a, b) => a.pos - b.pos || b.minor - a.minor)
 	return { chords: rungs.map((r) => r.sym), home: rungs.findIndex((r) => r.sym === sym) }
 }
-const PCS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
-
-const strip = (line) => line.replace(/(^|\s)#.*$/, '').trim()
-const MUSIC = /^([A-Za-z_]\w*)(?:@(\d+))?\s*\|/
 
 // The voice that plays the chord row's chords whole (or without the root),
 // if any: the one to hear a chord on.
@@ -102,18 +96,6 @@ export function followers(text, song = parse(text).song) {
 		for (const [name, lines] of Object.entries(p.raw)) if (lines.some((l) => l.bars.some((b) => FOLLOW_BAR.test(b)))) out.add(name)
 	for (const v of song.voices) if (v.drum) out.delete(v.name)
 	return out
-}
-
-// Where pattern `p`'s lines end: the last line of music or mute under it.
-function endOf(lines, p) {
-	let last = p.ln - 1
-	for (let i = p.ln; i < lines.length; i++) {
-		const l = strip(lines[i] ?? '')
-		if (!l) continue
-		if (!MUSIC.test(l) && !/^mute\b/i.test(l)) break
-		last = i
-	}
-	return last
 }
 
 // How many bars pattern `name` has: its chord row's, and its voices'.
@@ -203,7 +185,7 @@ export function addPad(text) {
 		const n = (p.opts.beats || song.beats) * (p.opts.steps || song.steps)
 		const { row, voices } = barsOf(text, p.name)
 		const bars = Math.max(1, row, voices)
-		inserts.push([endOf(lines, p), `${name} | ${['x'.padEnd(n, '-'), ...Array(bars - 1).fill('%')].join(' | ')} |`])
+		inserts.push([bodyOf(lines, p).last, `${name} | ${['x'.padEnd(n, '-'), ...Array(bars - 1).fill('%')].join(' | ')} |`])
 	}
 	const voiceLines = lines.flatMap((l, i) => (/^voice\s/i.test(strip(l)) ? [i] : []))
 	const firstPattern = Math.min(lines.length, ...Object.values(song.patterns).map((p) => p.ln - 1))

@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test'
 import { compile, parseKey } from '../src/score.js'
-import { starter } from '../src/key.js'
 import { growRepeats } from '../src/bricks.js'
 import { addPad, barsOf, chordLadder, harmonyVoice, padChords, writeChord } from '../src/ui/pad.js'
 
@@ -38,7 +37,7 @@ describe('the pad', () => {
 
 describe('a chord tapped in', () => {
 	test('starts a new song with a pattern and its row', () => {
-		const t = starter('C', { title: 'Velvet Echo' })
+		const t = 'title Velvet Echo\nkey C\n'
 		let out = ok(writeChord(t, 'A', 0, 'Am'))
 		expect(out.text.endsWith('\npattern A\nchords | Am |\n\nloop A\n')).toBe(true)
 		expect(out.text.split('\n')[out.ln - 1].slice(out.col, out.col + 2)).toBe('Am')
@@ -98,7 +97,7 @@ describe('tapping a progression', () => {
 
 describe('a pad to play them', () => {
 	test('holds each bar of the row in every pattern', () => {
-		const t = writeChord(starter('C'), 'A', 0, 'Am').text.replace('| Am |', '| Am | F | C | G |')
+		const t = writeChord('key C\n', 'A', 0, 'Am').text.replace('| Am |', '| Am | F | C | G |')
 		expect(harmonyVoice(t)).toBeNull()
 		const out = addPad(t)
 		expect(out.voice).toBe('pad')

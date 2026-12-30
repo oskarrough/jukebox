@@ -2,7 +2,7 @@
 export const INK = '#211a2e'
 export const PAPER = '#f3e8cf'
 export const SERIF = 'Fraunces, "Iowan Old Style", Georgia, serif'
-export const SANS = '"Bricolage Grotesque", system-ui, sans-serif'
+const SANS = '"Bricolage Grotesque", system-ui, sans-serif'
 export const SEAT_COLORS = ['#5a3f8e', '#2f7a58', '#d65f7c', '#2b4fa6', '#c08419', '#d24b2a']
 export const INK_THEME = {
 	fg: INK,

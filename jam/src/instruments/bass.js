@@ -20,12 +20,12 @@ const PAD = 0.03 // side inset so a first-step note isn't clipped
 const GUT = 0.12 // the strip along the bottom where the knot lives
 const MAX = 256
 
-export const parseRiff = (r) =>
+const parseRiff = (r) =>
 	[...(typeof r === 'string' ? r : '')].slice(0, MAX).map((c) => (c >= '0' && c <= '7' ? +c : -1))
 export const riffOf = (a) => a.map((v) => (v >= 0 && v <= 7 ? String(v) : '.')).join('')
 
 // cells to a new count, each note landing on the cell nearest its old onset; inks (ks) ride along
-export function regrid(a, n, ks = []) {
+function regrid(a, n, ks = []) {
 	const out = new Array(n).fill(-1),
 		ink = new Array(n).fill(0)
 	a.forEach((v, c) => {

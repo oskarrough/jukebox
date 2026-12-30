@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { compile, parseKey } from '../src/score.js'
 import { noteOf, octaveAt, pianoKeys } from '../src/ui/keyboard.js'
-import { barText, cellsOf, moment, place, record, recordStep, stepNote } from '../src/ui/record.js'
+import { barText, cellsOf, moment, place, record, recordStep } from '../src/ui/record.js'
 
 const head = 'tempo 120\nbeats 4\nsteps 4\nvoice bass ebass\nvoice lead square\nvoice kick kick\n'
 // At 120 a step is 0.125 s and a bar of 16 two seconds.
@@ -106,32 +106,6 @@ describe('recording while it plays', () => {
 		expect(moment(s, 2 - 0.03).s.name).toBe('B')
 		expect(moment(s, 4 - 0.03)).toMatchObject({ step: 0 })
 		expect(moment(s, 4 - 0.03).s.name).toBe('A')
-	})
-})
-
-describe('writing while stopped', () => {
-	const A = `${head}pattern A\nlead | ................ |\nloop A`
-	const at = (t, col) => t.indexOf('lead |') + col
-
-	test('each note lasts to the next beat and the caret moves past it', () => {
-		let t = A
-		let pos = at(t, 7)
-		for (const n of ['C4', 'D4', 'E4']) ({ text: t, caret: pos } = stepNote(t, pos, n, { beats: 4, steps: 4 }))
-		expect(line(t, 'lead')).toBe('lead | C4--- D4--- E4--- .... |')
-		expect(t.slice(pos, pos + 4)).toBe('....')
-	})
-
-	test('a full bar moves on to the next one, never overfilling', () => {
-		let t = A
-		let pos = at(t, 7)
-		for (const n of ['C4', 'D4', 'E4', 'F4', 'G4']) ({ text: t, caret: pos } = stepNote(t, pos, n, { beats: 4, steps: 4 }))
-		expect(line(t, 'lead')).toBe('lead | C4--- D4--- E4--- F4--- | G4--- .... .... .... |')
-	})
-
-	test('off the beat, it fills up to the beat', () => {
-		const t = `${head}pattern A\nlead | .. |\nloop A`
-		const r = stepNote(t, at(t, 9), 'A4', { beats: 4, steps: 4 })
-		expect(line(r.text, 'lead')).toBe('lead | .. A4- .... .... .... |')
 	})
 })
 

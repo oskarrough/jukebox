@@ -105,9 +105,7 @@ export function createView(
 	const trails = new Map() // key -> [{seat, pts: [{x, y, t}]}]
 	let lastPhase = 0,
 		loopMs = 5000
-	let heat = 0,
-		lastT = performance.now(),
-		lastBeat = -1,
+	let lastT = performance.now(),
 		hover = null,
 		drag = null
 	// handing your part to a robot: press your own badge, drag the thread onto theirs
@@ -1023,12 +1021,6 @@ export function createView(
 			maybeHint()
 		}
 		lastPhase = phase
-		const beatIdx = p ? Math.floor(p.beats) : 0
-		if (beatIdx !== lastBeat) {
-			if (lastBeat !== -1) heat = Math.min(1, heat + (p.beat === 0 ? 0.25 : 0.08))
-			lastBeat = beatIdx
-		}
-		heat = Math.max(heat * Math.pow(0.04, dt), Math.min(0.9, engine.level() * 2.5))
 		const zTarget = focus.on ? 1 : 0
 		if (zt !== zTarget) {
 			zt = reduce
@@ -2370,9 +2362,6 @@ export function createView(
 
 	return {
 		opts,
-		get dpr() {
-			return DPR
-		},
 		// turn the stroke in progress into an erasing one (a second finger joined it); returns its seat or -1
 		rubDrag() {
 			if (!drag || drag.pending || drag.alt) return -1
@@ -2385,14 +2374,10 @@ export function createView(
 			if (m !== 'dial') setFocus(-1)
 			sizeSeats()
 		},
-		repaint: () => paintBackdrop(bg, G),
 		setGround,
 		setFocus,
 		get moving() {
 			return moving
-		},
-		get handHint() {
-			return hint
 		},
 		offerSweep: (list, ms) =>
 			(offer = list.length ? { seats: list, t0: performance.now(), ms } : null),
@@ -2430,9 +2415,6 @@ export function createView(
 		get focus() {
 			return { ...focus, sheet: focus.on ? { ...sheet } : null }
 		},
-		// current ground colours ({ paper, dark, sky, ... }); a 'ground' event fires on window when it changes
-		ground: () => ({ ...(G2 || G) }),
-		heat: () => heat,
 		// a seat badge on screen, CSS px
 		seatAt: (i) => {
 			const [x, y] = seatPos(i)
@@ -2459,6 +2441,5 @@ export function createView(
 			opts.mode === 'dial' && !mixer.on && mixer.p === 0
 				? { x: CX, y: CY, r: ringIn(0), ground: PAPER }
 				: null,
-		resize,
 	}
 }
