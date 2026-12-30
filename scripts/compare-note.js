@@ -21,6 +21,35 @@ async function strike(sound, midi, vel) {
 	return (await ctx.startRendering()).getChannelData(0).slice()
 }
 
+// A rush of air can be as loud as a note that never starts. Look for repetition
+// near the expected period (stiff strings run sharp), or twice it for octave stops.
+export function speakTime(x, hz) {
+	const period = rate / hz
+	const lags = [1, 0.98, 1.02, 2].map((n) => Math.round(n * period))
+	const width = Math.round(Math.max(frame(20) + period, 3 * period))
+	const threshold = measure([x]).rms / 2
+	function repeats(start, lag) {
+		let energy = 0,
+			match = 0
+		for (let i = start; i < start + width - lag; i++) {
+			const a = x[i],
+				b = x[i + lag]
+			energy += a * a + b * b
+			match += a * b
+		}
+		return 2 * match > 0.55 * energy
+	}
+	let first = null
+	for (let ms = 0; frame(ms) + width <= x.length; ms += 2) {
+		const start = frame(ms)
+		if (measure([x], start, start + width).rms >= threshold && lags.some((lag) => repeats(start, lag))) {
+			first ??= ms
+			if (ms - first >= 10) return first + Math.round((500 * width) / rate)
+		} else first = null
+	}
+	return null
+}
+
 export function keySteps(low, levels) {
 	const steps = []
 	let biggest = 0
@@ -119,13 +148,17 @@ export async function compareNote(sound, mode, args, usage) {
 		const high = noteToMidi(other)
 		if (from != null || !Number.isInteger(midi) || !Number.isInteger(high) || high <= midi) throw new Error(usage)
 		const attack = [],
-			held = []
+			held = [],
+			times = []
 		for (let key = midi; key <= high; key++) {
 			const x = await strike(sound, key, vel)
+			const ms = speakTime(x, mtof(key))
+			times.push(`${fromMidi(key)}: ${ms == null ? 'never' : ms + ' ms' + (ms > 120 ? ' (late)' : '')}`)
 			attack.push(db(rms(x, 0, 120)))
 			held.push(db(rms(x, 200, 350)))
 		}
 		console.log(`${sound} ${note}–${other}, ${attack.length} keys at velocity ${vel}`)
+		console.log(`Time to speak (1.1 s note):\n${times.join('\n')}`)
 		console.log(`RMS 0–120 ms:\n${keySteps(midi, attack)}\nRMS 200–350 ms:\n${keySteps(midi, held)}`)
 		return
 	}

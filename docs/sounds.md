@@ -56,7 +56,10 @@ bun run compare-sound clavinet --keys F1 E6
 bun run compare-sound sax --keys Ab2 E5 --velocity 0.25
 ```
 
-Give the lowest and highest notes. Each gets one dry strike offline, at velocity 0.8 unless you set it. Try soft and hard too. The command names silent keys and neighbours at least 4 dB apart, first over the attack and then while held. A jump only at the attack can be a late start; check that before turning a key up. These are leads, not test failures.
+Give the lowest and highest notes. Each gets one dry strike offline, at velocity 0.8 unless you set it. Try soft and hard too.
+
+- Time to speak is when the tone arrives, not the first breath or scrape. A short window must reach half the whole note’s RMS and repeat near the expected period for 10 ms. `late` means after the first 120 ms; `never` means no such tone in 1.1 s, even if there’s noise. Use this on blown or bowed notes, not to judge bells or check tuning. A slow swell can be deliberate.
+- The level check names silent keys and neighbours at least 4 dB apart, first over the attack and then while held. A jump only at the attack can be a late start; check that before turning a key up. These are leads, not test failures.
 
 ### Generated sounds
 
