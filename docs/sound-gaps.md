@@ -8,15 +8,6 @@ This is a list of where to look, not a listening test. The recordings have diffe
 
 ## In order
 
-### 1. Tenor sax
-
-Sure of the gap on B♭3 and C4; less sure of the cause. The current tenor is approved, so this is about its response to touch, not its character.
-
-- From soft to hard, the real edge at 200–350 ms rises 11 and 13 dB; ours changes by −1.4 and +1.6.
-- At 550–700 ms the real B♭3 has its centroid at 543 Hz soft and 1288 Hz hard. Ours has 819 and 776: both settle into the same buzz.
-- E4 depended on the random seed, so don't assume the same for other fingerings.
-- In `dsp/winds.blood` an ordinary note keeps the reed opening fixed, unlike a shaped breath. Test whether opening and closing pressure move together into the same regime, and check how much of each cycle the reed is closed, before touching the noise.
-
 ### Trumpet, low notes
 
 Sure of the gap in the body of the note; less sure of the cause.
@@ -36,6 +27,14 @@ Improved since and measured again the same way, so it no longer leads the list. 
 - Assumed: a soft pull slips off the finger more slowly than a hard one. This gives most of the attack's change up to velocity 0.93, and we found no measurement of force against release spectrum to back it.
 - Tuned: the slip time, how much quicker a pick is, how hard a note must be to reach the frets (a plain note mostly stays clear, `!` doesn't), and how completely a fret reflects.
 - Still off: a whisper is brighter than the recorded one on the low strings. With `bright` at 1.7 the string almost never reaches the frets, though real picks do so often. Only two frets are modelled, as points without metal noise. Old wound strings, which lose their treble much sooner, aren't modelled, and stiffness wasn't checked against the measured strings.
+
+### Tenor sax
+
+Improved in December 2026: a soft note is dark now. An ordinary note and anything harder is unchanged to the sample, because that tone was chosen by ear.
+
+- Median of 13 notes from B♭2 to B♭4: the real edge at 200–350 ms goes from −24.1 dB soft (`vl2`) to −15.0 hard (`vl3`). Ours goes from −24.0 to −11.4 between velocities 0.25 and 0.93; it was −11.9 to −11.4. The centroid at 550–700 ms goes from 464 to 781 Hz, against 450 and 587.
+- The cause: the reed stayed shut for a third of every cycle however softly it was blown. Lowering its opening and pressure together gave only 3–5 dB. The rest needed the mouthpiece to lose its high partials under a light lip; it was nearly lossless. That loss is assumed and fitted to this one player, so a measured mouthpiece or lip would beat it.
+- Still off: a hard note is no brighter than an ordinary one, and both are already brighter than the recorded hard note. From D4 to F♯4 the change is too large, 18–20 dB against 5–13. Steepening the wave in the bore at velocity 1 added 1 dB at most, so don't start there.
 
 ### Vibraphone, low notes
 

@@ -529,6 +529,24 @@ const SAX_SOFT: f64 = 0.425
 const SAX_BELOW: f64 = 0.28
 const SAX_FULL_MAX: f64 = 0.60
 
+/// Playing softer than an ordinary note (velocity 0.8), down to `SAX_LIGHTEST`. Before this the reed
+/// stayed shut for a third of every cycle at any strength (0.32 at velocity 0.25, 0.34 at 0.93), so
+/// soft and hard had the same edge. Two things ease together, from nothing at 0.8 to all of it at
+/// the lightest: opening and pressure come down as in `SaxBreath` (3-5 dB of the edge), and the
+/// mouthpiece stops being nearly lossless, because a light lip on a freely moving reed soaks up the
+/// high partials that a reed pressed against the lay sends back (the rest). The gap and pressure
+/// follow the machine above; the loss is ASSUMED, with its corner tuned to VCSL's tenor, vl2
+/// against vl3: 13 notes from Bb2 to Bb4, power at 2-8 kHz against that below 2 kHz.
+/// At 0.8 and above nothing changes: that tone was chosen by ear.
+const SAX_ORDINARY: f64 = 0.8
+const SAX_LIGHTEST: f64 = 0.25
+const SAX_LIGHT_PRESSURE: f64 = 0.48
+const SAX_LIP_CUT: f64 = 1000.0
+const SAX_LIP_CURVE: f64 = 1.8
+const SAX_LIGHT_READY: f64 = 0.55
+/// Tuned: how much of the level the lip takes is given back, so a soft note still carries.
+const SAX_LIGHT_LIFT: f64 = 0.60
+
 /// Seconds the breath takes to come up to the soft sounding pressure when it starts the note with
 /// no tongue. Measured on clarinet players: mouth pressure starts rising 0.2-0.3 s before the note
 /// (Li, Almeida, Smith & Wolfe, JASA 139, 2016, Fig. 4). The tone then arrives late on its own, as
@@ -628,9 +646,29 @@ priv fn render_sax_breath(
     // gamma and zeta use the closing pressure and opening at the full end of the breath.
     let gamma_peak = (0.46 + 0.40 * v_in.clamp(0.1, 1.2)).clamp(0.44, 0.92)
     let zeta = (0.64 + 0.30 * v_in * br.sqrt()).clamp(0.58, 1.04)
+    let light = ((SAX_ORDINARY - v_in) / (SAX_ORDINARY - SAX_LIGHTEST)).clamp(0.0, 1.0)
+    // A shaped breath already moves its own gap and pressure; a plain note takes them from its strength.
+    let gap_held = if breath.shaped { 1.0 } else { 1.0 - (1.0 - SAX_SOFT_GAP) * light }
+    let full_ordinary = 0.46 + 0.40 * SAX_ORDINARY
+    let gamma_held = if breath.shaped || light == 0.0 { gamma_peak } else { full_ordinary + (SAX_LIGHT_PRESSURE * SAX_SOFT_GAP - full_ordinary) * light }
+    let lip = light.pow(SAX_LIP_CURVE)
+    let lip_a = 1.0 - (-std.f64.TAU * SAX_LIP_CUT / fs2).exp()
+    let lip_state: f64 = 0.0
+    // The loss holds the wave back too: take that off the short tube, exactly at the pitch played.
+    let lip_w = std.f64.TAU * f_target / fs2
+    let lip_q = 1.0 - lip_a
+    let lip_d = 1.0 - 2.0 * lip_q * lip_w.cos() + lip_q * lip_q
+    let lip_re = 1.0 - lip + lip * lip_a * (1.0 - lip_q * lip_w.cos()) / lip_d
+    let lip_im = lip * lip_a * lip_q * lip_w.sin() / lip_d
+    // Tuned: the higher partials, held back less, pulled the note sharp by a steady sample or so.
+    let lip_lag = lip_im.atan2(lip_re) / lip_w - 1.1 * light.sqrt() * (fs2 / 88200.0)
+    let lift = 1.0 + SAX_LIGHT_LIFT * light
     // Slow attacks can start on the second mode. Bring the initial push up to the breath's
     // sub-threshold pressure as the attack lengthens (60-180 ms tuned), not past it.
     let slow = ((att_t - 0.06) / 0.12).clamp(0.0, 1.0)
+    // How much of the pressure already waits behind the tongue. A soft reed takes longer to build its
+    // swing, so short soft notes went missing until more of it did. Tuned.
+    let ready = 0.20 + SAX_LIGHT_READY * light * (1.0 - slow)
     let breath_start = breath.rise_to > breath.rise_from && breath.rise_from <= 0.02
 
     let j1 = (((seed & 255u32).to_f64() / 255.0) - 0.5) * 0.45
@@ -663,7 +701,7 @@ priv fn render_sax_breath(
         let delay = ((fs2 / f_now) * (1.0 - tip) - lat_half.to_f64() - 1.0).clamp(6.0, (DELAY_LEN - 16).to_f64())
         let delay_apex = ((fs2 / f_now) * tip - 1.0).clamp(3.0, (DELAY_LEN - 16).to_f64())
 
-        let gap = 1.0
+        let gap = gap_held
         let gamma = if breath.shaped {
             let full = gamma_peak.min(SAX_FULL_MAX)
             let tt = t.min(dur_t)
@@ -685,11 +723,11 @@ priv fn render_sax_breath(
             let u = (t / att_t).clamp(0.0, 1.0)
             let attack = u * u * (3.0 - 2.0 * u)
             let phrase = 0.96 + 0.05 * (std.f64.PI * (t / dur_t).clamp(0.0, 1.0)).sin()
-            let pressure = gamma_peak * (0.20 + 0.80 * attack) * phrase
-            (pressure + slow * (SAX_BELOW - gamma_peak * 0.20 * phrase) * (1.0 - attack)).clamp(0.0, 0.94)
+            let pressure = gamma_held * (ready + (1.0 - ready) * attack) * phrase
+            (pressure + slow * (SAX_BELOW * gap_held - gamma_held * ready * phrase) * (1.0 - attack)).clamp(0.0, 0.94)
         } else {
             let tr = t - dur_t
-            gamma_peak * (-tr / (rel_t * 0.36).max(0.015)).exp()
+            gamma_held * (-tr / (rel_t * 0.36).max(0.015)).exp()
         }
 
         let mut_sig_aa = 0.0
@@ -713,7 +751,9 @@ priv fn render_sax_breath(
             let g_m = (gamma * (1.0 + 0.025 * n)).clamp(0.0, 0.96)
 
             // 2. The reed sees the long tube and the short tube side by side: p_in = p_eq + r_eq * u_reed.
-            let p_apex = -SAX_APEX_GAIN * read_cubic(apex, w_idx, delay_apex)
+            let tip_wave = read_cubic(apex, w_idx, delay_apex - lip_lag)
+            lip_state += lip_a * (tip_wave - lip_state)
+            let p_apex = -SAX_APEX_GAIN * (tip_wave + lip * (lip_state - tip_wave))
             let p_eq = p_minus + p_apex
             let r_eq = 0.5
 
@@ -764,7 +804,7 @@ priv fn render_sax_breath(
         let rem = (frames - 1 - i).to_f64() * dt
         let end_fade = (rem / 0.012).clamp(0.0, 1.0)
         let start_fade = (t / 0.003).clamp(0.0, 1.0)
-        out[i] = ((y * SAX_DRIVE * (261.63 / f_target).sqrt()).tanh() * start_fade * end_fade).to_f32()
+        out[i] = ((y * SAX_DRIVE * lift * (261.63 / f_target).sqrt()).tanh() * start_fade * end_fade).to_f32()
     }
 
     frames.to_u32()
@@ -1078,6 +1118,35 @@ test "middle sax attacks carry more power in the first two partials than in the 
         let h3 = partial_level(buf, 44100.0, 6174, 3528, 3.0 * f)
         let h4 = partial_level(buf, 44100.0, 6174, 3528, 4.0 * f)
         assert h1 * h1 + h2 * h2 > h3 * h3 + h4 * h4
+    }
+}
+
+/// Power of the partials from 2 to 8 kHz against those below 2 kHz, in dB, 200-350 ms in.
+priv fn sax_edge(freq: f64, vel: f32) -> f64 {
+    let buf: Vec<f32> = Vec.filled(40000, 0.0f32)
+    let _ = render_sax_into(mut buf.slice_mut(0, 40000), 44100.0f32, freq.to_f32(), 0.0f32, 0.07f32, 0.6f32, vel, 1.0f32, 0.042f32, 0.11f32, 7u32, -1.0f32, 0.0f32, 0.0f32, 0.0f32)
+    let (register, cents) = register_of(buf, 44100.0, 13230, 8820, freq)
+    assert register == 1 && cents.abs() < 6.0
+    let low = 0.0
+    let high = 0.0
+    let h = 1.0
+    while h * freq < 8000.0 {
+        let a = partial_level(buf, 44100.0, 8820, 6615, h * freq)
+        if h * freq < 2000.0 { low += a * a } else { high += a * a }
+        h += 1.0
+    }
+    10.0 * (high / low).log10()
+}
+
+test "a soft sax note is darker than an ordinary one, and darker still when softer" {
+    // VCSL's tenor, vl2 against vl3: 12.8 dB on Bb3 and 15.3 on C4. It used to be 1 or 2.
+    let notes: [f64; 2] = [233.08, 261.63]
+    for k in 0..2u64 {
+        let whisper = sax_edge(notes[k], 0.25f32)
+        let soft = sax_edge(notes[k], 0.48f32)
+        let ordinary = sax_edge(notes[k], 0.8f32)
+        assert ordinary - whisper > 9.0
+        assert soft > whisper && soft < ordinary - 4.0
     }
 }
 
