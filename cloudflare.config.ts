@@ -13,6 +13,11 @@ export default defineConfig({
 			runWorkerFirst: ['/sync/ws', '/sync/open'],
 		},
 		domains: ['jukebox.0sk.ar'],
+		observability: {
+			logs: { enabled: true, headSamplingRate: 1, invocationLogs: true, persist: true },
+			traces: { enabled: true, headSamplingRate: 1, persist: true },
+			issues: { enabled: true },
+		},
 		env: {
 			ROOMS: bindings.durableObject({
 				worker: 'jukebox',
