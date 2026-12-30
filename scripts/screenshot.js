@@ -13,7 +13,7 @@ import { slug } from '../src/ui/slug.js'
 // the surface resize their backing store and paint on animation frames.
 async function painted(page) {
 	await page.waitForFunction(() => {
-		const canvases = [...document.querySelectorAll('#roll, #surface')].filter((c) => c.clientWidth && c.clientHeight)
+		const canvases = [...document.querySelectorAll('#roll, #surface, #dial > .machine')].filter((c) => c.clientWidth && c.clientHeight)
 		return (
 			canvases.length &&
 			canvases.every((c) => {

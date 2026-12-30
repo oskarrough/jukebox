@@ -31,6 +31,7 @@ A track keeps whatever is needed to reproduce it. For Swarm that's wires, fly pa
 - **Track keys**: 1 and 2 to start; + adds another, up to four. The surface and sound pickers belong to the one you hold. Press its number again for level, mute and Keep last loop.
 - **Surface picker**: how you play, such as Steps or Strum.
 - **Sound picker**: what you hear. A filled diamond marks a physical model, a hollow circle a synth. The `demo` folder uses the same marks for its four-bar solos.
+- **Dial**: Jam’s dial over the song you’re in, from the dial key beside the piano roll’s. A ring is a track.
 - **Transport**: play or stop, volume and which bar you're on.
 - **Listen**: the headphones beside volume. Pick a place, such as My car. Press the lit key again to hear the original. A song link includes your listening settings; the score doesn't.
 
@@ -51,6 +52,19 @@ A song link opens on Score unless it asks for Surface. `/jukebox` opens Midnight
 Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one tempo, one meter, no section transpositions and every section must fit. Otherwise the song plays alone and Surface says why. Drawings stay with the song you drew them on.
 
 Every surface plays in 4/4. In 3/4, play Steps, Drums, Bass or Swarm over Nocturne in G Minor. Strum also plays in 3/4 if the score has a chord row. Steps repeats every twelve sixteenths. The flies take four bars to come round, crossing wires between steps. Other surfaces sit out until you return to 4/4.
+
+### The dial
+
+Press the dial key on Surface to see your tracks as the rings of [Jam](https://jam.0sk.ar)’s dial, on the song’s clock. The hand goes round once every four bars, the length of a drawing, so in 3/4 a turn is four bars of three. Steps repeats its one bar four times round. The music carries on as you go between the dial, the roll and Score, and it’s one drawing wherever you draw it.
+
+- Press a ring to take that track and draw on it. The faceplate follows: pick its surface and sound there.
+- Press the badge of the track you hold to open its sheet. Press the small dial or Escape to go back.
+- Press an empty badge to add a track.
+- The broom clears the ring you hold. The square opens the mixer: drag up or down for level, tap a dot to mute.
+
+A seat in Jam says who plays a track. Here you sit at every ring that has one, and the empty ones are where someone else could.
+
+It isn’t all of Jam: the song writes the chords, so there are none to pick in the middle, and the mixer has no tone or solo. Strum’s wood, damper and wheel are only on the flat sheet. The dial key is hidden on a phone.
 
 ### Instruments
 

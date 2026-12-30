@@ -47,12 +47,18 @@ export const FeedbackIcon = () => (
 		<path d="M4 6.5 10 11l6-4.5" />
 	</svg>
 )
-// Jam's dial: a ring for each player and the hand that sweeps them.
+// The dial: a ring for each track and the hand that sweeps them.
 export const DialIcon = () => (
 	<svg viewBox="0 0 20 20">
 		<circle cx="10" cy="10" r="7.5" />
 		<circle cx="10" cy="10" r="4" />
 		<path d="M10 10l5.3-5.3" />
+	</svg>
+)
+export const TogetherIcon = () => (
+	<svg viewBox="0 0 20 20">
+		<circle cx="7" cy="7" r="2.8" />
+		<path d="M2 16.5a5 5 0 0 1 10 0M12.5 4.4a2.8 2.8 0 0 1 0 5.2M14.5 12a5 5 0 0 1 3.5 4.5" />
 	</svg>
 )
 export const PlusIcon = () => (

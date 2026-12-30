@@ -1,4 +1,4 @@
-// The top bar: songs toggle, play, volume, Listen, Surface or Score, loop one pattern, show the roll, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
+// The top bar: songs toggle, play, volume, Listen, Surface or Score, loop one pattern, show the roll or the dial, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
 // the key, download, Jam and the guide. On a phone the display is on top and the
 // controls just under it, the key, download, Jam, guide and feedback behind ⋯.
 import { For, Show, flush } from 'solid-js'
@@ -8,7 +8,18 @@ import { jb } from './state.js'
 import { Sections } from './sections.jsx'
 import { Listen } from './listen.jsx'
 import { Play, Volume } from './transport.jsx'
-import { BricksIcon, DialIcon, DownloadIcon, FeedbackIcon, GuideIcon, LoopIcon, PianoIcon, RollIcon, SidebarIcon } from './icons.jsx'
+import {
+	BricksIcon,
+	DialIcon,
+	DownloadIcon,
+	FeedbackIcon,
+	GuideIcon,
+	LoopIcon,
+	PianoIcon,
+	RollIcon,
+	SidebarIcon,
+	TogetherIcon,
+} from './icons.jsx'
 
 const MoreIcon = () => (
 	<svg viewBox="0 0 20 20">
@@ -89,6 +100,17 @@ export function TopBar(props) {
 						<RollIcon />
 					</button>
 				</span>
+				<span class="k wobbly dial-toggle">
+					<button
+						type="button"
+						aria-pressed={String(props.dial)}
+						aria-label={props.dial ? 'Back to one track' : 'Play every track round the dial'}
+						aria-controls="dial"
+						onClick={() => props.toggleDial()}
+					>
+						<DialIcon />
+					</button>
+				</span>
 			</Show>
 			<span class="k wobbly piano-toggle">
 				<button
@@ -151,7 +173,7 @@ export function TopBar(props) {
 								: 'Open Jam · play together in a separate room'
 						}
 					>
-						<DialIcon />
+						<TogetherIcon />
 						<span>Jam · play together</span>
 					</a>
 				</span>

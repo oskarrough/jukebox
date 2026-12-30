@@ -8,6 +8,7 @@ import './surface.css'
 
 export function Surface(props) {
 	let root
+	let stage
 	const [hands, setHands] = createSignal(null)
 	const picking = () => hands()?.picking() ?? false
 	// A failed drop only applies to that instrument, not to the next track or sound.
@@ -44,6 +45,10 @@ export function Surface(props) {
 				if (!gone) unmount = mountSurface(root, jb, setHands, store)
 			})
 		},
+	)
+	createEffect(
+		() => [hands(), props.dial && jb.view() === 'surface'],
+		([ready, dial]) => void ready?.showDial(dial ? stage : null),
 	)
 	// One left running would go on playing, and save over the one that took its place.
 	onSettled(() => () => {
@@ -113,7 +118,8 @@ export function Surface(props) {
 			<div class="deck">
 				<output id="quiet" />
 				<div class="sheet">
-					<canvas id="surface" data-inspect="Playing surface" />
+					<canvas id="surface" hidden={props.dial} data-inspect="Playing surface" />
+					<div id="dial" hidden={!props.dial} ref={stage} />
 					<div class="readout">
 						<button
 							type="button"

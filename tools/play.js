@@ -19,6 +19,7 @@ import { lowestOf, strumStrings } from './strum.js'
 import { lengthName } from './string-length.js'
 import { createStrumSound } from './strum-sound.js'
 import { drumLevels, drumRows, madeBy, rowLayout, stepsGesture, strumsOf } from './surfaces.js'
+import { FACEPLATE_TRACKS } from '../src/ui/surface-draft.js'
 import { mountInspector } from './inspector.jsx'
 import { createTake, yours as roll } from './take.js'
 
@@ -87,12 +88,20 @@ export function mountSurface(root, jb, onReady, store) {
 		pos: () => (clock.elapsed() / clock.stepDur) % clock.steps,
 	}
 	tune()
-	function newTrack(name, surface) {
+	let setup = null
+	// A track's colour is its ring's on the dial, and stays its own when another track goes.
+	function colorFor(i) {
+		const used = (setup?.mine ?? []).map((track) => track.color)
+		const own = SEAT_COLORS[i]
+		return used.includes(own) ? SEAT_COLORS.find((color) => !used.includes(color)) : own
+	}
+	function newTrack(name, surface, i) {
+		const color = colorFor(i)
 		const track = createTrack(name, surface, {
 			audio,
 			clock,
 			theme: INK_THEME,
-			color: SEAT_COLORS[4],
+			color,
 			swing: on.swing,
 			playNote(note) {
 				if (on.why || !clock.fits(note.surface)) return
@@ -123,12 +132,15 @@ export function mountSurface(root, jb, onReady, store) {
 			},
 			previewNote: (note) => preview(track, note),
 		})
+		track.color = color
+		// What this track sounds like by itself, for its ring to show. Goes nowhere else.
+		track.tap = audio.createGain()
 		track.grains = createScribbleSound(audio)
 		track.strings = createStrumSound(audio)
 		return track
 	}
 	const beat = () => (clock.gridDur * clock.gridSteps) / (4 * clock.beats)
-	const setup = recover(store, newTrack, on.song.game === 'demo' ? on.song.voices[0] : null)
+	setup = recover(store, newTrack, on.song.game === 'demo' ? on.song.voices[0] : null)
 	const { mine } = setup
 	let { editing } = setup
 	const hasPalm = () => editing.active.id === 'strum' && editing.instrument.sound().inst === 'guitar'
@@ -223,6 +235,7 @@ export function mountSurface(root, jb, onReady, store) {
 			for (let j = notes.length - 1; j >= 0; j--) if (notes[j].track === track) notes.splice(j, 1)
 		}
 		stopHand(track)
+		dial?.follow()
 		track.instrument.sample?.dispose()
 		track.strings.dispose()
 		track.grains.dispose()
@@ -236,6 +249,7 @@ export function mountSurface(root, jb, onReady, store) {
 		// A setting still on its way belongs to the track you're leaving.
 		if (resting) rememberHere()
 		editing = track
+		dial?.follow()
 		// Prepare a blank track’s channels only when you take it in hand.
 		if (clock.playing && !on.why && !track.hand) yours(track)
 		inspector.focus(track)
@@ -369,6 +383,7 @@ export function mountSurface(root, jb, onReady, store) {
 			if (track.hand) stopHand(track)
 			track.hand = playAlong({ voices: track.voices, reverb, intro: QUIET, loop: QUIET }, audio.currentTime)
 			track.hand.reverb = reverb
+			track.hand.session.bus.connect(track.tap)
 			level(track, true)
 		}
 		return track.hand.session
@@ -519,21 +534,22 @@ export function mountSurface(root, jb, onReady, store) {
 					: { level: jb.levelOf(track.name) ?? track.voice.vol, muted: jb.isMuted(track.name) },
 			),
 		}),
-		// The song's own tracks are the page's to mix: a fader here is for now, never written into the score.
-		adjust(track, changes) {
-			if (track.instrument) {
-				Object.assign(track, changes)
-				if (track.muted || !track.level) stopStrings(track)
-				rememberHere()
-			} else {
-				if ('level' in changes) jb.setLevel(track.name, changes.level)
-				if ('muted' in changes && changes.muted !== jb.isMuted(track.name)) jb.toggleVoice(track.name)
-				// The page's state reads stale until then.
-				flush()
-			}
-			mix()
-		},
+		adjust,
 	})
+	// The song's own tracks are the page's to mix: a fader here is for now, never written into the score.
+	function adjust(track, changes) {
+		if (track.instrument) {
+			Object.assign(track, changes)
+			if (track.muted || !track.level) stopStrings(track)
+			rememberHere()
+		} else {
+			if ('level' in changes) jb.setLevel(track.name, changes.level)
+			if ('muted' in changes && changes.muted !== jb.isMuted(track.name)) jb.toggleVoice(track.name)
+			// The page's state reads stale until then.
+			flush()
+		}
+		mix()
+	}
 
 	show()
 
@@ -749,7 +765,7 @@ export function mountSurface(root, jb, onReady, store) {
 			const inset = ['contour', 'bloom', 'sweep', 'tide'].includes(active.id) ? 0 : 0.03 * w
 			g.save()
 			g.translate(inset, 0)
-			playhead.over(g, w - 2 * inset, h, clock, { color: SEAT_COLORS[4], ink: INK_THEME.fg })
+			playhead.over(g, w - 2 * inset, h, clock, { color: editing.color, ink: INK_THEME.fg })
 			g.restore()
 		}
 		if (active.id === 'drums') {
@@ -798,9 +814,9 @@ export function mountSurface(root, jb, onReady, store) {
 		frame = requestAnimationFrame(paint)
 		sync()
 		// Under the score there is nothing to draw, and the song plays on.
-		if (!canvas.clientWidth) return
+		if (!canvas.clientWidth && !dial) return
 		crossings(clock.now())
-		drawSurface(clock.now())
+		if (canvas.clientWidth) drawSurface(clock.now())
 		const elapsed = clock.elapsed()
 		let pos = ''
 		if (!on.why) {
@@ -1010,20 +1026,16 @@ export function mountSurface(root, jb, onReady, store) {
 		else if (before.wires.at(-1) !== after.wires.at(-1)) inspector.gesture('Drew a wire', `W${after.wires.length}`)
 	}
 	function point(e, type) {
-		const { active } = editing
 		const box = canvas.getBoundingClientRect()
 		const w = palm.span(box.width) ?? box.width
 		const h = hand.height(box.height)
+		stroke(type, { x: clamp((e.clientX - box.left) / w, 0, 1), y: clamp((e.clientY - box.top) / h, 0, 1), shape: 'sheet', w, h })
+	}
+	// One point of the press, on the sheet or on the dial.
+	function stroke(type, at) {
+		const { active } = editing
 		const swing = active.params.swing
-		active.surface.pointer({
-			type,
-			x: clamp((e.clientX - box.left) / w, 0, 1),
-			y: clamp((e.clientY - box.top) / h, 0, 1),
-			shape: 'sheet',
-			w,
-			h,
-			alt: press.alt,
-		})
+		active.surface.pointer({ type, ...at, alt: press.alt })
 		if (['embers', 'sweep', 'scribble'].includes(active.id) && press.alt && !active.count()) pauseDrawing(editing)
 		if (active.id === 'steps' && inHand.held && !inHand.valid()) roll.letGo()
 		if (active.params.swing !== swing) controlsChanged()
@@ -1032,15 +1044,17 @@ export function mountSurface(root, jb, onReady, store) {
 		if (hand.down(e) || e.button !== 0 || palm.start(e) || press) return
 		begin(e)
 	}
-	function begin(e) {
+	function pressed(alt) {
 		const { active, erase } = editing
-		const { struck } = editing
+		return { alt: alt || (erase && (active.id === 'steps' || active.id === 'strum')), before: drawing() }
+	}
+	function begin(e) {
+		const { active, struck } = editing
 		press = {
+			...pressed(e.shiftKey),
 			id: e.pointerId,
 			x: e.clientX,
 			y: e.clientY,
-			alt: e.shiftKey || (erase && (active.id === 'steps' || active.id === 'strum')),
-			before: drawing(),
 			hits: active.id === 'strum' && active.surface.state.hits.slice(),
 		}
 		canvas.setPointerCapture(e.pointerId)
@@ -1073,6 +1087,9 @@ export function mountSurface(root, jb, onReady, store) {
 		audio.resume()
 		point(e, 'move')
 		point(e, 'up')
+		finish()
+	}
+	function finish() {
 		const { before } = press
 		press = null
 		const { active, instrument } = editing
@@ -1091,6 +1108,46 @@ export function mountSurface(root, jb, onReady, store) {
 		press = null
 		editing.active.surface.pointer({ type: 'cancel', alt: true })
 		report(before)
+	}
+
+	// Jam's dial over the same tracks (dial.js), in `stage`; null puts it away. It loads when first asked for.
+	let dial = null
+	let dialStage = null
+	async function showDial(stage) {
+		if (stage === dialStage) return
+		dialStage = stage
+		letGo()
+		hand.release()
+		dial?.dispose()
+		dial = null
+		if (!stage) return
+		const { mountDial } = await import('./dial.js')
+		if (gone || stage !== dialStage || dial) return
+		dial = mountDial(stage, {
+			audio,
+			clock,
+			mine,
+			most: FACEPLATE_TRACKS.length,
+			held: () => editing,
+			fits: (track) => !on.why && clock.fits(track.active.id),
+			heard: (track) => !silent(track),
+			focus,
+			addTrack,
+			adjust,
+			clear: () => $('clear').onclick(),
+			// The gestures are Jam's, and what they do to a drawing is the same as on the sheet.
+			draw(track, { type, alt, ...at }) {
+				if (type === 'down') {
+					focus(track)
+					letGo()
+					press = pressed(alt)
+				} else if (!press || track !== editing) return
+				// As on the sheet: a finger only lets sound start once it lifts.
+				if (type === 'up') audio.resume()
+				stroke(type, at)
+				if (type === 'up') finish()
+			},
+		})
 	}
 	canvas.onlostpointercapture = (e) => {
 		hand.up(e)
@@ -1136,12 +1193,14 @@ export function mountSurface(root, jb, onReady, store) {
 			return mine.map((track) => ({ surface: track.active.id, focused: track === editing }))
 		},
 		focus: (i) => focus(mine[i]),
+		showDial,
 	})
 
 	paint()
 	return () => {
 		gone = true
 		leave()
+		showDial(null)
 		hand.dispose()
 		palm.dispose()
 		window.removeEventListener('pagehide', leave)

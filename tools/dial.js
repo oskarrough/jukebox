@@ -1,0 +1,158 @@
+// Jam's dial over the song that's open: Jam's own view and heart, as they are, fed by the tracks on Surface and
+// the song's clock. A ring is a track, so nothing here holds a drawing. Jam's seat says who plays a track; here
+// they're all yours, and the one in hand is where you sit. A seat past your last track is empty.
+import { createHeart } from '../jam/src/heart.js'
+import { MIX } from '../jam/src/engine.js'
+import { registry } from '../jam/src/instruments/index.js'
+import { INK_THEME, SEAT_COLORS } from '../jam/src/palette.js'
+import { openSurface } from '../jam/src/track.js'
+import { createView } from '../jam/src/view.js'
+
+// Jam's faders run a little past full. A track's stop at full, so full is the top of the mixer's square.
+const TOP = 1.5
+const BARS = 4 // a drawing's length, and one turn of the hand
+
+const empty = registry.get('empty')
+const nothing = openSurface(empty, { theme: INK_THEME }).surface
+// Jam's sheet without what only Jam plays: the inks under it and the bracket that sets a loop's length.
+const modules = new Map()
+function moduleOf(id) {
+	if (!modules.has(id)) modules.set(id, { ...registry.get(id), inks: null, ownLength: true })
+	return modules.get(id)
+}
+
+export function mountDial(stage, host) {
+	const { audio, clock, mine, most, held, fits, heard, focus } = host
+	const canvas = document.createElement('canvas')
+	canvas.className = 'machine'
+	canvas.dataset.inspect = 'Playing surface'
+	canvas.setAttribute('aria-label', 'Dial. Draw on a ring to play its track. Press its badge to open its sheet.')
+	stage.append(canvas)
+
+	const resting = { playing: false, pos: () => 0 }
+	const seats = Array.from({ length: most }, (_, index) => {
+		const out = audio.createGain()
+		const meter = audio.createAnalyser()
+		meter.fftSize = 256
+		out.connect(meter)
+		const ring = document.createElement('canvas')
+		const track = () => mine[index]
+		return {
+			index,
+			out,
+			meter,
+			canvas: ring,
+			g: ring.getContext('2d'),
+			get color() {
+				return track()?.color ?? SEAT_COLORS[index]
+			},
+			get module() {
+				return track() ? moduleOf(track().active.id) : empty
+			},
+			get instance() {
+				return track()?.active.surface ?? nothing
+			},
+			get clock() {
+				return track() && !fits(track()) ? { ...clock, ...resting } : clock
+			},
+			get mix() {
+				return track() ? { ...MIX, level: track().level * TOP, mute: track().muted } : { ...MIX, mute: false }
+			},
+		}
+	})
+	const loop = () => ({ bars: BARS, beatsPerBar: clock.beats, bpm: clock.bpm })
+	const samples = new Float32Array(256)
+	const engine = {
+		audio,
+		seats,
+		solo: -1,
+		loop,
+		// Steps draws one bar, whatever the ring goes round.
+		steps: (seat) => (seat?.module.id === 'steps' ? 1 : BARS) * clock.beats * 4,
+		ringMap: () => ({ rep: 1, off: 0 }),
+		heard: (i) => !mine[i] || heard(mine[i]),
+		seatLevel(i) {
+			seats[i].meter.getFloatTimeDomainData(samples)
+			return Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length)
+		},
+		transport: {
+			clock: {
+				now: () => performance.now(),
+				pos() {
+					const turns = clock.elapsed() / (clock.stepDur * clock.steps)
+					return { loopPhase: turns % 1, loops: Math.floor(turns), beats: turns * BARS * clock.beats, loop: loop() }
+				},
+			},
+		},
+	}
+
+	const holds = (i) => !!mine[i] && mine[i] === held()
+	const view = createView(canvas, engine, {
+		stage,
+		margins: { strip: 0, bottom: 24 },
+		tone: false,
+		occupant(i) {
+			if (!mine[i]) return { name: '', label: '' }
+			const name = holds(i) ? 'you' : String(i + 1)
+			return { name, label: name, me: holds(i) }
+		},
+		canDraw: holds,
+		canReach: (i) => !!mine[i],
+		onReach: (i) => focus(mine[i]),
+		onSit(i) {
+			if (holds(i)) return view.setFocus(view.focus.on ? -1 : i)
+			if (mine[i]) return focus(mine[i])
+			// The next free ring, whichever empty badge you press. As in Jam, a bare one opens to be drawn on.
+			host.addTrack()
+			view.setFocus(mine.indexOf(held()))
+		},
+		onWipe: host.clear,
+		onMute: (i) => host.adjust(mine[i], { muted: !mine[i].muted }),
+		onMix: (i, { level }) => host.adjust(mine[i], { level: Math.min(1, level / TOP) }),
+		onPointer(i, { type, x, y, alt, button }) {
+			const seat = seats[i]
+			const shape = view.focus.on && view.focus.seat === i ? 'sheet' : 'ring'
+			const rub = alt || button === 2
+			host.draw(mine[i], { type, x, y, alt: rub, shape, w: seat.w, h: seat.h })
+			view.showCursor('me', i, x, y, '', rub)
+			heart.glance?.(i, 1400)
+		},
+	})
+	const heart = createHeart({
+		engine,
+		after: canvas,
+		geom() {
+			const center = view.center()
+			if (center) center.moving = view.moving
+			return center
+		},
+	})
+
+	// The track in hand, or which tracks there are, changed.
+	function follow() {
+		mine.forEach((track, i) => {
+			track.tap.disconnect()
+			track.tap.connect(seats[i].out)
+		})
+		if (view.focus.on) view.setFocus(mine.indexOf(held()))
+	}
+	follow()
+
+	function back(e) {
+		if (e.key !== 'Escape' || e.defaultPrevented || !view.focus.on || document.querySelector(':popover-open:not(.kit-tip)')) return
+		view.setFocus(-1)
+	}
+	window.addEventListener('keydown', back)
+
+	return {
+		follow,
+		view,
+		dispose() {
+			window.removeEventListener('keydown', back)
+			for (const track of mine) track.tap.disconnect()
+			heart.destroy?.()
+			view.dispose()
+			canvas.remove()
+		},
+	}
+}

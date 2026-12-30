@@ -12,6 +12,7 @@ Issues tagged `player-feedback` with an `inkast:` marker are raw feedback from s
 ## Seeing it
 
 - `pnpm shots [-- <instrument>] [--phone] [--at <ms>]` writes dial and sheet screenshots to `shots/` (ignored); read the png. `--at 9000` jumps the clock and pins Math.random, so an "every 8-14 s" effect is on screen. One shot per visible change is enough.
+- The jukebox shows this same dial over its songs (`tools/dial.js` at the repo root): `src/view.js` and `src/heart.js` with a `stage` to fill instead of the window. After changing either, run `node tests/dial.browser.js` at the root too.
 - `pnpm perf` prints JS ms per frame. Keep it low: taps wait behind it.
 - `pnpm dev` serves `jam/` on :8000. A plain file server won't do: the jukebox's sounds live in the repo's `src/`, and `scripts/lib/files.js` maps them in. The jukebox's `bun run dev` serves it too, at <http://localhost:5173/jam>.
 - `/?instrument=<id>` seats you with that instrument and zooms in; `?ws=off` plays without the relay.

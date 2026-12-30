@@ -180,10 +180,10 @@ export function recover(store, newTrack, demoSound) {
 	const { draft } = store
 	const mine = FACEPLATE_TRACKS.slice(0, draft?.tracks.length ?? 2).map((surface, i) => {
 		const name = `Track ${i + 1}`
-		const track = newTrack(name, surface)
+		const track = newTrack(name, surface, i)
 		const data = draft?.tracks[i]
 		// A damaged drawing starts fresh in its own slot. Never shift the others.
-		return draft && (!data || !restore(track, data)) ? newTrack(name, surface) : track
+		return draft && (!data || !restore(track, data)) ? newTrack(name, surface, i) : track
 	})
 	let editing = int(draft?.editing, 0, mine.length - 1) ? mine[draft.editing] : mine[0]
 	// No chord row to tune Strum. Start a fresh demo on its Steps track instead.
@@ -194,7 +194,7 @@ export function recover(store, newTrack, demoSound) {
 	function add() {
 		const surface = FACEPLATE_TRACKS[mine.length]
 		if (!surface) return
-		const track = newTrack(`Track ${mine.length + 1}`, surface)
+		const track = newTrack(`Track ${mine.length + 1}`, surface, mine.length)
 		mine.push(track)
 		return track
 	}

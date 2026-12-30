@@ -47,8 +47,32 @@ export function createView(
 		onSolo,
 		onMix,
 		onBars,
+		// a host that seats you at several rings: a press on one of them takes it, and draws at once
+		canReach = () => false,
+		onReach,
+		// the element the dial fills, for a host page that has more on it than the dial; else the whole window
+		stage = null,
+		// what the host's chrome needs over the sheet and under the machine, in px
+		margins = {},
+		// false when the host's mix has no tone: the mixer then only goes up and down
+		tone: hasTone = true,
 	},
 ) {
+	const alive = new AbortController()
+	const { signal } = alive
+	// pointer events, measured from the stage's corner
+	const listen = (type, fn) =>
+		canvas.addEventListener(
+			type,
+			(e) => {
+				if (!stage) return fn(e)
+				const box = stage.getBoundingClientRect()
+				const { type, pointerId, pointerType, button, shiftKey } = e
+				const [clientX, clientY] = [e.clientX - box.left, e.clientY - box.top]
+				fn({ type, pointerId, pointerType, button, shiftKey, clientX, clientY })
+			},
+			{ signal },
+		)
 	const g = canvas.getContext('2d')
 	const { seats, transport } = engine
 	const { clock } = transport
@@ -133,7 +157,7 @@ export function createView(
 	// The sheet's frame holds the drawing and, for an instrument with inks, a darker tool strip along
 	// its bottom edge, like the knobs on a device. `sheet` is the drawing alone; sheet.tools is the strip's height.
 	let frameBox = null
-	const toolsOf = (mod) => (mod?.inks?.length ? (innerWidth < 640 ? 46 : 54) : 0)
+	const toolsOf = (mod) => (mod?.inks?.length ? (W < 640 ? 46 : 54) : 0)
 	function fitTools() {
 		const T = toolsOf(seats[sheetSeat]?.module)
 		if (sheet && frameBox && sheet.tools === T && sheet.h === frameBox.h - T) return false
@@ -143,14 +167,15 @@ export function createView(
 
 	function resize() {
 		DPR = Math.min(dprCap, devicePixelRatio || 1)
-		W = innerWidth
-		H = innerHeight
+		W = stage ? stage.clientWidth : innerWidth
+		H = stage ? stage.clientHeight : innerHeight
+		if (stage && !(W && H)) return // a stage not laid out yet; its observer calls again
 		canvas.width = W * DPR
 		canvas.height = H * DPR
 		const narrow = W < 640,
 			top = narrow ? 44 : 24,
-			bottom = narrow ? 96 : 84,
-			STRIP = narrow ? 122 : 74 // glyphs with their names under them; two rows on a phone
+			bottom = margins.bottom ?? (narrow ? 96 : 84),
+			STRIP = margins.strip ?? (narrow ? 122 : 74) // glyphs with their names under them; two rows on a phone
 		S0 = Math.max(240, Math.min(W - 24, H - top - bottom))
 		CX0 = W / 2
 		CY0 = top + (H - top - bottom) / 2
@@ -290,7 +315,7 @@ export function createView(
 		introNow = t
 		firstT ??= t
 		if (introT0 === null && (fontsIn || t - firstT > INTRO.capMs)) introT0 = t
-		if (!menuUp && introT0 !== null && t - introT0 >= INTRO.menu) {
+		if (!stage && !menuUp && introT0 !== null && t - introT0 >= INTRO.menu) {
 			menuUp = true
 			document
 				.querySelectorAll('.deck li')
@@ -450,7 +475,7 @@ export function createView(
 		return null
 	}
 
-	canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+	canvas.addEventListener('contextmenu', (e) => e.preventDefault(), { signal })
 	const onMini = (x, y) => Math.hypot(x - CX, y - CY) < S * 0.5 + seatR() + 6
 	const inSheet = (x, y) =>
 		focus.on &&
@@ -486,7 +511,7 @@ export function createView(
 			n = Math.round((x - d.x0) / bracketStep())
 		d.bars = snapBars(Math.max(1, Math.min(8, d.from * 2 ** n)))
 	}
-	canvas.addEventListener('pointerdown', (e) => {
+	listen('pointerdown', (e) => {
 		if (!drag && !lenDrag && !mixer.on && onBracket(e.clientX, e.clientY)) {
 			canvas.setPointerCapture(e.pointerId)
 			const from = snapBars(barsOf(seats[focus.seat]))
@@ -530,7 +555,7 @@ export function createView(
 				t0: performance.now(),
 			})
 			// your own dot is for dragging: holding it before you move never solos
-			if (md.on >= 0 && md.on !== m.i)
+			if (onSolo && md.on >= 0 && md.on !== m.i)
 				md.timer = setTimeout(() => {
 					if (mixer.drag !== md || md.moved) return
 					md.long = true
@@ -587,6 +612,7 @@ export function createView(
 			return
 		}
 		const h = hit(e.clientX, e.clientY)
+		if (h && !canDraw(h.seat) && canReach(h.seat)) onReach(h.seat)
 		if (h && opts.mode === 'dial') {
 			press(ringJelly[h.seat], Math.atan2(e.clientY - CY, e.clientX - CX))
 			if (!canDraw(h.seat)) setTimeout(() => release(ringJelly[h.seat]), 120)
@@ -603,7 +629,7 @@ export function createView(
 			button: e.button,
 		})
 	})
-	canvas.addEventListener('pointermove', (e) => {
+	listen('pointermove', (e) => {
 		hover = focus.on ? null : hit(e.clientX, e.clientY)
 		dotHover = e.pointerType === 'mouse' ? [e.clientX, e.clientY] : null
 		const onSeat = seats.some((_, i) => {
@@ -625,7 +651,8 @@ export function createView(
 					: 'default'
 				: onSeat || onDial || onWipeTok || (focus.on && !inSheet(e.clientX, e.clientY))
 					? 'pointer'
-					: inSheet(e.clientX, e.clientY) || (hover && canDraw(hover.seat))
+					: inSheet(e.clientX, e.clientY) ||
+						  (hover && (canDraw(hover.seat) || canReach(hover.seat)))
 						? ''
 						: 'default'
 		const md = mixer.drag
@@ -743,8 +770,8 @@ export function createView(
 		release(ringJelly[drag.seat])
 		drag = null
 	}
-	canvas.addEventListener('pointerup', up)
-	canvas.addEventListener('pointercancel', (e) => {
+	listen('pointerup', up)
+	listen('pointercancel', (e) => {
 		if ((handing && e.pointerId === handing.id) || (mixer.drag && e.pointerId === mixer.drag.id))
 			up(e)
 	})
@@ -768,8 +795,8 @@ export function createView(
 			}),
 		)
 	}
-	canvas.addEventListener('pointercancel', up)
-	canvas.addEventListener('pointerleave', () => ((hover = null), (dotHover = null)))
+	listen('pointercancel', up)
+	listen('pointerleave', () => ((hover = null), (dotHover = null)))
 
 	const RUB_MS = 700
 	// on screen, about the reach of lib/erase.js on the sheet
@@ -1001,6 +1028,8 @@ export function createView(
 	}
 
 	function frame(t) {
+		if (signal.aborted) return
+		if (stage && !(W && H)) return requestAnimationFrame(frame)
 		// the instrument on the sheet changed to one with (or without) a tool strip
 		if (focus.on && fitTools()) {
 			sizeSeats()
@@ -1092,10 +1121,11 @@ export function createView(
 		applyCss(G2)
 	}
 	function applyCss(g0 = G) {
-		const r = document.documentElement.style
+		const root = stage ?? document.documentElement
+		const r = root.style
 		r.setProperty('--sky', g0.sky[0])
 		r.setProperty('--title', g0.dark ? g0.paper : '#211a2e')
-		document.documentElement.dataset.ground = Object.keys(GROUNDS).find((k) => GROUNDS[k] === g0)
+		root.dataset.ground = Object.keys(GROUNDS).find((k) => GROUNDS[k] === g0)
 		dispatchEvent(new CustomEvent('ground', { detail: { ...g0 } }))
 	}
 	function setGround(name) {
@@ -1198,7 +1228,7 @@ export function createView(
 			// beat lines across the way time runs
 			const shown = steps * Math.max(1, r)
 			for (let s = 0; s < shown; s += 4) {
-				g.fillStyle = s % 16 ? fg(0.07) : fg(0.18)
+				g.fillStyle = s % (engine.loop().beatsPerBar * 4) ? fg(0.07) : fg(0.18)
 				if (axis === 'y') g.fillRect(x, y + (s / steps) * h, w, 1)
 				else g.fillRect(x + (s / shown) * w, y, 1, h)
 			}
@@ -1334,7 +1364,7 @@ export function createView(
 	}
 
 	const legends = []
-	document.fonts?.addEventListener('loadingdone', () => (legends.length = 0))
+	document.fonts?.addEventListener('loadingdone', () => (legends.length = 0), { signal })
 	function drawSeat(i, x, y, label) {
 		const L = seats[i],
 			st = occupant(i),
@@ -1455,7 +1485,7 @@ export function createView(
 				halo,
 				max: Math.PI * 1.7,
 				font: (p) =>
-					`${st.me ? 800 : 700} ${Math.round(p * 10) / 10}px Syne, "Bricolage Grotesque", sans-serif`,
+					`${st.me ? 800 : 700} ${Math.round(p * 10) / 10}px Syne, "Bricolage Grotesque", "Bricolage Grotesque Variable", sans-serif`,
 			})
 			if (empty) {
 				ctx.strokeStyle = rgba(col, 0.55)
@@ -1966,7 +1996,7 @@ export function createView(
 				['quieter', F.x + F.s / 2, F.y + F.s - F.pad * 0.5, 0, Math.max(0, (u0 - u) / u0)],
 				['darker', F.x + F.pad * 0.5, F.y + F.s / 2, -Math.PI / 2, toward(1 - v)],
 				['brighter', F.x + F.s - F.pad * 0.5, F.y + F.s / 2, Math.PI / 2, toward(v)],
-			]) {
+			].slice(0, hasTone ? 4 : 2)) {
 				const k = t * (2 - t) // ease out: the first steps from the middle already show
 				g.save()
 				g.translate(x, y)
@@ -2355,13 +2385,22 @@ export function createView(
 		.catch(() => {})
 		.finally(() => (fontsIn = true))
 
-	addEventListener('resize', resize)
+	const sized = stage && new ResizeObserver(resize)
+	if (stage) sized.observe(stage)
+	else addEventListener('resize', resize, { signal })
 	resize()
 	applyCss()
 	requestAnimationFrame(frame)
 
 	return {
 		opts,
+		// a host that takes the dial off its page; Jam never does
+		dispose() {
+			alive.abort()
+			sized?.disconnect()
+			bg.remove()
+			bg2.remove()
+		},
 		// turn the stroke in progress into an erasing one (a second finger joined it); returns its seat or -1
 		rubDrag() {
 			if (!drag || drag.pending || drag.alt) return -1
