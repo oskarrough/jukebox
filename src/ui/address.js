@@ -40,7 +40,6 @@ export function read(pathname, search, dev = false) {
 		kind: q.get('kind'),
 		d: q.has('d') ? Number(q.get('d')) : null,
 		car: q.get('car') === '1',
-		room: q.get('room'),
 		// The inspector's page, by its name in small letters: notes, mix, clock-beat. It knows which exist.
 		panel: /^[a-z0-9-]+$/.test(q.get('panel') ?? '') ? q.get('panel') : null,
 		guide: q.has('guide'),
@@ -54,7 +53,6 @@ export function write(now) {
 	const q = new URLSearchParams()
 	if (now.view === 'surface') q.set('view', now.view)
 	if (now.view === 'surface' && now.panel) q.set('panel', now.panel)
-	if (now.room) q.set('room', now.room)
 	if (now.game) {
 		q.set('kind', now.kind)
 		if (String(now.d) !== '4') q.set('d', String(now.d))

@@ -6,7 +6,7 @@ Play it by drawing on a surface, such as six guitar strings or a grid of steps, 
 
 Its best instruments are simulated from physics: a string, a reed or a drumhead, and what your hand or breath does to it. The rest are synths. There are no recordings in it.
 
-To play with other people, open [Jam](jam/README.md), the multiplayer part: the same surfaces and many of the same sounds, on one loop you all share. It's a site of its own for now and can't open the jukebox's songs.
+Press Loopjam to play one part of a song with friends, then send them the link it copies. Each player takes a seat at the table and draws on one ring.
 
 ## Try it
 

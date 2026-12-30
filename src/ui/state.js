@@ -283,15 +283,10 @@ export const jb = createRoot(() => {
 			)
 	}
 
-	// A Jam room the score sits in, on the dev server and only when the address asks (src/ui/room.js),
-	// or a shared loopjam room (src/ui/together.js).
-	let room = null
-	let roomAsked = null
-	const activeRoom = () => untrack(loopjam) ?? room
 	function start(s) {
 		// In a room the pattern plays on the room's bar lines, wherever Play or a seek would have put it.
 		// An edit keeps the place it has there; the slip is taken up between notes (keepTime).
-		const at = activeRoom()?.anchor(context)
+		const at = untrack(loopjam)?.anchor(context)
 		const off = adrift()
 		if (at != null && !(off !== null && Math.abs(off) < 0.005)) since = -at
 		// An edit on the same clock takes over without a seam. A seek starts afresh.
@@ -325,7 +320,7 @@ export const jb = createRoot(() => {
 	}
 	createEffect(text, cancelOpening, { defer: true })
 
-	const atStart = () => !playing && !activeRoom() && backing() && from === 0
+	const atStart = () => !playing && !untrack(loopjam) && backing() && from === 0
 
 	async function play(explicit = true) {
 		const s = song()
@@ -446,15 +441,10 @@ export const jb = createRoot(() => {
 		},
 	)
 
-	// In a room, the looped pattern's chord row is offered as the room's harmony.
-	createEffect(
-		() => [song(), only()],
-		([s, pattern]) => room?.offer(pattern ? s : null),
-	)
 	// How far what's playing has slipped from the room's bar lines, in seconds: the audio clock and the
-	// room's don't run at quite the same rate. Null out of a room, or when the score doesn't fit it.
+	// room's don't run at quite the same rate. Null outside a loopjam.
 	function adrift() {
-		const at = playing && activeRoom()?.anchor(context)
+		const at = playing && untrack(loopjam)?.anchor(context)
 		const round = playing?.song.loop.dur
 		if (at == null || !round) return null
 		const off = (at - playing.start) % round
@@ -467,15 +457,6 @@ export const jb = createRoot(() => {
 		if (Math.abs(off) > 0.02) return start(playing.song)
 		playing.start += off
 		since = -playing.start
-	}
-	async function sit(name) {
-		const { joinRoom } = await import('./room.js')
-		room = await joinRoom(name, {
-			resync: keepTime,
-		})
-		if (!room) return
-		window.jukeboxRoom = room
-		room.offer(untrack(only) ? untrack(song) : null)
 	}
 	function leaveLoopjam() {
 		const prev = untrack(loopjam)
@@ -1080,7 +1061,6 @@ export const jb = createRoot(() => {
 					view: view(),
 					panel: panel(),
 					guide: guide(),
-					room: roomAsked,
 					game: inGame(),
 					kind: fx.source.kind,
 					d: fx.distance.d,
@@ -1160,7 +1140,6 @@ export const jb = createRoot(() => {
 		const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
 		// Once the song has settled, a song link can play if the browser allows it.
 		if (wanted && !reload && !import.meta.env.DEV && asked.linked) queueMicrotask(autoplay)
-		if (import.meta.env.DEV && asked.room) sit((roomAsked = asked.room))
 		setBooted(true)
 		const timer = setInterval(tick, 50)
 		return () => {
@@ -1168,7 +1147,6 @@ export const jb = createRoot(() => {
 			window.removeEventListener('pagehide', cancelOpening)
 			window.removeEventListener('pagehide', leaving)
 			cancelOpening()
-			room?.close()
 			leaveLoopjam()
 			narrow.removeEventListener('change', fit)
 			if (playing) stop()

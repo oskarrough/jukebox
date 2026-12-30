@@ -153,7 +153,7 @@ export async function joinLoopjam(roomId, { name = '', initial, resync, onLoop, 
 		notify('onSeat', -1)
 	}
 
-	// Median filter between AudioContext.currentTime and performance.now(), as in src/ui/room.js.
+	// The audio clock advances in blocks. Use the median offset to keep the bar line steady.
 	const lead = []
 	function leadOf(context) {
 		const now = context.currentTime - performance.now() / 1000

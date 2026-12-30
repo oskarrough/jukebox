@@ -17,7 +17,7 @@ A **song** is the whole piece. A **loopjam** goes round one part of it, or a fre
 
 Alone, it's still a loopjam: the other seats are empty, and you can move between them yourself. Alone, you can also let the whole song go round instead of one part. What friends share is always one loop, never a whole song.
 
-Today you can loop one pattern of a song and draw over it alone. With friends, you start a fresh loop in [Jam](https://jam.0sk.ar). Taking a loop from a song to play on with friends is planned.
+Press Loopjam to share a pattern. Everyone at the link gets the score and plays the same pattern. Press Fresh for a table without a backing. The room keeps the drawings when you leave; your solo drawings stay in your browser.
 
 ## Keeping something
 
@@ -69,7 +69,6 @@ Next, in order:
 
 1. A track's plain notes, then held notes and breaths, then kept loops.
 2. Play and stop.
-3. Players, and joining a loopjam with a friend: first on a fresh loop, then on one taken from a song.
 
 ## Where the code says something else
 

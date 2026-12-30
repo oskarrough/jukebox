@@ -1,6 +1,6 @@
 # Shared music model
 
-The jukebox lets you play over a song on Surface and write it on Score. The longer aim is a loopjam: take one loop from a song, or a fresh one, and play on it with friends, as people do in [Jam](https://jam.0sk.ar) today.
+The jukebox lets you play over a song on Surface and write it on Score. Press Loopjam to play one part with friends. Send them the link it copies, or press Fresh for an empty table.
 
 The program explains itself, after Emacs and Bret Victor: ask any part of the running program what it is, change it from inside, and hear and see at once what that does. No separate manual.
 
@@ -122,7 +122,7 @@ To play two tracks together, draw a beat on Drums, press + above the drawing and
 
 The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and Gears and by sound elsewhere. Held notes on Drift, Bloom and Sweep sound but aren’t in the take. Click a note or hit to return to its track and see what played it. Under the drawing, press the bar number to choose a song or pattern, Notes to read the track by bar, or Mix for levels. Press Inspect, then a control or a mark to look inside without changing it. Escape cancels or closes the details.
 
-Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. Neither can be shared by link.
+Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. A loopjam shares its own drawings, not your solo drawing or take.
 
 To hold on to what you heard, open Notes under the drawing and press Keep last loop. It keeps one loop per track for each song or pattern, whatever you draw next, until you discard it or close the tab. A kept loop can’t include local clips.
 
@@ -149,7 +149,7 @@ Musical moments a player can't have yet, most wanted first. Placeholders so noth
 - [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today a kept loop lasts as long as the tab, and its copy is a separate song.
 - [ ] Give the other rhythm drawings the song’s meter.
 - [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.
-- [ ] Share a loopjam, one loop and one table, with other players, humans and robots, by sending gestures rather than sound. Today the sites keep separate clocks. The one exception is an experiment on the dev server: a score in a `test-…` Jam room follows that room's bar lines and sets its chords, between tabs of one browser, and nothing else travels.
+- [ ] Let robots join a loopjam.
 - [ ] Record everyday sounds and play them as a sound. An idea only.
 
 Ekko Sound stays as it is.

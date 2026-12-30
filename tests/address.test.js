@@ -36,10 +36,6 @@ test('the plain address resumes the last song on both hosts', () => {
 	expect(read('/', '')).toMatchObject({ resume: true, song: FIRST, linked: false, view: 'surface' })
 })
 
-test('a room stays in the address', () => {
-	expect(canon('/song/konvoi', '?room=den')).toBe('/song/konvoi?room=den')
-})
-
 test('/?tracks identifies the old two-track setup, on the dev server only', () => {
 	expect(read('/', '?tracks', true)).toMatchObject({ resume: true, tracks: 2 })
 	expect(read('/', '', true)).toMatchObject({ resume: true, tracks: false })
