@@ -72,7 +72,7 @@ function scheduled(take) {
 }
 
 for (const breath of ['normal', 'swell'])
-	test(`a whole line stays one breath, sample for sample, with the drawing gone and after a reload (${breath})`, () => {
+	test(`a whole line stays one breath, sample for sample, with the drawing gone and after a reload (${breath})`, async () => {
 		const { track, take, struck, surface, draw, play } = stage()
 		if (breath !== 'normal') track.setControl('flute.breath', breath)
 		draw(two)
@@ -96,7 +96,7 @@ for (const breath of ['normal', 'swell'])
 			expect(loop.events.map((e) => e.run)).toEqual([0, 0, 0, 0, 0, 1, 1])
 			expect(loop.events.map((e) => [e.slur.i, e.slur.run[e.slur.i] === e])).toEqual([0, 1, 2, 3, 4, 0, 1].map((i) => [i, true]))
 		}
-		const [was, is, back, struckAgain] = rendersAlike(
+		const [was, is, back, struckAgain] = await rendersAlike(
 			[
 				{ voices, notes: heard },
 				{ voices: kept.voices, notes: scheduled(kept) },
@@ -117,7 +117,7 @@ for (const breath of ['normal', 'swell'])
 	})
 
 for (const breath of ['normal', 'swell'])
-	test(`the score's ~ is the same slur, so its copy is the same breath (${breath})`, () => {
+	test(`the score's ~ is the same slur, so its copy is the same breath (${breath})`, async () => {
 		const { track, draw, play } = stage()
 		if (breath !== 'normal') track.setControl('flute.breath', breath)
 		// The second line holds a height over a barline, which a swell can't be written over.
@@ -128,7 +128,7 @@ for (const breath of ['normal', 'swell'])
 		expect([why, changes]).toEqual([null, []])
 		expect(text.match(/~/g)).toHaveLength(breath === 'normal' ? 5 : 4)
 		const score = compile(text)
-		const [was, is] = rendersAlike(
+		const [was, is] = await rendersAlike(
 			[
 				{ voices: kept.voices, notes: scheduled(kept) },
 				{ voices: score.voices, notes: score.loop.events.map((event) => ({ event, at: event.t })) },

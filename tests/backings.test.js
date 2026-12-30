@@ -299,7 +299,7 @@ test('every playable Flip passage crosses its loop seam', async () => {
 	}
 }, 60_000)
 
-test('Night Ferry keeps the drawn strum in phase across swell and hold and back to deck', () => {
+test('Night Ferry keeps the drawn strum in phase across swell and hold and back to deck', async () => {
 	const on = whole('night-ferry')
 	const { song, sections, loopAt } = on
 	expect(why('night-ferry', WHOLE)).toBeNull()
@@ -343,7 +343,7 @@ test('Night Ferry keeps the drawn strum in phase across swell and hold and back 
 		expect(kept.loop.sections[e.s].name).toBe(section.name)
 		expect(e.m).toEqual(n.event.m)
 	}
-	const [was, replay] = rendersAlike(
+	const [was, replay] = await rendersAlike(
 		[
 			{
 				voices: track.voices,

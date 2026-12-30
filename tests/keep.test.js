@@ -229,7 +229,7 @@ test('the downbeat is kept once, at the top, however the clock rounds', () => {
 	}
 })
 
-test('the synth renders a kept loop as it rendered the notes you heard', () => {
+test('the synth renders a kept loop as it rendered the notes you heard', async () => {
 	const { tracks, heard, play } = stage('steps')
 	const [track] = tracks
 	track.instrument = track.instrument.change({ sound: sound('glock') })
@@ -237,7 +237,7 @@ test('the synth renders a kept loop as it rendered the notes you heard', () => {
 	play(16, 16 + 64)
 	const kept = keep(yours.take, track, song)
 	track.active.surface.clear()
-	const [was, is] = rendersAlike(
+	const [was, is] = await rendersAlike(
 		[
 			{ voices: track.voices, notes: heard.map((n) => ({ event: n.event, at: n.event.t - intro.dur })) },
 			{ voices: kept.voices, notes: kept.loop.events.map((event) => ({ event, at: event.t })) },

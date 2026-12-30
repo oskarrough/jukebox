@@ -1,11 +1,12 @@
 // Contour under a host's own sounds, silently: drawn through its own pointer, stepped as Jam steps it, and the
 // breaths played by the real flute offline.
 import { expect, test } from 'bun:test'
-import { spawnSync } from 'node:child_process'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import contour from '../jam/src/instruments/contour.js'
-import { interpret, interpretationOf } from '../jam/src/instruments/lib/contour-interpretation.js'
+import { breathEvents, interpret, interpretationOf } from '../jam/src/instruments/lib/contour-interpretation.js'
 import { SLOTS, val } from '../jam/src/instruments/lib/util.js'
+import { compile } from '../src/score.js'
+import { createSynth } from '../src/synth.js'
 
 const SR = 44100
 const SLOT = 0.125 // a 16th at 120 bpm: four bars to the loop
@@ -57,42 +58,31 @@ const heard = (told) => told.map((n) => ('stop' in n ? `x${slotAt(n.stop)}` : sl
 const landings = (ys) => interpret(ys, 'landings').map((p) => p.slot)
 const heights = (f) => Array.from({ length: SLOTS }, (_, s) => f(s))
 
-// Give the real flute what Contour told the host, in node as the other sound tests do. Restruck is the same
+// Give the real flute what Contour told the host. Restruck is the same
 // notes without the slur. Gives the wave's loudness every 10 ms, and its pitch in the middle of the slots asked for.
-function render(told, slots, { restruck = false, pitches = [] } = {}) {
-	const code = `
-		import { OfflineAudioContext } from 'node-web-audio-api'
-		import { breathEvents } from './jam/src/instruments/lib/contour-interpretation.js'
-		import { compile } from './src/score.js'
-		import { createSynth } from './src/synth.js'
-		const [SR, SLOT, START] = [${SR}, ${SLOT}, ${START}]
-		const ctx = new OfflineAudioContext(2, Math.ceil(SR * (START + ${slots} * SLOT + 0.5)), SR)
-		let airs = 0
-		const make = ctx.createBufferSource.bind(ctx)
-		ctx.createBufferSource = () => (airs++, make())
-		const song = compile('reverb 0\\nvoice a flute glide=0.05 rev=0\\npattern A\\na | C5--------------- |\\nloop A')
-		const session = createSynth(ctx, ctx.destination, { raw: true, strict: true }).session(song)
-		for (const note of ${JSON.stringify(told)}) {
-			const run = breathEvents(note, { t: note.time })
-			for (const e of ${restruck} ? run.map((e) => ({ ...e })) : [run[0]]) session.play(e, e.t)
-		}
-		const wave = (await ctx.startRendering()).getChannelData(0)
-		if (!wave.every(Number.isFinite)) throw new Error('non-finite sample')
-		const levels = []
-		const w = SR / 100
-		for (let i = START * SR; i + w <= wave.length; i += w) levels.push(Math.sqrt(wave.subarray(i, i + w).reduce((s, x) => s + x * x, 0) / w))
-		// by counting whole cycles
-		const midis = ${JSON.stringify(pitches)}.map((slot) => {
-			const i0 = Math.round((START + (slot + 0.5) * SLOT) * SR)
-			const ups = []
-			for (let i = i0; i < i0 + SR * 0.05; i++) if (wave[i - 1] <= 0 && wave[i] > 0) ups.push(i - wave[i] / (wave[i] - wave[i - 1]))
-			return 69 + 12 * Math.log2(((ups.length - 1) * SR) / (ups.at(-1) - ups[0]) / 440)
-		})
-		console.log(JSON.stringify({ airs, levels, midis }))
-	`
-	const r = spawnSync('node', ['--input-type=module', '-e', code], { encoding: 'utf8' })
-	expect(r.stderr).toBe('')
-	const { airs, levels, midis } = JSON.parse(r.stdout)
+async function render(told, slots, { restruck = false, pitches = [] } = {}) {
+	const ctx = new OfflineAudioContext(2, Math.ceil(SR * (START + slots * SLOT + 0.5)), SR)
+	let airs = 0
+	const make = ctx.createBufferSource.bind(ctx)
+	ctx.createBufferSource = () => (airs++, make())
+	const song = compile('reverb 0\nvoice a flute glide=0.05 rev=0\npattern A\na | C5--------------- |\nloop A')
+	const session = createSynth(ctx, ctx.destination, { raw: true, strict: true }).session(song)
+	for (const note of told) {
+		const run = breathEvents(note, { t: note.time })
+		for (const e of restruck ? run.map((e) => ({ ...e })) : [run[0]]) session.play(e, e.t)
+	}
+	const wave = (await ctx.startRendering()).getChannelData(0).slice()
+	if (!wave.every(Number.isFinite)) throw new Error('non-finite sample')
+	const levels = []
+	const w = SR / 100
+	for (let i = START * SR; i + w <= wave.length; i += w) levels.push(Math.sqrt(wave.subarray(i, i + w).reduce((s, x) => s + x * x, 0) / w))
+	// by counting whole cycles
+	const midis = pitches.map((slot) => {
+		const i0 = Math.round((START + (slot + 0.5) * SLOT) * SR)
+		const ups = []
+		for (let i = i0; i < i0 + SR * 0.05; i++) if (wave[i - 1] <= 0 && wave[i] > 0) ups.push(i - wave[i] / (wave[i] - wave[i - 1]))
+		return 69 + 12 * Math.log2(((ups.length - 1) * SR) / (ups.at(-1) - ups[0]) / 440)
+	})
 	return { airs, midis, loud: (a, b) => levels.slice(Math.ceil(a * SLOT * 100), Math.floor(b * SLOT * 100)) }
 }
 const dip = (loud) => Math.min(...loud) / loud.toSorted((a, b) => a - b)[loud.length >> 1]
@@ -273,13 +263,13 @@ test('what is marked on the line is what plays', () => {
 	expect(marksOf('notes', ys)).toEqual({ dots: [], keys: played('notes').map((n) => [n.slot, Math.round(n.duration / SLOT)]) })
 })
 
-test('the flute plays a curve on one breath: every pitch, and no attack between them', () => {
+test('the flute plays a curve on one breath: every pitch, and no attack between them', async () => {
 	const { draw, play } = setup()
 	draw(curve(0, 20, hill))
 	const told = play(0, 24)
 	const { notes } = told[0]
-	const slurred = render(told, 24, { pitches: notes.map((x) => x.slot) })
-	const restruck = render(told, 24, { restruck: true })
+	const slurred = await render(told, 24, { pitches: notes.map((x) => x.slot) })
+	const restruck = await render(told, 24, { restruck: true })
 	expect(slurred.airs).toBe(1)
 	expect(restruck.airs).toBe(notes.length)
 	// away from the first attack and the release
@@ -288,24 +278,24 @@ test('the flute plays a curve on one breath: every pitch, and no attack between 
 	notes.forEach((x, i) => expect(Math.abs(slurred.midis[i] - x.midi)).toBeLessThan(0.35))
 })
 
-test('a gap of one slot is heard, and the line comes back on a second breath', () => {
+test('a gap of one slot is heard, and the line comes back on a second breath', async () => {
 	const { draw, rub, play } = setup()
 	draw(curve(0, 20, hill))
 	rub(10)
-	const { airs, loud } = render(play(0, 24), 24)
+	const { airs, loud } = await render(play(0, 24), 24)
 	expect(airs).toBe(2)
 	const line = Math.max(...loud(2, 9))
 	expect(Math.min(...loud(10, 11))).toBeLessThan(line * 0.05)
 	expect(Math.min(...loud(12, 19))).toBeGreaterThan(line * 0.5)
 })
 
-test('the seam is not heard in a breath drawn over it', () => {
+test('the seam is not heard in a breath drawn over it', async () => {
 	const { draw, play } = setup()
 	draw(
 		curve(56, 64, (u) => 0.8 - 0.3 * u),
 		curve(0, 8, (u) => 0.5 - 0.3 * u),
 	)
-	const { airs, loud } = render(play(50, 140), 140)
+	const { airs, loud } = await render(play(50, 140), 140)
 	expect(airs).toBe(2)
 	for (const seam of [64, 128]) expect(dip(loud(seam - 6, seam + 6))).toBeGreaterThan(0.75)
 })
