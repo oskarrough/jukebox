@@ -17,7 +17,8 @@
 ///   trumpet's 0.7, 2, 3, 4. It lets out about 24 dB more power at 1.4 kHz than at B♭3's
 ///   fundamental: the ring that makes a low note sound like a trumpet.
 /// - Wave crests outrun troughs by a constant of the tube (Hirschberg et al. 1996, pp. 1755-1757).
-///   Loud notes brighten by that and by the lips shutting harder; no control follows loudness.
+///   Loud notes brighten by that and by the lips shutting harder. Past an ordinary note the wave also
+///   steepens in the bell and the lips firm up as the note is held (`HARD_FROM`).
 ///
 /// Measured or built: bore 11.68 mm, bell rim 122 mm, wall loss 3e-5 sqrt(f) / radius.
 /// Fitted by search to 14 recorded notes, F3 to D5, soft and loud (VSCO 2 CE): the constants
@@ -64,6 +65,23 @@ const BREATH_SPAN: f64 = 5126.0
 /// because these lips speak well below a player's softest.
 const BREATH_SOFT: f64 = 0.40
 const BREATH_FULL: f64 = 1.30
+
+/// Playing harder than an ordinary note (velocity 0.8; an accent, 1.0, gets all of this). Two things
+/// were missing, and an ordinary note, which was fitted without them, is left as it is:
+/// - Crests also outrun troughs inside the bell, where the wave gets weaker as 1 / radius. Over these
+///   60 cm that is worth 0.364 m of plain tube, worked out from the flare: 40 % more than B♭4's tube
+///   alone, and three times A5's.
+/// - The player firms up over the first half second, so less lip swings and the breath leans in. The
+///   lips shut faster, and the harmonics from about the sixth up grow much more than the level does.
+///   Recorded trumpets do this (VSCO C4 to F5, Iowa ff E3 to B♭4), and horn players brighten a
+///   note at the same loudness by embouchure alone (Norman et al. 2010, sec. 3.1). That it's the lip's
+///   mass is ASSUMED; how much and how fast is tuned to those recordings.
+const HARD_FROM: f64 = 0.8
+const HARD_SPAN: f64 = 0.2
+const BELL_PATH: f64 = 0.364
+const FIRM_MASS: f64 = 0.35
+const FIRM_FROM: f64 = 0.05
+const FIRM_TIME: f64 = 0.5
 
 /// Holds the top of a swell within about 1 dB of the same note unmarked.
 const SWELL_TOP: f64 = 0.82
@@ -227,6 +245,15 @@ priv fn trumpet_pull(freq: f64, mode: f64, v: f64) -> f64 {
     c[0] + c[1] * s + u * (c[2] + c[4] * s + c[6] * s * s) + c[3] * s * s + u * u * (c[5] + c[8] * s) + c[7] * u * u * u
 }
 
+/// The same for a note played harder than an ordinary one: the bell's share, which on a written breath
+/// follows the breath `v_now`, and 8 to 30 cents once the lips have firmed up. Fitted within 5 cents.
+priv fn hard_pull(freq: f64, mode: f64, v: f64, v_now: f64, hard: f64, firm: f64, shaped: bool) -> f64 {
+    let climb = if mode > 3.5 { ((freq / 369.99).log2()).clamp(0.0, 1.0) } else { 0.0 }
+    let bell = if shaped { (v_now - 0.9).max(0.0) * (7.0 + 24.0 * climb) } else { 3.0 }
+    let cents = bell * hard + firm * (9.0 + 9.0 * climb + (v - 1.0).max(0.0) * (14.0 + 40.0 * climb))
+    cents / 1731.0 * mode.max(if freq > 700.0 { 4.0 } else { 2.0 })
+}
+
 /// Render one trumpet note into `out`, returning frames written.
 /// A negative `rise_from` plays the note unshaped, as every score without breath marks does.
 pub fn render_trumpet_into(
@@ -324,7 +351,9 @@ priv fn render_trumpet_breath(
     let mass = LIP_MASS * height.pow(-LIP_THIN)
     let flow = LIP_WIDTH * (2.0 / AIR).sqrt()
     // (gamma + 1) / (2 gamma P c), 1/Pa per metre of tube, one way
-    let lead = if shape.steepen { (tube.length - BELL) * 2.4 / (2.8 * 101325.0 * SOUND) * rate } else { 0.0 }
+    // The hair keeps 0.8 as a 32-bit number, a little over 0.8, an ordinary note to the sample.
+    let hard = ((v_in - HARD_FROM - 1.0e-6) / HARD_SPAN).clamp(0.0, 1.0)
+    let lead = if shape.steepen { (tube.length - BELL + BELL_PATH * hard) * 2.4 / (2.8 * 101325.0 * SOUND) * rate } else { 0.0 }
 
     let bore: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
     let home: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
@@ -381,6 +410,9 @@ priv fn render_trumpet_breath(
     let trip = trip_to
     let lip_w = 0.0
     let effort = 1.0
+    let mass_now = mass
+    // How much a front may close up in one pass before it counts as a shock.
+    let front = 0.85 + 3.15 * hard
 
     for i in 0..frames {
         let t = i.to_f64() * dt
@@ -407,9 +439,12 @@ priv fn render_trumpet_breath(
                 0.88 + 0.16 * (std.f64.PI * (t / dur_t).clamp(0.0, 1.0).pow(0.75)).sin()
             }
             effort = effort.max(least)
+            // A written breath is its own gesture.
+            let firm = if shape.shaped { 0.0 } else { hard * ease((t - FIRM_FROM) / FIRM_TIME) }
+            mass_now = mass * (1.0 - FIRM_MASS * firm)
             // the ear keeps the pitch while the breath changes
             let v_now = (peak * effort / press - BREATH_LEAST) / BREATH_SPAN
-            let pull = trumpet_pull(note, mode, v_now)
+            let pull = trumpet_pull(note, mode, v_now) + hard_pull(note, mode, v_in, v_now, hard, firm, shape.shaped)
             let f_now = start * (note / start).pow(slide)
             trip = (trip_from.max(20.0) * (log_trip * slide).exp() + pull * rate / f_now) / vib
             lip_w = std.f64.TAU * f_now * vib * (LIP_RATIO + 0.12 * (-t / 0.05).exp())
@@ -431,7 +466,7 @@ priv fn render_trumpet_breath(
             // 1. Down the tube: crests run ahead, walls take their share.
             let plain = read_cubic(bore, w_idx, half)
             // the slope guard keeps a crest from overtaking the wave in front of it
-            let d = (half - lead * plain).max(d_prev - 0.85).max(3.0)
+            let d = (half - lead * plain).max(d_prev - front).max(3.0)
             d_prev = d
             let there = read_cubic(bore, w_idx, d)
             wall_out = (1.0 - tube.wall_pole) * there + tube.wall_pole * wall_out
@@ -482,7 +517,7 @@ priv fn render_trumpet_breath(
             let ks = wl * wl * (if shut { LIP_SHUT } else { 1.0 })
             let cl = wl / LIP_Q + (if shut { LIP_SHUT_LOSS * wl } else { 0.0 })
             let hold = 0.5 * step * cl + 0.25 * step * step * ks
-            let push = (p_mouth - cup_p) / mass + wl * wl * LIP_GAP - ks * gap
+            let push = (p_mouth - cup_p) / mass_now + wl * wl * LIP_GAP - ks * gap
             let v_new = (gap_v * (1.0 - hold) + step * push) / (1.0 + hold)
             gap += 0.5 * step * (gap_v + v_new)
             gap_v = v_new
@@ -632,4 +667,38 @@ test "a shaped trumpet breath speaks from its soft end across B♭3 to G5, soft 
             assert cents.abs() < 14.0
         }
     }
+}
+
+/// Share of power in the sixth to fourteenth harmonics, in dB.
+priv fn trumpet_shine(buf: Vec<f32>, freq: f64, from: u64, len: u64) -> f64 {
+    let high = 0.0
+    let all = 0.0
+    for h in 1..=14u64 {
+        let a = partial_level(buf, 44100.0, from, len, freq * h.to_f64())
+        all += a * a
+        if h >= 6 { high += a * a }
+    }
+    10.0 * (high / all).log10()
+}
+
+test "a hard held trumpet note keeps brightening for half a second, an ordinary one doesn't" {
+    // Iowa's ff, the same windows: 1.3 to 2.5 dB more above the fifth harmonic. This model used to give 0.5.
+    let notes: [f64; 5] = [220.0, 261.63, 392.0, 466.16, 587.33]
+    let mean = 0.0
+    for k in 0..5u64 {
+        let hard = trumpet_take(notes[k], 1.0, 1.0, 7u32, plain_breath())
+        let plain = trumpet_take(notes[k], 1.0, 0.8, 7u32, plain_breath())
+        let bloom = trumpet_shine(hard, notes[k], 24255, 11025) - trumpet_shine(hard, notes[k], 5292, 4410)
+        let still = trumpet_shine(plain, notes[k], 24255, 11025) - trumpet_shine(plain, notes[k], 5292, 4410)
+        assert bloom > still + 0.4
+        mean += (bloom - still) / 5.0
+        assert rms_slice(hard, 24255, 35280) < 1.45 * rms_slice(hard, 5292, 9702)
+    }
+    assert mean > 0.8
+}
+
+test "a hard high trumpet note isn't dark" {
+    // VSCO 2 CE, A5 loud: the third harmonic 11 dB below the first. It was 24 without the bell's share.
+    let buf = trumpet_take(880.0, 1.0, 0.93, 7u32, plain_breath())
+    assert partial_level(buf, 44100.0, 17640, 13230, 2640.0) > 0.16 * partial_level(buf, 44100.0, 17640, 13230, 880.0)
 }
