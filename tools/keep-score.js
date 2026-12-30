@@ -1,18 +1,23 @@
 // A kept loop (tools/keep.js) as a .song of its own: its tracks, and one pattern to edit. The kept loop stays
 // the take. The score has fewer lengths and loudnesses, so what comes back lists every note it changes.
 import { isHat, isPhysical, isRingingDrum } from '../src/dsp.js'
-import { compile, HAT_MARKS, OPTIONS, parse, RIDE_MARKS } from '../src/score.js'
-import { nameOf } from '../src/ui/draw.js'
+import { compile, HAT_MARKS, hitVelocity, OPTIONS, parse, RIDE_MARKS } from '../src/score.js'
+import { drumText, nameOf } from '../src/ui/draw.js'
 import { barText } from '../src/ui/record.js'
 
 // Rounding: in seconds, or as a share of a step or a loudness.
 const HAIR = 1e-5
 
 // How loud each way of writing a note is. More marks come closer, but nobody could read them.
-const HITS = { x: 0.8, X: 1.05, o: 0.42 }
-const CONGA_TONES = { x: HITS.x, o: HITS.o }
 const HATS = Object.fromEntries(Object.entries(HAT_MARKS).map(([mark, how]) => [how, mark]))
 const MARKS = { '': 0.8, '!': 1, '?': 0.48, '!!': 1.25, '!?': 0.6, '??': 0.288 }
+// All three strokes can take the same marks. x!!! reaches the score's ceiling.
+const HITS = ['x', 'o', 'X'].flatMap((base) => Object.keys(MARKS).map((mark) => base + mark)).concat('x!!!')
+// strikeConga changes the hand above 0.95. Round within the stroke, not across it.
+const strengths = HITS.map((hit) => [hit, hitVelocity(hit)])
+const DRUM = Object.fromEntries(strengths)
+const OPEN = Object.fromEntries(strengths.filter(([, vel]) => vel <= 0.95))
+const SLAP = Object.fromEntries(strengths.filter(([, vel]) => vel > 0.95))
 const nearest = (table, vel) => Object.keys(table).reduce((a, b) => (Math.abs(table[b] - vel) < Math.abs(table[a] - vel) ? b : a))
 
 const no = (why) => ({ text: null, why, changes: [] })
@@ -68,9 +73,8 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 			if (!lane) lanes.push((lane = { events: [], cells: Array(total).fill('.') }))
 			lane.end = step + len
 			lane.events.push(event)
-			// strikeConga changes the hand above 0.95. Round within the stroke, not across it.
-			if (voice.inst === 'conga') lane.cells[step] = event.vel > 0.95 ? 'X' : nearest(CONGA_TONES, event.vel)
-			else if (voice.drum) lane.cells[step] = HATS[event.hat] ?? nearest(event.ride === 'bell' ? RIDE_MARKS : HITS, event.vel)
+			if (voice.inst === 'conga') lane.cells[step] = nearest(event.vel > 0.95 ? SLAP : OPEN, event.vel)
+			else if (voice.drum) lane.cells[step] = HATS[event.hat] ?? nearest(event.ride === 'bell' ? RIDE_MARKS : DRUM, event.vel)
 			else {
 				const name = event.m.length === 1 && nameOf('', event.m[0], key)
 				if (!name) return no('a pitch has no name in the score')
@@ -113,7 +117,7 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 		const bars = Array.from({ length: total / bar }, (_, b) => {
 			const own = cells.slice(b * bar, (b + 1) * bar)
 			if (own.every((c) => c === '.')) return ' _ '
-			return voice.drum ? ` ${own.join('').replace(new RegExp(`.{${steps}}(?=.)`, 'g'), '$& ')} ` : barText(own, steps)
+			return voice.drum ? drumText(own, steps) : barText(own, steps)
 		})
 		const plain = parse(`voice ${track.name} ${voice.inst}`).song.voices[0]
 		const options = OPTIONS.filter((o) => o in plain && voice[o] !== plain[o]).map((o) => ` ${o}=${voice[o]}`)

@@ -156,12 +156,12 @@ test('changing a sound mid-loop survives replay, reload and Edit as new song', (
 	expect(checkLoop(back)).toBe(true)
 	expect(strikes(back.take)).toEqual(heard)
 	expect(back.score.why).toBeNull()
-	// Only the two pedal strokes need rounding, to the nearest o and X.
+	// Only the two pedal strokes need rounding, to the nearest o and x!!.
 	expect(back.score.changes.map(({ inst, what }) => [inst, what])).toEqual([
 		['akick', 'loudness'],
 		['akick', 'loudness'],
 	])
-	expect(strikes(compile(back.score.text))).toEqual([...heard.slice(0, -2), { ...heard.at(-2), vel: 0.42 }, { ...heard.at(-1), vel: 1.05 }])
+	expect(strikes(compile(back.score.text))).toEqual([...heard.slice(0, -2), { ...heard.at(-2), vel: 0.42 }, { ...heard.at(-1), vel: 1.25 }])
 })
 
 test('blocked, older or damaged storage keeps nothing rather than something wrong', () => {

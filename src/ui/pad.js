@@ -1,7 +1,7 @@
 // The chord pad, as text: the chords it lays out for a song's key, on the
 // circle of fifths with the key's own in the middle, and a tap written into
 // a pattern's chord row, the way you'd type it.
-import { CHORD_RE, compile, parse } from '../score.js'
+import { CHORD_RE, FOLLOW_BAR, compile, parse } from '../score.js'
 import { prefersFlats } from '../key.js'
 import { BRICKS, brickVoice } from '../bricks.js'
 import { barAt } from './link.js'
@@ -85,7 +85,6 @@ const PCS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 
 const strip = (line) => line.replace(/(^|\s)#.*$/, '').trim()
 const MUSIC = /^([A-Za-z_]\w*)(?:@(\d+))?\s*\|/
-const STEPS = /^[xXo.\-\s]*[xXo][xXo.\-\s]*$/
 
 // The voice that plays the chord row's chords whole (or without the root),
 // if any: the one to hear a chord on.
@@ -100,7 +99,7 @@ export function harmonyVoice(text) {
 export function followers(text, song = parse(text).song) {
 	const out = new Set()
 	for (const p of Object.values(song.patterns))
-		for (const [name, lines] of Object.entries(p.raw)) if (lines.some((l) => l.bars.some((b) => STEPS.test(b)))) out.add(name)
+		for (const [name, lines] of Object.entries(p.raw)) if (lines.some((l) => l.bars.some((b) => FOLLOW_BAR.test(b)))) out.add(name)
 	for (const v of song.voices) if (v.drum) out.delete(v.name)
 	return out
 }

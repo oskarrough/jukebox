@@ -1,4 +1,5 @@
 import { For } from 'solid-js'
+import { HIT_STEP } from '../score.js'
 import { BRICKS } from '../bricks.js'
 import { jb } from './state.js'
 
@@ -33,9 +34,7 @@ export function Bricks() {
 							onDragEnd={() => jb.setDragging(false)}
 						>
 							<span class="steps">
-								<For each={b.steps ? b.steps.replace(/\s+/g, '').split('') : b.notes}>
-									{(c) => <i class={c === '.' ? '' : c === '-' ? 'h' : 'x'} />}
-								</For>
+								<For each={b.steps ? b.steps.match(HIT_STEP) : b.notes}>{(c) => <i class={c === '.' ? '' : c === '-' ? 'h' : 'x'} />}</For>
 							</span>
 						</button>
 					</span>

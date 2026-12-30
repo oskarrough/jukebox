@@ -1,7 +1,7 @@
 // Loop bricks, after Dance eJay: one bar of something that grooves, dropped into
 // a song as a new voice playing it in every pattern, or in one. A brick is 16 steps; it
 // stretches to whatever a bar holds in the song, and to every bar of the pattern.
-import { parse } from './score.js'
+import { FOLLOW_BAR, HIT_STEP, parse } from './score.js'
 import { keyOf, prefersFlats, transposeChordBody } from './key.js'
 
 // x hit, X accent, o soft, . nothing. A melodic brick plays the chord row
@@ -179,7 +179,7 @@ export const BRICKS = [
 // One bar of `brick` in a bar of `barSteps` steps.
 export function brickBar(brick, barSteps) {
 	const at = (i) => Math.floor((i * 16) / barSteps)
-	const src = brick.steps.replace(/\s+/g, '')
+	const src = brick.steps.match(HIT_STEP)
 	// A step stretched over two: a drum hits once, a held chord holds on.
 	const again = (c) => (brick.part && c !== '.' ? '-' : '.')
 	let out = ''
@@ -241,8 +241,8 @@ function rowed(song, name, seen = []) {
 	return p.chords.length > 0 || (!!p.from && rowed(song, p.from, [...seen, name]))
 }
 // A voice's lines that play one bar of steps over and over: `kick | x... | % | % |`.
-const STEP_BAR = /^[xXo.\-\s]*[xXo][xXo.\-\s]*$/
-const repeats = (ls) => ls?.length === 1 && !ls[0].at && STEP_BAR.test(ls[0].bars[0]) && ls[0].bars.slice(1).every((b) => b.trim() === '%')
+const repeats = (ls) =>
+	ls?.length === 1 && !ls[0].at && FOLLOW_BAR.test(ls[0].bars[0]) && ls[0].bars.slice(1).every((b) => b.trim() === '%')
 // How long pattern `name` is without its repeating lines: its chord row and its other voices.
 function spine(song, name) {
 	const p = song.patterns[name]

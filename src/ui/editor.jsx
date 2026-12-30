@@ -136,7 +136,7 @@ export function Editor() {
 		const { drums, key } = v.state.field(info)
 		const r = nudge(v.state.doc.toString(), pos, dir, big, drums, key)
 		if (!r) return false
-		write(r.start, r.end, r.to, Math.min(Math.max(pos, r.start), r.start + r.to.length))
+		write(r.start, r.end, r.to, r.to === '.' ? r.start : Math.min(Math.max(pos, r.start), r.start + r.to.length))
 		if (r.voice) jb.audition(text(), r.voice, r.to)
 		return true
 	}
@@ -268,9 +268,10 @@ export function Editor() {
 
 	// ⌥-drag up or down: a nudge every few pixels.
 	function nudgeDrag(v, e) {
-		const pos = v.posAtCoords({ x: e.clientX, y: e.clientY })
+		const pad = e.target.closest?.('.step')
+		const pos = pad ? v.posAtDOM(pad) : v.posAtCoords({ x: e.clientX, y: e.clientY })
 		const { drums, key } = v.state.field(info)
-		if (pos == null || !nudge(text(), pos, 1, false, drums, key)) return false
+		if (pos == null || (!nudge(text(), pos, 1, false, drums, key) && !nudge(text(), pos, -1, false, drums, key))) return false
 		e.preventDefault()
 		v.focus()
 		v.dispatch({ selection: { anchor: pos } })
@@ -331,11 +332,11 @@ export function Editor() {
 		e.preventDefault()
 		const hit = e.target.closest?.('[data-col]')
 		const col = Number(hit?.dataset.col ?? found.text.length)
-		const step = hit?.matches('.step')
-		const line = step ? found.text.slice(0, col) + flip(found.text[col]) + found.text.slice(col + 1) : found.text
+		const step = hit?.matches('.step') && hit.textContent
+		const line = step ? found.text.slice(0, col) + flip(step) + found.text.slice(col + step.length) : found.text
 		v.focus()
 		write(at, at, '\n' + line, at + 1 + col + (step ? 1 : 0))
-		if (step && found.text[col] === '.') jb.audition(text(), found.voice, 'x')
+		if (step === '.') jb.audition(text(), found.voice, 'x')
 		return true
 	}
 
@@ -361,11 +362,17 @@ export function Editor() {
 		if (el.matches('.step')) {
 			e.preventDefault()
 			v.focus()
-			const step = v.state.sliceDoc(pos, pos + 1)
+			const step = el.textContent
+			// On a % or _ pad, write out the whole bar in place of its one character.
+			const again = el.closest('.again')
+			const at = again ? v.posAtDOM(again) : pos
+			const col = Number(el.dataset.col ?? 0)
+			const bar = again?.textContent ?? step
+			const next = bar.slice(0, col) + flip(step) + bar.slice(col + step.length)
 			// The caret goes to the step first, so ⌘Z brings it back here too.
-			v.dispatch({ selection: { anchor: pos } })
-			write(pos, pos + 1, flip(step), pos + 1)
-			const voice = caretAt(text(), pos).voice
+			v.dispatch({ selection: { anchor: at } })
+			write(at, at + (again ? 1 : step.length), next, at + col + 1)
+			const voice = caretAt(text(), at).voice
 			if (step === '.') jb.audition(text(), voice, 'x')
 			return true
 		}

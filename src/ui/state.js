@@ -6,7 +6,7 @@ import { BRICKS, addBrick, brickBar, brickInto, brickVoice, growRepeats, tonic }
 import { EFFECTS, SOURCES, effectState, runChain } from '../effects.js'
 import { prepareOpening } from '../opening.js'
 import { inferKey, newTitle, setSongKey } from '../key.js'
-import { chordToMidis, compile, excerpt, noteToMidi, parse, parseKey } from '../score.js'
+import { chordToMidis, compile, excerpt, hitVelocity, noteToMidi, parse, parseKey } from '../score.js'
 import { addSection as addPattern, moveSection, removeSection, repeatSection, sectionsOf } from './arrange.js'
 import { fate, neighbour, reinsert } from './discard.js'
 import { createListening } from './listening.js'
@@ -482,7 +482,7 @@ export const jb = createRoot(() => {
 		const i = voices.findIndex((v) => v.name === name)
 		if (i < 0) return
 		const v = voices[i]
-		let ev = { v: i, vel: { o: 0.42, x: 0.8, X: 1.05 }[token] ?? 0.9, d: 0.35 }
+		let ev = { v: i, vel: hitVelocity(token) ?? 0.9, d: 0.35 }
 		if (!v.drum) {
 			const body = token.replace(/^~/, '').replace(/[!?-]+$/, '')
 			const m = body.startsWith('[') ? chordToMidis(body.slice(1, -1), v.center) : body.split('+').map(noteToMidi)

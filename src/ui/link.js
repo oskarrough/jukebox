@@ -1,7 +1,7 @@
 // What ties the score to the roll: where the caret is in the song's music,
 // which bars on the roll that is, and where in the text a note on the roll
 // was written.
-import { HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN } from '../score.js'
+import { FOLLOW_BAR, HIT_STEP, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN } from '../score.js'
 
 const MUSIC = /^\s*([A-Za-z_]\w*)(?:@\d+)?\s*\|/
 
@@ -52,18 +52,19 @@ export function marksFor(song, at) {
 	return { bars, whole, first }
 }
 
-// The column in `line` where the note at `step` of bar `k` is written: drum
-// lanes take a character a step, a note its dashes, a rest its dots.
+// The column in `line` where the note at `step` of bar `k` is written: a hit
+// takes one step including its marks, a note its dashes, a rest its dots.
 export function columnOf(line, k, step, drum) {
 	const found = barAt(line, k)
 	if (!found) return 0
 	const { start, text: bar } = found
 	let at = 0
-	for (const m of bar.matchAll(drum ? /\S/g : /\S+/g)) {
+	const hits = drum || FOLLOW_BAR.test(bar)
+	for (const m of bar.matchAll(hits ? HIT_STEP : /\S+/g)) {
 		const t = m[0]
 		let len = 1
 		let offset = 0
-		if (!drum) {
+		if (!hits) {
 			let p
 			if ((p = HOLD_TOKEN.exec(t))) {
 				len = p[2].length

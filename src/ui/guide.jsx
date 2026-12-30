@@ -85,8 +85,13 @@ export function Guide() {
 			</p>
 			<h3>Drums</h3>
 			<p>
-				Drum lanes are one character a step: <code>x</code> a hit, <code>X</code> an accent, <code>o</code> a soft hit, <code>.</code> a
-				rest. Spaces don't count, so <code>x... x... x... x...</code> is a bar of four on the floor.
+				Each hit or rest takes one step: <code>x</code> a hit, <code>X</code> an accent, <code>o</code> a soft hit, <code>.</code> a rest.
+				Spaces don't count, so <code>x... x... x... x...</code> is a bar of four on the floor.
+			</p>
+			<p>
+				For a five-step rise, write <code>x? x!? x x! x!!</code>. Put <code>?</code> for softer or <code>!</code> for harder right after{' '}
+				<code>x</code>, <code>X</code> or <code>o</code>, before any dashes. Marks stack and take no steps, even on a track following the
+				chord row. On conga, hit an open <code>x</code> harder and it becomes a slap: <code>x!</code> or <code>X</code>.
 			</p>
 			<h3>Tracks</h3>
 			<p>

@@ -7,6 +7,7 @@ import { StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import { completionStatus, selectedCompletion } from '@codemirror/autocomplete'
 import { forEachDiagnostic } from '@codemirror/lint'
+import { HIT_STEP, hitVelocity } from '../../score.js'
 import { paint } from '../paint.js'
 import { ruler } from '../ruler.js'
 import { suggest } from '../complete.js'
@@ -22,6 +23,11 @@ export const info = StateField.define({
 })
 
 const MUSIC = /^\s*(\w+)(@\d+)?\s*\|/
+// The same three shades as the roll. A softened X needn't be an accent.
+function shade(hit) {
+	const vel = hitVelocity(hit)
+	return vel == null ? hit : vel < 0.6 ? 'o' : vel >= 1 ? 'X' : 'x'
+}
 const marks = new Map()
 // One mark per look, made once: `cls`, the voice colour `c`, a drum step's
 // `hit`, for a voice's name the voice and its place `i` in the song, and the
@@ -97,7 +103,12 @@ function paintView(view) {
 				label = kind === 'name' || (kind === 'word' && text === 'chords')
 				const c = voice ? colors[voice] : null
 				if (drum && col > line.text.indexOf('|') && (kind === 'note' || kind === 'rest')) {
-					for (let i = 0; i < text.length; i++) out.push(markOf(`${kind} step`, c, text[i]).range(at + col + i, at + col + i + 1))
+					for (const m of text.matchAll(HIT_STEP)) {
+						const start = at + col + m.index
+						const end = start + m[0].length
+						out.push(markOf(`${kind} step`, c, shade(m[0])).range(start, end))
+						if (end > start + 1) out.push(markOf('touch').range(start + 1, end))
+					}
 				} else if (kind === 'name' && c) {
 					if (!line.text.slice(0, col).trim() && inPattern(state, line.number)) out.push(dieOf(voice).range(at))
 					const cls = `name chip${muted.has(voice) ? ' off' : ''}${fresh === voice ? ' fresh' : ''}`
@@ -246,24 +257,41 @@ export const notes = ViewPlugin.fromClass(
 // pattern built on another shows the lines it gets from it in faded ink
 // under its own; a % is the bar before it, faint; a _ is an empty bar.
 // A click on a faded line makes it a real one (editor.jsx).
+function pad(hit, col) {
+	const el = document.createElement('span')
+	el.className = 'step'
+	el.dataset.hit = shade(hit)
+	el.dataset.col = col
+	el.textContent = hit[0]
+	if (hit.length > 1) {
+		const touch = document.createElement('span')
+		touch.className = 'touch'
+		touch.textContent = hit.slice(1)
+		el.append(touch)
+	}
+	return el
+}
 function pieces(line, names, colors, drum) {
 	const out = []
 	let col = 0
 	const inBars = line.indexOf('|')
 	for (const [kind, text, voice] of paint(line, names)) {
 		const c = voice ? colors[voice] : null
-		const one = (cls, t, at, hit) => {
+		if (drum && col > inBars && (kind === 'note' || kind === 'rest')) {
+			for (const m of text.matchAll(HIT_STEP)) {
+				const el = pad(m[0], col + m.index)
+				el.classList.add(kind)
+				if (c) el.style.setProperty('--c', c)
+				out.push(el)
+			}
+		} else {
 			const el = document.createElement('span')
-			el.className = cls
-			el.textContent = t
-			el.dataset.col = at
+			el.className = kind
+			el.textContent = text
+			el.dataset.col = col
 			if (c) el.style.setProperty('--c', c)
-			if (hit) el.dataset.hit = hit
 			out.push(el)
 		}
-		if (drum && col > inBars && (kind === 'note' || kind === 'rest')) {
-			for (let i = 0; i < text.length; i++) one(`${kind} step`, text[i], col + i, text[i])
-		} else one(kind, text, col)
 		col += text.length
 	}
 	return out
@@ -314,17 +342,20 @@ class Again extends WidgetType {
 		if (this.color) el.style.setProperty('--c', this.color)
 		const bar = this.r.bar || '    '
 		if (this.drum) {
-			for (const ch of bar) {
-				const s = document.createElement('span')
-				s.className = 'step'
-				s.dataset.hit = this.r.silent ? '.' : ch
-				s.textContent = ch
-				el.append(s)
+			const src = this.r.silent ? bar.replace(HIT_STEP, '.') : bar
+			let at = 0
+			for (const m of src.matchAll(HIT_STEP)) {
+				el.append(src.slice(at, m.index), pad(m[0], m.index))
+				at = m.index + m[0].length
 			}
+			el.append(src.slice(at))
 		} else {
 			el.textContent = this.r.silent ? ' '.repeat(bar.length) : bar
 		}
 		return el
+	}
+	ignoreEvent() {
+		return !this.drum
 	}
 }
 

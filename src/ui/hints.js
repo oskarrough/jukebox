@@ -3,7 +3,7 @@
 import { chordToMidis, parseKey } from '../score.js'
 import { prefersFlats, transposeNoteName } from '../key.js'
 
-export const DRUM_STEPS = 'x a hit, X an accent, o a soft hit, . a rest'
+export const DRUM_STEPS = 'x a hit, X an accent, o a soft hit, . a rest; x? softer, x! harder'
 
 // What an option starts at when picked, to drag from: as many decimals as a drag should move by.
 export const START = {

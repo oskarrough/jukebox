@@ -2,7 +2,7 @@
 // one is obvious: the word it should be, or a line it needs. Errors you're
 // still writing wait: those on the line you're typing on, and those that are
 // only there because that line isn't finished yet.
-import { CHORDS, OPTIONS, PARTS, PATTERN_OPTIONS, SETTINGS, chordToMidis, parse } from '../score.js'
+import { CHORDS, FOLLOW_BAR, HIT_STEP, OPTIONS, PARTS, PATTERN_OPTIONS, SETTINGS, chordToMidis, parse } from '../score.js'
 import { INSTRUMENTS } from './complete.js'
 import { barAt } from './link.js'
 
@@ -226,7 +226,7 @@ const FIX = {
 		const trail = bar.text.slice(bar.text.trimEnd().length) || ' '
 		const text = bar.text.trim()
 		const fill = e.used < e.need
-		const steps = voice.drum || /^[xXo.\-\s]+$/.test(text)
+		const steps = voice.drum || FOLLOW_BAR.test(text) || /^[.\-\s]+$/.test(text)
 		const to = steps ? drumBar(text, e.need) : fill ? `${text} ${'.'.repeat(e.need - e.used)}` : cut(text, e.need)
 		return { start: bar.start, end: bar.end, to: lead + to + trail, label: to, tip: fill ? 'Fill with rests' : `Cut to ${e.need} steps` }
 	},
@@ -251,12 +251,10 @@ function octave(ctx, n) {
 
 // A drum bar with `need` steps, filled with rests or cut.
 function drumBar(text, need) {
-	const steps = text.replace(/\s+/g, '')
+	const steps = [...text.matchAll(HIT_STEP)]
 	if (steps.length < need) return text + '.'.repeat(need - steps.length)
-	let kept = 0
-	let i = 0
-	for (; i < text.length && kept < need; i++) if (!/\s/.test(text[i])) kept++
-	return text.slice(0, i)
+	const last = steps[need - 1]
+	return text.slice(0, last.index + last[0].length)
 }
 
 // A melodic bar cut to `need` steps: what plays of it.
@@ -319,7 +317,7 @@ export function guess(name, bars) {
 	if (inside) return inside
 	const alias = Object.keys(ALIAS).find((a) => n.includes(a))
 	if (alias) return ALIAS[alias]
-	if (/[xXo]/.test(bars) && /^[\sxXo.\-|_%]*$/.test(bars)) return 'kick'
+	if (FOLLOW_BAR.test(bars.replace(/[|_%]/g, ' '))) return 'kick'
 	if (bars.includes('[')) return 'pad'
 	if (/[A-G](#|b)?[0-2]/.test(bars)) return 'ebass'
 	return 'rhodes'

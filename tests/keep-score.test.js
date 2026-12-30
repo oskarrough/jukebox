@@ -241,3 +241,18 @@ test('a waltz: twelve swung steps come back in bars of three beats', () => {
 	const bars = song.loop.sections.reduce((n, s) => n + s.bars, 0)
 	expect(compile(out.text).loop.sections).toMatchObject([{ bars, beats: 3 }])
 })
+
+test('Keep → Edit retains soft conga strokes and a five-hit rise, and reports only the rounded stroke', () => {
+	const take = kept('drums', (track, surface) => {
+		track.instrument = track.instrument.change({ row: 0, sound: sound('conga') })
+		const hits = Array.from({ length: 64 }, (_, step) => Number(step < 8))
+		surface.setState({ hits, vel: hits.map(() => [6, 6, 6]) })
+	})
+	const strengths = [0.1512, 0.252, 0.48, 0.6, 0.8, 1, 1.25, 0.96]
+	take.loop.events.forEach((event, i) => (event.vel = strengths[i]))
+	const out = toScore(take)
+	expect(out.text).toContain('| o??o?x?x!? xx!x!!x! .... .... |')
+	expect(compile(out.text).loop.events.map((e) => e.vel)).toEqual([...strengths.slice(0, -1), 1])
+	expect(out.changes).toMatchObject([{ what: 'loudness', heard: 0.96, written: 1 }])
+	expect(differences(out.changes)).toEqual(['Dynamics: 1 note, rounded to the nearest score mark'])
+})

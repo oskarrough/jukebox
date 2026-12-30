@@ -1,7 +1,7 @@
 // The beat ruler: while the caret is in a bar, where each beat starts and
 // whether the bar is full, as marks on the painted line. Works from the text
 // in the box, which is ahead of the compiled song while you type.
-import { DRUMS, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN } from '../score.js'
+import { DRUMS, FOLLOW_BAR, HIT_STEP, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN } from '../score.js'
 import { caretAt } from './link.js'
 
 // The steps and beats a pattern's bar has: its own settings, else those of
@@ -43,12 +43,12 @@ export function stepsOf(bar, drum) {
 	const out = []
 	const step = (start, end) => out.push({ start, end })
 	if (/^\s*[%_=]\s*$/.test(bar)) return null
+	if (drum || FOLLOW_BAR.test(bar)) {
+		for (const m of bar.matchAll(HIT_STEP)) step(m.index, m.index + m[0].length)
+		return out
+	}
 	for (const m of bar.matchAll(/\S+/g)) {
 		const [tok, at] = [m[0], m.index]
-		if (drum) {
-			for (let i = 0; i < tok.length; i++) step(at + i, at + i + 1)
-			continue
-		}
 		let p
 		if ((p = HOLD_TOKEN.exec(tok))) {
 			const lead = p[1].length

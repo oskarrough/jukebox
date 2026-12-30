@@ -2,7 +2,7 @@
 // semitone (an octave when `big`), a number by its last digit (ten of them),
 // a drum step from . to o to x to X.
 import { prefersFlats, transposeNoteName, transposeToken } from '../key.js'
-import { HAT_MARKS, RIDE_MARKS } from '../score.js'
+import { HIT_STEP } from '../score.js'
 
 const MUSIC = /^(\s*)([A-Za-z_]\w*)(?:@\d+)?\s*\|/
 const DRUM_STEPS = '.oxX'
@@ -23,13 +23,18 @@ export function nudge(text, pos, dir, big, drums, key) {
 	const music = MUSIC.exec(line)
 	const inBars = music && col > line.indexOf('|')
 	if (inBars && drums.has(music[2])) {
-		// The step under the caret, or just before it.
-		for (const c of [col, col - 1]) {
-			if (HAT_MARKS[line[c]] || RIDE_MARKS[line[c]]) return null
-			const i = DRUM_STEPS.indexOf(line[c])
-			if (i < 0) continue
-			const to = DRUM_STEPS[Math.max(0, Math.min(DRUM_STEPS.length - 1, i + dir))]
-			return to === line[c] ? null : at(c, c + 1, to, to === '.' ? null : music[2])
+		// The step under the caret (including its marks), or just before it.
+		// Keep the marks as the base changes, unless the hit becomes a rest.
+		const here = !line[col] || /[\s|]/.test(line[col]) ? col - 1 : col
+		for (const m of line.matchAll(HIT_STEP)) {
+			if (m.index > here) break
+			const hit = m[0]
+			if (m.index + hit.length <= here) continue
+			const i = DRUM_STEPS.indexOf(hit[0])
+			const base = DRUM_STEPS[i + dir]
+			if (i < 0 || !base) return null
+			const to = base === '.' ? '.' : base + hit.slice(1)
+			return at(m.index, m.index + hit.length, to, to === '.' ? null : music[2])
 		}
 		return null
 	}

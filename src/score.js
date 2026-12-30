@@ -287,7 +287,10 @@ const REST_TOKEN = T_REST
 
 // A bar of steps like a drum lane's, x... ..x. x---, on a voice that takes
 // notes: it plays the chord row's chord in that rhythm, - holding.
-const T_FOLLOW = /^[xXo.\-\s]*[xXo][xXo.\-\s]*$/
+export const FOLLOW_BAR = /^[.\-\s]*[xXo][!?]*(?:[.\-\s]|[xXo][!?]*)*$/
+// One match per step, including its whole touch. Don't strip spaces before
+// scanning: x? is a soft hit, x ? is a hit followed by a stray mark.
+export const HIT_STEP = /[xXo][!?]*|\S/gu
 const HIT = { x: 0.8, X: 1.05, o: 0.42 }
 
 // What's wrong with a word that should be a note.
@@ -295,8 +298,12 @@ const noteMsg = (s) => (/^[A-Ga-g](##|bb|#|b|q)?$/.test(s) ? 'Needs an octave, l
 
 const steps = (n) => (n === 1 ? '1 step' : `${n} steps`)
 
-function velFrom(marks) {
-	let v = 0.8
+export function hitVelocity(hit) {
+	const base = HIT[hit[0]]
+	return base && velFrom(hit.slice(1), base)
+}
+
+function velFrom(marks, v = 0.8) {
 	for (const ch of marks) v *= ch === '!' ? 1.25 : 0.6
 	return Math.min(1.35, v)
 }
@@ -672,14 +679,15 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 			} else err('No note to hold', { kind: 'hold', word: '=' })
 			return
 		}
-		if (T_FOLLOW.test(trimmed)) {
+		if (FOLLOW_BAR.test(trimmed)) {
 			if (!ctx.chords) err('No chords to follow', { kind: 'nochords' })
 			let k = 0
-			for (const ch of trimmed.replace(/\s+/g, '')) {
+			for (const [hit] of trimmed.matchAll(HIT_STEP)) {
+				const ch = hit[0]
 				if (ch === '-') {
 					if (last && last.step + last.len === start + k) last.len++
 				} else if (ch === '.') last = null
-				else events.push((last = { step: start + k, len: 1, vel: HIT[ch], follow: true }))
+				else events.push((last = { step: start + k, len: 1, vel: hitVelocity(hit), follow: true }))
 				k++
 			}
 			if (k !== barSteps) {
@@ -735,7 +743,7 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 				pos += len
 			} else if (tok === '%' || tok === '_' || tok === '=') {
 				err(`${tok} needs a bar of its own`, { kind: 'alone', word: tok })
-			} else if (T_FOLLOW.test(tok)) {
+			} else if (FOLLOW_BAR.test(tok)) {
 				err('x steps need a bar of their own', { kind: 'alone', word: tok })
 			} else {
 				err(noteMsg(tok), { kind: 'note', word: tok })
@@ -836,7 +844,7 @@ function parseDrumBars(bars, barSteps, voice, ctx) {
 	bars.forEach((barSrc, bi) => {
 		const start = bi * barSteps
 		const err = (msg, about) => ctx.err(msg, { bar: bi, ...about })
-		const s = barSrc.replace(/\s+/g, '')
+		const s = barSrc.trim()
 		if (s === '%') {
 			if (bi === 0) err('No bar to repeat', { kind: 'repeat', word: '%' })
 			events.filter((e) => e.step >= start - barSteps && e.step < start).forEach((e) => events.push({ ...e, step: e.step + barSteps }))
@@ -844,9 +852,10 @@ function parseDrumBars(bars, barSteps, voice, ctx) {
 		}
 		if (s === '_') return
 		let k = 0
-		for (const ch of s) {
+		for (const [hit] of s.matchAll(HIT_STEP)) {
+			const ch = hit[0]
 			if (k < barSteps) {
-				if (HIT[ch]) events.push({ step: start + k, len: 1, vel: HIT[ch] })
+				if (HIT[ch]) events.push({ step: start + k, len: 1, vel: hitVelocity(hit) })
 				else if (ch === '-' && voice.inst === 'brush') {
 					// Removing a stroke on the pad leaves its dashes silent.
 					const stroke = events.at(-1)

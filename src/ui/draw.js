@@ -4,7 +4,7 @@
 // the one before (%) or holds (=) is written out first; a bar a pattern
 // takes from the one it's built on gets a `voice@N` line of its own, so the
 // other pattern stays as it was. Where that can't be done, the edit is null.
-import { HAT_MARKS, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, RIDE_MARKS, compile, noteToMidi, parse } from '../score.js'
+import { FOLLOW_BAR, HAT_MARKS, HIT_STEP, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, RIDE_MARKS, compile, noteToMidi, parse } from '../score.js'
 import { prefersFlats, scaleOf, spellPc, transposeToken } from '../key.js'
 import { barAt, columnOf } from './link.js'
 
@@ -214,17 +214,15 @@ function writeBar(src, old, next, n) {
 
 // A bar written in steps, or null if it isn't `n` of them. A bar on the chord row keeps its `-`.
 function readDrums(src, n, { drum, inst }) {
-	const s = src.replace(/\s+/g, '')
-	if (s === '_') return Array(n).fill('.')
+	if (src.trim() === '_') return Array(n).fill('.')
+	const hits = src.match(HIT_STEP) ?? []
 	const marks = inst === 'ride' ? RIDE_MARKS : inst === 'hat' || inst === 'ohat' ? HAT_MARKS : null
-	if (s.length !== n || [...s].some((c) => !'.oxX-'.includes(c) && !marks?.[c])) return null
-	return [...(drum && inst !== 'brush' ? s.replace(/-/g, '.') : s)]
+	if (hits.length !== n || hits.some(([c]) => !'.oxX-'.includes(c) && !marks?.[c])) return null
+	return drum && inst !== 'brush' ? hits.map((h) => (h === '-' ? '.' : h)) : hits
 }
-const STEPS = /^[xXo.\-\s]*[xXo][xXo.\-\s]*$/
-function writeDrums(src, hits, beat) {
-	const s = src.replace(/\s+/g, '')
+export function drumText(hits, beat, src = '_') {
 	let i = 0
-	if (s.length === hits.length && s !== '_') return src.replace(/\S/g, () => hits[i++])
+	if (src.trim() !== '_') return src.replace(HIT_STEP, () => hits[i++])
 	const words = []
 	for (let k = 0; k < hits.length; k += beat) words.push(hits.slice(k, k + beat).join(''))
 	return ` ${words.join(' ')} `
@@ -305,12 +303,12 @@ export function editBar(text, song, place, voice, change, st, follow = false) {
 		const end = where.at(-1)
 		to = end && mine(end.ln) ? { extend: end.ln, pad: b - where.length } : where.length ? { patch: true } : { add: true }
 	}
-	const steps = v.drum || (follow && STEPS.test(src))
+	const steps = v.drum || (follow && FOLLOW_BAR.test(src))
 	const old = steps ? readDrums(src, n, v) : readBar(src, n)
 	if (!old) return null
 	const next = change(steps ? [...old] : { tie: old.tie, notes: old.notes.map(makeNote) }, n)
 	if (!next) return null
-	const bar = steps ? writeDrums(src, next, sec.steps) : writeBar(src, old, next, n)
+	const bar = steps ? drumText(next, sec.steps, src) : writeBar(src, old, next, n)
 	// The new bar into its line, or a line of its own.
 	let ln
 	let k

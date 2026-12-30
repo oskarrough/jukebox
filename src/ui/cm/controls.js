@@ -1,6 +1,6 @@
 // The live controls in the score, as text: the numbers you can drag, what a
 // drag makes of one, and what the pointer is over. Every control writes text.
-import { SETTINGS } from '../../score.js'
+import { HIT_STEP, SETTINGS, hitVelocity } from '../../score.js'
 import { paint } from '../paint.js'
 import { barAt } from '../link.js'
 import { DRUM_STEPS, HINTS, chordNotes } from '../hints.js'
@@ -74,6 +74,13 @@ export function hintAt(line, col, names, drums, { insts = {}, muted = new Set() 
 		if (!drums.has(music[1]) || (kind !== 'note' && kind !== 'rest')) return null
 		const bar = barAt(line, line.slice(0, col).split('|').length - 2)
 		const inst = insts[music[1]]
+		// A long stack of marks can be wider than its pad.
+		for (const m of piece[1].matchAll(HIT_STEP)) {
+			const hit = m[0]
+			const at = start + m.index
+			if (hit.length > 1 && col >= at && col < at + hit.length && hitVelocity(hit) != null)
+				return { start: at, tip: `${hit} · strength ${Number(hitVelocity(hit).toPrecision(4))}` }
+		}
 		let tip = DRUM_STEPS
 		if (inst === 'brush') tip += '; hold a tap for one sweep: x---'
 		if (inst === 'hat' || inst === 'ohat') tip += '; O open, c closed, p foot'

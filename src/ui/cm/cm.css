@@ -78,8 +78,7 @@
 .cm .chord {
 	cursor: pointer;
 }
-/* each step is one character of the score and nothing wider: one character of the score, so bars line up with the text around them.
-   It is taller than the text, and its hit area taller still */
+/* Touch marks sit above their hit, so every pad still takes one column. */
 .cm .line .step {
 	--gap: inset 1px 0 var(--key), inset -1px 0 var(--key);
 	position: relative;
@@ -94,6 +93,19 @@
 	content: '';
 	position: absolute;
 	inset: -0.45em 0;
+}
+.cm .line .step .touch {
+	position: absolute;
+	bottom: 75%;
+	left: 0;
+	width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-size: 0.5em;
+	line-height: 1;
+	text-align: center;
+	white-space: nowrap;
+	pointer-events: none;
 }
 .cm .line .step[data-hit='o'] {
 	background: color-mix(in srgb, var(--c) 45%, var(--panel));

@@ -77,7 +77,11 @@ Chord kinds: none (major), `m`, `5`, `6`, `m6`, `7`, `m7`, `maj7`, `mmaj7`, `9`,
 
 ## Drum lanes
 
-One character a step: `x` a hit, `X` an accent, `o` a soft hit, `.` a rest. Spaces don't count: `x... x... x... x...` is four on the floor. Some drums play the accent differently: congas and bongos slap on `X`, the cuíca sings high on `X` and low on `o`.
+Each hit or rest takes one step: `x` a hit (0.80), `X` an accent (1.05), `o` a soft hit (0.42), `.` a rest. Spaces don't count: `x... x... x... x...` is four on the floor.
+
+For a five-step rise, write `x? x!? x x! x!!` (0.48, 0.60, 0.80, 1.00, 1.25). Put `?` for softer (×0.6) or `!` for harder (×1.25) right after `x`, `X` or `o`, before any dashes. Marks stack up to a strength of 1.35 and take no steps: `o??o?x!x` is four steps. The same marks work on a track following the chord row: `x?---` is four steps too.
+
+On `conga`, hit an open `x` harder and it becomes a slap: `x!` or `X`. Keep the strength at or below 0.95 for the open tone. Bongos slap on `X`; the cuíca sings high on `X` and low on `o`.
 
 `brush` still plays in older scores (`x` taps, `x---` is one sweep), but leave it out of new songs.
 
