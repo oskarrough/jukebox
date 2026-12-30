@@ -10,8 +10,8 @@ reverb   0.3
 # Every track sits low, so the player's compressor leaves the beat room to arrive after the rain.
 # The roof is the drum kit, so there are no cymbals or hats. Kick and snare only lean on what it already plays.
 voice rain  roof    vol=0.5
-voice tick  roof    vol=0.71
-voice bough roof    vol=0.46
+voice tick  roof    vol=0.65
+voice bough roof    vol=0.4
 voice drip  drip    vol=0.53 echo=3 tail=0.3 rev=0.45
 voice can   drip    vol=0.34 pan=-0.35 rev=0.5
 voice keys  rhodes  vol=0.38 part=rootless center=F4 pan=0.1
