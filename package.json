@@ -26,7 +26,7 @@
 		"build:dsp": "node scripts/build-dsp.js",
 		"dev": "vite",
 		"build": "bun run check && vite build",
-		"preview": "vite preview",
+		"preview": "cf dev -- --ip 127.0.0.1",
 		"test": "bun test",
 		"check": "oxlint --quiet --disable-nested-config && oxfmt --check --disable-nested-config && bun scripts/check-names.js",
 		"format": "oxfmt --disable-nested-config",

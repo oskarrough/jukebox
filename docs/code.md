@@ -27,12 +27,18 @@ The page depends on `solid-js` and `@solidjs/web`; what games import (`score`, `
 
 A `.song` file put in `music/` shows up on its own. On the dev server, Save in the page writes it there; the built site downloads the file instead. `bun run render` also takes a path to a `.song` file elsewhere, and stops at ten minutes; its options are in the [compose-song skill](../.agents/skills/compose-song/SKILL.md#check-it).
 
+## Preview with friends
+
+`bun run build && bun run preview` runs the built site and its real Worker locally. Loopjams need the WebSocket at `/sync/ws` on the same host as the page. The ordinary Vite dev server is for playing alone. Use `cf dev` via the preview script, not plain Wrangler, which misses `cloudflare.config.ts`.
+
+For a shared preview on port 8444 follow [AGENTS.md](../AGENTS.md): check who’s using it first, then run the preview on port 5376 behind Tailscale. No deploy is needed.
+
 ## Browser tests
 
 `bun test` skips `tests/*.browser.js`. In a fresh checkout, `pnpm --dir jam install --frozen-lockfile` supplies Playwright; for the local relay also run `pnpm --dir jam/sync install --frozen-lockfile`. Run one short muted check at a time:
 
 - `node tests/hand.browser.js` for the hand; each file gives its command at the top.
-- `node tests/together.browser.js` for a loopjam. It starts its own Vite server, local WebSocket relay and two separate muted browsers. Extend this test for sharing, seat changes, drawings or timing. To test the Cloudflare Worker itself instead, `bun run build` then `npx cf dev -- --ip 127.0.0.1 --port <free-port>`; plain Wrangler misses `cloudflare.config.ts`.
+- `node tests/together.browser.js` for a loopjam. It starts its own Vite server, local WebSocket relay and two separate muted browsers. Extend this test for sharing, seat changes, drawings or timing.
 - For the separate Jam site, see [its checks](../jam/AGENTS.md#landing). Give `pnpm two-tabs` a few minutes, not 50 seconds. If a browser check times out under load, retry once when idle, then compare with unchanged main before blaming the edit.
 
 ## Other devices
