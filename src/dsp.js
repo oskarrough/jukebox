@@ -6,7 +6,7 @@ import { RingingDrum } from './hat.js'
 import { DSP_WASM_B64 } from './dsp-wasm.js'
 import { addUp, dropKey, dropsOf, hitKey, hitOf } from './roof.js'
 import { shapes } from './amp.js'
-import { STROKES } from './guitar-hand.js'
+import { STROKES, handNotes } from './guitar-hand.js'
 
 const MAX_CACHE = 240
 // Landings of one snare stroke. They share its wire collisions, and a hand takes the next each time.
@@ -264,7 +264,7 @@ const PHYSICAL = {
 		key(sr, f, d, v, p) {
 			// A string under a flamenco hand, from guitar-hand.js.
 			if (p.hand) {
-				const { open, stroke, mute, take } = p.hand
+				const { open, stroke, mute, take, ligado } = p.hand
 				return [
 					'hand',
 					Math.round(sr),
@@ -276,6 +276,7 @@ const PHYSICAL = {
 					stroke,
 					mute,
 					take,
+					...(ligado ?? []),
 				].join(':')
 			}
 			const from = p.from || 0
@@ -296,8 +297,21 @@ const PHYSICAL = {
 		},
 		render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
 			if (p.hand) {
-				const { open, stroke, mute, take } = p.hand
-				const args = [sr, f, dur, v, p.bright || 1, finger(take), 440 * 2 ** ((open - 69) / 12), STROKES.indexOf(stroke), mute ? 1 : 0]
+				const { open, stroke, mute, take, ligado } = p.hand
+				const hz = (m) => 440 * 2 ** ((m - 69) / 12)
+				const args = [sr, f, dur, v, p.bright || 1, finger(take), hz(open), STROKES.indexOf(stroke)]
+				if (ligado) {
+					const moves = ligado.flatMap(([at, m, vel]) => [at, hz(m), vel])
+					const list = e.blood_alloc(moves.length * 4, 16) >>> 0
+					if (!list) throw new Error('guitar wasm allocation failed')
+					new Float32Array(e.memory.buffer, list, moves.length).set(moves)
+					try {
+						return e.dsp_guitar_ligado(ptr, maxFrames, ...args, list, moves.length) >>> 0
+					} finally {
+						e.blood_free(list, moves.length * 4)
+					}
+				}
+				args.push(mute ? 1 : 0)
 				return e.dsp_guitar_stroke(ptr, maxFrames, ...args) >>> 0
 			}
 			return e.dsp_guitar_note(ptr, maxFrames, sr, f, p.from || 0, p.glide || 0.07, dur, v, p.bright || 1, p.rel || 0.24, seed) >>> 0
@@ -851,7 +865,9 @@ export function physicalVoice(name) {
 		const src = S.ctx.createBufferSource()
 		src.buffer = buf
 		src.connect(out)
-		src.start(t)
+		// A ligado joined in the middle starts where the string has got to.
+		if (p.hand?.skip) src.start(t, p.hand.skip)
+		else src.start(t)
 		src.stop(t + buf.duration)
 	}
 }
@@ -957,7 +973,7 @@ function warmList(S, song, events, mtof) {
 		const spec = PHYSICAL[voice.inst]
 		if (!spec) continue
 		if (ev.hand) {
-			for (const { m, d, vel, hand } of ev.hand) {
+			for (const { m, d, vel, hand } of handNotes(ev)) {
 				const p = { bright: voice.bright, hand }
 				const key = spec.key(sr, mtof(m), duration(d), vel, p)
 				if (!todo.has(key)) todo.set(key, [voice.inst, sr, mtof(m), duration(d), vel, p, 0])

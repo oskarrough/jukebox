@@ -21,15 +21,16 @@ golpe | x..... ...... ...... x..... ...... ...o.. x..... ...... x..... ...... X.
 
 # Alzapúa: the thumb strikes a bass string, sweeps the chord and comes back on its nail
 pattern alzapua
-hand  | A2!:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  C#3:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  E3:thumb-- F3:thumb--  F3!:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  E3:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  D3:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  C#3!:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  Bb2:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  A2!:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  G2:thumb-- G#2:thumb--  A2!!:thumb--- ..  ...... |
-hand  | D3!:thumb- A3+D4!?:thumb- A3+D4!?:up-  F3:thumb- A3+D4!?:thumb- A3+D4!?:up-  E3:thumb- A3+D4!?:thumb- A3+D4!?:up-  C3!:thumb- G3+C4!?:thumb- G3+C4!?:up-  E3:thumb- G3+C4!?:thumb- G3+C4!?:up-  D3:thumb- G3+C4!?:thumb- G3+C4!?:up-  Bb2!:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  D3:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  Bb2!:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  A2:thumb- Bb2:thumb- C#3!:thumb-  [A]!!:down--- ..  ...... |
+hand  | A2!:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  C#3:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  E3:thumb-- ~F3--  F3!:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  E3:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  D3:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  C#3!:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  Bb2:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  A2!:thumb- A3+C#4!?:thumb- A3+C#4!?:up-  G2:thumb-- ~G#2--  A2!!:thumb--- ..  ...... |
+hand  | D3!:thumb- A3+D4!?:thumb- A3+D4!?:up-  F3:thumb- A3+D4!?:thumb- A3+D4!?:up-  E3:thumb- A3+D4!?:thumb- A3+D4!?:up-  C3!:thumb- G3+C4!?:thumb- G3+C4!?:up-  E3:thumb- G3+C4!?:thumb- G3+C4!?:up-  D3:thumb- G3+C4!?:thumb- G3+C4!?:up-  Bb2!:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  D3:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  Bb2!:thumb- Bb3+D4!?:thumb- Bb3+D4!?:up-  A2:thumb- ~Bb2- C#3!:thumb-  [A]!!:down--- ..  ...... |
 golpe | x..... ...... ...x.. x..... ...... ...... x..... ...... x..... ...x.. X..... ...... |
 golpe | x..... ...... ...... x..... ...... ...... x..... ...... x..... ...... X..... ...... |
 
-# Picado: index and middle in turn, held notes first, then one run up and down
+# Ligados, then picado. The right hand strikes once a beat and the left hand slurs the rest, with a mordent on each held note.
+# Then one run up, every note struck, that tumbles back down in slurs.
 pattern picado
-hand  | A4!:picado-----  G4!?:picado- A4!?:picado- Bb4!?:picado-  A4!?:picado- G4!?:picado- F4!?:picado-  G4!:picado-----  F4!?:picado- G4!?:picado- A4!?:picado-  G4!?:picado- F4!?:picado- E4!?:picado-  F4!:picado-----  E4!?:picado- F4!?:picado- G4!?:picado-  F4!:picado- E4!?:picado- D4!?:picado-  E4!?:picado- D4!?:picado- C#4!?:picado-  E4!!:picado--- ..  ...... |
-hand  | A3!:picado- Bb3:picado- C#4:picado-  D4:picado- E4:picado- F4:picado-  G4:picado- A4:picado- Bb4:picado-  C#5!:picado- D5:picado- E5:picado-  F5:picado- E5:picado- D5:picado-  C#5:picado- D5:picado- Bb4:picado-  A4!:picado- Bb4:picado- G4:picado-  A4:picado- F4:picado- G4:picado-  E4!:picado- F4:picado- D4:picado-  E4:picado- C#4:picado- Bb3:picado-  [A]!!:down--- ..  ...... |
+hand  | A4!:picado- ~Bb4 ~A4--  G4:picado- ~A4- ~Bb4-  A4:picado- ~G4- ~F4-  G4!:picado- ~A4 ~G4--  F4:picado- ~G4- ~A4-  G4:picado- ~F4- ~E4-  F4!:picado- ~G4 ~F4--  E4:picado- ~F4- ~G4-  F4!:picado- ~E4- ~D4-  E4:picado- ~D4- ~C#4-  E4!!:picado--- ..  ...... |
+hand  | A3!:picado- Bb3:picado- C#4:picado-  D4:picado- E4:picado- F4:picado-  G4:picado- A4:picado- Bb4:picado-  C#5!:picado- D5:picado- E5:picado-  F5:picado- E5:picado- D5:picado-  C#5:picado- D5:picado- Bb4:picado-  A4!:picado- ~Bb4- ~G4-  A4:picado- ~F4- ~G4-  E4!:picado- ~F4- ~D4-  E4:picado- ~C#4- Bb3:picado-  [A]!!:down--- ..  ...... |
 golpe | x..o.. ...... ...... x..o.. ...... ...... x..o.. ...... ...... ...... X..... ...... |
 golpe | ...... ...... ...... x..... ...... ...... x..... ...... x..... ...... X..... ...... |
 

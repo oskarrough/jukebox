@@ -67,6 +67,7 @@ Drum sounds (the Drums group) take drum lanes; every other sound takes notes.
   - Rasgueado is strokes in a row, softer first: `[A]?:up- [A]!?:down- [A]:down- [A]!:down-----`. Two steps each, about 90 ms, is a quick hand; one step each only for a flick of four fingers.
   - Alzapúa is `A2!:thumb- A3+C#4!?:thumb- A3+C#4!?:up-`: bass, sweep, back.
   - A chord name under a stroke is the guitar shape by the nut: `[A]` is x02220, `[E]` 022100. Write any other shape out: `Bb2+F3+Bb3+D4+E4`. `trans=2` is a capo at the second fret.
+  - Ligado: `~` on the notes that touch a stroke, with no stroke mark of their own, is the left hand on the string still ringing: up is a finger hammered on, down is one pulled off. `A4:picado- ~Bb4- ~A4-` strikes once and slurs two; `A4!:picado- ~Bb4 ~A4--` is a mordent. `!` and `?` are how hard the finger lands or pulls. All of it stays on one string, so each note is within five frets of the last (any distance to or from the open string); the score says when no finger can. After a chord it is the string nearest the first `~` note, and the others ring on. A rest, a new stroke or a new pattern ends it. A slurred note is a few dB softer than a struck one: strike where the accent goes.
   - `golpe`, the tap on the top, is a drum sound on a track of its own: `x` the nail, `o` the fingertip. `faltan-palmas` has all of it.
 - On a `cello` track, `<`, `>` and `<>` are one bow stroke: at the soft end the bow is slow, light and out toward the fingerboard, and through a `<` it drifts to the bridge, speeds up and digs in, so the note grows 6 to 10 dB without a new attack, a little darker at the soft end and more open at the full one (`C3<--- ---- ---- >----`, or `G2<>---------------`). One rise and one fall per note; the full end is the unmarked note.
 - `Eq4` is a quarter tone flat (the E of maqam Rast and Bayati); `~` slides into quarter tones too.
@@ -130,6 +131,6 @@ On `ride`, `x X o` strike the bow (ordinary, accented, soft). `b B O` strike the
 - `spot=` belongs to the track, not the note. Each stick or finger position needs its own track.
 - The tempo can't glide. Instead of `tempo=132>90`, step it down over short patterns (`pattern A tempo=132`, `pattern B tempo=110`, `pattern C tempo=90`), but remember that notes stop at each seam.
 - `:palm` and the guitar's strokes don't go on `x` steps. Write the part out as notes or chords.
-- A guitar hand knows only its own track: a bass note on one track doesn't stop a string on another. There are no hammer-ons or pull-offs (ligado), and `~` does nothing under a stroke.
+- A guitar hand knows only its own track: a bass note on one track doesn't stop a string on another. `~` on a note with its own stroke does nothing.
 - A loud mix is squeezed by the player's compressor, and soft and hard strokes come out alike. For a part that lives on touch, turn every track down by the same factor until the difference comes back, as `one-beat-short` does.
-- Only the flute slurs. On other sounds `~` slides the pitch but starts a new note.
+- Only the flute and a guitar under a stroke slur. On other sounds `~` slides the pitch but starts a new note.

@@ -3,7 +3,7 @@
 // Ours now: change it to whatever the game needs.
 import { INSTRUMENTS } from './instruments.js'
 import { HANDS, dice, near } from './roof.js'
-import { STROKES, grip as handGrip, playHands, stringsFor } from './guitar-hand.js'
+import { STROKES, grip as handGrip, ligadoString, playHands, stringsFor } from './guitar-hand.js'
 
 const names = (drum) => INSTRUMENTS.filter((i) => i.drum === drum).map((i) => i.name)
 const MELODIC = names(false)
@@ -757,7 +757,20 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 				}
 				const len = 1 + m[4].length
 				const vel = velFrom(marks.dyn)
+				const previous = last
 				last = { step: pos, len, notes, vel, glide: m[1] === '~', palm: marks.palm, stroke: marks.stroke, mute: marks.mute }
+				// After a stroke, ~ is the left hand's: the string rings on at the new length.
+				if (last.glide && !marks.stroke && previous?.struck) {
+					const { struck, then } = previous
+					const about = { kind: 'mark', word: tok }
+					last.struck = struck
+					last.then = [...then, notes[0]]
+					last.ligado = true
+					if (notes.length > 1) err('~ after a stroke is one finger of the left hand, so one note', about)
+					else if (previous.mute) err('A string under :mute has nothing left to slur. Take :mute off the stroke', about)
+					else if (notes.length && !ligadoString(struck, last.then))
+						err('No finger can slur to that note on the same string. Strike it, or stay within five frets', about)
+				} else if (marks.stroke && notes.length) Object.assign(last, { struck: notes, then: [] })
 				if (marks.hasBreath) last.spans = [{ off: 0, len, shape: marks.shape, vib: marks.vib, flutter: marks.flutter, vel }]
 				if (notes.length) events.push(last)
 				pos += len
@@ -906,7 +919,9 @@ function excerpt(entries, a, b) {
 		.map(([e, t]) => {
 			const d = Math.min(e.d, b - t)
 			const copy = { ...e, t: t - a, d }
-			if (e.hand) copy.hand = e.hand.map((h) => ({ ...h, d: Math.max(0.02, Math.min(h.d, d - h.at)) }))
+			// A ligado goes on past its first note, and one cut into has begun before it.
+			const rings = e.slur ? b - t : d
+			if (e.hand) copy.hand = e.hand.map((h) => ({ ...h, d: Math.max(0.02, Math.min(h.d, rings - h.at + (h.hand.skip ?? 0))) }))
 			if (e.breath) copy.breath = e.breath.filter((s) => s.at < d).map((s) => ({ ...s, d: Math.min(s.d, d - s.at) }))
 			if (e.slur) {
 				if (!runs.has(e.slur.run)) runs.set(e.slur.run, [])
@@ -1123,7 +1138,7 @@ function compile(text, only) {
 					const vi = vIndex[vName]
 					// a glide slides from this voice's previous note
 					let prev = lastMidi[vi]
-					// the flute's last written note, and the run of notes under one breath
+					// the last written note of a flute or a flamenco hand, and the run of notes on one breath or one string
 					let held = null
 					let run = null
 					for (const e of p.perVoice[vName]) {
@@ -1163,9 +1178,9 @@ function compile(text, only) {
 								}
 								if (segs.length) ev.breath = segs
 							}
-							if (voice.inst === 'flute') {
-								// a ~ note touching the one before is slurred to it
-								const slurred = e.glide && ev.m.length === 1 && held?.ev.m.length === 1 && held.end === e.step
+							if (voice.inst === 'flute' || e.stroke || e.ligado) {
+								// a ~ note touching the one before is slurred to it, on one breath or one string
+								const slurred = (e.ligado || (e.glide && !e.stroke && ev.m.length === 1 && held?.ev.m.length === 1)) && held?.end === e.step
 								if (!slurred) run = null
 								else {
 									if (!run) slur(held.ev, (run = []))

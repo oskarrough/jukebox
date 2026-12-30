@@ -90,8 +90,10 @@ export function Guide() {
 			<p>
 				On a <code>guitar</code> track, a mark says how the right hand strikes: <code>:picado</code> for runs, index and middle in turn,{' '}
 				<code>:thumb</code>, <code>:down</code> and <code>:up</code> for the nails across the strings, and <code>:mute</code> with any of
-				them for a dry chuck. Marked notes stop where they end, so <code>[A]?:up- [A]:down- [A]!:down-----</code> is a rasgueado. Give the
-				knock on the wood a <code>golpe</code> track, <code>x</code> the nail and <code>o</code> the fingertip, as in{' '}
+				them for a dry chuck. Marked notes stop where they end, so <code>[A]?:up- [A]:down- [A]!:down-----</code> is a rasgueado. After a
+				stroke, <code>~</code> is the left hand hammering on or pulling off the string that is still ringing:{' '}
+				<code>A4:picado- ~Bb4- ~A4-</code>. Give the knock on the wood a <code>golpe</code> track, <code>x</code> the nail and{' '}
+				<code>o</code> the fingertip, as in{' '}
 				<a href="?song=faltan-palmas" link>
 					Faltan Palmas
 				</a>

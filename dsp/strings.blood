@@ -780,11 +780,84 @@ pub fn guitar_hand(stroke: u32, open: f64, mute: bool) -> GuitarHand {
     GuitarHand { on: true, open: open, spot: how[0], angle: how[1], slip: how[2], scratch: how[3] * wound, mute: mute }
 }
 
+/// The left hand on a string that is already ringing (ligado): a finger comes down closer to the bridge and shortens it,
+/// or leaves, plucking as it goes, and lets it out to the finger behind. No new string: the waves on the part that goes on
+/// sounding are kept, and all that is new is what the finger does to them. Lengths are shares of the open string.
+///
+/// - Down (`guitar_ligado_down`): the string beyond the finger is cut off and lost in its flesh. The finger is a moving
+///   end: it takes the string from wherever it is swinging to the top of the fret, at `GUITAR_HAMMER`, and stops dead.
+///   An end moving at v sends out a slope of v / c, so the push is as long as the way down and as strong as it is fast.
+///   A harder finger is therefore brighter, hardly louder in the fundamental. No fingertip bounce, and
+///   from here on the string is taken to clear the frets: the rasp of a hard stroke ends with its first ligado.
+/// - Off (`guitar_ligado_off`): the finger draws the string sideways while it still stops it, then slips off. What it held,
+///   sideways and down on its fret, is released there, a pluck far from the bridge, and the waves run on into the rest.
+/// - Measured on guitars: the height of the string over the frets, 2.5-3 mm at the 12th on a flamenco guitar and 0.5-1 at
+///   the first (luthiers' and players' figures, not a paper); `GUITAR_RISE` and `GUITAR_NUT` are the straight line between.
+/// - Direction only: a slur often shows no rise in level where a plucked note does (Reboursiere et al., NIME 2012, 4.1-4.2).
+/// - Measured, for a plucking finger: about 0.5 ms to slip off (Pavlidou, as above). A left hand has no nail; assumed equal.
+/// - Assumed: the finger's speed (Bilbao & Torin, DAFx 2014, tap at 3 m/s, chosen, not measured) and the time it draws.
+/// - Tuned: `GUITAR_DRAW`, how far it draws the string at a plain stroke. No measurement of either finger was found.
+const GUITAR_MM: f64 = 25.1 // millimetres in one unit of height: the last fret's 2.2 mm over GUITAR_ACTION's 0.0875
+const GUITAR_NUT: f64 = 0.44 // mm
+const GUITAR_RISE: f64 = 4.6 // mm over the whole string
+const GUITAR_HAMMER: f64 = 1.5 // metres a second at a plain stroke
+const GUITAR_DRAW: f64 = 2.2 // mm
+const GUITAR_DRAW_TIME: f64 = 0.012 // seconds
+const GUITAR_OFF: f64 = 0.0005 // seconds to slip off at a plain stroke
+
+/// How far below the open string's line the fret that leaves `len` of it is.
+priv fn guitar_depth(len: f64) -> f64 {
+    if len > 0.97 { return 0.0 }
+    (GUITAR_NUT + GUITAR_RISE * (1.0 - len)) / GUITAR_MM
+}
+
+/// The slope of a string that lies still, stopped there.
+priv fn guitar_rest(len: f64) -> f64 { guitar_depth(len) / len }
+
+/// Height of the string `half` samples from the bridge, from the slopes of both waves up to there. `k` is samples of loop
+/// for a whole open string.
+priv fn guitar_height(wave: Vec<f64>, w_idx: u64, d: f64, half: f64, k: f64) -> f64 {
+    let sum: f64 = 0.0
+    let n = half.round().to_u64()
+    for g in 0..n {
+        sum += wave[(w_idx + DELAY_LEN - g) & DELAY_MASK] + read_cubic(wave, w_idx, (d - g.to_f64()).max(2.0))
+    }
+    sum / k
+}
+
+/// Cut a loop of `d1` samples to `d2`, keeping both waves between the bridge and the new end.
+priv fn guitar_cut(mut wave: Vec<f64>, mut spare: Vec<f64>, w_idx: u64, d1: f64, d2: f64) {
+    let from = (0.5 * d2).ceil().to_u64()
+    let to = d2.ceil().to_u64() + 4
+    for g in from..to { spare[g] = read_cubic(wave, w_idx, g.to_f64() + d1 - d2) }
+    for g in from..to { wave[(w_idx + DELAY_LEN - g) & DELAY_MASK] = spare[g] }
+}
+
+/// Let a loop of `d1` samples out to `d2`. The new stretch, still until now, lies at `slope`.
+priv fn guitar_let_out(mut wave: Vec<f64>, mut spare: Vec<f64>, w_idx: u64, d1: f64, d2: f64, slope: f64) {
+    let near = 0.5 * d1
+    let from = near.ceil().to_u64()
+    let to = d2.ceil().to_u64() + 4
+    for g in from..to {
+        let age = g.to_f64()
+        spare[g] = if age < d2 - near { slope } else { read_cubic(wave, w_idx, age - d2 + d1) }
+    }
+    for g in from..to { wave[(w_idx + DELAY_LEN - g) & DELAY_MASK] = spare[g] }
+}
+
+/// A `guitar` stroke whose string rings on under the left hand. `moves` holds three numbers for each finger: when, in
+/// seconds from the stroke, the pitch it leaves, and how hard. Up is a finger down, down is a finger off.
+pub fn render_guitar_ligado_into(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32, open: f32, stroke: u32, moves: [f32]) -> u32 {
+    let hand = guitar_hand(stroke, open.to_f64().clamp(60.0, 700.0), false)
+    render_guitar_core(mut out, sr, freq, 0.0f32, 0.07f32, dur, vel, bright, 0.0f32, seed, hand, moves)
+}
+
 /// One string under a flamenco hand (`guitar` with :picado, :thumb, :down or :up). `dur` is when the next finger lands on
 /// it. The string stops there and the body rings on.
 pub fn render_guitar_stroke_into(mut out: [f32], sr: f32, freq: f32, dur: f32, vel: f32, bright: f32, seed: u32, open: f32, stroke: u32, mute: u32) -> u32 {
     let hand = guitar_hand(stroke, open.to_f64().clamp(60.0, 700.0), mute == 1u32)
-    render_guitar_core(mut out, sr, freq, 0.0f32, 0.07f32, dur, vel, bright, 0.0f32, seed, hand)
+    let none: Vec<f32> = Vec.filled(1, 0.0f32)
+    render_guitar_core(mut out, sr, freq, 0.0f32, 0.07f32, dur, vel, bright, 0.0f32, seed, hand, none.slice(0, 0))
 }
 
 /// Render a physical acoustic guitar note into `out`, returning frames written.
@@ -800,7 +873,8 @@ pub fn render_guitar_into(
     rel: f32,
     seed: u32,
 ) -> u32 {
-    render_guitar_core(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, seed, guitar_plain())
+    let none: Vec<f32> = Vec.filled(1, 0.0f32)
+    render_guitar_core(mut out, sr, freq, from_freq, glide, dur, vel, bright, rel, seed, guitar_plain(), none.slice(0, 0))
 }
 
 priv fn render_guitar_core(
@@ -815,6 +889,7 @@ priv fn render_guitar_core(
     rel: f32,
     seed: u32,
     hand: GuitarHand,
+    moves: [f32],
 ) -> u32 {
     let max_frames = out.len()
     if max_frames == 0 { return 0 }
@@ -836,8 +911,11 @@ priv fn render_guitar_core(
     let t60_lo_v = if hand.mute { 0.075 } else { ring_tau * 0.68 }
     let t60_lo_h = if hand.mute { 0.09 } else { ring_tau * 1.18 }
     let t60_hi = if hand.mute { 0.045 } else { guitar_treble_t60(t60_lo_v, br, 1.0) }
-    let (g_v_base, b_loss) = solve_iir_loss(fs2, f_target, 4000.0, t60_lo_v, t60_hi, 0.88)
-    let (g_h_base, _b_h) = solve_iir_loss(fs2, f_target, 4000.0, t60_lo_h, t60_hi, 0.88)
+    let (first_g_v, first_b) = solve_iir_loss(fs2, f_target, 4000.0, t60_lo_v, t60_hi, 0.88)
+    let (first_g_h, _b_h) = solve_iir_loss(fs2, f_target, 4000.0, t60_lo_h, t60_hi, 0.88)
+    let g_v_base = first_g_v
+    let g_h_base = first_g_h
+    let b_loss = first_b
     let om_b = 1.0 - b_loss
 
     let tail_t = if hand.on { 0.18 } else { (rel_t * 2.5).clamp(0.24, 2.4) }
@@ -926,12 +1004,111 @@ priv fn render_guitar_core(
     let dc_y = 0.0
     let log_ratio = (f_target / f_start).ln()
 
+    // The left hand's moves. A string pressed on a fret lies a little askew; with no moves that is left out.
+    let n_moves = moves.len() / 3
+    let next_move: u64 = 0
+    let f_stop = f_target
+    let around = if hand.on { fs2 / hand.open } else { 1.0 }
+    let len_now = 1.0 / shorter
+    let rest: f64 = 0.0
+    let spare: Vec<f64> = if n_moves > 0 { Vec.filled(DELAY_LEN, 0.0) } else { Vec.filled(1, 0.0) }
+    if n_moves > 0 {
+        rest = guitar_rest(len_now)
+        for k in 0..DELAY_LEN { wave_v[k] += rest }
+        lpv_state += rest
+        mut_disp_v.x1 = lpv_state
+        mut_disp_v.y1 = lpv_state
+        aa_prev += 0.78 * rest
+        dc_x = aa_prev
+    }
+    // A finger on its way down: speed as a slope, how long it takes, and how long it has been going, in half-samples.
+    let push: f64 = 0.0
+    let push_n: f64 = 0.0
+    let push_i: f64 = 0.0
+    // A finger slipping off: what it still holds in each direction, where, and how long it takes.
+    let hold_h: f64 = 0.0
+    let hold_v: f64 = 0.0
+    let hold_near: f64 = 0.0
+    let hold_n: f64 = 0.0
+    let hold_i: f64 = 0.0
+
     for i in 0..frames {
         let t = i.to_f64() * dt
+        let draw = 0.0
+        if next_move < n_moves {
+            let at = moves[3 * next_move].to_f64()
+            let f_to = moves[3 * next_move + 1].to_f64().clamp(65.0, 1800.0)
+            let hard = moves[3 * next_move + 2].to_f64().clamp(0.05, 1.5)
+            if f_to < f_stop {
+                let since = if next_move == 0 { 0.0 } else { moves[3 * next_move - 3].to_f64() }
+                let take = GUITAR_DRAW_TIME.min(0.5 * (at - since)).max(0.002)
+                let u = (t - at + take) / take
+                if u > 0.0 && u < 1.0 {
+                    draw = GUITAR_DRAW / GUITAR_MM * hard * around * (1.0 - (std.f64.TAU * u).cos()) / (take * fs2)
+                }
+            }
+            if t >= at && t < dur_t {
+                let w1 = std.f64.TAU * f_stop / fs2
+                let old_delay = 1.0 + iir1_phase_delay(b_loss, w1) + allpass1_phase_delay(disp_c, w1)
+                let tight = (1.0 + (gamma_tm * env_e).min(0.032)).sqrt()
+                let d1_h = fs2 / (f_stop * tight) - old_delay
+                let d1_v = fs2 / (f_stop * tight * 1.00055) - old_delay
+
+                let tau = (3.4 * (146.83 / f_to).pow(0.54)).clamp(0.55, 5.2)
+                let hi = guitar_treble_t60(tau * 0.68, br, 1.0)
+                let (new_g_v, new_b) = solve_iir_loss(fs2, f_to, 4000.0, tau * 0.68, hi, 0.88)
+                let (new_g_h, _new_b_h) = solve_iir_loss(fs2, f_to, 4000.0, tau * 1.18, hi, 0.88)
+                g_v_base = new_g_v
+                g_h_base = new_g_h
+                b_loss = new_b
+                om_b = 1.0 - b_loss
+                disp_c = (-0.045 - 0.09 * ((f_to - 82.41) / 500.0).clamp(0.0, 1.0)).clamp(-0.20, -0.03)
+                mut_disp_h.c = disp_c
+                mut_disp_v.c = disp_c
+                gamma_tm = 0.14 * (110.0 / f_to).pow(0.65).clamp(0.25, 2.0)
+                alpha_e = 1.0 - (-1.0 / (fs2 * (0.012 + 0.5 / f_to))).exp()
+
+                let w2 = std.f64.TAU * f_to / fs2
+                let new_delay = 1.0 + iir1_phase_delay(b_loss, w2) + allpass1_phase_delay(disp_c, w2)
+                let d2_h = fs2 / (f_to * tight) - new_delay
+                let d2_v = fs2 / (f_to * tight * 1.00055) - new_delay
+                let len_to = (hand.open / f_to).min(1.0)
+                hold_n = 0.0
+                push_n = 0.0
+                if f_to > f_stop {
+                    let y = guitar_height(wave_v, w_idx, d1_v, 0.5 * d2_v, around)
+                    let way = (guitar_depth(len_to) - y).max(0.1 / GUITAR_MM)
+                    guitar_cut(mut wave_h, mut spare, w_idx, d1_h, d2_h)
+                    guitar_cut(mut wave_v, mut spare, w_idx, d1_v, d2_v)
+                    push_n = (way * GUITAR_MM / (1000.0 * GUITAR_HAMMER * hard) * fs2).max(4.0)
+                    push = way * around / push_n
+                    push_i = 0.0
+                } else {
+                    let y_h = guitar_height(wave_h, w_idx, d1_h, 0.5 * d1_h, around)
+                    let y_v = guitar_height(wave_v, w_idx, d1_v, 0.5 * d1_v, around)
+                    let beyond = (len_to - len_now).max(0.02)
+                    let far_h = -y_h / beyond
+                    let far_v = (guitar_depth(len_to) - y_v) / beyond
+                    hold_h = read_cubic(wave_h, w_idx, 0.5 * d1_h) - far_h
+                    hold_v = read_cubic(wave_v, w_idx, 0.5 * d1_v) - far_v
+                    guitar_let_out(mut wave_h, mut spare, w_idx, d1_h, d2_h, far_h)
+                    guitar_let_out(mut wave_v, mut spare, w_idx, d1_v, d2_v, far_v)
+                    hold_near = 0.5 * d1_h
+                    hold_n = (GUITAR_OFF * 0.8 / hard).min(0.002) * fs2
+                    hold_i = 0.0
+                    draw = 0.0
+                }
+                mut_frets.on = false
+                f_stop = f_to
+                len_now = len_to
+                rest = guitar_rest(len_to)
+                next_move += 1
+            }
+        }
         let f_now = if from_freq > 20.0 && t < glide_t {
             f_start * (log_ratio * (t / glide_t)).exp()
         } else {
-            f_target
+            f_stop
         }
 
         let w0 = std.f64.TAU * f_now / fs2
@@ -962,18 +1139,39 @@ priv fn render_guitar_core(
 
             if mut_frets.on { guitar_frets_tick(mut mut_frets, mut wave_v, w_idx, d_v) }
 
+            // The string's end moves with the finger that stops it.
+            if push_i < push_n {
+                wave_v[(w_idx + DELAY_LEN - (0.5 * d_v).round().to_u64()) & DELAY_MASK] += push
+                push_i += 1.0
+            }
+            if draw > 0.0 { wave_h[(w_idx + DELAY_LEN - (0.5 * d_h).round().to_u64()) & DELAY_MASK] += draw }
+            // A finger that slips off bends the string less and less, and the waves already pass.
+            if hold_i < hold_n {
+                let grasp = 0.5 + 0.5 * (std.f64.PI * hold_i / hold_n).cos()
+                let near = hold_near.round().to_u64()
+                let ia = (w_idx + DELAY_LEN - near) & DELAY_MASK
+                let ib_h = (w_idx + DELAY_LEN - (d_h - hold_near).round().to_u64()) & DELAY_MASK
+                let ib_v = (w_idx + DELAY_LEN - (d_v - hold_near).round().to_u64()) & DELAY_MASK
+                wave_h[ia] -= hold_h * grasp
+                wave_v[ia] -= hold_v * grasp
+                wave_h[ib_h] += hold_h * grasp
+                wave_v[ib_v] += hold_v * grasp
+                hold_i += 1.0
+            }
+
             let yh_del = read_cubic(wave_h, w_idx, d_h)
             let yv_del = read_cubic(wave_v, w_idx, d_v)
 
-            let e_inst = yh_del * yh_del + yv_del * yv_del
+            let yv_swing = yv_del - rest
+            let e_inst = yh_del * yh_del + yv_swing * yv_swing
             env_e += alpha_e * (e_inst - env_e)
 
             lph_state = om_b * yh_del + b_loss * lph_state
             lpv_state = om_b * yv_del + b_loss * lpv_state
 
             // Passive 2x2 bridge admittance coupling between H and V polarizations!
-            let yh_ref = s_hh * lph_state + s_vh * lpv_state
-            let yv_ref = s_vh * lph_state + s_vv * lpv_state
+            let yh_ref = s_hh * lph_state + s_vh * (lpv_state - rest)
+            let yv_ref = s_vh * lph_state + s_vv * (lpv_state - rest) + rest
 
             let yh_out = allpass1_tick(mut mut_disp_h, yh_ref)
             let yv_out = allpass1_tick(mut mut_disp_v, yv_ref)
@@ -1137,6 +1335,53 @@ test "a flamenco hand keeps the string in tune, wherever it plays" {
     }
 }
 
+priv fn guitar_slurred(f: f32, open: f32, dur: f32, moves: Vec<f32>) -> Vec<f32> {
+    let buf: Vec<f32> = Vec.filled(66150, 0.0f32)
+    let _ = render_guitar_ligado_into(mut buf.slice_mut(0, 66150), 44100.0f32, f, dur, 0.8f32, 1.0f32, 7u32, open, 0u32, moves.slice(0, moves.len()))
+    buf
+}
+
+test "a string goes on ringing at the new length when a finger comes down or leaves" {
+    // On D, G and high E: up a tone, back, and off to the open string.
+    for k in 0..3u64 {
+        let open: [f64; 3] = [146.83, 196.0, 329.63]
+        let f = open[k]
+        let tone = 1.122462
+        let on = guitar_slurred((f * tone).to_f32(), f.to_f32(), 1.2f32, [0.3f32, (f * tone * tone).to_f32(), 0.8f32, 0.6f32, (f * tone).to_f32(), 0.8f32, 0.9f32, f.to_f32(), 0.8f32])
+        for i in 0..66150u64 { assert on[i].is_finite() && on[i].abs() < 1.0f32 }
+        for m in 0..4u64 {
+            let pitch: [f64; 4] = [f * tone, f * tone * tone, f * tone, f]
+            let lag = (44100.0 / pitch[m]).round().to_u64()
+            let est = estimate_freq(on, 44100.0, m * 13230 + 4000, 2200, (lag * 8) / 10, (lag * 12) / 10)
+            assert (est - pitch[m]).abs() / pitch[m] < 0.007
+            // Weaker than the stroke, but there, all the way to the next finger.
+            assert rms_slice(on, m * 13230 + 9000, m * 13230 + 13000) > 0.12 * rms_slice(on, 1000, 5000)
+        }
+    }
+}
+
+test "the string behind a ligado is the one that was plucked: with no moves nothing changes" {
+    let plain = guitar_struck(220.0f32, 196.0f32, 0u32, 0u32, 0.6f32, 0.8f32)
+    let late = guitar_slurred(220.0f32, 196.0f32, 0.6f32, [0.5f32, 246.94f32, 0.8f32])
+    let most: f64 = 0.0
+    for i in 0..21000u64 { most = most.max((plain[i] - late[i]).to_f64().abs()) }
+    assert most < 0.02
+}
+
+test "a cut string keeps the waves by the bridge, and one let out gets them back" {
+    let wave: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let spare: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    for g in 0..210u64 { wave[(1000 - g) & DELAY_MASK] = (g.to_f64() * 0.05).sin() }
+    let near = wave[(1000 - 40) & DELAY_MASK]
+    let back = wave[(1000 - 170) & DELAY_MASK]
+    guitar_cut(mut wave, mut spare, 1000, 200.0, 160.0)
+    assert wave[(1000 - 40) & DELAY_MASK] == near
+    assert (wave[(1000 - 130) & DELAY_MASK] - back).abs() < 1.0e-6
+    guitar_let_out(mut wave, mut spare, 1000, 160.0, 200.0, 0.25)
+    assert (wave[(1000 - 170) & DELAY_MASK] - back).abs() < 1.0e-6
+    assert wave[(1000 - 100) & DELAY_MASK] == 0.25
+}
+
 test "the thumb is darker than a nail, and a finger that lands stops the string" {
     let nail = guitar_struck(196.0f32, 196.0f32, 0u32, 0u32, 0.5f32, 0.5f32)
     let thumb = guitar_struck(196.0f32, 196.0f32, 1u32, 0u32, 0.5f32, 0.5f32)
@@ -1149,7 +1394,7 @@ test "the thumb is darker than a nail, and a finger that lands stops the string"
 
 /// Power of a note between `lo` and `hi` Hz over 40 ms from `from`, summed over 50 Hz steps.
 priv fn guitar_band(xs: Vec<f32>, from: u64, lo: f64, hi: f64) -> f64 {
-    let sum = 0.0
+    let sum: f64 = 0.0
     let f = lo
     while f < hi {
         let re = 0.0

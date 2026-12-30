@@ -3,6 +3,7 @@
 // Ours now: change it to whatever the game needs.
 
 import { amp } from './amp.js'
+import { handNotes } from './guitar-hand.js'
 import {
 	leans,
 	physicalDrum,
@@ -2072,7 +2073,9 @@ function createSynth(ctx, dest, opts = {}) {
 						}
 						if (leans(c.v, ev)) return playHowl(S, to, t, c.v, ev, mtof)
 						if (ev.hand) {
-							for (const { m, at, d, vel, hand } of ev.hand) c.def.play(S, to, t + at, d, mtof(m), vel, { bright: c.v.bright, hand })
+							// The notes of a ligado are one string ringing on.
+							if (s) c.slur = { run: s.run, t: t - ev.t }
+							for (const { m, at, d, vel, hand } of handNotes(ev)) c.def.play(S, to, t + at, d, mtof(m), vel, { bright: c.v.bright, hand })
 							return
 						}
 						let d = ev.d

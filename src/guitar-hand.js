@@ -54,6 +54,30 @@ export function stringsFor(notes) {
 	return best
 }
 
+// Which string a ligado stays on, once `struck` (one note, or a strum) is ringing and the left hand plays `then` on it: the
+// place in `struck` and the string, or null when no finger could. Under a chord it is the string nearest the first new note.
+export function ligadoString(struck, then) {
+	const fits = (from, s) => {
+		const frets = [from, ...then].map((m) => m - OPEN[s])
+		// Two fingers reach five frets. To and from the open string there is only one finger.
+		return frets.every(
+			(f, i) => f >= 0 && f <= 19 && (!i || (f !== frets[i - 1] && (!f || !frets[i - 1] || Math.abs(f - frets[i - 1]) <= 5))),
+		)
+	}
+	if (struck.length === 1) {
+		const s = OPEN.findLastIndex((_, s) => fits(struck[0], s))
+		return s < 0 ? null : { i: 0, s }
+	}
+	const near = (i) => Math.abs(struck[i] - then[0])
+	const strings = stringsFor(struck) ?? []
+	const found = strings.map((s, i) => ({ i, s })).filter(({ i, s }) => fits(struck[i], s))
+	return found.sort((a, b) => near(a.i) - near(b.i))[0] ?? null
+}
+
+// What to play for an event: a copy taken out of its ligado is that one note, cut from the string that was ringing.
+export const handNotes = (ev) =>
+	ev.slur ? ev.hand : ev.hand.map((n) => (n.hand.ligado ? { ...n, d: Math.min(n.d, (n.hand.skip ?? 0) + ev.d) } : n))
+
 // To a fiftieth of a second, so that repeated strums can share their renders.
 const tidy = (x) => Math.round(x * 50) / 50
 
@@ -61,6 +85,7 @@ const tidy = (x) => Math.round(x * 50) / 50
 // { m, at, d, vel, hand }, `at` in seconds after the event and `hand` what the string needs to know. A string rings until the next finger lands on it, or until its
 // written end, whichever comes first.
 export function playHands(events, capo) {
+	const slurs = [] // the notes of each ligado, and the string they are on
 	const last = [] // by string: the note ringing there, and the event it belongs to
 	events.forEach((ev, n) => {
 		if (!ev.stroke) return
@@ -68,6 +93,18 @@ export function playHands(events, capo) {
 		const notes = ev.m
 		const strings = stringsFor(notes.map((m) => m - capo(ev)))
 		if (!strings) return
+		// A stroke with ligados after it rings to the end of the last one, all its strings.
+		const slurred = ev.slur?.i === 0 ? ev.slur.run.slice(1) : []
+		const open = (m) => m - capo(ev)
+		const left =
+			slurred.length &&
+			ligadoString(
+				notes.map(open),
+				slurred.map((e) => open(e.m[0])),
+			)
+		if (left && notes.length === 1) strings[0] = left.s
+		const end = left ? slurred.at(-1) : ev
+		const rings = end.t + end.d - ev.t
 		const single = notes.length === 1
 		const gap = single ? 0 : SWEEP[ev.stroke] / (0.55 + 0.5 * ev.vel)
 		const order = notes.map((m, i) => ({ m, s: strings[i] }))
@@ -82,9 +119,17 @@ export function playHands(events, capo) {
 			const note = {
 				m,
 				at,
-				d: tidy(Math.max(0.02, ev.d)),
+				d: tidy(Math.max(0.02, rings)),
 				vel: ev.vel * share * touch,
 				hand: { open: OPEN[s], stroke: ev.stroke, mute: !!ev.mute, take: n % 2 },
+			}
+			if (left && s === strings[left.i]) {
+				note.hand.ligado = slurred.map((e) => [
+					Math.round((e.t - ev.t - at + 0.004 * r()) * 500) / 500,
+					e.m[0],
+					Math.round(e.vel * touch * 20) / 20,
+				])
+				slurs.push([slurred, note])
 			}
 			stop(s, ev.t + at - TOUCH[ev.stroke])
 			last[s] = { note, t: ev.t + at }
@@ -93,6 +138,9 @@ export function playHands(events, capo) {
 		// A thumb that plays one string comes to rest on the next.
 		if (single && ev.stroke === 'thumb') stop(strings[0] + 1, ev.t)
 	})
+	// Started from the middle, a ligado is heard from there: the same string, already ringing.
+	for (const [notes, { m, d, vel, hand }] of slurs)
+		notes.forEach((ev, i) => (ev.hand = [{ m, at: 0, d, vel, hand: { ...hand, skip: hand.ligado[i][0] } }]))
 	function stop(s, t) {
 		const ringing = last[s]
 		if (!ringing) return
