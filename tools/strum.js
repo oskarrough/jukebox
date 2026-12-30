@@ -21,6 +21,12 @@ export function stringsFor(sym) {
 	return strings
 }
 
+// The lowest string of the chord a plucked one belongs to, whatever the section's transposition.
+export function lowestOf({ chord, string, midi }) {
+	const strings = stringsFor(chord)
+	return midi - strings[string] + strings[0]
+}
+
 // The `strings` hook for Strum and Tide, for the sections of a compiled song, played once and then again from the one at
 // `loopAt`. Give it a step counted from the start and
 // it answers { chord, midi, left }: the six pitches and the steps until the chord changes. Null in a rest.

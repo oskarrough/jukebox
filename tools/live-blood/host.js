@@ -9,6 +9,7 @@ export const guitarControls = {
 	touchPos: { id: 3, min: 0.01, max: 0.99 }, // fraction of length from bridge
 	bright: { id: 4, min: 0.25, max: 3 },
 	ring: { id: 5, min: 0.25, max: 4 }, // decay time multiplier
+	stretch: { id: 6, min: 1, max: 400 }, // times the length that sounds freq
 }
 
 function clamp(value, min, max) {
@@ -37,7 +38,7 @@ export async function createLiveGuitar(ctx, { seed = 1, strings = 1 } = {}) {
 	const node = new AudioWorkletNode(ctx, 'live-guitar', {
 		numberOfInputs: 0,
 		outputChannelCount: [1],
-		processorOptions: { module, seed, strings, damping: guitarControls.damping.id },
+		processorOptions: { module, seed, strings, damping: guitarControls.damping.id, stretch: guitarControls.stretch.id },
 	})
 
 	function frame(string, time = ctx.currentTime ?? 0) {
@@ -50,12 +51,28 @@ export async function createLiveGuitar(ctx, { seed = 1, strings = 1 } = {}) {
 		set(values, { string = 0, time } = {}) {
 			node.port.postMessage({ type: 'set', string, frame: frame(string, time), controls: controls(values) })
 		},
-		pluck(hz, strength = 0.7, { pos = 0.175, hard = 1, string = 0, time = ctx.currentTime ?? 0, duration, values } = {}) {
+		// How far the hand has let the string out (string-length.js), held until it moves again.
+		reach({ echo, out }, { string = 0, time } = {}) {
+			node.port.postMessage({ type: 'reach', string, frame: frame(string, time), echo, out, controls: [] })
+		},
+		// The chord under a string that rings on as echoes: its next pitch, and when that chord ends.
+		retune(values, { string = 0, time, duration, low }) {
+			node.port.postMessage({
+				type: 'retune',
+				low,
+				string,
+				frame: frame(string, time),
+				end: frame(string, time + duration),
+				controls: controls(values),
+			})
+		},
+		pluck(hz, strength = 0.7, { pos = 0.175, hard = 1, string = 0, time = ctx.currentTime ?? 0, duration, low, values } = {}) {
 			const velocity = clamp(strength, 0, 1) * MAX_VELOCITY
 			if (!velocity) return
 			// One message: pitch lands before the attack at the same sample.
 			node.port.postMessage({
 				type: 'pluck',
+				low, // the lowest pitch of its chord, which its length is counted from
 				string,
 				frame: frame(string, time),
 				end: duration == null ? Infinity : frame(string, time + duration),

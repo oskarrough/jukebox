@@ -36,6 +36,7 @@ export function whyNotKeep(take, track, song) {
 	if (heard.some((n) => n.inst === 'sample')) return 'Keep can’t copy a local clip. Play a whole loop with another sound.'
 	if (heard.some((n) => n.surface === 'scribble')) return 'Keep can’t copy Scribble’s grains. Your drawing still plays them.'
 	if (heard.some((n) => n.surface === 'sweep')) return 'Keep can’t copy Sweep’s moving filter yet. Your drawing still plays it.'
+	if (heard.some((n) => n.length)) return 'Keep can’t copy strings let out past the guitar yet. Bring String length home and play a loop.'
 	return whyNotBreath(heard, song)
 }
 

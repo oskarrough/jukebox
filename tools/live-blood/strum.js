@@ -1,5 +1,6 @@
 import { mtof } from '../../jam/src/instruments/lib/kit.js'
 import { INK } from '../strum-guitar.js'
+import { reachOf } from '../string-length.js'
 import { createLiveGuitar, MAX_VELOCITY } from './host.js'
 
 // Pass as the guitar factory to createStrumSound. Warm once per track, not per
@@ -9,12 +10,19 @@ export function createLiveStrum(audio, out, { seed = 1 } = {}) {
 	let guitar
 	let disposed = false
 	let palm = null
+	// How far the strings are let out, over a beat of `beat` seconds; nothing until someone does.
+	let reach = null
 	function damp(depth, time = audio.currentTime) {
 		palm = depth
 		if (!guitar) return
 		// Widen the light end for touchscreens that don't report pressure.
 		const damping = depth == null ? 0 : 0.16 + 0.8 * depth ** 2
 		for (let string = 0; string < 6; string++) guitar.set({ damping }, { string, time })
+	}
+	function lengthen(at, beat, time = audio.currentTime) {
+		if (!reach && !at) return
+		reach = reachOf(at, beat)
+		for (let string = 0; string < 6; string++) guitar?.reach(reach, { string, time })
 	}
 	function fallback(error) {
 		console.warn('Live guitar unavailable; using Strum’s stand-in', error)
@@ -29,6 +37,7 @@ export function createLiveStrum(audio, out, { seed = 1 } = {}) {
 			node.connect(out)
 			guitar = node
 			if (palm != null) damp(palm)
+			if (reach) for (let string = 0; string < 6; string++) guitar.reach(reach, { string })
 		}, fallback)
 		return loading
 	}
@@ -36,8 +45,14 @@ export function createLiveStrum(audio, out, { seed = 1 } = {}) {
 	return {
 		warm,
 		damp,
+		lengthen,
+		// The chord changed under strings that are out: what still echoes comes home in the new one.
+		retune(midi, time, duration) {
+			if (!reach?.out || !guitar) return
+			midi.forEach((m, string) => guitar.retune({ freq: mtof(m) }, { string, time, duration, low: mtof(midi[0]) }))
+		},
 		flush: () => guitar?.flush(),
-		pluck({ string, midi, time, duration, velocity, steel, pos, hard }) {
+		pluck({ string, midi, time, duration, velocity, steel, pos, hard, low }) {
 			if (!guitar) {
 				warm()
 				return false
@@ -49,6 +64,7 @@ export function createLiveStrum(audio, out, { seed = 1 } = {}) {
 				string,
 				time,
 				duration,
+				low: low == null ? undefined : mtof(low),
 				pos: pos ?? 0.175 / Math.sqrt(bright),
 				hard: hard ?? bright,
 				values: { bright },

@@ -79,6 +79,18 @@
 		0 0 0 3px var(--panel),
 		0 4px 0 color-mix(in lab, var(--c-white) 80%, transparent);
 }
+/* Strings let out: a throw as long as the strip has room for, its beats marked in the well. */
+.slide.long {
+	--w: 4.2rem;
+	width: clamp(13rem, 21vw, 26rem);
+}
+.slide i {
+	position: absolute;
+	top: 25%;
+	height: 50%;
+	left: calc(var(--v) * (100% - var(--w)) + var(--w) / 2 - 1px);
+	border-left: 2px solid var(--dim);
+}
 .slide input {
 	position: absolute;
 	inset: 0;

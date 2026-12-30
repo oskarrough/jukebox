@@ -35,6 +35,17 @@
 ///   steel string; no measured open-string decay backs either that or the 0.25-4 range.
 /// - Tuned: 4 ms control smoothing, and the idle threshold (output under -100 dBFS for 100 ms; the body's
 ///   sympathetic strings ring for a few seconds after the played string is damped).
+/// - Length (`stretch`): the length of the string as a multiple of the one that sounds `freq`, same
+///   wire and tension. Untouched it is 1 and none of this runs. Past 1 the ringing waves move to a
+///   line up to 1.3 s long (`live_long_tick`) and only the round trip changes. Derived: a finger
+///   stays the same distance from the bridge, so the pull is a short pulse on a long wire; and an end
+///   that moves only while the wire there is still leaves the wave its shape and its loudness. So
+///   string is let out and taken in between pulses, and a ringing note is parted once, at its
+///   quietest place opposite the pluck. Close to home, where nothing is still, the end moves
+///   against the wave and bends the pitch.
+///   Tuned: what counts as still, the fades where a note is parted, the longer decay, and the
+///   slightly harder pluck. The high notes arriving first is an allpass chain that spreads a trip by
+///   a few ms, far less than a stiff wire this long would.
 namespace jukebox.dsp
 
 pub const LIVE_FREQ: u32 = 0u32
@@ -43,6 +54,18 @@ pub const LIVE_TOUCH: u32 = 2u32
 pub const LIVE_TOUCH_POS: u32 = 3u32
 pub const LIVE_BRIGHT: u32 = 4u32
 pub const LIVE_RING: u32 = 5u32
+pub const LIVE_STRETCH: u32 = 6u32
+
+const LONG_LEN: u64 = 131072
+const LONG_MASK: u64 = 131071
+const LONG_CHAIN: u64 = 24
+const LONG_LEAN: f64 = 0.08
+/// The end's speed where it has to meet the wave: round trip samples gained or lost per sample.
+const LONG_BEND: f64 = 0.4
+/// Past this many times its home length a ringing note is parted instead of bent.
+const LONG_PART: f64 = 1.2
+/// Still: this far under the loudest thing on the wire.
+const LONG_STILL: f64 = 0.008
 
 /// One guitar string and its body, alive between process calls.
 pub struct LiveGuitar {
@@ -92,6 +115,26 @@ pub struct LiveGuitar {
     quiet: u64
     quiet_len: u64
     active: bool
+    long: bool
+    long_h: Vec<f32>
+    long_v: Vec<f32>
+    chain_h: Vec<f64>
+    chain_v: Vec<f64>
+    trip: f64
+    stretch: f64
+    stretch_t: f64
+    stretch_a: f64
+    long_age: u64
+    loud: f64
+    calm: f64
+    filters: f64
+    phase: f64
+    hold: f64
+    gate: f64
+    part: u32
+    long_b: f64
+    long_gv: f64
+    long_gh: f64
 }
 
 /// Build a silent voice. The only place the voice allocates.
@@ -144,6 +187,26 @@ pub fn live_guitar_new(sr: f32, seed: u32) -> LiveGuitar {
         quiet: 0,
         quiet_len: (sr64 * 0.1).to_u64(),
         active: false,
+        long: false,
+        long_h: Vec.filled(LONG_LEN, 0.0f32),
+        long_v: Vec.filled(LONG_LEN, 0.0f32),
+        chain_h: Vec.filled(LONG_CHAIN, 0.0),
+        chain_v: Vec.filled(LONG_CHAIN, 0.0),
+        trip: 0.0,
+        stretch: 1.0,
+        stretch_t: 1.0,
+        stretch_a: 1.0 - (-1.0 / (sr64 * 0.03)).exp(),
+        long_age: 0,
+        loud: 0.0,
+        calm: 1.0,
+        filters: 1.0,
+        phase: 0.0,
+        hold: 1.0,
+        gate: 1.0,
+        part: 0u32,
+        long_b: 0.0,
+        long_gv: 0.0,
+        long_gh: 0.0,
     }
     live_guitar_loss(mut st)
     st
@@ -226,6 +289,7 @@ pub fn live_guitar_reset(mut st: LiveGuitar) {
     st.frets.on = false
     st.quiet = 0
     st.active = false
+    st.long = false
     live_guitar_snap(mut st)
 }
 
@@ -238,6 +302,26 @@ priv fn live_guitar_snap(mut st: LiveGuitar) {
     st.bright = st.bright_t
     st.ring = st.ring_t
     live_guitar_loss(mut st)
+    st.stretch = st.stretch_t
+    st.long = st.stretch > 1.0
+    if st.long {
+        for i in 0..LONG_CHAIN {
+            st.chain_h[i] = 0.0
+            st.chain_v[i] = 0.0
+        }
+        live_long_loss(mut st)
+        st.trip = live_long_goal(st)
+        st.hold = live_long_hold(st)
+        st.gate = 1.0
+        st.part = 0u32
+        st.loud = 0.0
+        // Whatever an earlier note left on this stretch of the line.
+        for i in 0..(st.trip.to_u64() + 8) {
+            let idx = (st.w_idx + 1 + LONG_LEN - i) & LONG_MASK
+            st.long_h[idx] = 0.0f32
+            st.long_v[idx] = 0.0f32
+        }
+    }
 }
 
 /// Set one continuous control. Values are physical, clamped here and smoothed per sample.
@@ -250,6 +334,7 @@ pub fn live_guitar_set(mut st: LiveGuitar, id: u32, value: f32) {
     if id == LIVE_TOUCH_POS { st.pos_t = v.clamp(0.01, 0.99) }
     if id == LIVE_BRIGHT { st.bright_t = v.clamp(0.25, 3.0) }
     if id == LIVE_RING { st.ring_t = v.clamp(0.25, 4.0) }
+    if id == LIVE_STRETCH { st.stretch_t = v.clamp(1.0, 400.0) }
 }
 
 /// Pluck the string as it is: the pluck shape of `render_guitar_into` is added to both moving
@@ -257,6 +342,13 @@ pub fn live_guitar_set(mut st: LiveGuitar, id: u32, value: f32) {
 pub fn live_guitar_pluck(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32) {
     if !vel.is_finite() || !pos.is_finite() || !hard.is_finite() { return }
     if !st.active { live_guitar_snap(mut st) }
+    if st.long {
+        if st.stretch_t > 1.0 || st.stretch > 1.0005 || (st.trip - live_long_goal(st)).abs() > 1.0 {
+            live_long_pluck(mut st, vel, pos, hard)
+            return
+        }
+        live_long_leave(mut st)
+    }
     let v_in = vel.to_f64().clamp(0.05, 1.5)
     let beta = pos.to_f64().clamp(0.03, 0.5)
     let br = hard.to_f64().clamp(0.25, 3.0)
@@ -312,6 +404,7 @@ pub fn live_guitar_pluck(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32) {
         st.frets.on = true
     }
     st.pick_age = 0
+    st.phase = 0.0
     st.pick_amp = 0.065 * v_in * br.sqrt()
     st.quiet = 0
     st.active = true
@@ -326,6 +419,280 @@ priv fn live_guitar_pull(mut st: LiveGuitar, n: u64, beta: f64, amp: f64, fret_x
         st.shape[k] = guitar_slope(x, beta, amp, fret_x, fret_h) * jit
     }
     guitar_round(st.shape, mut st.round, n, width)
+}
+
+/// Round trip in samples of the doubled rate, filters included, that the string is heading for.
+priv fn live_long_goal(st: LiveGuitar) -> f64 {
+    let bend = (1.0 + (st.gamma_tm * st.env_e / (st.stretch * st.stretch)).min(0.032)).sqrt()
+    (st.fs2 * st.stretch / (st.freq * bend)).clamp(80.0, (LONG_LEN - 64).to_f64())
+}
+
+/// How many samples one section of the chain holds back the lowest notes: 1 at home, 9 at length.
+@inline
+priv fn live_long_hold(st: LiveGuitar) -> f64 {
+    (1.0 + 0.3 * (st.trip - st.fs2 / st.freq) / LONG_CHAIN.to_f64()).clamp(1.0, 9.0)
+}
+
+/// `live_guitar_loss` at this length. A string that loses its energy at its ends rings longer the
+/// longer it is. Tuned to come on early, so a chord is caught as soon as someone pulls at it.
+priv fn live_long_loss(mut st: LiveGuitar) {
+    let longer = 6.0 - 5.0 * st.stretch.pow(-1.5)
+    let tau = (3.4 * (146.83 / st.freq).pow(0.54)).clamp(0.55, 5.2) * st.ring
+    let hi = guitar_treble_t60(tau * 0.68, st.bright, st.ring) * longer
+    let f = st.freq / st.stretch
+    let (g_v, b) = solve_iir_loss(st.fs2, f, 4000.0, tau * 0.68 * longer, hi, 0.88)
+    let (g_h, _b) = solve_iir_loss(st.fs2, f, 4000.0, tau * 1.18 * longer, hi, 0.88)
+    st.long_gv = g_v
+    st.long_gh = g_h
+    st.long_b = b
+    let w0 = std.f64.TAU * f / st.fs2
+    st.filters = 1.0 + iir1_phase_delay(b, w0) + allpass1_phase_delay(st.disp_c, w0)
+    // The loudest thing on the wire is forgotten over two trips.
+    st.calm = (-0.5 * f / st.fs2).exp()
+}
+
+/// The ringing waves move to the long line. The chain is empty air at first: it takes over the
+/// samples about to arrive, so the string doesn't notice.
+priv fn live_long_enter(mut st: LiveGuitar) {
+    st.long = true
+    live_long_loss(mut st)
+    st.trip = live_long_goal(st)
+    for i in 0..(DELAY_LEN - 8) {
+        let from = (st.w_idx + DELAY_LEN - i) & DELAY_MASK
+        let to = (st.w_idx + LONG_LEN - i) & LONG_MASK
+        st.long_h[to] = st.wave_h[from].to_f32()
+        st.long_v[to] = st.wave_v[from].to_f32()
+    }
+    let d = st.trip - st.filters
+    let dv = d - st.trip * (1.0 - 1.0 / 1.00055)
+    for i in 0..LONG_CHAIN {
+        let ahead = i.to_f64()
+        st.chain_h[LONG_CHAIN - 1 - i] = read_long(st.long_h, st.w_idx, d - ahead)
+        st.chain_v[LONG_CHAIN - 1 - i] = read_long(st.long_v, st.w_idx, dv - ahead)
+    }
+    st.hold = 1.0
+    st.gate = 1.0
+    st.part = 0u32
+    st.loud = 2.0 * st.env_e.sqrt()
+    st.phase = st.phase.min(st.trip)
+    // From here the ordinary line holds only the start of a pull that has yet to sound.
+    for i in 0..DELAY_LEN {
+        st.wave_h[i] = 0.0
+        st.wave_v[i] = 0.0
+    }
+    st.frets.on = false
+}
+
+/// Home again, and about to be plucked: back to the ordinary string.
+priv fn live_long_leave(mut st: LiveGuitar) {
+    st.long = false
+    st.stretch = 1.0
+    let d = st.trip - st.filters
+    for i in 0..(DELAY_LEN - 8) {
+        let to = (st.w_idx + DELAY_LEN - i) & DELAY_MASK
+        let from = (st.w_idx + LONG_LEN - i) & LONG_MASK
+        st.wave_h[to] = st.long_h[from].to_f64().clamp(-5.0, 5.0)
+        st.wave_v[to] = st.long_v[from].to_f64().clamp(-5.0, 5.0)
+    }
+    let n = d.round().max(LONG_CHAIN.to_f64()).to_u64()
+    for i in 0..LONG_CHAIN {
+        let to = (st.w_idx + DELAY_LEN - n + i) & DELAY_MASK
+        st.wave_h[to] = st.chain_h[LONG_CHAIN - 1 - i].clamp(-5.0, 5.0)
+        st.wave_v[to] = st.chain_v[LONG_CHAIN - 1 - i].clamp(-5.0, 5.0)
+    }
+}
+
+/// `live_guitar_pluck` on a longer string: the same pull at the same place from the bridge.
+priv fn live_long_pluck(mut st: LiveGuitar, vel: f32, pos: f32, hard: f32) {
+    let v_in = vel.to_f64().clamp(0.05, 1.5)
+    let br = hard.to_f64().clamp(0.25, 3.0)
+    let alpha_p = (0.88 - 0.36 * (br - 0.8).clamp(0.0, 1.0) + 0.05 * next_noise(mut st.rng)).clamp(0.38, 1.05)
+    let pull = 0.82 * v_in * (0.78 + 0.32 * v_in)
+    let amp = pull * (st.trip * st.freq / st.fs2).max(1.0).pow(LONG_LEAN)
+    let width = guitar_release(pull, br) * st.fs2
+    let n = (st.trip + 1.0 - st.filters).round().to_u64()
+    let m = std.num.min(n, 1536)
+    let home = st.fs2 / st.freq
+    let beta = pos.to_f64().clamp(0.03, 0.5) * home / n.to_f64()
+    let near = beta * n.to_f64() / m.to_f64()
+    let lift = near.min(0.98)
+    let half = m / 2
+    for way in 0..2u64 {
+        let a = amp * (if way == 0 { alpha_p.cos() } else { alpha_p.sin() })
+        live_guitar_pull(mut st, m, lift, a, 1.0, 9.0, width)
+        let base = a * (lift - beta)
+        for k in 0..n {
+            let shape = if k < half { st.round[k] + base } else if k >= n - (m - half) { st.round[k + m - n] + base } else { -a * beta }
+            // What sounds now skips the chain; the rest comes in off the line behind it.
+            if k < half {
+                let idx = (st.w_idx + 1 + k) & DELAY_MASK
+                if way == 0 { st.wave_h[idx] = st.wave_h[idx] + shape } else { st.wave_v[idx] = st.wave_v[idx] + shape }
+            } else {
+                let idx = (st.w_idx + 1 + LONG_LEN - n + k) & LONG_MASK
+                if way == 0 { st.long_h[idx] = (st.long_h[idx].to_f64() + shape).to_f32() } else { st.long_v[idx] = (st.long_v[idx].to_f64() + shape).to_f32() }
+            }
+        }
+        let edge = st.round[0] + base
+        if way == 0 {
+            st.lph += edge
+            st.disp_h.x1 += edge
+            st.disp_h.y1 += edge
+        } else {
+            st.lpv += edge
+            st.disp_v.x1 += edge
+            st.disp_v.y1 += edge
+        }
+        let sig = edge * (if way == 0 { 0.24 } else { 0.78 })
+        st.aa_prev += sig
+        st.dc_x += sig
+    }
+    st.pick_age = 0
+    st.phase = 0.0
+    st.pick_amp = 0.065 * v_in * br.sqrt()
+    st.quiet = 0
+    st.active = true
+}
+
+@inline
+priv fn read_long(buf: Vec<f32>, w_idx: u64, delay: f64) -> f64 {
+    let d = delay.clamp(2.0, (LONG_LEN - 4).to_f64())
+    let d_int = d.floor().to_u64()
+    let mu = d - d_int.to_f64()
+    let ym1 = buf[(w_idx + LONG_LEN - d_int + 1) & LONG_MASK].to_f64()
+    let y0 = buf[(w_idx + LONG_LEN - d_int) & LONG_MASK].to_f64()
+    let y1 = buf[(w_idx + LONG_LEN - d_int - 1) & LONG_MASK].to_f64()
+    let y2 = buf[(w_idx + LONG_LEN - d_int - 2) & LONG_MASK].to_f64()
+    let m1 = mu - 1.0
+    let m2 = mu - 2.0
+    let p1 = mu + 1.0
+    -mu * m1 * m2 * (1.0 / 6.0) * ym1 + p1 * m1 * m2 * 0.5 * y0 - p1 * mu * m2 * 0.5 * y1 + p1 * mu * m1 * (1.0 / 6.0) * y2
+}
+
+/// Stiff wire: a row of allpasses that lets the high notes through first.
+@inline
+priv fn live_chain(mut s: Vec<f64>, c: f64, x: f64) -> f64 {
+    let y = x
+    for i in 0..LONG_CHAIN {
+        let u = y
+        y = c * u + s[i]
+        s[i] = u - c * y
+    }
+    y
+}
+
+/// `live_guitar_tick` for a string longer than its fret, or on its way back from there.
+priv fn live_long_tick(mut st: LiveGuitar) -> f64 {
+    let sa = st.smooth_a
+    st.freq += sa * (st.freq_t - st.freq)
+    st.damp += sa * (st.damp_t - st.damp)
+    st.bright += sa * (st.bright_t - st.bright)
+    st.ring += sa * (st.ring_t - st.ring)
+    // In proportion, so a semitone near home and a metre far out take the same time.
+    st.stretch *= 1.0 + st.stretch_a * (st.stretch_t / st.stretch - 1.0).clamp(-0.8, 1.5)
+    if (st.stretch - st.stretch_t).abs() < 0.00001 { st.stretch = st.stretch_t }
+    if (st.long_age & 31) == 0 {
+        live_guitar_loss(mut st)
+        live_long_loss(mut st)
+    }
+    st.long_age += 1
+
+    let goal = live_long_goal(st)
+    let damp_mul = if st.damp > 0.00001 { (-83.0 * st.damp * st.damp * st.trip / st.fs2).exp().max(0.003) } else { 1.0 }
+    let g_v = st.long_gv * damp_mul
+    let g_h = st.long_gh * damp_mul
+    let c_p = 0.9210609940028851
+    let s_p = 0.3894183423086505
+    let s_vv = g_v * c_p * c_p + g_h * s_p * s_p
+    let s_hh = g_v * s_p * s_p + g_h * c_p * c_p
+    let s_vh = (g_v - g_h) * c_p * s_p
+    let om_b = 1.0 - st.long_b
+    st.hold += (live_long_hold(st) - st.hold).clamp(-0.004, 0.004)
+    let c = (1.0 - st.hold) / (1.0 + st.hold)
+    let held = st.hold * LONG_CHAIN.to_f64()
+    let home = st.fs2 / st.freq
+    // Fades where a note is parted: a sixth of its period.
+    let fade = 6.0 / home
+    let filters = st.filters
+    let calm = st.calm
+
+    let bridge = 0.0
+    for _sub in 0..2 {
+        st.phase += 1.0
+        if st.phase >= st.trip { st.phase -= st.trip }
+        let need = goal - st.trip
+        let d = st.trip - filters - held
+        let lh = read_long(st.long_h, st.w_idx, d)
+        let lv = read_long(st.long_v, st.w_idx, d - st.trip * 0.00054970)
+        let size = lh.abs() + lv.abs()
+        st.loud = (st.loud * calm).max(size)
+        let still = size < LONG_STILL * st.loud
+        if st.part > 0u32 {
+            // Fade to nothing, let string out until it's as long as asked, and let the wave back in.
+            if st.part == 1u32 {
+                st.gate -= fade
+                if st.gate <= 0.0 {
+                    st.gate = 0.0
+                    st.part = 2u32
+                }
+            } else if st.part == 2u32 {
+                if need > 1.0 { st.trip += 1.0 } else { st.part = 3u32 }
+            } else {
+                st.gate += fade
+                if st.gate >= 1.0 {
+                    st.gate = 1.0
+                    st.part = 0u32
+                }
+            }
+        } else if need.abs() <= 1.0 {
+            st.trip += need * 0.01
+        } else if need > 0.0 {
+            if still { st.trip += 1.0 } else if goal > LONG_PART * home && st.trip < 2.0 * home {
+                let at = st.phase + held
+                let from = 0.5 * st.trip - home / 6.0
+                let where = if at >= st.trip { at - st.trip } else { at }
+                if where >= from && where < from + 4.0 { st.part = 1u32 }
+            } else if st.trip < LONG_PART * home { st.trip += need.min(LONG_BEND) }
+        } else if still {
+            // Take in still wire at once, up to where the wave begins.
+            let left = (-need).min(d - 80.0).max(0.0).min(48.0).floor().to_u64()
+            let going = true
+            let took: u64 = 0
+            while going && took < left {
+                let i = (st.w_idx + LONG_LEN + took + 1 - d.floor().to_u64()) & LONG_MASK
+                if st.long_h[i].to_f64().abs() + st.long_v[i].to_f64().abs() < LONG_STILL * st.loud { took += 1 } else { going = false }
+            }
+            st.trip -= took.to_f64()
+        } else if d > 80.0 || held < LONG_CHAIN.to_f64() + 2.0 { st.trip -= (-need).min(LONG_BEND) }
+        let open = if st.part == 2u32 || (st.part == 0u32 && need > 1.0 && still) { 0.0 } else { st.gate }
+        let now = (st.w_idx + 1) & DELAY_MASK
+        let yh_del = live_chain(mut st.chain_h, c, open * lh) + st.wave_h[now]
+        let yv_del = live_chain(mut st.chain_v, c, open * lv) + st.wave_v[now]
+        st.wave_h[now] = 0.0
+        st.wave_v[now] = 0.0
+        st.env_e += st.alpha_e * (yh_del * yh_del + yv_del * yv_del - st.env_e)
+        st.lph = om_b * yh_del + st.long_b * st.lph
+        st.lpv = om_b * yv_del + st.long_b * st.lpv
+        let yh_ref = s_hh * st.lph + s_vh * st.lpv
+        let yv_ref = s_vh * st.lph + s_vv * st.lpv
+        let next_w = (st.w_idx + 1) & LONG_MASK
+        st.long_h[next_w] = allpass1_tick(mut st.disp_h, yh_ref).clamp(-5.0, 5.0).to_f32()
+        st.long_v[next_w] = allpass1_tick(mut st.disp_v, yv_ref).clamp(-5.0, 5.0).to_f32()
+        st.w_idx = next_w
+        let sig = 0.78 * yv_ref + 0.24 * yh_ref
+        bridge = 0.5 * (sig + st.aa_prev)
+        st.aa_prev = sig
+    }
+
+    let pick = 0.0
+    if st.pick_age < st.pick_len {
+        let t = st.pick_age.to_f64() / st.sr
+        pick = next_noise(mut st.rng) * (-t / 0.0018).exp() * st.pick_amp
+        st.pick_age += 1
+    }
+    let dc_out = bridge - st.dc_x + 0.996 * st.dc_y
+    st.dc_x = bridge
+    st.dc_y = dc_out
+    (guitar_body_tick(mut st.body, dc_out, pick) * 0.92).tanh()
 }
 
 /// A finger resting on the string at delay `a` from the bridge (and its mirror `d - a`):
@@ -414,6 +781,8 @@ priv fn live_guitar_tick(mut st: LiveGuitar) -> f64 {
         let yh_out = allpass1_tick(mut st.disp_h, yh_ref)
         let yv_out = allpass1_tick(mut st.disp_v, yv_ref)
 
+        st.phase += 1.0
+        if st.phase * f_now >= st.fs2 { st.phase -= st.fs2 / f_now }
         let next_w = (st.w_idx + 1) & DELAY_MASK
         st.wave_h[next_w] = yh_out.clamp(-5.0, 5.0)
         st.wave_v[next_w] = yv_out.clamp(-5.0, 5.0)
@@ -448,11 +817,14 @@ pub fn live_guitar_process(mut st: LiveGuitar, mut out: [f32]) -> u32 {
             out[i] = 0.0f32
             continue
         }
-        let y = live_guitar_tick(mut st)
+        if !st.long && st.stretch_t > 1.0 { live_long_enter(mut st) }
+        let y = if st.long { live_long_tick(mut st) } else { live_guitar_tick(mut st) }
         out[i] = y.to_f32()
         if y.abs() < 0.00001 && st.env_e < 0.000000000001 {
             st.quiet += 1
-            if st.quiet > st.quiet_len { live_guitar_reset(mut st) }
+            // Between two echoes a long string is silent too.
+            let wait = if st.long { st.quiet_len + st.trip.to_u64() } else { st.quiet_len }
+            if st.quiet > wait { live_guitar_reset(mut st) }
         } else {
             st.quiet = 0
         }
@@ -731,4 +1103,52 @@ test "live guitar ring control lengthens the open string's decay while it sounds
     let long_fall = rms_slice(b, 79380, 88200) / rms_slice(b, 13230, 22050)
     assert long_fall > plain_fall * 2.0
     assert long_fall < 1.0
+}
+
+/// Pluck at `from` times the length, move to `to` at `at`, and return `total` samples.
+priv fn live_reach(f: f32, from: f32, to: f32, at: u64, total: u64) -> Vec<f32> {
+    let st = live_guitar_new(48000.0f32, 8u32)
+    live_guitar_set(mut st, LIVE_FREQ, f)
+    live_guitar_set(mut st, LIVE_STRETCH, from)
+    live_guitar_pluck(mut st, 0.6f32, 0.175f32, 1.0f32)
+    let buf: Vec<f32> = Vec.filled(total, 0.0f32)
+    let _ = live_run(mut st, mut buf, 0, at)
+    live_guitar_set(mut st, LIVE_STRETCH, to)
+    let _ = live_run(mut st, mut buf, at, total)
+    buf
+}
+
+test "live guitar let out to half a second gives the pluck back after half a second" {
+    let x = live_reach(110.0f32, 55.0f32, 55.0f32, 128, 60000)
+    let echo = rms_slice(x, 23900, 24400)
+    assert echo > 0.4 * rms_slice(x, 0, 500)
+    assert rms_slice(x, 15000, 23000) < 0.02 * echo
+    let peak = 0.0
+    let where: u64 = 0
+    for i in 20000..28000u64 {
+        if x[i].to_f64().abs() > peak {
+            peak = x[i].to_f64().abs()
+            where = i
+        }
+    }
+    assert where > 23900 && where < 24150
+}
+
+test "live guitar reeled in from its echoes is the same note, no louder than plucked at home" {
+    let x = live_reach(110.0f32, 55.0f32, 1.0f32, 60000, 96000)
+    let est = estimate_freq(x, 48000.0, 72000, 2400, 380, 480)
+    assert (est - 110.0).abs() / 110.0 < 0.01
+    let home = live_reach(110.0f32, 1.0f32, 1.0f32, 128, 96000)
+    let loudest = 0.0
+    for i in 0..9600u64 {
+        let y: f64 = home[i].to_f64().abs()
+        if y > loudest { loudest = y }
+    }
+    for i in 60000..96000u64 { assert x[i].to_f64().abs() < loudest }
+}
+
+test "live guitar parted while it rings beats on after an untouched one has gone" {
+    let x = live_reach(110.0f32, 1.0f32, 27.5f32, 14400, 144000)
+    let still = live_reach(110.0f32, 1.0f32, 1.0f32, 14400, 144000)
+    assert rms_slice(x, 96000, 144000) > 3.0 * rms_slice(still, 96000, 144000)
 }

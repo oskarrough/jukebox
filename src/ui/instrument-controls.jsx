@@ -9,6 +9,10 @@ const words = {
 	swing: { label: 'Swing', does: 'Play the offbeats later, by this much of a step', show: (v) => `${Math.round(v * 100)}%` },
 	octave: { label: 'Octave', does: 'Move the notes up or down by octaves', show: (v) => (v > 0 ? `+${v}` : `${v}`.replace('-', '−')) },
 	range: { label: 'Range', does: 'Spread the pitches over more or fewer scale steps' },
+	length: {
+		label: 'String length',
+		does: 'Let the strings out until every pluck comes back as an echo, and reel them in while they ring. The marks put the lowest string’s echo on the beat.',
+	},
 	decay: { label: 'Length', does: 'How long each note lasts', show: (v) => `${v.toFixed(2)} s` },
 	seed: { label: 'Seed', does: 'Change the flight paths without moving the wires' },
 	trails: { label: 'Trails', does: 'Show the flight paths without changing what plays' },
@@ -104,7 +108,7 @@ function choices({ options, min, max, step }) {
 // On or off is a key, a few choices are a row of keys, and anything finer is a key that slides, with its value on it.
 function Control(props) {
 	const word = () => words[props.of.name] ?? { label: props.of.name }
-	const show = (v) => word().show?.(v) ?? String(v)
+	const show = (v) => props.of.text ?? word().show?.(v) ?? String(v)
 	// The key moves from where you take hold of it; press the well and it comes to you. The range input
 	// under it is for the keyboard and screen readers.
 	let grab = null
@@ -129,12 +133,13 @@ function Control(props) {
 				<label class="control" aria-description={word().does}>
 					<span>{word().label}</span>
 					<span
-						class="k moulded slide"
+						class={['k moulded slide', { long: !!props.of.rests }]}
 						style={{ '--v': (props.of.value - props.of.min) / (props.of.max - props.of.min) }}
 						onPointerDown={press}
 						onPointerMove={drag}
 						onLostPointerCapture={() => (grab = null)}
 					>
+						<For each={props.of.rests ?? []}>{(at) => <i style={{ '--v': at }} />}</For>
 						<input
 							type="range"
 							min={props.of.min}
@@ -145,6 +150,12 @@ function Control(props) {
 							aria-description={word().does}
 							onInput={(e) => props.set(e.currentTarget.valueAsNumber)}
 							onKeyDown={(e) => {
+								const way = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]
+								if (way && props.of.rests) {
+									e.preventDefault()
+									const to = clamp(props.of.value + way * 0.025, props.of.min, props.of.max)
+									return props.set(+to.toFixed(4))
+								}
 								// The page leaves Space to inputs, but a slider has no use for it.
 								if (e.key !== ' ' || e.repeat) return
 								e.preventDefault()

@@ -6,6 +6,7 @@ import { fromMidi, prefersFlats, scaleOf } from '../src/key.js'
 import { parse, parseChord } from '../src/score.js'
 import { HELD } from '../src/synth.js'
 import { INK } from './strum-guitar.js'
+import { RESTS } from './string-length.js'
 import { controlFits, createSurfaces, defaultSound, drumRows, rowLayout, validSetting } from './surfaces.js'
 
 // Your track's channels stay put even when the score gains or loses a voice.
@@ -142,6 +143,8 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 		level: instrument.sound().vol,
 		muted: false,
 		erase: false,
+		// How far Strum's live strings are let out (string-length.js). Held, never kept: a reload is a guitar again.
+		length: 0,
 		// A throw can be in flight when Crackle reaches zero. Check again on landing,
 		// and give fire alone a path we can cut even after Web Audio has the strike.
 		fire(input, noise) {
@@ -169,6 +172,19 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 			const list = names
 				.filter((name) => controlFits(name, sound, id))
 				.map((name) => ({ ...specs[name], id: `${id}.${name}`, owner: 'surface', target: 'next-note', name, value: params[name] }))
+			if (id === 'strum' && inst === 'guitar' && ctx.lengthText)
+				list.push({
+					id: 'strum.length',
+					owner: 'sound',
+					target: 'ringing',
+					name: 'length',
+					value: track.length,
+					text: ctx.lengthText(track.length),
+					rests: RESTS.map((r) => r.at),
+					min: 0,
+					max: 1,
+					step: 0.001,
+				})
 			const spec = tones[inst]
 			// Scribble scans one dry render, not a series of attacks. Only offer controls that reach it.
 			if (spec && (id !== 'scribble' || spec.field === 'bright' || spec.field === 'spot')) {
@@ -180,6 +196,10 @@ export function createTrack(name, surface, { playNote, ...ctx }) {
 		setControl(id, value) {
 			const c = track.controls().find((item) => item.id === id)
 			if (!c || value === c.value || !validSetting(value, c)) return false
+			if (id === 'strum.length') {
+				track.length = value
+				return true
+			}
 			const params = c.owner === 'surface' ? track.active.params : tone[track.instrument.sound().inst]
 			params[c.name] = value
 			if (id === 'embers.crackle' && !value) track.cutFire()

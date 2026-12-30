@@ -174,3 +174,43 @@ test('lifting after a chord ends cannot reopen it; stopping under a hand cannot 
 	g.dispose()
 	reference.dispose()
 })
+
+test('a queued stroke meets the strings where the hand is by then, and echoes outlive their chord', async () => {
+	const plucked = async (late) => {
+		const g = await strum()
+		g.lengthen(1, 0.5, 0)
+		if (!late) g.lengthen(0.4, 0.5, 0)
+		g.pluck({ ...hit(0, 6000, 0.05), low: chord[0] })
+		if (late) g.lengthen(0.4, 0.5, 0.01)
+		const sound = g.render(40000)
+		g.dispose()
+		return sound
+	}
+	const sound = await plucked(true)
+	expect(sound.slice(6000)).toEqual((await plucked(false)).slice(6000))
+	// An eighth of a second there and back, long after the note was meant to stop.
+	expect(rms(sound.slice(35900, 36500))).toBeGreaterThan(rms(sound.slice(6000, 6600)) / 4)
+})
+
+test('a new chord retunes only the strings that are out, and coming home rings in it', async () => {
+	const g = await strum()
+	const reference = await strum()
+	for (const guitar of [g, reference]) guitar.pluck(hit(2, 0))
+	g.retune(stringsFor('C'), 0.1, 1)
+	expect(g.render(12000)).toEqual(reference.render(12000))
+	g.lengthen(0.6, 0.5)
+	g.render(12000)
+	g.retune(
+		chord.map((m) => m + 12),
+		0.5,
+		9,
+	)
+	g.render(12000)
+	g.lengthen(0, 0.5)
+	const x = g.render(24000).slice(12000)
+	const tone = (midi) => {
+		const w = (2 * Math.PI * 440 * 2 ** ((midi - 69) / 12)) / rate
+		return Math.hypot(...[Math.cos, Math.sin].map((f) => x.reduce((sum, v, i) => sum + v * f(w * i), 0)))
+	}
+	expect(tone(chord[2] + 12)).toBeGreaterThan(3 * tone(chord[2]))
+})

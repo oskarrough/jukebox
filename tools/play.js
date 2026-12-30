@@ -15,7 +15,8 @@ import { recover } from './recovery.js'
 import { onGrid } from './steps.js'
 import { createStepInHand } from './step-in-hand.js'
 import { createPalm } from './palm.js'
-import { strumStrings } from './strum.js'
+import { lowestOf, strumStrings } from './strum.js'
+import { lengthName } from './string-length.js'
 import { createLiveStrum } from './live-blood/strum.js'
 import { createStrumSound } from './strum-sound.js'
 import { drumLevels, drumRows, madeBy, rowLayout, stepsGesture, strumsOf } from './surfaces.js'
@@ -118,6 +119,7 @@ export function mountSurface(root, jb, onReady, store) {
 				else fire(track, noise)
 			},
 			strings: (step) => on.strings(step),
+			lengthText: liveStrings && ((at) => lengthName(at, beat(), 146.83)),
 			chord: (step) => bloomChord(on.strings(step), on.song.key),
 			previewHit(row, velocity) {
 				preview(track, { surface: 'drums', row, velocity, duration: clock.gridDur })
@@ -128,6 +130,7 @@ export function mountSurface(root, jb, onReady, store) {
 		track.strings = createStrumSound(audio, liveStrings ? createLiveStrum : undefined)
 		return track
 	}
+	const beat = () => (clock.gridDur * clock.gridSteps) / (4 * clock.beats)
 	const setup = recover(store, newTrack, on.song.game === 'demo' ? on.song.voices[0] : null)
 	const { mine } = setup
 	let { editing } = setup
@@ -144,6 +147,11 @@ export function mountSurface(root, jb, onReady, store) {
 	function setControl(id, value) {
 		inspector.settle()
 		if (!editing.setControl(id, value)) return false
+		if (id === 'strum.length') {
+			editing.strings.lengthen(value, beat())
+			controlsChanged()
+			return true
+		}
 		if (id === 'guitar.pick' || editing.active.id === 'scribble') warm(editing)
 		// A sliding key changes this many times a second. Keep where it comes to rest.
 		clearTimeout(resting)
@@ -247,6 +255,7 @@ export function mountSurface(root, jb, onReady, store) {
 			const { params, specs } = track.surfaces.steps
 			if (params.swing === Math.min(was.swing, specs.swing.max)) params.swing = Math.min(on.swing, specs.swing.max)
 			warm(track)
+			if (track.length) track.strings.lengthen(track.length, beat())
 		}
 		show()
 		inspector.backing(on)
@@ -412,8 +421,11 @@ export function mountSurface(root, jb, onReady, store) {
 			const channel = session.ch[v].input
 			note.through?.output.connect(channel)
 			track.instrument.sample.play(note.through?.input ?? channel, { midi: m[0], velocity: vel, duration: d }, at)
-		} else if (note.surface === 'strum' && note.inst === 'guitar') track.strings.pluck(session.ch[note.event.v].input, note, at)
-		else session.play(note.event, at, note.through)
+		} else if (note.surface === 'strum' && note.inst === 'guitar') {
+			note.length = track.length
+			note.low = lowestOf(note)
+			track.strings.pluck(session.ch[note.event.v].input, note, at)
+		} else session.play(note.event, at, note.through)
 		// Keep the coordinates, not the live Web Audio graph, in the inspector and take.
 		if (note.through) delete note.through
 	}
@@ -566,6 +578,7 @@ export function mountSurface(root, jb, onReady, store) {
 			for (const track of mine) {
 				const { active } = track
 				if (!clock.fits(active.id) || (active.cutOnChange && silent(track))) continue
+				if (track.length && active.id === 'strum') retune(track, next)
 				const sparks = active.id === 'embers' && active.count()
 				if (track.change && clock.startTime + next * clock.tickDur >= track.soundsUntil - 1e-6) onset(track)
 				stepDrawing(clock, next, active)
@@ -590,6 +603,15 @@ export function mountSurface(root, jb, onReady, store) {
 		recent.splice(0, recent.length, ...recent.filter((n) => n.event.t < song.intro.dur || n.event.t > at - song.loop.dur))
 		show()
 		onRoll()
+	}
+	// The chord changes under strings that are out.
+	function retune(track, tick) {
+		const stride = clock.ticks / clock.gridSteps
+		if (tick % stride) return
+		const step = tick / stride
+		const now = on.strings(step)
+		if (!now || (step && on.strings(step - 1)?.left > 1)) return
+		track.strings.retune(now.midi, clock.startTime + step * clock.gridDur, now.left * clock.gridDur)
 	}
 	function mix() {
 		for (const track of mine) {

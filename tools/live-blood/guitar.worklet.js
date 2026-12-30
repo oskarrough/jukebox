@@ -2,16 +2,17 @@
 const CAPACITY = 1024
 
 class LiveGuitar extends AudioWorkletProcessor {
-	constructor({ processorOptions: { module, seed, strings, damping } }) {
+	constructor({ processorOptions: { module, seed, strings, damping, stretch } }) {
 		super()
 		const e = new WebAssembly.Instance(module).exports
 		e.__wasm_call_ctors?.()
 		this.dsp = e
 		this.damping = damping
+		this.stretch = stretch
 		this.voices = Array.from({ length: strings }, (_, index) => {
 			const handle = e.dsp_live_guitar_new(sampleRate, seed + index)
 			if (!handle) throw new Error('Could not allocate a live guitar string')
-			return { handle, next: null, end: Infinity, damping: 0, active: false }
+			return { handle, next: null, end: Infinity, damping: 0, stretch: 1, echo: 1, out: 0, low: 146.83, active: false }
 		})
 		this.ptr = e.blood_alloc(CAPACITY * 4, 16) >>> 0
 		if (!this.ptr) throw new Error('Could not allocate a live guitar buffer')
@@ -61,6 +62,22 @@ class LiveGuitar extends AudioWorkletProcessor {
 					const event = v.next
 					v.next = event.next
 					if (event.type === 'pluck' && event.end <= at) continue // already missed the whole note
+					// A new chord reaches only echoes. At home a string keeps the pitch it was plucked with.
+					if (event.type === 'retune') {
+						if (!v.active || v.stretch <= 1) continue
+						v.end = event.end
+					}
+					if (event.type === 'reach') {
+						v.echo = event.echo
+						v.out = event.out
+					}
+					v.low = event.low ?? v.low
+					// Like the palm, the hand counts from where it is now, not where it was when the stroke was queued.
+					const stretch = (v.echo * v.low) ** v.out
+					if (stretch !== v.stretch) {
+						v.stretch = stretch
+						e.dsp_live_guitar_set(v.handle, this.stretch, stretch)
+					}
 					const pairs = event.controls
 					for (let j = 0; j < pairs.length; j += 2) {
 						if (pairs[j] === this.damping) {
@@ -77,6 +94,8 @@ class LiveGuitar extends AudioWorkletProcessor {
 						v.end = event.end // the previous stroke's release no longer applies
 					}
 				}
+				// An echo has no pitch to clash, so it outlives its chord.
+				if (v.end !== null && v.end <= at && v.stretch > 1) v.end = Infinity
 				if (v.end !== null && v.end <= at) {
 					e.dsp_live_guitar_set(v.handle, this.damping, 1)
 					v.end = null
