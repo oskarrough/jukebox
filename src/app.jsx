@@ -37,7 +37,7 @@ function useAsked() {
 function Machine() {
 	const asked = useAsked()
 	const [roll, setRoll] = createSignal(!untrack(asked).resume)
-	const [dial, setDial] = createSignal(false)
+	const [table, setTable] = createSignal(false)
 	const [scoreShown, setScoreShown] = createSignal(false)
 	createEffect(
 		() => Boolean(jb.link()) && jb.view() === 'score',
@@ -45,17 +45,17 @@ function Machine() {
 			if (isScore) setScoreShown(true)
 		},
 	)
-	const visible = () => jb.view() === 'score' || (roll() && !dial()) || jb.piano() || jb.padOpen() || jb.bricksOpen()
+	const visible = () => jb.view() === 'score' || (roll() && !table()) || jb.piano() || jb.padOpen() || jb.bricksOpen()
 	function toggleRoll() {
 		if (jb.piano()) jb.togglePiano()
 		if (jb.padOpen()) jb.togglePad()
 		if (jb.bricksOpen()) jb.toggleBricks()
 		setRoll(!visible())
-		setDial(false)
+		setTable(false)
 	}
 	return (
 		<>
-			<TopBar roll={visible()} toggleRoll={toggleRoll} dial={dial()} toggleDial={() => setDial((on) => !on)} />
+			<TopBar roll={visible()} toggleRoll={toggleRoll} table={table()} toggleTable={() => setTable((on) => !on)} />
 			<SongSidebar />
 			<Show when={visible()}>
 				<Roll />
@@ -66,7 +66,7 @@ function Machine() {
 				</Loading>
 			</Show>
 			<Show when={jb.link()?.song} keyed>
-				{(song) => <Surface song={song} dial={dial()} pair={jb.pair()} onPick={jb.pickedPair} />}
+				{(song) => <Surface song={song} table={table()} pair={jb.pair()} onPick={jb.pickedPair} />}
 			</Show>
 			<Guide />
 			<Feedback />

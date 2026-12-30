@@ -1,4 +1,4 @@
-// The top bar: songs toggle, play, volume, Listen, Surface or Score, loop one pattern, show the roll or the dial, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
+// The top bar: songs toggle, play, volume, Listen, Surface or Score, loop one pattern, show the roll or the table, then the piano, the chord pad and the loop bricks (one open at a time), the display with title, sections and time,
 // the key, download, Jam and the guide. On a phone the display is on top and the
 // controls just under it, the key, download, Jam, guide and feedback behind ⋯.
 import { For, Show, flush } from 'solid-js'
@@ -10,7 +10,7 @@ import { Listen } from './listen.jsx'
 import { Play, Volume } from './transport.jsx'
 import {
 	BricksIcon,
-	DialIcon,
+	TableIcon,
 	DownloadIcon,
 	FeedbackIcon,
 	GuideIcon,
@@ -100,15 +100,15 @@ export function TopBar(props) {
 						<RollIcon />
 					</button>
 				</span>
-				<span class="k wobbly dial-toggle">
+				<span class="k wobbly table-toggle">
 					<button
 						type="button"
-						aria-pressed={String(props.dial)}
-						aria-label={props.dial ? 'Back to one track' : 'Play every track round the dial'}
-						aria-controls="dial"
-						onClick={() => props.toggleDial()}
+						aria-pressed={String(props.table)}
+						aria-label={props.table ? 'Back to one track' : 'Play every track round the table'}
+						aria-controls="table"
+						onClick={() => props.toggleTable()}
 					>
-						<DialIcon />
+						<TableIcon />
 					</button>
 				</span>
 			</Show>

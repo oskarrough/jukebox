@@ -89,7 +89,7 @@ export function mountSurface(root, jb, onReady, store) {
 	}
 	tune()
 	let setup = null
-	// A track's colour is its ring's on the dial, and stays its own when another track goes.
+	// A track's colour is its ring's on the table, and stays its own when another track goes.
 	function colorFor(i) {
 		const used = (setup?.mine ?? []).map((track) => track.color)
 		const own = SEAT_COLORS[i]
@@ -235,7 +235,7 @@ export function mountSurface(root, jb, onReady, store) {
 			for (let j = notes.length - 1; j >= 0; j--) if (notes[j].track === track) notes.splice(j, 1)
 		}
 		stopHand(track)
-		dial?.follow()
+		table?.follow()
 		track.instrument.sample?.dispose()
 		track.strings.dispose()
 		track.grains.dispose()
@@ -249,7 +249,7 @@ export function mountSurface(root, jb, onReady, store) {
 		// A setting still on its way belongs to the track you're leaving.
 		if (resting) rememberHere()
 		editing = track
-		dial?.follow()
+		table?.follow()
 		// Prepare a blank track’s channels only when you take it in hand.
 		if (clock.playing && !on.why && !track.hand) yours(track)
 		inspector.focus(track)
@@ -814,7 +814,7 @@ export function mountSurface(root, jb, onReady, store) {
 		frame = requestAnimationFrame(paint)
 		sync()
 		// Under the score there is nothing to draw, and the song plays on.
-		if (!canvas.clientWidth && !dial) return
+		if (!canvas.clientWidth && !table) return
 		crossings(clock.now())
 		if (canvas.clientWidth) drawSurface(clock.now())
 		const elapsed = clock.elapsed()
@@ -1031,7 +1031,7 @@ export function mountSurface(root, jb, onReady, store) {
 		const h = hand.height(box.height)
 		stroke(type, { x: clamp((e.clientX - box.left) / w, 0, 1), y: clamp((e.clientY - box.top) / h, 0, 1), shape: 'sheet', w, h })
 	}
-	// One point of the press, on the sheet or on the dial.
+	// One point of the press, on the sheet or on the table.
 	function stroke(type, at) {
 		const { active } = editing
 		const swing = active.params.swing
@@ -1110,20 +1110,20 @@ export function mountSurface(root, jb, onReady, store) {
 		report(before)
 	}
 
-	// Jam's dial over the same tracks (dial.js), in `stage`; null puts it away. It loads when first asked for.
-	let dial = null
-	let dialStage = null
-	async function showDial(stage) {
-		if (stage === dialStage) return
-		dialStage = stage
+	// The table over the same tracks (table.js), in `stage`; null puts it away. It loads when first asked for.
+	let table = null
+	let tableStage = null
+	async function showTable(stage) {
+		if (stage === tableStage) return
+		tableStage = stage
 		letGo()
 		hand.release()
-		dial?.dispose()
-		dial = null
+		table?.dispose()
+		table = null
 		if (!stage) return
-		const { mountDial } = await import('./dial.js')
-		if (gone || stage !== dialStage || dial) return
-		dial = mountDial(stage, {
+		const { mountTable } = await import('./table.js')
+		if (gone || stage !== tableStage || table) return
+		table = mountTable(stage, {
 			audio,
 			clock,
 			mine,
@@ -1193,14 +1193,14 @@ export function mountSurface(root, jb, onReady, store) {
 			return mine.map((track) => ({ surface: track.active.id, focused: track === editing }))
 		},
 		focus: (i) => focus(mine[i]),
-		showDial,
+		showTable,
 	})
 
 	paint()
 	return () => {
 		gone = true
 		leave()
-		showDial(null)
+		showTable(null)
 		hand.dispose()
 		palm.dispose()
 		window.removeEventListener('pagehide', leave)

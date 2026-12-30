@@ -70,22 +70,22 @@
 	cursor: crosshair;
 }
 #surface[hidden],
-#dial[hidden] {
+#table[hidden] {
 	display: none;
 }
 /* Jam's page, as big as the sheet. Containment makes the layers Jam fixes to its window sit in here instead. */
-#dial {
+#table {
 	flex: 1;
 	min-height: 0;
 	position: relative;
 	contain: strict;
 	user-select: none;
 }
-#dial > canvas {
+#table > canvas {
 	display: block;
 	touch-action: none;
 }
-#dial > .machine {
+#table > .machine {
 	position: absolute;
 	inset: 0;
 	width: 100%;
@@ -258,8 +258,8 @@
 	.view-surface #roll {
 		height: 80px;
 	}
-	/* The dial is for bigger screens, for now. */
-	.dial-toggle {
+	/* The table is for bigger screens, for now. */
+	.table-toggle {
 		display: none;
 	}
 	#inspector .sound-list {

@@ -47,8 +47,8 @@ export const FeedbackIcon = () => (
 		<path d="M4 6.5 10 11l6-4.5" />
 	</svg>
 )
-// The dial: a ring for each track and the hand that sweeps them.
-export const DialIcon = () => (
+// The table: a ring for each track and the hand that sweeps them.
+export const TableIcon = () => (
 	<svg viewBox="0 0 20 20">
 		<circle cx="10" cy="10" r="7.5" />
 		<circle cx="10" cy="10" r="4" />

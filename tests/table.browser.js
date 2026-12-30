@@ -1,9 +1,9 @@
-// node tests/dial.browser.js: the dial is the same tracks, drawings and clock as Surface. Private, muted browser.
+// node tests/table.browser.js: the table is the same tracks, drawings and clock as Surface. Private, muted browser.
 import assert from 'node:assert/strict'
 import { screenshot } from '../scripts/screenshot.js'
 
 async function rings(page) {
-	const { x, y, width, height } = await page.locator('#dial').boundingBox()
+	const { x, y, width, height } = await page.locator('#table').boundingBox()
 	const size = Math.min(width - 24, height - 48)
 	const at = (angle, r) => [x + width / 2 + Math.cos(angle) * size * r, y + 24 + (height - 48) / 2 + Math.sin(angle) * size * r]
 	return {
@@ -24,21 +24,21 @@ const steps = (draft, i) => draft.tracks[i].drawings.steps.state
 async function play(page) {
 	const track = (i) => page.locator(`[data-track="${i}"]`)
 	const held = (i) => page.locator(`[data-track="${i}"][aria-pressed=true]`).waitFor()
-	const dial = page.locator('.dial-toggle button')
-	return { track, held, dial }
+	const table = page.locator('.table-toggle button')
+	return { track, held, table }
 }
 
 console.log(
 	await screenshot('/song/midnight-octet?view=surface', async (page) => {
-		const { track, held, dial } = await play(page)
+		const { track, held, table } = await play(page)
 		await track(0).click()
 		await page.keyboard.press('Escape')
 		await page.locator('.play button').click()
 		await page.waitForFunction(async () => (await import('/src/ui/state.js')).jb.live())
 		await clock(page)
 
-		await dial.click()
-		await page.locator('#dial .machine').waitFor()
+		await table.click()
+		await page.locator('#table .machine').waitFor()
 		let ring = await rings(page)
 
 		// Another of your rings is taken by the press that draws on it.
@@ -63,7 +63,7 @@ console.log(
 		await page.waitForTimeout(800)
 		await track(1).click()
 		await page.waitForTimeout(300)
-		const box = await page.locator('#dial').boundingBox()
+		const box = await page.locator('#table').boundingBox()
 		await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.4)
 		assert.equal(steps(await saved(page, 'midnight-octet'), 1).s.filter(Boolean).length, 2)
 		await page.keyboard.press('Escape')
@@ -93,13 +93,13 @@ console.log(
 		assert.ok((await saved(page, 'midnight-octet')).tracks[2].drawings.drums.state.hits.some(Boolean))
 
 		// Away and back, the music never stopped and the drawing is the one drawn.
-		await dial.click()
+		await table.click()
 		await page.locator('#surface').waitFor()
-		assert.equal(await page.locator('#dial .machine').count(), 0)
+		assert.equal(await page.locator('#table .machine').count(), 0)
 		await page.getByRole('button', { name: 'Score', exact: true }).click()
 		await page.getByRole('button', { name: 'Surface', exact: true }).click()
-		await dial.click()
-		await page.locator('#dial .machine').waitFor()
+		await table.click()
+		await page.locator('#table .machine').waitFor()
 		assert.deepEqual(await clock(page), { same: true, live: true })
 		await page.waitForTimeout(1500)
 		if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-overview.png` })
@@ -119,7 +119,7 @@ console.log(
 		// In 3/4 the ring is four bars of three.
 		await page.evaluate(async () => (await import('/src/ui/state.js')).jb.pick('nocturne-in-g-minor'))
 		await page.waitForURL('**/nocturne-in-g-minor*')
-		await page.locator('#dial .machine').waitFor()
+		await page.locator('#table .machine').waitFor()
 		await page.waitForTimeout(500)
 		ring = await rings(page)
 		await page.mouse.click(...ring.on(1, 0.25 + 1.5 / 48, 0.5))

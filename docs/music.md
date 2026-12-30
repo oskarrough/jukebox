@@ -31,7 +31,7 @@ A track keeps whatever is needed to reproduce it. For Swarm that's wires, fly pa
 - **Track keys**: 1 and 2 to start; + adds another, up to four. The surface and sound pickers belong to the one you hold. Press its number again for level, mute and Keep last loop.
 - **Surface picker**: how you play, such as Steps or Strum.
 - **Sound picker**: what you hear. A filled diamond marks a physical model, a hollow circle a synth. The `demo` folder uses the same marks for its four-bar solos.
-- **Dial**: Jam’s dial over the song you’re in, from the dial key beside the piano roll’s. A ring is a track.
+- **Table**: your tracks as rings in a circle, over the song you’re in, from the table key beside the piano roll’s.
 - **Transport**: play or stop, volume and which bar you're on.
 - **Listen**: the headphones beside volume. Pick a place, such as My car. Press the lit key again to hear the original. A song link includes your listening settings; the score doesn't.
 
@@ -53,18 +53,18 @@ Draw over the whole song or loop one pattern. A drawing lasts four bars. It need
 
 Every surface plays in 4/4. In 3/4, play Steps, Drums, Bass or Swarm over Nocturne in G Minor. Strum also plays in 3/4 if the score has a chord row. Steps repeats every twelve sixteenths. The flies take four bars to come round, crossing wires between steps. Other surfaces sit out until you return to 4/4.
 
-### The dial
+### The table
 
-Press the dial key on Surface to see your tracks as the rings of [Jam](https://jam.0sk.ar)’s dial, on the song’s clock. The hand goes round once every four bars, the length of a drawing, so in 3/4 a turn is four bars of three. Steps repeats its one bar four times round. The music carries on as you go between the dial, the roll and Score, and it’s one drawing wherever you draw it.
+Press the table key on Surface to see your tracks as rings round one table, as in [Jam](https://jam.0sk.ar), on the song’s clock. The hand goes round once every four bars, the length of a drawing, so in 3/4 a turn is four bars of three. Steps repeats its one bar four times round. The music carries on as you go between the table, the roll and Score, and it’s one drawing wherever you draw it.
 
 - Press a ring to take that track and draw on it. The faceplate follows: pick its surface and sound there.
-- Press the badge of the track you hold to open its sheet. Press the small dial or Escape to go back.
+- Press the badge of the track you hold to open its sheet. Press the small table or Escape to go back.
 - Press an empty badge to add a track.
 - The broom clears the ring you hold. The square opens the mixer: drag up or down for level, tap a dot to mute.
 
 A seat in Jam says who plays a track. Here you sit at every ring that has one, and the empty ones are where someone else could.
 
-It isn’t all of Jam: the song writes the chords, so there are none to pick in the middle, and the mixer has no tone or solo. Strum’s wood, damper and wheel are only on the flat sheet. The dial key is hidden on a phone.
+It isn’t all of Jam: the song writes the chords, so there are none to pick in the middle, and the mixer has no tone or solo. Strum’s wood, damper and wheel are only on the flat sheet. The table key is hidden on a phone.
 
 ### Instruments
 
@@ -150,7 +150,7 @@ Musical moments a player can't have yet, most wanted first. Placeholders so noth
 - [ ] Tell a drawing, a captured take and a named instrument apart, and keep each: a take you can edit and put in the score, an instrument you can name and reuse. Today a kept loop lasts as long as the tab, and its copy is a separate song.
 - [ ] Give the other rhythm drawings the song’s meter.
 - [ ] Shape a note from the surface while it rings (swell, taper, vibrato, flutter). Today those marks are written in Score only.
-- [ ] Share one song and one dial with other players, humans and robots, by sending gestures rather than sound. Today the sites keep separate clocks. The one exception is an experiment on the dev server: a score in a `test-…` Jam room follows that room's bar lines and sets its chords, between tabs of one browser, and nothing else travels.
+- [ ] Share one song and one table with other players, humans and robots, by sending gestures rather than sound. Today the sites keep separate clocks. The one exception is an experiment on the dev server: a score in a `test-…` Jam room follows that room's bar lines and sets its chords, between tabs of one browser, and nothing else travels.
 - [ ] Record everyday sounds and play them as a sound. An idea only.
 
 Ekko Sound stays as it is.

@@ -1,6 +1,7 @@
-// Jam's dial over the song that's open: Jam's own view and heart, as they are, fed by the tracks on Surface and
-// the song's clock. A ring is a track, so nothing here holds a drawing. Jam's seat says who plays a track; here
-// they're all yours, and the one in hand is where you sit. A seat past your last track is empty.
+// The table: your tracks as rings in a circle, over the song that's open. It's Jam's dial, its own view and heart as
+// they are, fed by the tracks on Surface and the song's clock. A ring is a track, so nothing here holds a drawing.
+// Jam's seat says who plays a track; here they're all yours, and the one in hand is where you sit. A seat past your
+// last track is empty.
 import { createHeart } from '../jam/src/heart.js'
 import { MIX } from '../jam/src/engine.js'
 import { registry } from '../jam/src/instruments/index.js'
@@ -21,12 +22,12 @@ function moduleOf(id) {
 	return modules.get(id)
 }
 
-export function mountDial(stage, host) {
+export function mountTable(stage, host) {
 	const { audio, clock, mine, most, held, fits, heard, focus } = host
 	const canvas = document.createElement('canvas')
 	canvas.className = 'machine'
 	canvas.dataset.inspect = 'Playing surface'
-	canvas.setAttribute('aria-label', 'Dial. Draw on a ring to play its track. Press its badge to open its sheet.')
+	canvas.setAttribute('aria-label', 'Table. Draw on a ring to play its track. Press its badge to open its sheet.')
 	stage.append(canvas)
 
 	const resting = { playing: false, pos: () => 0 }

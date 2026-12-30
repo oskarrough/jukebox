@@ -47,8 +47,8 @@ export function Surface(props) {
 		},
 	)
 	createEffect(
-		() => [hands(), props.dial && jb.view() === 'surface'],
-		([ready, dial]) => void ready?.showDial(dial ? stage : null),
+		() => [hands(), props.table && jb.view() === 'surface'],
+		([ready, table]) => void ready?.showTable(table ? stage : null),
 	)
 	// One left running would go on playing, and save over the one that took its place.
 	onSettled(() => () => {
@@ -118,8 +118,8 @@ export function Surface(props) {
 			<div class="deck">
 				<output id="quiet" />
 				<div class="sheet">
-					<canvas id="surface" hidden={props.dial} data-inspect="Playing surface" />
-					<div id="dial" hidden={!props.dial} ref={stage} />
+					<canvas id="surface" hidden={props.table} data-inspect="Playing surface" />
+					<div id="table" hidden={!props.table} ref={stage} />
 					<div class="readout">
 						<button
 							type="button"
