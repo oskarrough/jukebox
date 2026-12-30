@@ -1,0 +1,33 @@
+title    Kitchen Light
+about    Two people still dancing in the kitchen after everybody left. The guitar climbs C, D, E and stops; the conga's open tone is the next note, F, and it answers when it feels like it.
+key      Dm
+tags     physical miniature
+tempo    96
+beats    4
+steps    4
+swing    0.14
+reverb   0.16
+
+# One guitarist, two tracks: the thumb on the low strings, fingers on the top three.
+# Cq4 and Dq4 are frets 1 and 3 of the second string; Eq4 is the open top string and rings.
+voice thumb   guitar vol=0.95 pan=-0.22 bright=0.75 rel=0.3 rev=0.14
+voice fingers guitar vol=0.9  pan=-0.18 bright=0.9  rel=0.3 rev=0.18
+# The guitar is tuned a quarter tone down to the drum, hence every q: the conga's
+# open tone rings at 340 Hz, which is that F. Guitar never plays it.
+# One conga, across the table. Open strokes carry the F; X is a slap and doesn't.
+voice hand    conga  vol=1.3  pan=0.24 rev=0.2
+
+# The step: short, short, long. Guitar asks from 2, hand answers from 10.
+# Bars 1-3 lean in. In bar 4 the hand waits, and its late answer lands on bar 5.
+# Bar 6 swaps them: hand asks, guitar answers. Bar 7 backs off.
+# In bar 8 the hand asks alone, and the guitar's answer is bar 1.
+pattern step
+thumb   | Dq3?--------- .. Dq3??--- | Gq2??--------- .. Gq2??--- | Dq3!?--------- .. Dq3?--- | Cq3!?--------------- |
+fingers | .. Cq4?? Dq4?? Eq4??------- .... | .. Cq4? Dq4? Eq4?------- .... | .. Cq4!? Dq4!? Eq4!?------- .... | .. Cq4 Dq4 Eq4----------- |
+hand    | .... .... ..o??o?? o?... | .... .... ..o?o? o... | .... .... ..oo x?!... | .... .... .... ..xx |
+
+thumb   | Dq3!----- Dq3-- . Dq3!---- . | Gq2----- Gq2?-- . Gq2---- . | Cq3!?--------- .. Cq3?--- | Aq2?--------------- |
+fingers | .. Aq3+Cq4! Aq3+Dq4! Aq3+Eq4!------- .... | .... .... .. Aq3+Cq4! Aq3+Dq4! Aq3+Eq4!--- | .. Cq4!? Dq4!? Eq4?------- .... | _ |
+hand    | x.xX x.o. o.xx x..o | o.xx x.o. X... .... | .... .... ..oo o?... | ..o?o?? o??... .... .... |
+
+loop step
