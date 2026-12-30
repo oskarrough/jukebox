@@ -10,7 +10,8 @@ reverb   0.22
 
 voice horn   trumpet vol=0.50 pan=-0.18 bright=0.96 rel=0.10 rev=0.22
 voice sax    sax     vol=0.70 pan=0.18  bright=0.92 rel=0.10 rev=0.22
-voice skank  guitar  vol=0.88 pan=0.34  bright=1.12 rel=0.06 rev=0.10
+# The guitar: the arm never stops, down on the even steps and up on the odd ones, most of it scratches. The down on beat one is the stroke that stays out until the drop, where the whole barre lands. gate= keeps the chops short, so held chords are written longer than they sound.
+voice skank  cleanguitar vol=0.7 pan=0.34  gate=0.7 rev=0.10
 voice piano  piano   vol=0.86 pan=-0.16 bright=0.94 gate=0.75 rel=0.12 rev=0.14
 voice bubble rhodes  vol=0.72 pan=-0.34 bright=0.92 gate=0.72 rel=0.14 rev=0.16 part=rootless center=Bb3
 voice bass   upright vol=1.28 pan=-0.04 spot=0.62 glide=0.07 rel=0.14 rev=0.04
@@ -37,8 +38,8 @@ pattern A
 chords | Gm9 | C13 | Gm9 | C13 | Ebmaj9 | D7#9 | Gm9 | Gm9 |
 bass   | .. G1!- . Bb1 C2- D2!--- .. F2? D2 | .... C2!- ~E2- G2!- . E2? D2- C2 Bb1 | . G1!-- Bb1? C2 D2- F2!- . D2? ~G2! F2? D2- | ... C2 ~E2!- G2- Bb2!- A2 G2 E2? . C2- |
 bass   | .. Eb2!- ~G2- Bb2- D3!- . Bb2? G2- F2- | .... D2!- F#2- A2!- C3- A2? F#2 D2- | .. G1!- Bb1? C2 D2- F2! . D2? C2 D2! . F2! F#2! | G1!!--- .... .. D2? F2 G2! . A2! . |
-skank  | .... G3+Bb3+D4+F4!:up- G3+Bb3+D4+F4?:down:mute . .... G3+Bb3+D4+F4!:up- .. | .... E3+Bb3+D4+A4!:up- .. .... E3+Bb3+D4+A4?:down:mute E3+Bb3+D4+A4!:up- . | .... G3+Bb3+D4+F4!:up- G3+Bb3+D4+F4?:down:mute . .... G3+Bb3+D4+F4!:up- G3+Bb3+D4+F4?:down:mute . | _ |
-skank  | .... G3+Bb3+D4+F4!:up- .. .... G3+Bb3+D4+F4?:down:mute G3+Bb3+D4+F4!:up- . | .... F#3+C4+F4!:up- F#3+C4+F4?:down:mute . .... F#3+C4+F4!:up- .. | .... G3+Bb3+D4+F4!:up- .. .. G3+Bb3+D4+F4?:down:mute . G3+Bb3+D4+F4!:up- .. | G3+Bb3+D4+F4!!:down--- .... .... .... |
+skank  | .... F3+Bb3+D4+A4!:down . F3+Bb3+D4+A4:down:mute Bb3+D4+A4:up:mute ... Bb3+D4+A4!:up:mute F3+Bb3+D4+A4!:down ... | .... E3+Bb3+D4+A4!:down ... .. E3+Bb3+D4+A4:down:mute Bb3+D4+A4!:up:mute E3+Bb3+D4+A4!:down Bb3+D4+A4?:up .. | .... F3+Bb3+D4+A4!:down . F3+Bb3+D4+A4:down:mute Bb3+D4+A4:up:mute ... Bb3+D4+A4!:up:mute F3+Bb3+D4+A4!:down . F3+Bb3+D4+A4:down:mute . | .... E3+Bb3+D4+A4!:down .. Bb3+D4+A4?:up .. E3+Bb3+D4+A4:down:mute Bb3+D4+A4!:up:mute E3+Bb3+D4+A4!:down ... |
+skank  | .... G3+D4+F4+Bb4!:down . G3+D4+F4+Bb4:down:mute D4+F4+Bb4:up:mute ... D4+F4+Bb4!:up:mute G3+D4+F4+Bb4!:down D4+F4+Bb4?:up .. | .... F#3+C4+F4+A4!:down . F#3+C4+F4+A4:down:mute C4+F4+A4?:up .. F#3+C4+F4+A4:down:mute C4+F4+A4!:up:mute F#3+C4+F4+A4!:down .. C4+F4+A4:up:mute | .... F3+Bb3+D4+A4!:down . F3+Bb3+D4+A4:down:mute Bb3+D4+A4:up:mute .. F3+Bb3+D4+A4:down:mute Bb3+D4+A4!:up:mute F3+Bb3+D4+A4!:down . F3+Bb3+D4+A4:down:mute Bb3+D4+A4!:up:mute | G2+D3+F3+Bb3+D4+G4!!:down----- .. .... .... |
 bubble | _ | _ | ..o..x....o..x.. | ..o.x-....o.x--- |
 bubble | _ | _ | _ | X---............ |
 piano  | _ | _ | _ | _ |
@@ -68,7 +69,7 @@ chords | Bbmaj9 | Ebmaj9 | Dm7 | Gm9 | Cm9 | F13 | Ebmaj9 | D7#9 |
 bass   | Bb1!--- .. F2? G2 Bb2!- . G2? F2- D2- | Eb2!--- .. Bb2? C3 Bb2!- G2- F2? Eb2 D2- | D2!--- .. A2? G2 F2!- . D2? C2- A1- | G1!--- .. D2? F2 G2!- F2- D2? Bb1 G1- |
 bass   | C2!--- .. G2? Bb2 C3!- . Bb2? G2- Eb2- | F2!--- .. C3? Bb2 A2!- F2- Eb2? C2 A1- | Eb2!--- .. Bb2? G2 Bb2!- . G2? F2- Eb2- | D2!--- .... D2!- .. D2? F#2 . A2! |
 skank  | _ | _ | _ | _ |
-skank  | .... Eb3+G3+Bb3+D4!:up- Eb3+G3+Bb3+D4?:down:mute . .... Eb3+G3+Bb3+D4!:up- .. | .... Eb3+A3+D4+G4!:up- .. .... Eb3+A3+D4+G4?:down:mute Eb3+A3+D4+G4!:up- . | .... G3+Bb3+D4+F4!:up- G3+Bb3+D4+F4?:down:mute . .... G3+Bb3+D4+F4!:up- .. | F#3+C4+F4!:down- .. .... F#3+C4+F4!:down- .. .... |
+skank  | .... Eb3+Bb3+D4+G4!:down . Eb3+Bb3+D4+G4:down:mute Bb3+D4+G4:up:mute ... Bb3+D4+G4!:up:mute Eb3+Bb3+D4+G4!:down Bb3+D4+G4?:up .. | .... Eb3+A3+D4+G4!:down .. A3+D4+G4?:up .. Eb3+A3+D4+G4:down:mute A3+D4+G4!:up:mute Eb3+A3+D4+G4!:down ... | .... G3+D4+F4+Bb4!:down . G3+D4+F4+Bb4:down:mute D4+F4+Bb4:up:mute .. G3+D4+F4+Bb4:down:mute D4+F4+Bb4!:up:mute G3+D4+F4+Bb4!:down D4+F4+Bb4?:up . D4+F4+Bb4:up:mute | F#3+C4+F4+A4!:down-- . .... F#3+C4+F4+A4!:down-- . .... |
 bubble | x-----.x-------- | x-----.x-------- | x-----.x-------- | x-----.x----.... |
 bubble | _ | _ | ..o..x....o..x.. | X-......X-...... |
 piano  | _ | _ | _ | _ |
