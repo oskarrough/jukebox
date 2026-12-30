@@ -1,4 +1,4 @@
-// One key of the Clavinet in dsp/clavinet.blood: a tip that pins its string while the key is down.
+// One key of the Clavinet in dsp/clavinet.blood: a tip that pins its string while the key is down. `bridge` listens through its other pickup.
 import { quant } from './physical-note.js'
 
 export const clavinet = {
@@ -12,6 +12,6 @@ export const clavinet = {
 		return 0.25
 	},
 	render(e, ptr, maxFrames, sr, f, dur, v, p, seed) {
-		return e.dsp_clavinet_note(ptr, maxFrames, sr, f, dur, v, p.bright || 1, seed) >>> 0
+		return e.dsp_clavinet_note(ptr, maxFrames, sr, f, dur, v, p.bright || 1, p.bridge ? 1 : 0, seed) >>> 0
 	},
 }

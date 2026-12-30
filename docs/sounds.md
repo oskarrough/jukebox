@@ -75,6 +75,7 @@ ElevenLabs terms checked 30 December 2026:
 
 - For multiple copies of a paper, fetch in parallel with a short timeout (`curl -fsSL --max-time 8`). Use the first valid PDF of the right paper; cancel the other downloads and don't retry a stalled copy.
 - If a publisher's PDF is blocked or stalls, try `https://web.archive.org/web/2019id_/<pdf address>`. Look for the authors' own page too: the Clavinet's had recordings to measure and a patch whose tables gave the sizes the papers leave out.
+- Check a sample set before trusting it: compare the harmonics of neighbouring keys and strengths. Identical ones are the same recording, repitched or turned down. Choose the notes to keep aside before tuning to any.
 - Zenodo answers range requests, so read a big zip's index over HTTP and fetch only the recordings you need, not the gigabyte. Many sets forbid derivatives: measure those, and copy nothing into the repo.
 - If `pdftotext` is missing, check `~/.bun/install/cache/unpdf@3.*/dist/index.mjs` before installing anything. In Node, import `extractText` from that absolute path; `(await extractText(new Uint8Array(readFileSync(file)))).text` gives one string per PDF page, starting at index 0.
 

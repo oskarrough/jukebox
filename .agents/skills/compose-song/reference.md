@@ -142,7 +142,7 @@ On a `sax` voice, `<`, `>` and `<>` are the breath. A note that opens with `<` (
 <details>
 <summary>Clavinet: strike and let go</summary>
 
-On a `clavinet` voice, the string sounds only while the key is down and stops within a few hundredths of a second when it's let go, so the length you write is the note. `gate=0.4` on the voice gives the short chatter; without it, a one-step note already runs into the next. `??` is a finger brushing past, plain is firm, `!` cracks: from `??` to `!` a note gets about 13 dB louder and a lot brighter. Try `A2! . A2?? G2? . A2! . C3?`, a loud riff with ghosts in some of the holes and nothing in the others. Give long notes a voice of their own without `gate=`: a low key held with `!!` growls for seconds, then drops three semitones and dies as it's let go. Both are in [Hot Stove](?song=hot-stove). `~` does nothing, and there is no wah, mute slider or tone tabs.
+On a `clavinet` voice, the string sounds only while the key is down and stops within a few hundredths of a second when it's let go, so the length you write is the note. `gate=0.4` on the voice gives the short chatter; without it, a one-step note already runs into the next. `??` is a finger brushing past, plain is firm, `!` digs in: from `??` to `!` a note gets about 13 dB louder but hardly brighter, as on the real one. Try `A2! . A2?? G2? . A2! . C3?`, a loud riff with ghosts in some of the holes and nothing in the others. Give long notes a voice of their own without `gate=`: a low key held with `!!` growls for seconds, then drops three semitones and dies as it's let go. Both are in [Hot Stove](?song=hot-stove). `~` does nothing, and there is no wah, mute slider or tone tabs.
 
 </details>
 
