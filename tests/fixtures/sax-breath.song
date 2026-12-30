@@ -10,11 +10,11 @@ voice tongued sax vol=0.8 rev=0.25 rel=0.2
 voice breath  sax vol=0.8 rev=0.25 rel=0.2
 
 # 0:00 tongued: D4 held, then A3 C4 up to a held F4 that just stops.
-pattern A
+part A
 tongued | D4--------------- | A3- C4- F4----------- |
 # 0:06 the same notes on the breath: D4 comes in on air and swells (0:06), A3 and C4 are tongued,
 # and the F4 opens out and dies back on one breath (0:10).
-pattern B
+part B
 breath  | D4<--------------- | A3- C4- F4<>----------- |
 
-loop A B
+order A B

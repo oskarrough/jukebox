@@ -11,7 +11,7 @@ voice edge asnare vol=0.28 spot=0.85 rev=0
 voice low atom vol=0.40 spot=0.6 rev=0
 voice bass upright vol=0.64 rev=0
 voice keys rhodes vol=0.68 rev=0
-pattern A
+part A
 tick | x.oo X.o. x.o. O.p. | x.ox ..o. X.o. x.oo | x.oo X.o. x.o. O.p. | x.o. ..o. x.O. p... |
 drum | .... .... .... .... | X... ..x. ..x. .... | x..x .... x... .x.. | X... ..x. ..x. .... |
 wood | .... .... .... .... | .... X... .... x... | .... x... .... X... | .... X... .... .... |
@@ -19,4 +19,4 @@ edge | .... .... .... .... | .... ...o .... ...o | .... .... ...o .... | .... ..
 low  | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .oxX |
 bass | .... .... .... .... | D2--- .. A2-- . C3- .. A2- | G2-- D3- ... F3-- . E3- .. | D2--- .. A2-- . C3--- .. |
 keys | .... .... .... .... | .. F3+A3+C4+E4-- ... .. E3+G3+C4+D4-- ... | ... Bb3+D4+F4+A4-- ... F3+A3+C4+E4- ..... | .. F3+A3+C4+E4-- ... .. E3+G3+C4+D4- .... |
-loop A
+order A

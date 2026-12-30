@@ -42,10 +42,10 @@ test('the pedal closes its own pair and leaves an adjacent open track untouched'
 	const song = compile(`tempo 120
 voice a hat vol=0.5 rev=0
 voice b ohat vol=0.5 rev=0
-pattern A
+part A
 a | O.p. .... .... .... |
 b | x... .... .... .... |
-loop A`)
+order A`)
 	expect(song.errors).toEqual([])
 	const session = createSynth(audio, audio.createGain(), { strict: true }).session(song)
 	session.ch.forEach((c, i) => c.input.connect(outs[i]))

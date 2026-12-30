@@ -26,7 +26,7 @@ function above(x, a, b, hz) {
 }
 
 test('spot places the finger on an upright as it places the stick on a snare or tom', () => {
-	const song = (voice) => parse(`tempo 120\nvoice b ${voice}\npattern A\nb | D2--- |\nloop A`)
+	const song = (voice) => parse(`tempo 120\nvoice b ${voice}\npart A\nb | D2--- |\norder A`)
 	expect(song('upright').song.voiceMap.b.spot).toBeNull()
 	expect(song('upright spot=0').song.voiceMap.b.spot).toBe(0)
 	expect(song('upright spot=2').errors[0].msg).toBe('spot takes 0 to 1, by the bridge to up over the fingerboard')

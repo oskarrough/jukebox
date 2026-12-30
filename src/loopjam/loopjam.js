@@ -1,6 +1,7 @@
 // Shared loopjam over src/loopjam/client.js.
 // Four open seats (seat1..seat4) round the table: anyone can sit at a free ring, draw with their own
 // surface and sound, move to another free ring, or leave with their drawing still playing.
+import { PART } from '../score.js'
 import { chordOf, triadOf } from '../surfaces/lib/kit.js'
 import { loadBacking, whyNotLoaded } from '../play/backings.js'
 import { fromMidi } from '../key.js'
@@ -76,7 +77,7 @@ export function applyTempo(text, pattern, bpm) {
 	if (!/^tempo\s+/m.test(out)) out = `tempo ${next}\n${out}`
 	if (pattern) {
 		const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-		out = out.replace(new RegExp(`^(pattern\\s+${escaped}\\b[^\\n]*?)\\btempo=\\d+(?:\\.\\d+)?`, 'm'), `$1tempo=${next}`)
+		out = out.replace(new RegExp(`^(${PART}\\s+${escaped}\\b[^\\n]*?)\\btempo=\\d+(?:\\.\\d+)?`, 'm'), `$1tempo=${next}`)
 	}
 	return out
 }
@@ -85,7 +86,7 @@ export function applyTempo(text, pattern, bpm) {
 // { ok: true, backing: { text, pattern, title }, loop: { bpm, beatsPerBar, bars } }
 // or { ok: false, why } in plain words.
 export function shareablePart(text, pattern) {
-	if (!pattern) return { ok: false, why: 'This song has no pattern to loop yet.' }
+	if (!pattern) return { ok: false, why: 'This song has no part to loop yet.' }
 	if (typeof text !== 'string' || text.length > 60_000) return { ok: false, why: 'This score is too large to share.' }
 	const loaded = loadBacking(text, pattern)
 	const why = whyNotLoaded(loaded, pattern)

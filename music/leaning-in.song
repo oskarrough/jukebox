@@ -8,11 +8,11 @@ reverb   0.12
 
 voice amp eguitar vol=0.3 drive=1 bright=0.8 near=0.75
 
-pattern fade beats=3
+part fade beats=3
 amp | [C5]!!-------- | --------- |
 
 # < leans in over its dashes, > steps back over its own
-pattern howl beats=5
+part howl beats=5
 amp | [C5]!!- <--- ---------- | --------- >--- --- |
 
-loop fade howl
+order fade howl

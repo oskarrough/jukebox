@@ -13,9 +13,9 @@ const song = compile(`key Am
 tempo 97
 reverb 0.45
 voice kick kick
-pattern bed
+part bed
 kick | x... .... .... .... | % | % | % |
-loop bed`)
+order bed`)
 const { loop } = song
 const stepDur = loop.dur / 64
 const sound = (inst) => sounds.find((v) => v.inst === inst)

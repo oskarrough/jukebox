@@ -98,7 +98,7 @@ export const BRICKS = [
 		voice: 'bass',
 		inst: 'synbass',
 		sound: 'vol=0.65 rev=0 bright=0.9 pump=0.3',
-		part: 'root',
+		tones: 'root',
 		steps: 'x-.. x-.. x-.. x-x-',
 	},
 	{
@@ -108,7 +108,7 @@ export const BRICKS = [
 		voice: 'bass',
 		inst: 'ebass',
 		sound: 'vol=0.65 rev=0 pump=0.3',
-		part: 'up',
+		tones: 'up',
 		steps: 'x.x. x.x. x.x. x.x.',
 	},
 	{
@@ -118,7 +118,7 @@ export const BRICKS = [
 		voice: 'b808',
 		inst: '808',
 		sound: 'vol=0.6 rev=0 drive=0.4 pump=0.2',
-		part: 'root',
+		tones: 'root',
 		steps: 'x--- --.x -... x---',
 	},
 	{
@@ -128,7 +128,7 @@ export const BRICKS = [
 		voice: 'pad',
 		inst: 'pad',
 		sound: 'vol=0.4 rev=0.6 bright=0.8 pump=0.6',
-		part: 'chord',
+		tones: 'chord',
 		steps: 'x--- ---- ---- ----',
 	},
 	{
@@ -138,7 +138,7 @@ export const BRICKS = [
 		voice: 'organ',
 		inst: 'organ',
 		sound: 'vol=0.45 pan=-0.15 rev=0.2 gate=0.5 echo=3 tail=0.35 pump=0.3',
-		part: 'chord',
+		tones: 'chord',
 		steps: '..x. ..x. ..x. ..x.',
 	},
 	{
@@ -148,7 +148,7 @@ export const BRICKS = [
 		voice: 'arp',
 		inst: 'marimba',
 		sound: 'vol=0.4 pan=0.3 rev=0.25 gate=0.6 pump=0.3',
-		part: 'up',
+		tones: 'up',
 		center: 'E5',
 		steps: 'xxxx xxxx xxxx xxxx',
 	},
@@ -159,7 +159,7 @@ export const BRICKS = [
 		voice: 'bell',
 		inst: 'glock',
 		sound: 'vol=0.35 pan=-0.35 rev=0.45 echo=4 tail=0.3',
-		part: 'up',
+		tones: 'up',
 		center: 'G5',
 		steps: 'x-.. x-.. x--- ....',
 	},
@@ -170,7 +170,7 @@ export const BRICKS = [
 		voice: 'chip',
 		inst: 'chip',
 		sound: 'vol=0.3 pan=0.2 rev=0.2 gate=0.6 bright=0.8 echo=3 tail=0.3 pump=0.2',
-		part: 'up',
+		tones: 'up',
 		center: 'F5',
 		steps: 'x.xx .x.x -.x. xx-.',
 	},
@@ -181,7 +181,7 @@ export function brickBar(brick, barSteps) {
 	const at = (i) => Math.floor((i * 16) / barSteps)
 	const src = brick.steps.match(HIT_STEP)
 	// A step stretched over two: a drum hits once, a held chord holds on.
-	const again = (c) => (brick.part && c !== '.' ? '-' : '.')
+	const again = (c) => (brick.tones && c !== '.' ? '-' : '.')
 	let out = ''
 	for (let i = 0; i < barSteps; i++) {
 		const c = src[at(i)]
@@ -195,7 +195,7 @@ export function brickBar(brick, barSteps) {
 // kick only once the song has one (`kicked`): pump needs a kick to follow.
 export function brickVoice(brick, name = brick.voice, kicked = false) {
 	const sound = kicked ? brick.sound : brick.sound.replace(/\s*pump=\S+/, '')
-	return `voice ${name} ${brick.inst} ${sound}${brick.part && brick.part !== 'chord' ? ` part=${brick.part}` : ''}${brick.center ? ` center=${brick.center}` : ''}`
+	return `voice ${name} ${brick.inst} ${sound}${brick.tones && brick.tones !== 'chord' ? ` tones=${brick.tones}` : ''}${brick.center ? ` center=${brick.center}` : ''}`
 }
 // `lines` of `text` with each brick voice, as a brick wrote it, ducking under
 // the kick once the song has one.
@@ -283,7 +283,7 @@ export const strip = (line) => line.replace(/(^|\s)#.*$/, '').trim()
 // brick's voice gets that voice's lines and instrument swapped instead.
 export function addBrick(text, brick) {
 	const { song } = parse(text)
-	const row = brick.part && `chords | ${tonic(keyOf(text, song))} |`
+	const row = brick.tones && `chords | ${tonic(keyOf(text, song))} |`
 	const name = brick.voice
 	const lines = text.split('\n')
 	const inserts = [] // [after line index, text, rank among those at the same place]
@@ -314,7 +314,7 @@ export function addBrick(text, brick) {
 	inserts.sort((a, b) => b[0] - a[0] || b[2] - a[2])
 	for (const [after, line] of inserts) lines.splice(after + 1, 0, line)
 	if (!Object.keys(song.patterns).length)
-		lines.push('', 'pattern A', ...(row ? [row] : []), `${name} | ${brickBar(brick, song.beats * song.steps)} |`, '', 'loop A')
+		lines.push('', 'part A', ...(row ? [row] : []), `${name} | ${brickBar(brick, song.beats * song.steps)} |`, '', 'order A')
 	return { text: pumped(lines), voice: name }
 }
 
@@ -381,7 +381,7 @@ export function brickInto(text, brick, name) {
 
 	const body = bodyOf(lines, p)
 	// A melodic brick needs chords to play: the key's own, where there are none.
-	if (brick.part && !rowed(song, name)) inserts.push([p.ln - 1, `chords | ${tonic(keyOf(text, song))} |`])
+	if (brick.tones && !rowed(song, name)) inserts.push([p.ln - 1, `chords | ${tonic(keyOf(text, song))} |`])
 	// The brick's line, in place of this voice's own lines here.
 	const line = `${v.padEnd(4)} | ${[brickBar(brick, (p.opts.beats || song.beats) * (p.opts.steps || song.steps)), ...Array(Math.max(1, ...Object.values(spans(song, name))) - 1).fill('%')].join(' | ')} |`
 	const own = body.music.filter(([, w]) => w === v).map(([i]) => i)

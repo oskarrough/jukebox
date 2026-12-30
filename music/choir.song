@@ -10,8 +10,8 @@ reverb   0.46
 
 voice ah choir vol=1.27
 
-pattern arch
+part arch
 ah | G3+D4-- G2+G3+Bb3+D4-- | Eb3+G3+Bb3+D4----- |
 ah | C3+G3+C4+Eb4-- D3+A3+C4+F#4-- | G2+G3+Bb3+G4-- G3+D4-- |
 
-loop arch
+order arch

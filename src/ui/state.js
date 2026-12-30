@@ -635,7 +635,7 @@ export const jb = createRoot(() => {
 		if (playing) return
 		const name = /^\s*voice\s+(\S+)/i.exec(line)?.[1]
 		const bar = option === 'part' ? `chords | ${tonic(key())} |\n${name} | x- x- x- .. |` : `${name} | E3!!--- .... |`
-		const one = compileText(`beats 2\n${line}\npattern A\n${bar}`)
+		const one = compileText(`beats 2\n${line}\npart A\n${bar}`)
 		if (one.voices.length) sample(one.voices, one.loop.events)
 	}
 
@@ -646,9 +646,9 @@ export const jb = createRoot(() => {
 		if (!brick) return
 		const [tempo, beats, steps] = [s?.tempo ?? 120, s?.beats ?? 4, s?.steps ?? 4]
 		// A melodic brick on the chord sounding now, or the key's own.
-		const row = brick.part ? `chords | ${untrack(chordNow) ?? tonic(key())} |\n` : ''
+		const row = brick.tones ? `chords | ${untrack(chordNow) ?? tonic(key())} |\n` : ''
 		const one = compileText(
-			`tempo ${tempo}\nbeats ${beats}\nsteps ${steps}\n${brickVoice(brick)}\npattern A\n${row}${brick.voice} | ${brickBar(brick, beats * steps)} |\nloop A`,
+			`tempo ${tempo}\nbeats ${beats}\nsteps ${steps}\n${brickVoice(brick)}\npart A\n${row}${brick.voice} | ${brickBar(brick, beats * steps)} |\norder A`,
 		)
 		if (one.voices[0]) sample([one.voices[0]], one.loop.events)
 	}

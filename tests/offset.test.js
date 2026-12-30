@@ -26,13 +26,13 @@ swing 0.6
 voice k kick
 voice h hat offset=-8.5
 voice c sine offset=+14 echo=2
-pattern A tempo=96>230>82
+part A tempo=96>230>82
 k | xxxx | % |
 h | xxxx | % |
 c | . C4-- | . D4-- |
-pattern B tempo=75
+part B tempo=75
 c | - ... |
-loop A B`
+order A B`
 	const original = compile(score.replaceAll(/ offset=\S+/g, ''))
 	const moved = compile(score)
 	expect(moved.errors).toEqual([])
@@ -51,12 +51,12 @@ swing 0.6
 voice k kick
 voice h hat offset=-12
 voice c clap offset=35
-pattern A
+part A
 k | x... |
 h | x... |
 c | ...x |
 play A
-loop A`
+order A`
 
 function live(song, from, ...ends) {
 	const heard = []
@@ -80,7 +80,7 @@ test('the first hit waits for zero; later turns interleave once, even on a seek 
 	expect(live(song, 0, 0.19, 0.201, 0.39, 0.42)).toEqual([['k', 0], ['h', 0], ...turns])
 	expect(live(song, 0.202, 0.42)).toEqual(turns.slice(2))
 	expect(live(compile(seam, 'A'), 0, 0.42)).toEqual([['k', 0], ['h', 0], ...turns])
-	expect(live(compile(seam.replace('loop A', 'loop A*2')), 0.18, 0.42)).toEqual(turns)
+	expect(live(compile(seam.replace('order A', 'order A*2')), 0.18, 0.42)).toEqual(turns)
 })
 
 test('an early hat over the end of the intro still points at the first bar of the loop', () => {
@@ -93,7 +93,7 @@ test('an early hat over the end of the intro still points at the first bar of th
 })
 
 test('offline solos catch the pickup before the seam and the clap after it', async () => {
-	const song = compile(seam.replace('h | x... |', 'h | _ |').replace('loop A', 'pattern B from A\nh | x... |\nloop B'))
+	const song = compile(seam.replace('h | x... |', 'h | _ |').replace('order A', 'part B from A\nh | x... |\norder B'))
 	expect(song.errors).toEqual([])
 	for (const [v, time] of [
 		[1, 0.188],
@@ -101,7 +101,7 @@ test('offline solos catch the pickup before the seam and the clap after it', asy
 	]) {
 		const onsets = []
 		const [samples] = await render(song, time + 0.01, v, 0, null, null, onsets)
-		expect(onsets.map((hit) => hit.pattern)).toEqual([v === 1 ? 'B' : 'A'])
+		expect(onsets.map((hit) => hit.part)).toEqual([v === 1 ? 'B' : 'A'])
 		const first = samples.findIndex((x) => Math.abs(x) > 1e-6) / 44100
 		expect(first).toBeGreaterThanOrEqual(time - 1 / 44100)
 		expect(first).toBeLessThan(time + 0.01)

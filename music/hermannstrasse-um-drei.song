@@ -10,7 +10,7 @@ steps    4
 reverb   0.45
 
 # The stab plays the chord row without roots (the bass has them), with its echo: three steps late, a little quieter and darker each time, left then right.
-voice stab   pad     vol=0.85 att=0.004 rel=0.3  bright=0.7  rev=0.45 echo=3 tail=0.6 part=rootless center=Bb3
+voice stab   pad     vol=0.85 att=0.004 rel=0.3  bright=0.7  rev=0.45 echo=3 tail=0.6 tones=rootless center=Bb3
 voice keys   rhodes  vol=0.75 pan=0.15 rev=0.6
 voice bass   808     vol=0.55 drive=0.2
 voice kick   kick    vol=0.9
@@ -20,7 +20,7 @@ voice shake  shaker  vol=0.25 pan=0.35
 voice rim    rim     vol=0.3  pan=-0.3 rev=0.5
 voice hiss   surf    vol=0.7
 
-pattern A
+part A
 chords | Dm9 | % | % | Bbmaj9 |
 stab  | ..x. ...x ..x. .... | ..x. .... ..x. .x.. | ..x. ...x ..x. .... | ..x. .... ..x. .x.. |
 bass  | D2----- .. D2--- . C2-- | D2----- .. D2--- . F2-- | D2----- .. D2--- . C2-- | Bb1----- .. Bb1--- . C2-- |
@@ -29,24 +29,24 @@ hat   | ..x. ..x. ..x. ..x. | % | % | % |
 rim   | .... .... ..o. .... | .... ...o .... ..x. | .... .... ..o. .... | .... ...o .... ..x. |
 
 # The shaker comes in and the Rhodes calls once.
-pattern A2 from A
+part A2 from A
 shake | .ooo .oox .ooo .oox | % | % | % |
 keys  | .... .. A4- C5- D5----- | .. E5- D5- C5----- .... | _ | _ |
 
-pattern B from A2
+part B from A2
 chords | Gm9 | % | Bbmaj9 | C6/9 |
 bass  | G1----- .. G1--- . A1-- | G1----- .. G1--- . D2-- | Bb1----- .. Bb1--- . C2-- | C2----- .. C2--- . A1-- |
 keys  | .... .. A4- Bb4- D5----- | .. F5- D5- C5----- .... | .... .. A4- C5- F5--- .. | E5- D5- E5--------- .. |
 ohat  | .... .... .... ..x. | % | % | .... ..x. .... ..x. |
 
 # Back on Dm9 with the whole tune; the echo still carries the C6/9 in.
-pattern C from A2
+part C from A2
 keys  | .... .. A4- C5- D5----- | .. E5- D5- C5----- .... | .... .. A4- C5- F5--- .. | E5- D5- A4--------- .. |
 ohat  | .... .... .... ..x. | % | % | .... ..x. .... ..x. |
 bass@4 | Bb1----- .. Bb1- C2- ~D2-- . |
 
 # The kit and the bass go, the street comes up; the bass is back for bar 3, the hat for bar 4.
-pattern drop from A
+part drop from A
 mute kick rim
 hat   | _ | _ | _ | ..x. ..x. ..x. ..xx |
 hiss  | x... .... .... .... | _ | _ | _ |
@@ -54,17 +54,17 @@ bass@1 | _ | _ |
 keys  | _ | .. E5- D5- C5----- .... | _ | E5- D5- A4--------- .. |
 
 # Gm section with the Rhodes out and the open hat in its place.
-pattern B2 from B
+part B2 from B
 mute keys
 ohat  | ..x. ..x. ..x. ..x. | % | % | % |
 
 # Only the stab and the street.
-pattern intro from A
+part intro from A
 mute kick hat rim bass
 hiss  | X... .... .... .... | _ | _ | _ |
 
-pattern intro2 from A
+part intro2 from A
 mute kick rim
 
 play intro intro2
-loop A A2 B C drop A2 B2 C A B
+order A A2 B C drop A2 B2 C A B

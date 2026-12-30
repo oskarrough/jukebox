@@ -17,11 +17,11 @@ voice rail   hat          vol=0.7  pan=0.3 rev=0.16
 
 # The echo, played by hand: hand1 strikes, 2 to 5 answer three steps apart.
 # ghost and ghost2 do the same for the snare.
-voice hand1  guitar       vol=0.88 pan=0.05  bright=0.8 gate=0.8 rel=0.08 rev=0.12 part=rootless center=B3
-voice hand2  rhodes       vol=0.8  pan=-0.5  bright=0.7 gate=0.8 rel=0.08 rev=0.3  part=rootless center=B3
-voice hand3  piano        vol=0.65 pan=0.5   bright=0.55 gate=0.8 rel=0.12 rev=0.45 part=rootless center=B3
-voice hand4  marimba      vol=0.52 pan=-0.7  bright=0.6 rev=0.6  part=rootless center=B3
-voice hand5  vibes        vol=0.15 pan=0.7   bright=0.6 motor=1.27 rel=0.4 rev=0.8 part=rootless center=B3
+voice hand1  guitar       vol=0.88 pan=0.05  bright=0.8 gate=0.8 rel=0.08 rev=0.12 tones=rootless center=B3
+voice hand2  rhodes       vol=0.8  pan=-0.5  bright=0.7 gate=0.8 rel=0.08 rev=0.3  tones=rootless center=B3
+voice hand3  piano        vol=0.65 pan=0.5   bright=0.55 gate=0.8 rel=0.12 rev=0.45 tones=rootless center=B3
+voice hand4  marimba      vol=0.52 pan=-0.7  bright=0.6 rev=0.6  tones=rootless center=B3
+voice hand5  vibes        vol=0.15 pan=0.7   bright=0.6 motor=1.27 rel=0.4 rev=0.8 tones=rootless center=B3
 voice ghost  asnare       vol=0.7  spot=0.95 pan=-0.4 rev=0.75
 voice ghost2 asnare       vol=0.36 spot=0.95 pan=0.4 rev=0.85
 
@@ -31,7 +31,7 @@ voice cello  cello        vol=1.1  pan=0.15 bright=0.85 glide=0.16 rel=0.35 rev=
 voice horn   trumpet      vol=0.7  pan=0.45 bright=0.6 rel=0.3 rev=0.8
 
 # The train rolls aboard: rail joints further and further apart, then stopped.
-pattern aboard
+part aboard
 wheel | xo.. xo.. .xo. ...x | o... ..xo .... ..xo | .... .... xo.. .... | .... xo.. .... .... |
 rail  | xo.. xo.. .xo. ...x | o... ..xo .... ..xo | .... .... xo.. .... | .... xo.. .... .... |
 reed  | _ | ........ F2<------- | ----------------> | _ |
@@ -41,7 +41,7 @@ kick  | _ | _ | .... .... .... .... | .... x... .... .... |
 bass  | _ | _ | _ | ............ C2- ~E2- |
 
 # One hit, four answers. The chained wheels knock every six beats, on the sea's time.
-pattern deck
+part deck
 chords | Fm9 | % | % | Dbmaj7 C7b9 | Fm9 | % | Gbmaj7 | C7b9 |
 bass   | F1!------- .... Ab1!?- G1!?- | .. F1!----- C2- .. Eb2- ~E2- | F1!------- .... Ab1!?- Bb1!?- | ........ Db2!----- C2- |
 bass   | F1!------- .... Ab1!?- G1!?- | .. F1!----- C2- .. Eb2- ~E2- | Gb1!------- .... Bb1!?- ~Ab1!?- | C2!--- ...... G1?- E1- .. |
@@ -60,7 +60,7 @@ hand5  | _ | x--............. | _ | x--............. | _ | x--............. | _ 
 
 # A growl in the bass's rests. Then the hands lose the plot: each answer
 # louder and sooner than the last, climbing, until somebody cuts it dead.
-pattern swell
+part swell
 chords | Fm9 | % | Dbmaj7 | % | Gbmaj7 | C7b9 |
 bass   | F1!------- .... Ab1!?- G1!?- | .. F1!----- C2- .. Eb2- ~E2- | Db2!------- .... F2!?- Eb2!?- | .. Db2!----- Ab1- .. C2- Ab1- | Gb1!------- .... Bb1!?- ~Ab1!?- | C2!------- ........ |
 hull   | F1?----- ........ .. | _ | Db1+Db2?----- ........ .. | _ | Gb1?----- ........ .. | C1+C2------- ........ |
@@ -78,7 +78,7 @@ hand4  | .............x-. | _ | .............x-. | _ | ..........X-.... | ..... 
 hand5  | _ | x--............. | _ | x--............. | _ | _ |
 
 # Engine only. The hull rolls between F and G flat, and the cello groans across it.
-pattern hold
+part hold
 hull  | F1+C2--------------- | ........ Gb1+Db2------- | = | F1+C2--------------- | ........ Gb1+Db2------- | _ |
 reed  | F2<--------------- | ------> .. Gb2<------- | --------------> .. | F2?<--------------- | ------> .. Gb2?<------- | ----------> ...... |
 # 1:05, the station chime, slowed to the speed of a ship: up a sixth, down a semitone, down a third
@@ -91,7 +91,7 @@ horn  | _ | _ | _ | _ | _ | .... F3<>------- .... |
 bass  | _ | _ | _ | _ | _ | ............ C2- ~E2- |
 
 # Open sea: the wheels find the tempo and the kick stands on every beat.
-pattern sea
+part sea
 chords | Fm9 | % | Gbmaj7 | % | Dbmaj7 | % | C7b9 | % |
 bass   | F1!--- F1?- .. Ab1- C2- .. F1- | .. F1!--- .. Eb2- ~E2- F2- C2- | Gb1!--- Gb1?- .. Bb1- Db2- .. Gb1- | .. Gb1!--- .. F2- Db2- Bb1- Ab1- |
 bass   | Db2!--- Ab1?- .. C2- Ab1- .. F1- | .. Db2!--- .. Ab1- C2- Db2- Ab1- | C2!--- G1?- .. Bb1- Db2- .. C2- | C2!--- ............ |
@@ -111,7 +111,7 @@ hand4  | _ | ..........x-.... | _ | ..........x-.... | _ | ..........x-.... | _ 
 hand5  | .............x-- | % | % | % | % | % | % | _ |
 
 # The echo runs backwards: the faintest answer first, and the hit comes last.
-pattern undertow
+part undertow
 chords | Fm9 | % | Dbmaj7 | C7b9 |
 hand5  | .x--............ | _ | .x--............ | .x--............ |
 hand4  | ....x-.......... | _ | ....x-.......... | ....x-.......... |
@@ -127,4 +127,4 @@ wheel  | xo.. xo.. .xo. ...x | o... ..xo .... ..xo | .... .... xo.. .... | _ |
 rail   | xo.. xo.. .xo. ...x | o... ..xo .... ..xo | .... .... xo.. .... | _ |
 
 play aboard
-loop deck swell hold sea undertow
+order deck swell hold sea undertow

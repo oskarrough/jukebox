@@ -15,11 +15,11 @@ voice bass   upright vol=0.81  spot=0.55 rev=0.08
 voice keys   rhodes  vol=0.56  pan=-0.21 rev=0.18
 voice glint  vibes   vol=0.34  pan=0.23 motor=2.2 rev=0.34
 
-pattern Wipe
+part Wipe
 ride  | b... .... o... .... | _ |
 hand  | _ | o... x... X... ..o. |
 
-pattern A
+part A
 ride  | x... .... o... ..o. | x... .... o... .... | x... .... o... ..o. | x... .... b... .... |
 hand  | ...o x... ..o. X... | ..o. x..o .o.. X..o | ...o x... ..o. X... | ..o. x..o .... X.o. |
 heel  | x... .... ..o. .... | x... .... o... .... | x... .... ..o. .... | x... .... x... .... |
@@ -27,4 +27,4 @@ bass  | F2--- .. C3- . A2-- .. C3- | Bb2--- . F2-- C3-- ... B2- | A2--- .. E3- .
 keys  | .. A3+C4+D4+G4--- .... .. G3+C4+E4-- . | ... Ab3+C4+D4+G4-- ... .. Ab3+D4+F4- ... | .. G3+C4+E4--- .... .. F#3+C4+E4-- . | ... B3+D4+F4+A4-- ... . Bb3+D4+E4+A4--- .. |
 glint | .... .... .... . A4-- | C5----- .. D5- C5- .. A4- | .... .. G4-- . E4--- .. | .... .... .. F4- E4- .. |
 
-loop Wipe A
+order Wipe A

@@ -8,8 +8,8 @@ game     demo
 
 voice bars vibes vol=1.35 motor=3.4
 
-pattern A
+part A
 bars | Eb4+G4+Bb4+D5------- | .. C5 G4 D5- F5- |
 bars | C4+Ab4+Eb5---- G5? F5? C5? | F4+Ab4+Bb4+D5--- . Bb4? G4?- |
 
-loop A
+order A

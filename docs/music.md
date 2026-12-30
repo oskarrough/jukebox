@@ -16,8 +16,9 @@ Song, score, loop, loopjam and table, and where they're heading, are in [loopjam
 - **Sound**: what you hear, such as the Blood vibraphone.
 - **Voice**: what one sound plays, typed in the score and named on a `voice` line.
 - **Track**: what one instrument plays, drawn on a surface. It's editable, whoever plays it.
-- **Pattern**: a named passage that can span voices, as in `.song`.
-- **Arrangement**: order and repeats.
+- **Part**: one section of a song, like A or B, with its own bars for any of the voices.
+- **Order**: the order the parts go round in.
+- **Arrangement**: the intro, the order and its repeats.
 - **Clock**: shared musical time.
 - **Mix**: levels, pan, effects and placement.
 
@@ -41,15 +42,15 @@ A voice isn't a sound: two voices can share one. In `src/synth.js`, as in other 
 
 ## Today
 
-The Guide and the editor's hints use the words above. In a score, `voice bass upright part=root` is the voice `bass`, with the sound `upright` and the chord role `root`.
+The Guide and the editor's hints use the words above. In a score, `voice bass upright tones=root` is the voice `bass`, with the sound `upright` and only the chord’s root.
 
 ### Surface and Score
 
-`/` reopens the last song and view, stopped. On your first visit, or when you press + in Songs, Surface opens with four bars of chords for your drawing to follow and no backing notes. Even an older draft with only a title, key and tempo plays: the strings follow the home chord for four bars until you write a pattern. Saving that draft adds the four silent bars to the file. Press Songs for the list or the staggered bars for the piano roll. Switch to Score to edit the song while it plays. Saving writes the score, not the drawing.
+`/` reopens the last song and view, stopped. On your first visit, or when you press + in Songs, Surface opens with four bars of chords for your drawing to follow and no backing notes. Even an older draft with only a title, key and tempo plays: the strings follow the home chord for four bars until you write a part. Saving that draft adds the four silent bars to the file. Press Songs for the list or the staggered bars for the piano roll. Switch to Score to edit the song while it plays. Saving writes the score, not the drawing.
 
 A song link opens on Score unless it asks for Surface. `/jukebox` opens Midnight Octet in Score. Both views share the clock and mix. Unsaved score edits are heard too. Muting a track in one view mutes it in the other; the faders in Mix don’t write to the score.
 
-Draw over the whole song or loop one pattern. A drawing lasts four bars. It needs a `key`, four steps per beat and a pattern whose length is a multiple of four bars. A whole song needs a loop, one meter and no section transpositions. The intro and loop must each fit a whole number of drawings. Drawings follow tempo bends (`pattern riff tempo=132>90`); songs with only abrupt tempo changes still play alone. Otherwise the song plays alone and Surface says why. Drawings stay with the song you drew them on. To play together in a loopjam, choose a pattern with a steady tempo.
+Draw over the whole song or loop one part. A drawing lasts four bars. It needs a `key`, four steps per beat and a part whose length is a multiple of four bars. A whole song needs a loop, one meter and no section transpositions. The intro and loop must each fit a whole number of drawings. Drawings follow tempo bends (`part riff tempo=132>90`); songs with only abrupt tempo changes still play alone. Otherwise the song plays alone and Surface says why. Drawings stay with the song you drew them on. To play together in a loopjam, choose a part with a steady tempo.
 
 Every surface plays in 4/4. In 3/4, play Steps, Drums, Bass or Swarm over Nocturne in G Minor. Strum also plays in 3/4 if the score has a chord row. Steps repeats every twelve sixteenths. The flies take four bars to come round, crossing wires between steps. Other surfaces sit out until you return to 4/4.
 
@@ -134,11 +135,11 @@ A named song starts with one drawing track and an empty drawing for each surface
 
 To play two tracks together, draw a beat on Drums, press + above the drawing and draw on Steps. The new track starts silent. Pick either track to edit it while both play. Each has its own drawings, instrument, row sounds, mute and level.
 
-The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and Gears and by sound elsewhere. Held notes on Drift, Bloom and Sweep sound but aren’t in the take. Click a note or hit to return to its track and see what played it. Under the drawing, press the bar number to choose a song or pattern, Notes to read the track by bar, or Mix for levels. Press Inspect, then a control or a mark to look inside without changing it. Escape cancels or closes the details.
+The roll shows your take in both views. Pitched notes sit at their pitches, even from Drums. Hits have lanes below, by row on Drums and Gears and by sound elsewhere. Held notes on Drift, Bloom and Sweep sound but aren’t in the take. Click a note or hit to return to its track and see what played it. Under the drawing, press the bar number to choose a song or part, Notes to read the track by bar, or Mix for levels. Press Inspect, then a control or a mark to look inside without changing it. Escape cancels or closes the details.
 
 Each Play starts a new take. Loop notes stay until the music comes round again; intro notes stay for the take. The drawing plays, not the take. A loopjam shares its own drawings, not your solo drawing or take.
 
-To hold on to what you heard, open Notes under the drawing and press Keep last loop. It keeps one loop per track for each song or pattern, whatever you draw next, until you discard it or close the tab. A kept loop can’t include local clips.
+To hold on to what you heard, open Notes under the drawing and press Keep last loop. It keeps one loop per track for each song or part, whatever you draw next, until you discard it or close the tab. A kept loop can’t include local clips.
 
 - It holds only what you heard from that track in the loop: no intro, no muted notes, and gaps if you press before the loop has come round. Embers’ crackle isn’t in it, and a line Contour plays on flute can be kept only whole: pressed part way through a breath, Keep waits for its last note, and a line across the start of the loop can’t be kept. Scribble’s grains and Sweep’s moving filter can’t be kept, nor can notes held on Drift and Bloom, which aren’t in the take.
 - Hear kept loop plays it in place of that track’s drawing while the song plays, or alone when it’s stopped.
@@ -146,7 +147,7 @@ To hold on to what you heard, open Notes under the drawing and press Keep last l
 
 Each song keeps its tracks in this browser, even empty ones. The drawings, sounds, settings, mute and level come back when you switch songs, reload or open the same song in another tab. With two tabs open, the last edit wins. The take, Backing switch and the mix of the score’s own voices don’t survive a reload.
 
-Kept loops and the way back from an editable copy survive a reload in the same tab. A loop kept over one pattern is linked in Notes, since a reload opens the whole song. If the browser has no room for a kept loop, Notes says it lasts only until you reload; the ones already saved stay.
+Kept loops and the way back from an editable copy survive a reload in the same tab. A loop kept over one part is linked in Notes, since a reload opens the whole song. If the browser has no room for a kept loop, Notes says it lasts only until you reload; the ones already saved stay.
 
 On a pitched surface, open the sound picker and press Choose clip, or drop audio on the track (up to five seconds and 2 MB). Steps plays the clip at the pitch and length you draw. On Scribble, draw across its waveform to play tiny pieces in stroke order. The clip stays on its track when you switch songs. It never leaves the page and is gone after a reload.
 

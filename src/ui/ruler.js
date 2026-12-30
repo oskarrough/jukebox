@@ -16,7 +16,7 @@ function size(lines, pattern) {
 			.trim()
 			.split(/\s+/)
 		const word = words[0].toLowerCase()
-		if (word === 'pattern' && words[1]) {
+		if ((word === 'part' || word === 'pattern') && words[1]) {
 			cur = patterns[words[1]] = {}
 			words.forEach((w, i) => {
 				if (w.toLowerCase() === 'from') cur.from = words[i + 1]

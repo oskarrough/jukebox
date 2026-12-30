@@ -1,10 +1,12 @@
 // What the score's shorthand stands for, read from the text without touching
 // it: the lines a pattern gets from the one it starts from, and what a % or _
 // bar plays.
+import { ORDER, PART } from '../../score.js'
 const MUSIC = /^\s*([A-Za-z_]\w*)(@\d+)?\s*\|/
-const HEAD = /^\s*pattern\s+(\S+)(?:\s+from\s+(\S+))?/i
+const HEAD = new RegExp(`^\\s*${PART}\\s+(\\S+)(?:\\s+from\\s+(\\S+))?`, 'i')
+const ARRANGE = new RegExp(`^\\s*(play|${ORDER})\\b`, 'i')
 
-// The lines each `pattern X from Y` gets from Y and doesn't write itself, as
+// The lines each `part X from Y` gets from Y and doesn't write itself, as
 // [{ at, name, lines: [{ voice, text }] }]: `at` is where its block ends, the
 // end of its last line that isn't blank, and where an inherited line goes if
 // it becomes a real one. A voice the pattern writes a plain line for, or mutes,
@@ -20,7 +22,7 @@ export function inherited(text) {
 		const start = at
 		at += line.length + 1
 		const head = HEAD.exec(line)
-		if (head || /^\s*(play|loop)\b/i.test(line)) {
+		if (head || ARRANGE.test(line)) {
 			close()
 			cur = null
 		}

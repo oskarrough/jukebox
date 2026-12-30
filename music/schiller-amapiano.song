@@ -22,14 +22,14 @@ voice clap   clap    vol=0.28 rev=0.16
 voice open   ohat    vol=0.15 pan=-0.12 rev=0.12
 
 # Four bars outside the door; the hook is there before the bass arrives.
-pattern doorway
+part doorway
 keys    | A3+C4+E4+B4------- ........ | ...... A3+C4+E4+B4--- ...... | G3+B3+D4+E4------- ........ | ...... G3+B3+D4+E4--- ...... |
 whistle | .. E5- G5- A5--- .. G5- E5- | .... D5- E5--- ...... | .. E5- G5- A5--- .. G5- E5- | D5--- B4- D5- E5--- .... |
 shake   | xoxo xoxo xoxo xoXo | % | % | xoxo xoxo xoxo xoXX |
 rim     | _ | .... .... .... x... | _ | .... .... .... x..o |
 
 # Two bars each of Am9, G6, Fmaj9, Em7; the offbeats leave the bass room.
-pattern street
+part street
 keys    | .. A3+C4+E4+B4----- .... A3+C4+E4+B4--- | ...... A3+C4+E4+B4----- .... | .. G3+B3+D4+E4----- .... G3+B3+D4+E4--- | ...... G3+B3+D4+E4----- .... |
 keys    | .. A3+C4+E4+G4----- .... A3+C4+E4+G4--- | ...... A3+C4+E4+G4----- .... | .. G3+B3+D4+E4----- .... G3+B3+D4+E4--- | ...... G3+B3+D4+E4----- .... |
 log     | A2- ... A2 . E3- .. A2- . C3- | .. A2- . G2 A2- ... E2- A2- . | G2- ... G2 . D3- .. G2- . B2- | .. G2- . A2 G2- ... D2- G2- . |
@@ -43,28 +43,28 @@ rim     | .... ..x. .... .... | .... ..x. .... ..o. | .... ..x. .... .... | ....
 clap    | .... .... .... x... | % | % | % | % | % | % | % |
 
 # Answer from the pavement: the hook rests, a woody little reply takes over.
-pattern pavement from street
+part pavement from street
 mute whistle
 answer  | .... .... E5- A5- G5- E5- | .... C5- E5- ........ | .... .... D5- G5- E5- D5- | .... B4- D5- ........ |
 answer  | .... .... C5- E5- G5- A5- | .... G5- E5- ........ | .... .... B4- D5- E5- G5- | E5--- ........ .... |
 open    | .... .... ..x. .... | _ | .... .... ..x. .... | _ | .... .... ..x. .... | _ | .... .... ..x. .... | _ |
 
 # Eight bars of air; bass answers only in the second half of each phrase.
-pattern air from street
+part air from street
 mute kick clap whistle rim
 shake   | x.o. x.o. x.o. x.o. | % | % | % | % | % | % | x.o. x.o. x.o. .... |
 log     | _ | ........ A2- . E3- A2- . | _ | ........ G2- . D3- G2- . | _ | ........ F2- . C3- F2- . | _ | ........ E2- . G2- E2- . |
 answer  | E5--- ........ .... | _ | D5--- ........ .... | _ | C5--- ........ .... | _ | B4--- ........ .... | .... .... D5- E5- G5- A5- |
 
-pattern lanterns from street
+part lanterns from street
 open    | .... .... ..x. .... | _ | .... .... ..x. .... | _ | .... .... ..x. .... | _ | .... .... ..x. .... | _ |
 answer  | _ | ........ .... C5- E5- | _ | ........ .... B4- D5- | _ | ........ .... C5- E5- | _ | ........ .... B4- D5- |
 
 # Last phrase thins towards the door again; no crash or hard ending at the seam.
-pattern home from street
+part home from street
 whistle | .. E5- G5- A5--- .. G5- E5- | .... D5- E5--- ...... | _ | _ | .. E5- G5- A5--- .. C6- A5- | G5--- E5--- ........ | _ | ........ .... D5- E5- |
 clap    | .... .... .... x... | % | % | % | .... .... .... x... | % | _ | _ |
 kick    | x... .... x... .... | x... .... ..x. .... | x... .... x... .... | x... .... .... .... | x... .... x... .... | x... .... .... .... | _ | _ |
 
 play doorway
-loop street pavement street air lanterns home
+order street pavement street air lanterns home

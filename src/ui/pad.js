@@ -85,7 +85,7 @@ export function chordLadder(sym, key) {
 export function harmonyVoice(text) {
 	const { song } = parse(text)
 	const follows = followers(text, song)
-	return song.voices.find((v) => follows.has(v.name) && (v.part === 'chord' || v.part === 'rootless'))?.name ?? null
+	return song.voices.find((v) => follows.has(v.name) && (v.tones === 'chord' || v.tones === 'rootless'))?.name ?? null
 }
 
 // The melodic voices that play the chord row's chords, by name: those with
@@ -123,7 +123,7 @@ export function writeChord(text, name, bar, sym) {
 		const row = `chords | ${[...Array(bar).fill('_'), sym].join(' | ')} |`
 		const head = text.replace(/\s+$/, '')
 		const ln = head.split('\n').length + 3
-		return { text: `${head}\n\npattern A\n${row}\n\nloop A\n`, ln, col: row.lastIndexOf(sym) }
+		return { text: `${head}\n\npart A\n${row}\n\norder A\n`, ln, col: row.lastIndexOf(sym) }
 	}
 	const where = compile(text, name).loop.sections[0]?.where?.chords ?? []
 	const own = (ln) => p.chords.some((l) => l.ln === ln)

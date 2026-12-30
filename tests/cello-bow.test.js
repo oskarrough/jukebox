@@ -9,7 +9,7 @@ const rms = (x, a, b) => Math.hypot(...x.subarray(Math.round(a * SR), Math.round
 const dB = (x) => 20 * Math.log10(x)
 
 test('a cello keeps < and > as one bow stroke; other bowed and plucked sounds ignore them', () => {
-	const song = (inst) => compile(`reverb 0\nvoice a ${inst}\npattern A\na | C3<--- ---- ---- >---- |\nloop A`)
+	const song = (inst) => compile(`reverb 0\nvoice a ${inst}\npart A\na | C3<--- ---- ---- >---- |\norder A`)
 	expect(song('cello').errors).toEqual([])
 	expect(song('cello').loop.events[0].breath.map((b) => b.shape)).toEqual(['<', '', '', '>'])
 	expect(song('upright').loop.events[0].breath).toBeUndefined()

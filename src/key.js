@@ -1,5 +1,5 @@
 // Song key: infer it, transpose the score text, and name a new song.
-import { CHORD_RE, NOTE_TOKEN, compile, noteToMidi, parse, parseKey } from './score.js'
+import { CHORD_RE, NOTE_TOKEN, compile, noteToMidi, parse, parseKey, PART } from './score.js'
 
 const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
@@ -110,7 +110,7 @@ function upsertKeyLine(text, key) {
 	let at = 0
 	for (let i = 0; i < lines.length; i++) {
 		if (/^(title|about|composer|by|street|at)\b/i.test(lines[i])) at = i + 1
-		else if (/^(tempo|beats|steps|reverb|voice|pattern)\b/i.test(lines[i])) {
+		else if (new RegExp(`^(tempo|beats|steps|reverb|voice|${PART})\\b`, 'i').test(lines[i])) {
 			at = i
 			break
 		}

@@ -15,18 +15,18 @@ voice hand  guitar vol=0.8 action=low
 voice bow   cello  vol=0.7 trans=0.06
 voice golpe golpe  vol=0.5
 
-pattern compas
+part compas
 hand  | F#2+C#3+F#3+G3+B3+E4!:down-------  F#2+C#3+F#3+G3+B3+E4?:up- F#2+C#3+F#3+G3+B3+E4!?:down- F#2+C#3+F#3+G3+B3+E4:down---  G2+B2+D3+G3+B3+E4!:down--- G2+B2+D3+G3+B3+E4?:up- G2+B2+D3+G3+B3+E4!?:down- G2+B2+D3+G3+B3+E4!?:up- G2+B2+D3+G3+B3+E4:down-  F#2+C#3+F#3+G3+B3+E4!!:down-----------  ........ |
 golpe | x.......  ........  ........ ....  X...........   ....o... |
 
 # The guitar strikes the G and the cello is already under it. The bow grows as the string dies, then falls the semitone home.
-pattern nota
+part nota
 hand  | F#2!:thumb---  F#3:picado G3!?:picado A3!?:picado B3!?:picado  C#4:picado D4!?:picado C#4!?:picado B3!?:picado  A3:picado B3!?:picado C#4!?:picado D4!?:picado  E4:picado D4!?:picado C#4!?:picado B3!?:picado  C#4:picado D4!?:picado E4!?:picado F#4!?:picado  E4:picado D4!?:picado E4!?:picado F#4!?:picado  G4!!:picado------------------- | ------------------------ ........................ |
 bow   | ............................ G4<------------------- | ---------------------------- ~F#4>--------------- .... |
 golpe | x.......  ........  ............  x...........  ........ | ........  ........  ............  o...........  o...o... |
 
 # Alzapúa over the open G and B
-pattern alzapua
+part alzapua
 hand  | F#2!:thumb- G3+B3!?:thumb G3+B3!?:up  C#3:thumb- G3+B3!?:thumb G3+B3!?:up  E3!:thumb- G3+B3!?:thumb G3+B3!?:up  D3:thumb- G3+B3!?:thumb G3+B3!?:up  G2!:thumb- G3+B3!?:thumb G3+B3!?:up  B2:thumb- G3+B3!?:thumb G3+B3!?:up  A2:thumb- G3+B3!?:thumb G3+B3!?:up  F#2+C#3+F#3+G3+B3+E4!!:down-----------  ........ |
 golpe | x.......  x.......  x...........  X...........  ....o... |
 
@@ -34,7 +34,7 @@ golpe | x.......  x.......  x...........  X...........  ....o... |
 # and the nail catches that string alone on its way back up, or the chord would bury it. It climbs to B and falls back, then
 # climbs again, higher. At the top the guitar holds that G too, an octave up, the only way it can: by striking it again and
 # again. There the bow comes back to it, and the two burn down together.
-pattern debajo
+part debajo
 hand  | F#2!:thumb---  F#2:picado G2!?:picado A2!?:picado G2!?:picado  F#2:picado E2!?:picado F#2!?:picado G2!?:picado  A2:picado B2!?:picado C#3!?:picado D3!?:picado  E3:picado F#3!?:picado G3!?:picado A3!?:picado  B3:picado C#4!?:picado D4!?:picado E4!?:picado  F#4:picado D4!?:picado E4!?:picado F#4!?:picado  G4!!:picado------------------- |
 bow   | ............................ G4<------------------- |
 golpe | x.......  ........  ............  x...........  ........ |
@@ -68,8 +68,8 @@ bow   | ---------------------------- ~F#4>--------------- .... |
 golpe | o.......  ........  ............  o...........  ........ |
 
 # The first run again. Nobody takes the note; the nail keeps the compás as far as the fourth step, and leaves that one out.
-pattern sola
+part sola
 hand  | F#2!:thumb---  F#3:picado G3!?:picado A3!?:picado B3!?:picado  C#4:picado D4!?:picado C#4!?:picado B3!?:picado  A3:picado B3!?:picado C#4!?:picado D4!?:picado  E4:picado D4!?:picado C#4!?:picado B3!?:picado  C#4:picado D4!?:picado E4!?:picado F#4!?:picado  E4:picado D4!?:picado E4!?:picado F#4!?:picado  G4!!:picado------------------- | ------------------------------------------------ |
 golpe | x.......  ........  ............  x...........  x....... | x!?.......  x!?.......  x?...........  ............  ........ |
 
-loop compas nota alzapua debajo sola
+order compas nota alzapua debajo sola

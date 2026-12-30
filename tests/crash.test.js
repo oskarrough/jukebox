@@ -12,7 +12,7 @@ function crash() {
 }
 
 test('one crash carries a quiet stroke into an accent, in live blocks, the score and a seat', async () => {
-	const song = compile('tempo 120\nvoice edge crash vol=1 rev=0\npattern A\nedge | ..o. X..o x... .... |\nloop A')
+	const song = compile('tempo 120\nvoice edge crash vol=1 rev=0\npart A\nedge | ..o. X..o x... .... |\norder A')
 	expect(song.errors).toEqual([])
 	expect(isPhysical('crash')).toBe(true)
 	const audio = new OfflineAudioContext(2, rate * 2, rate)

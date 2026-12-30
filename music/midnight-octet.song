@@ -21,7 +21,7 @@ voice sax    sax     vol=0.48 pan=0.08  bright=0.88 att=0.05 rel=0.16 glide=0.09
 voice horn   trumpet vol=0.82 pan=-0.10 bright=0.78 att=0.05 rel=0.18 glide=0.10 rev=0.42
 
 # Late-night rhythm section: soft, ghosted 2D drumhead kit, walking upright bass, sparse jazz comping.
-pattern groove
+part groove
 chords | Dm9 | Gm9 | C13 | Fmaj9 A7b9 |
 akick  | x... .... ..o. .... | x... .... .... ..o. | x... .... ..o. .... | x... .... ..o. .... |
 asnare | .... o... ..o. x..o | .... o..o .... x... | .... o... ..o. x..o | .... o... ..o. x... |
@@ -33,14 +33,14 @@ gtr    | .... .... ..x- .... | .... ..x- .... .... | .... .... ..x- .... | .... 
 vibes  | A4----- ........ .. | G4----- ........ .. | E4----- ........ .. | F4------- E4----- .. |
 
 # The tenor waits for the downbeat, says three notes and stops: the gap where the snare lands is the hook.
-pattern sax_head from groove
+part sax_head from groove
 cello  | D3------- ........ | G3------- ~Bb3----- .. | E3------- ........ | A3------- G3?----- .. |
 sax    | ... A3? C4 . ~D4!- .... .. F3? A3 | Bb3! .. Bb3? D4 . ~F4- .... .... | ... G3? Bb3 . ~C4!- . E4? D4 . Bb3 ... | ... A3? C4 . A3- .. C#4? E4 Bb3 A3- . |
 
 # Miles/Chet-inspired warm trumpet solo: space, lip slurs, soft pickups, and dynamic bloom.
-pattern brass_head from groove
+part brass_head from groove
 cello  | D3?----------- .... | G3?----------- .... | E3?----------- .... | A3?----- G3?----- .... |
 horn   | .... .. A3? ~D4------ .. | .... F4- ~E4- D4?----- .. | .. C4? ~E4---- G4!--- ~F4- .. | E4--- ~D4- A3?--------- |
 
 play groove
-loop sax_head brass_head
+order sax_head brass_head

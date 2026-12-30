@@ -9,8 +9,8 @@ game     demo
 
 voice bars marimba vol=1.68
 
-pattern A
+part A
 bars | E3- B4 E5 G5- B4- . E5? | D3-- A4 D5 A4 F#5 E5 . A4? |
 bars | C3- G4 B4 E5- G5- . E5? | B2- F#4- D#5 B4 F#5 D#5 B4? . |
 
-loop A
+order A

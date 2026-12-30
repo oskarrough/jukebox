@@ -13,7 +13,7 @@ voice sax    sax     vol=0.70 pan=0.18  bright=0.92 rel=0.10 rev=0.22
 # The guitar: the arm never stops, down on the even steps and up on the odd ones, most of it scratches. The down on beat one is the stroke that stays out until the drop, where the whole barre lands. gate= keeps the chops short; the drop has its own, so it stops with the band. The pick scrapes once, just before that.
 voice skank  cleanguitar vol=0.7 pan=0.34  gate=0.7 rev=0.10
 voice piano  piano   vol=0.86 pan=-0.16 bright=0.94 gate=0.75 rel=0.12 rev=0.14
-voice bubble rhodes  vol=0.72 pan=-0.34 bright=0.92 gate=0.72 rel=0.14 rev=0.16 part=rootless center=Bb3
+voice bubble rhodes  vol=0.72 pan=-0.34 bright=0.92 gate=0.72 rel=0.14 rev=0.16 tones=rootless center=Bb3
 voice bass   upright vol=1.28 pan=-0.04 spot=0.62 glide=0.07 rel=0.14 rev=0.04
 voice kick   akick   vol=0.64 pan=0     rev=0.04
 voice snare  asnare  vol=0.54 pan=-0.04 spot=0.08 rev=0.14
@@ -25,7 +25,7 @@ voice tom    atom    vol=0.46 pan=0.14  spot=0.25 rev=0.12
 voice crash  crash   vol=1.15 pan=-0.22 rev=0.18
 
 # 0:00.0 (2 bars = 4.44s) — Find the One: bass and percussion plant beat one twice, then push over the barline.
-pattern set
+part set
 chords | Gm9 | C13 |
 bass   | G1!--- .. Bb1? C2 D2!- F2- D2? C2 Bb1- | C2!--- .. G2?- E2!- C2- Bb1? A1 . D2! |
 kick   | x... .... x... .... | x... .... x... ...o |
@@ -34,7 +34,7 @@ hat    | x.o. x.o. x.o. O.p. | x.o. x.o. x.o. O.p. |
 conga  | o... ..o. x..o X.o. | o... ..o. x..o X..X |
 
 # 0:04.4 (8 bars = 17.78s) — Nobody on One: beat one is empty in every track for 7 bars while bass owns the tune; everybody lands together on bar 8 (0:20.0).
-pattern A
+part A
 chords | Gm9 | C13 | Gm9 | C13 | Ebmaj9 | D7#9 | Gm9 | Gm9 |
 bass   | .. G1!- . Bb1 C2- D2!--- .. F2? D2 | .... C2!- ~E2- G2!- . E2? D2- C2 Bb1 | . G1!-- Bb1? C2 D2- F2!- . D2? ~G2! F2? D2- | ... C2 ~E2!- G2- Bb2!- A2 G2 E2? . C2- |
 bass   | .. Eb2!- ~G2- Bb2- D3!- . Bb2? G2- F2- | .... D2!- F#2- A2!- C3- A2? F#2 D2- | .. G1!- Bb1? C2 D2- F2! . D2? C2 D2! . F2! F#2! | G1!!--- .... .. D2? F2 G2! . A2! . |
@@ -64,7 +64,7 @@ crash  | _ | _ | _ | _ |
 crash  | _ | _ | _ | X... .... .... .... |
 
 # 0:22.2 (8 bars = 17.78s) — Sunny Side of One: B flat lift where they claim beat one; ride and Rhodes open up, sax and trumpet trade phrases, then steppers drive into a stop-time turnaround.
-pattern B
+part B
 chords | Bbmaj9 | Ebmaj9 | Dm7 | Gm9 | Cm9 | F13 | Ebmaj9 | D7#9 |
 bass   | Bb1!--- .. F2? G2 Bb2!- . G2? F2- D2- | Eb2!--- .. Bb2? C3 Bb2!- G2- F2? Eb2 D2- | D2!--- .. A2? G2 F2!- . D2? C2- A1- | G1!--- .. D2? F2 G2!- F2- D2? Bb1 G1- |
 bass   | C2!--- .. G2? Bb2 C3!- . Bb2? G2- Eb2- | F2!--- .. C3? Bb2 A2!- F2- Eb2? C2 A1- | Eb2!--- .. Bb2? G2 Bb2!- . G2? F2- Eb2- | D2!--- .... D2!- .. D2? F#2 . A2! |
@@ -96,4 +96,4 @@ crash  | o... .... .... .... | _ | _ | _ |
 crash  | _ | _ | o... .... .... .... | _ |
 
 play set
-loop A B
+order A B

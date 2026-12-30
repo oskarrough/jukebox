@@ -1011,7 +1011,7 @@ export function mountSurface(root, jb, onReady, store, loopjam = null) {
 				: hasPalm()
 					? `${active.help} Roll the wheel, or use several fingers, for a rasgueado. Hold still between the strings, or hold the right button, to stop them. Knock on the wood below. Hold D or touch the blue strip to damp all six strings, lightly on the left, firmly on the right.`
 					: active.help
-		const what = on.passage === WHOLE ? 'song' : 'pattern'
+		const what = on.passage === WHOLE ? 'song' : 'part'
 		const fog = active.id === 'steps' && active.surface.ink === 'fog'
 		const rub = active.id === 'steps' && erase
 		const untuned =

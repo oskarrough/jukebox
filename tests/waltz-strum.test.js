@@ -7,7 +7,7 @@ import { createTrack } from '../src/track/instrument.js'
 import { recover, snapshot } from '../src/track/recovery.js'
 import { stringsFor, strumStrings } from '../src/strum/strum.js'
 
-const waltz = 'title Waltz\nkey Gm\ntempo 100\nbeats 3\nsteps 4\nvoice g guitar\npattern A\nchords | Gm | Eb | Cm | D7 |\nloop A'
+const waltz = 'title Waltz\nkey Gm\ntempo 100\nbeats 3\nsteps 4\nvoice g guitar\npart A\nchords | Gm | Eb | Cm | D7 |\norder A'
 const song = (name) => readFileSync(`music/${name}.song`, 'utf8')
 function setup(score = waltz) {
 	const audio = new OfflineAudioContext(1, 1, 44100)

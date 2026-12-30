@@ -101,16 +101,16 @@ test('a song opens whole if it fits, and says why if not', () => {
 	expect(why('close-shave', WHOLE)).toBe('intro: 2 bars')
 	expect(all.find((s) => s.name === 'close-shave').start).toBe('A')
 	const odd = (lines) =>
-		backings({ t: `title T\nkey C\nvoice k kick\npattern A\nk | x... x... x... x... |${' % |'.repeat(3)}\n${lines}` })[0].passages[0].why
-	expect(odd('pattern B from A tempo=90\nloop A B')).toBe('changes tempo')
-	expect(odd('pattern B beats=3\nk | x... x... x... | % | % | % |\nloop A B')).toBe('changes meter')
-	expect(odd('loop A A+5')).toBe('changes key')
+		backings({ t: `title T\nkey C\nvoice k kick\npart A\nk | x... x... x... x... |${' % |'.repeat(3)}\n${lines}` })[0].passages[0].why
+	expect(odd('part B from A tempo=90\norder A B')).toBe('changes tempo')
+	expect(odd('part B beats=3\nk | x... x... x... | % | % | % |\norder A B')).toBe('changes meter')
+	expect(odd('order A A+5')).toBe('changes key')
 	expect(odd('play A')).toBe('never repeats')
-	expect(odd('loop A')).toBeNull()
-	const half = 'pattern B\nk | x... x... x... x... | % |\n'
-	expect(odd(half + 'play B\nloop B')).toBe('intro: 2 bars')
-	expect(odd(half + 'play A\nloop B')).toBe('loop: 2 bars')
-	const [short] = backings({ t: `title T\nkey C\nvoice k kick\n${half}loop B B` })
+	expect(odd('order A')).toBeNull()
+	const half = 'part B\nk | x... x... x... x... | % |\n'
+	expect(odd(half + 'play B\norder B')).toBe('intro: 2 bars')
+	expect(odd(half + 'play A\norder B')).toBe('loop: 2 bars')
+	const [short] = backings({ t: `title T\nkey C\nvoice k kick\n${half}order B B` })
 	expect(short.start).toBe(WHOLE)
 	expect(short.why).toBeNull()
 })
@@ -272,7 +272,7 @@ test('Listen moves a ringing drawing and a quieter preview with the backing, but
 })
 
 test('a passage swings as its pattern says, or the one it builds on, or the song', () => {
-	const text = `title T\nkey C\nswing 0.1\nvoice k kick\npattern A swing=0.3\nk | x... x... x... x... |\npattern B from A\npattern C\nk | x... x... x... x... |`
+	const text = `title T\nkey C\nswing 0.1\nvoice k kick\npart A swing=0.3\nk | x... x... x... x... |\npart B from A\npart C\nk | x... x... x... x... |`
 	expect(['A', 'B', 'C'].map((p) => loadBacking(text, p).swing)).toEqual([0.3, 0.3, 0.1])
 })
 

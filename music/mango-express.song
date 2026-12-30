@@ -27,7 +27,7 @@ voice conga  conga   vol=0.6  pan=0.34  rev=0.1
 voice crash  crash   vol=0.8 pan=-0.25 rev=0.2
 
 # Doors closing: left guitar, then right, then the bass can't wait any longer.
-pattern Boarding
+part Boarding
 gl     | . G3 E4 . . C4 . E4 G4 . . E4 . C4 . . | . A3 F4 . . C4 . F4 A4 . . F4 . C4 . . | . A3 F4 . . C4 . F4 C5 . . F4 . C4 . . | . G3 F4 . . B3 . F4 G4 . . F4 . B3 . . |
 gr     | _ | _ | A4-- C5 F5- G5-- F5 C5- A4--- | B4-- D5 F5- D5- .... .... |
 bass   | _ | _ | _ | .... .... .. G2 . A2- B2 . |
@@ -37,7 +37,7 @@ kick   | _ | _ | x... .... x... .... | x..o ..x. x... .... |
 surdo  | _ | _ | .... x... .... x... | .... x... .... x.oX |
 
 # The bass has the tune. Each bar it climbs, hangs over the edge and tumbles back.
-pattern A
+part A
 chords | C6/9 | Dm9 | Fmaj9 | G13 | C6/9 | Am9 | Fmaj9 G13 | C6/9 |
 gl     | . G3 E4 . . C4 . E4 G4 . . E4 . C4 . . | . A3 F4 . . C4 . F4 A4 . . F4 . C4 . . | . A3 F4 . . C4 . F4 C5 . . F4 . C4 . . | . G3 F4 . . B3 . F4 G4 . . F4 . B3 . . |
 gl     | . G3 E4 . . C4 . E4 G4 . . E4 . C4 . . | . A3 E4 . . C4 . E4 G4 . . E4 . C4 . . | . A3 F4 . . C4 . F4 G4 . . F4 . B3 . . | . G3 E4 . . C4 . . .... .... |
@@ -53,7 +53,7 @@ hat    | xoXo xoXo xoXo xoOp | % | % | % | % | % | % | xoXo xoXo O... p... |
 conga  | o.o. X.oo ..o. X.xx | % | % | % | % | % | % | o.o. X.oo X... .xxX |
 
 # Everybody whistle. The downbeat belongs to the band; the tune jumps on just behind it.
-pattern B
+part B
 chords | F6 | C/E | Dm7 G7 | C C9 | F6 | Fm6 | C Am7 | Dm7 G9sus4 |
 horn   | . E5- E5 D5- C5- A4<>----- .. | . G4- G4 A4- C5- G4--- .... | . E5- E5 D5- C5- D5<>----- .. | . G4- A4 C5- D5- E5<>------- |
 horn   | G5!-- G5 E5- D5- C5<>----- .. | . D5- D5 C5- Ab4- C5<>----- .. | . G4- A4 C5- E5- D5-- C5---- | _ |
@@ -71,14 +71,14 @@ conga  | o.o. X.oo ..o. X.xx | % | % | % | % | % | % | % |
 crash  | x... .... .... .... | _ | _ | _ | _ | _ | _ | _ |
 
 # The guitars look out of the window for four bars. The bass notices.
-pattern A2 from A
+part A2 from A
 gl@1   | _ | _ | _ | _ |
 gr@1   | _ | _ | _ | _ | . E5+G5 . E5+G5 D5+F5 . C5+E5 . . D5+F5 . E5+G5- ... | . C5+E5 . C5+E5 B4+D5 . A4+C5 . . B4+D5 . C5+E5- ... | . A4+C5 . A4+C5 C5+E5 . A4+C5 . . B4+D5 . D5+F5- ... | E5+G5- . .... . C5+E5 . D5+F5 E5+G5 . C5+E5 . . |
 bass@1 | C3! . C3 A2 G2- E2 G2 . A2 C3- D3 . ~E3 . | D3- . C3 A2- F2 A2 . C3 D3- ~F3- E3 . | C3- . A2 F2- A2 C3 . D3 C3- A2- F2 . | G2! G2? . B2 D3- ~F3- . E3 D3 C3 B2 . G2 . |
 keys   | ..x- .... ...x -... | % | % | % | ..x- .... .... .... | % | % | % |
 
 # Second time round the tenor knows the words. The vibes stay silent until the station.
-pattern B2 from B
+part B2 from B
 sax    | . C5- C5 A4- A4- F4----- .. | . E4- E4 F4- G4- E4--- .... | . C5- C5 A4- A4- B4----- .. | . E4- F4 G4- Bb4- C5------- |
 sax    | E5-- E5 C5- A4- A4----- .. | . Ab4- Ab4 F4- D4- Ab4----- .. | . E4- F4 G4- C5- A4-- G4---- | _ |
 hat@8  | xoXo xoOp x... x... |
@@ -88,7 +88,7 @@ conga@8 | o.o. X... X... X... |
 
 # Same beat, other rails: twelve instead of sixteen. Bell in one hand, the guitar in twos,
 # the marimba in threes, and the tenor leaning out of the door.
-pattern Express steps=3
+part Express steps=3
 chords | Am9 | D13 | Am9 | D13 | Fmaj9 | Em7 | Dm9 | E7#9 |
 bell   | b.O.bO.b.O.O | % | % | % | % | % | % | % |
 mar    | E4 A4 . C5 A4 . E4 A4 . B4 A4 . | F#4 A4 . C5 A4 . F#4 B4 . C5 A4 . | E4 A4 . C5 A4 . E4 A4 . B4 A4 . | F#4 A4 . C5 A4 . F#4 B4 . C5 A4 . |
@@ -110,7 +110,7 @@ crash  | x........... | _ | _ | _ | _ | _ | _ | _ |
 
 # A small station. The chorus always went F, F minor, C; here is the tune those chords
 # were keeping for later: the station chime, C A Ab E, once, one long breath per name.
-pattern Halt
+part Halt
 chords | Fmaj9 | Fm6 | C6/9 | D9sus4 D9 |
 vibes  | C4------- A4------- | Ab4--------------- | E4--------------- | _ |
 cello  | A3<--------------- | Ab3--------------- | G3>--------------- | F#3<----------- .... |
@@ -126,7 +126,7 @@ snare  | _ | _ | _ | .... o.oo oxox xxXX |
 # Out of the station a whole tone higher (the loop line does it). The horns ask, the marimba
 # whistles back, the horns ask again, and all three meet only for bar 7.
 # The last bar turns D into the fifth of G, so the line runs back into C without a buffer stop.
-pattern B3 from B2
+part B3 from B2
 chords@8 | F9sus4 F9 |
 horn@3 | _ | _ |
 sax@3  | _ | _ |
@@ -140,4 +140,4 @@ hat@8  | xoXo xoOp xoXo xoOp |
 conga@8 | o.o. X.oo ..x. xXxX |
 
 play Boarding
-loop A B A2 B2 Express Halt B3+2
+order A B A2 B2 Express Halt B3+2

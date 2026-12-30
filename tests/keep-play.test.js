@@ -6,7 +6,7 @@ import { createSynth } from '../src/synth.js'
 import { createListening } from '../src/ui/listening.js'
 import { createKeptPlayer } from '../src/keep/keep-play.js'
 
-const song = compile('key Am\nvoice lead glock\npattern a\nlead | A4 ... C5 ... E5 ... .... |\nplay a\nloop a')
+const song = compile('key Am\nvoice lead glock\npart a\nlead | A4 ... C5 ... E5 ... .... |\nplay a\norder a')
 const take = { ...song, intro: { ...song.intro, events: [] } }
 const track = {}
 let player

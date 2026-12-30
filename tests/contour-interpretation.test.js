@@ -65,7 +65,7 @@ async function render(told, slots, { restruck = false, pitches = [] } = {}) {
 	let airs = 0
 	const make = ctx.createBufferSource.bind(ctx)
 	ctx.createBufferSource = () => (airs++, make())
-	const song = compile('reverb 0\nvoice a flute glide=0.05 rev=0\npattern A\na | C5--------------- |\nloop A')
+	const song = compile('reverb 0\nvoice a flute glide=0.05 rev=0\npart A\na | C5--------------- |\norder A')
 	const session = createSynth(ctx, ctx.destination, { raw: true, strict: true }).session(song)
 	for (const note of told) {
 		const run = breathEvents(note, { t: note.time })

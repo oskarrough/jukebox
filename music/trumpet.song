@@ -8,8 +8,8 @@ steps    3
 
 voice call trumpet vol=0.91 rev=0.28
 
-pattern flare
+part flare
 call | F4 . C4 F4 . C4 A4 . F4 G4- A4 | C5<---- --- >--- . |
 call | D5-- Bb4- G4 E4 . G4 Bb4- A4 | G4- E4 F4>----- . C4?- |
 
-loop flare
+order flare

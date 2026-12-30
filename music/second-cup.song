@@ -9,8 +9,8 @@ swing    0.18
 reverb   0.24
 
 # The same Rhodes twice: snip is cut off almost as soon as it speaks, ring gets to finish the thought.
-voice snip   rhodes  vol=1.1 pan=-0.14 gate=0.45 rel=0.04 part=rootless center=Eb4 rev=0.08
-voice ring   rhodes  vol=1.1 pan=0.12  part=rootless center=Eb4 rev=0.35
+voice snip   rhodes  vol=1.1 pan=-0.14 gate=0.45 rel=0.04 tones=rootless center=Eb4 rev=0.08
+voice ring   rhodes  vol=1.1 pan=0.12  tones=rootless center=Eb4 rev=0.35
 voice glint  vibes   vol=0.55 pan=0.26  motor=2.4 rev=0.35
 voice bass   upright vol=1.4 spot=0.75 rel=0.1 rev=0.03
 voice kick   akick   vol=0.58  rev=0.02
@@ -20,7 +20,7 @@ voice cup    asnare  vol=0.5  spot=1 pan=0.34  rev=0.12
 voice table  atom    vol=0.32 spot=1 pan=-0.36 rev=0.12
 voice hat    hat     vol=0.8  pan=0.1 rev=0.03
 
-pattern A
+part A
 chords | Fm9 | % | Dbmaj9 | C7#9 | Fm9 | % | Dbmaj9 | Bbm9 C7#9 |
 snip  | x..x ..x. .... ..x. | x..x .... ..x. .... | x..x ..x. .... ..x. | x... .... .... .... | x..x ..x. .... ..x. | x..x .... ..x. ...x | x..x ..x. .... ..x. | x..x .... .... .... |
 ring  | _ | _ | _ | ..x- ---- ---- ---- | _ | _ | _ | .... .... x--- ---- |
@@ -32,4 +32,4 @@ cup   | ...o .... .x.. ..o. | ...o ..o. .... .x.. | ...o .... .x.. ..o. | .... .
 table | .... ..o. .... ...x | .... .... ...o .... | .... ..o. .... ...x | _ | .... ..o. .... ...x | .... .... ...o .... | .... ..o. .... ...x | .... ...x .... .... |
 hat   | ..x. ..xo ..x. ..x. | ..x. ..x. ..xo O.p. | ..x. ..xo ..x. ..x. | ..x. ..x. ..xo O.p. | ..x. ..xo ..x. ..x. | ..x. ..x. ..xo O.p. | ..x. ..xo ..x. ..x. | ..x. ..x. ..x. O.p. |
 
-loop A
+order A

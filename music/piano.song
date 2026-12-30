@@ -9,8 +9,8 @@ game     demo
 
 voice keys piano vol=1.46
 
-pattern A
+part A
 keys | D3? A3? F#4 A4 D5- | C#4+A4--- B4? A4? |
 keys | B3+G4- D4+B4!--- | Bb3+G4- E4+G4- A3+C#4? D4? |
 
-loop A
+order A

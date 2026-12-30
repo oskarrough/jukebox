@@ -12,19 +12,19 @@ voice bow   cello        vol=0.83 pan=0.2  rev=0.24
 voice heel  akick        vol=0.4  pan=0.04 rev=0.11
 voice step  atom         vol=0.3  pan=-0.2 rev=0.15 spot=0.6
 
-pattern Cellar
+part Cellar
 reed  | C2!<>----------- .. G2?- | Ab2--- G2- . Eb2--- D2--- . |
 
-pattern Knock
+part Knock
 bow   | .. G3<>----- . Bb3-- Ab3--- | G3>------- .... .... | .. C4----- . D4-- Eb4--- | Bb3>------- .... .... |
 reed  | _ | ... C2---- G2- F2--- .. | Eb2>----- .. .... .... | .. D2--- Ab2- G2-- . F2--- |
 heel  | x... .... .... .... | o... .... x... .... | x... .... .... .... | x... .... o... .... |
 step  | ...o ..x. ..o. x... | ...o ..x. ..o. ...o | x..o ..x. ..o. x... | ...o ..x. ..o. x..o |
 
-pattern Answer
+part Answer
 bow   | .. F3----- . Ab3-- G3--- | Eb3>------- D3?--- .... |
 reed  | Eb2<>------- . Bb2-- C3--- | G2-- . C2>------- .... |
 heel  | x... .... X... .... | x... .... .... .... |
 step  | o..o ..x. ..o. x..o | x... .... ..o. .... |
 
-loop Cellar Knock Answer
+order Cellar Knock Answer

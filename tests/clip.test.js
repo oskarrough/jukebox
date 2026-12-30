@@ -35,7 +35,7 @@ test.skipIf(!blood)(
 test('every score mistake comes at once, with its place in clip.js and what to write', async () => {
 	const score = `voice stab piano
 voice drip marimba
-pattern A
+part A
 stab | [G#3 D4 G4]- . [G#3, D4]--- .... .... . | [Dm7]--- [C5]--- ........ |
 drip | A5 .. D6 .... C6 .. F5 .... ... | A5--- .... .... |`
 	const source = `// one lick\nconst score = \`${score}\``

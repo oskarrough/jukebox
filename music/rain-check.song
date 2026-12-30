@@ -14,7 +14,7 @@ voice tick  roof    vol=0.65
 voice bough roof    vol=0.4
 voice drip  drip    vol=0.53 echo=3 tail=0.3 rev=0.45
 voice can   drip    vol=0.34 pan=-0.35 rev=0.5
-voice keys  rhodes  vol=0.38 part=rootless center=F4 pan=0.1
+voice keys  rhodes  vol=0.38 tones=rootless center=F4 pan=0.1
 voice vibes vibes   vol=0.34 motor=3.2 pan=0.2
 voice cello cello   vol=0.37  pan=-0.15 rev=0.35
 voice bass  upright vol=0.65 spot=0.5
@@ -22,14 +22,14 @@ voice kick  akick   vol=0.5
 voice snare asnare  vol=0.25  spot=0.1
 
 # just rain
-pattern rain loose=1
+part rain loose=1
 rain  | x--------------- |
 tick  | x.o. xoo. x.oo x.o. |
 bough | .... X... .... X... |
 drip  | A5 .. D6 .... C6 .. F5 .... |
 
 # 0:02.5, the same drops slide towards their places
-pattern gather loose=1>0
+part gather loose=1>0
 chords | Dm9 | % |
 rain  | x------- x?------- | x??------- o?------- |
 tick  | xoo. xoxo x.oo xoxo | xoxo xoxo xoxo xoxo |
@@ -40,7 +40,7 @@ bass  | _ | .... .... .... .. F2 A2 |
 kick  | _ | x?... .... ..x?. .... |
 
 # 0:07.5, the roof is the drummer
-pattern A
+part A
 chords | Bbmaj9 | Gm9 A7b9 | Dm9 | Fmaj9 C9sus4 |
 rain  | o??--------------- | ---------------- | ---------------- | ---------------- |
 tick  | xoxo xoxo xoxo xoxo | xoxo xoxo xoxo xoxx | xoxo xoxo xoxo xoxo | xoxo x.xo xoxo xxox |
@@ -53,13 +53,13 @@ kick  | x!... ...x ..x. .... | x!..x .... ..x. ..x. | x!... ...x ..x. .... | x!.
 snare | .... x... .... x..o? | .... x..o? .... x.o?x? | .... x... .... x..o? | .... x..o? .... x.xo |
 
 # a second can answers from the other side
-pattern A2 from A
+part A2 from A
 can   | .. A4 .... D5 .. .. C5 ... | .. Bb4 .... D5 .. .. C#5 ... | .. A4 .... D5 .. .. F5 ... | .. G4 .... C5 .. .. E5 ... |
 keys  | x--- --x- ..x- ..x- | x--- --x- x--- --x- | x--- --x- ..x- ..x- | x--- --x- x--- ---- |
 bass  | Bb1--- F2- Bb1 F2-- . D2- F2-- | G1--- D2- G1- A1-- . E2 C#2-- | D2--- A2- D2 A2-- . F2- D2-- | F1--- C2- F1- C2-- . G2 E2-- |
 
 # the vibes take the tune, and the drips only keep time
-pattern B from A
+part B from A
 chords | Gm9 | C13 | Am7 | Dm9 |
 vibes | D5--- F5- A5-- . Bb5- A5- F5- | G5----- E5- .. A5----- | C5--- E5- G5-- . A5- G5- E5- | F5------- .. A4- C5- D5- |
 drip  | .. D5? ... A5? ... D5? ... A5? . | .. E5? ... A5? ... E5? ... A5? . | .. E5? ... G5? ... E5? ... G5? . | .. F5? ... A5? ... F5? ... A5? . |
@@ -67,12 +67,12 @@ keys  | x--- ---- ..x- .... | % | % | x--- ---- x--- ---- |
 bass  | G1---- . G1 D2-- . G1- Bb1-- | C2---- . C2 G2-- . C2- E2-- | A1---- . A1 E2-- . A1- C2-- | D2---- . D2 A2-- . F2- D2-- |
 
 # the last time round, one bough too many
-pattern A3 from A2
+part A3 from A2
 rain  | o??--------------- | ---------------- | o?--------------- | x??--------------- |
 bough@4 | .... X... ..X. X.X. |
 
 # 0:47.5, cloudburst: everything the rain was holding together comes apart
-pattern burst loose=0>1
+part burst loose=0>1
 chords | Bbmaj9 | Gm9 |
 rain  | x?------- x------- | X--------------- |
 tick  | xoxo xoxo xoxo xoxo | xoo. xoxo x.oo xoxo |
@@ -84,7 +84,7 @@ bass  | Bb1--------------- | G1--------------- |
 kick  | X... .... .... .... | _ |
 
 # the cello waits it out
-pattern shelter loose=1
+part shelter loose=1
 chords | Ebmaj9 | A7b9 |
 rain  | X--------------- | x--------------- |
 tick  | x.o. xoo. x.oo x.o. | x.o. xoo. x.oo x.o. |
@@ -94,7 +94,7 @@ keys  | x?--------------- | x?--------------- |
 cello | G3<------- Bb3------- | C#4--------- A3>----- |
 
 # 0:57.5, it finds the beat again, somewhere brighter
-pattern clearing loose=1>0
+part clearing loose=1>0
 chords | Gm9 | C9sus4 |
 rain  | x------- x?------- | x??------- o??------- |
 tick  | xoo. xoxo x.oo xoxo | xoxo xoxo xoxo xoxo |
@@ -106,7 +106,7 @@ bass  | _ | C2--------- .... C2 E2 |
 kick  | _ | x?... .... ..x?. ..x. |
 
 # 1:02.5, the sun is out. The rain has stopped; the roof plays on
-pattern D
+part D
 chords | Fmaj9 | Am7 | Bbmaj9 | C9sus4 |
 tick  | xoxo xoxo xoxo xoxo | xoxo xoxx oxxo xoxo | xoxo xoxo xoxo xoxo | xoxo xoxx oxxo xxox |
 bough | .... X... .... X..x? | .... X..x? .... X... | .... X... .... X..x? | .... X..x? .... X.x. |
@@ -119,7 +119,7 @@ kick  | X... ...x ..x. .... | X..x .... ..x. ..x. | X... ...x ..x. .... | X..x .
 snare | .... x... .... x..o? | .... x..o? .... x.o?x? | .... x... .... x..o? | .... x..o? .... x.xo |
 
 # and the vibes sing over it
-pattern D2 from D
+part D2 from D
 chords@4 | Gm9 A7b9 |
 vibes | C5--- E5- G5----- A5--- | G5----- E5--------- | D5--- F5- A5----- C6--- | Bb5----- A5- G5--- E5--- |
 cello | A3------- C4------- | C4------- E3------- | D4------- F3------- | Bb3------- C#4------- |
@@ -129,4 +129,4 @@ bass@4 | G1--- D2- G1- A1-- . E2 C#2-- |
 rain  | _ | _ | _ | ........ o??------- |
 
 play rain gather
-loop A A2 B A3 burst shelter clearing D D2
+order A A2 B A3 burst shelter clearing D D2

@@ -1,10 +1,10 @@
 # The song format
 
-A song is a head, some voices, some patterns and a `loop` line. Anything after `#` is a comment.
+A song is a head, some voices, some parts and an `order` line. Anything after `#` is a comment.
 
 ## Head
 
-One setting a line, before the first pattern.
+One setting a line, before the first part.
 
 - `title`: the song's name; the file name is its slug (`Hermannstraße um drei` → `hermannstrasse-um-drei.song`).
 - `about`: one line on what it is, where it plays, what music it's after.
@@ -22,23 +22,23 @@ One setting a line, before the first pattern.
 
 - Each word is one step. `A4` is one step; each dash holds it one more (`A4-` two, `A4---` four). Each dot is a step of rest (`....` four). Bars are split by `|`, and every bar adds up to exactly beats × steps.
 - Start the next bar with dashes to keep a note ringing: `| .... .... .... .. A4- | -- .. D5----------- |` holds A4 for four steps.
-- The next pattern is no different: start the voice's line there with dashes (or `=` for a whole bar) and it holds the note the pattern before ended on, in the new pattern's tempo. A dot on either side ends it.
+- The next part is no different: start the voice's line there with dashes (or `=` for a whole bar) and it holds the note the part before ended on, in the new part's tempo. A dot on either side ends it.
 
 <details>
-<summary>Holding notes across patterns</summary>
+<summary>Holding notes across parts</summary>
 
 ```
-pattern burn tempo=56
+part burn tempo=56
 riff | [C5]!!----------- |
-pattern day tempo=90
+part day tempo=90
 riff | ------ C3?-- G3?-- |
 ```
 
-- A voice with no line in the next pattern stops at the seam.
+- A voice with no line in the next part stops at the seam.
 - Marks go on as they would in one pattern: `[C5]!!- <--- …` can lean in before the seam and `>---` step back after it, and a flute's `~` stays on the same breath.
-- It crosses repeats, whole patterns of dashes, the join from `play` to `loop` and the loop's own turn. Opening dashes are silent where the pattern before ends on a rest, as on the first time through a loop with nothing before it. When no pattern leaves that voice holding a note, they are an error.
+- It crosses repeats, whole parts of dashes, the join from `play` to `order` and the turn where the order starts again. Opening dashes are silent where the part before ends on a rest, as on the first time through an order with nothing before it. When no part leaves that voice holding a note, they are an error.
 - It keeps its pitch: `B+5` moves the notes struck in B, not the one held into it, and a held chord doesn't follow B's chord row.
-- Looping one pattern on the page plays it without what came before, so listen to a held note from the pattern that strikes it.
+- Looping one part on the page plays it without what came before, so listen to a held note from the part that strikes it.
 
 </details>
 
@@ -46,15 +46,15 @@ riff | ------ C3?-- G3?-- |
 - `~D4` slides into D4 from the voice's last note. `D4!` is louder, `D4?` softer; marks stack. On a split hold, only `flute` can change loudness with `?` or `!` (`D4- --?`). Write the notes out rather than using `x` steps. On other sounds, strike again (`D4- D4?-`).
 - `q` is a half-flat, a quarter tone down. `Eq4` is the E of maqam Rast and Bayati, `Bq3` the B of Rast; `~` slides into quarter tones too.
 - Alone in a bar: `%` repeats the bar before, `_` is silence, `=` holds the last note through.
-- Two lines for the same voice in one pattern run on: the second's bars follow the first's.
+- Two lines for the same voice in one part run on: the second's bars follow the first's.
 
 ## Chords
 
-`chords | Dm9 | % | Gm9 | Bbmaj9 C6/9 |` in a pattern gives the chords, a bar at a time; voices play them in their own rhythm. Chords in a bar share it evenly; `-` holds the one before a share longer (`Am - - G` is Am for three beats), `.` is a share with no chord. `%` and `_` work as in notes. The last chord rings on to the pattern's end. A `from` pattern inherits the row, `chords@3 | … |` patches it, and `+5` on the loop line and the key switch move it.
+`chords | Dm9 | % | Gm9 | Bbmaj9 C6/9 |` in a part gives the chords, a bar at a time; voices play them in their own rhythm. Chords in a bar share it evenly; `-` holds the one before a share longer (`Am - - G` is Am for three beats), `.` is a share with no chord. `%` and `_` work as in notes. The last chord rings on to the part's end. A `from` part inherits the row, `chords@3 | … |` patches it, and `+5` on the order line and the key switch move it.
 
 In the page, the chord pad writes chords into the row by tapping: the key's chords in the middle, 7, 9, sus and add9 on the side; click a chord on the tape to pick its bar.
 
-A voice that takes notes follows the row when a bar is written in steps, like a drum lane: `pad | x--------------- |`, `bass | x... ..x. x... .... |`. `-` holds; a held chord is struck again where the row changes. `part=` sets its chord role: `chord` (the default) the whole chord, `rootless` without its root (when a bass has it), `root` the root (or the note after `/`), `top` the top note, `up` the next note up on each hit. Chords move to the nearest voicing around `center=`. Note bars and step bars mix freely, even on one line. Within one bar they can't: a bar is all steps or all notes, so a comping bar that ends in a fill writes its chord out, `| .. [Gm6/9]- .... D5 F5 A5 C6 Eb6--- |`.
+A voice that takes notes follows the row when a bar is written in steps, like a drum lane: `pad | x--------------- |`, `bass | x... ..x. x... .... |`. `-` holds; a held chord is struck again where the row changes. `tones=` sets which of the chord's notes it plays: `chord` (the default) the whole chord, `rootless` without its root (when a bass has it), `root` the root (or the note after `/`), `top` the top note, `up` the next note up on each hit. Chords move to the nearest voicing around `center=`. Note bars and step bars mix freely, even on one line. Within one bar they can't: a bar is all steps or all notes, so a comping bar that ends in a fill writes its chord out, `| .. [Gm6/9]- .... D5 F5 A5 C6 Eb6--- |`.
 
 Chord kinds: none (major), `m`, `5`, `6`, `m6`, `7`, `m7`, `maj7`, `mmaj7`, `9`, `m9`, `maj9`, `add9`, `madd9`, `6/9`, `m6/9`, `11`, `m11`, `13`, `m13`, `maj13`, `sus2`, `sus4`, `7sus4`, `9sus4`, `dim`, `dim7`, `m7b5`, `aug`, `7b9`, `7#9`, `maj7#11`, and `/E` after any of them for another bass note. Their 9ths, 11ths and 13ths sit above the octave, as a pianist plays them.
 
@@ -80,33 +80,33 @@ On `ride`, `x X o` strike the bow (ordinary, accented, soft). `b B O` strike the
 
 `voice <name> <sound> <options>` declares a voice, for example `voice lead flute vol=0.6 pan=-0.3`.
 
-In `voice bass upright part=root` the voice is `bass`, its sound is `upright` and its chord role is `root`: `part=` never names the voice. A track is something else: what someone draws on a surface over the song. For a fade, use separate voices at different volumes.
+In `voice bass upright tones=root` the voice is `bass`, its sound is `upright` and it plays the chord's `root`: `tones=` never names the voice. A track is something else: what someone draws on a surface over the song. For a fade, use separate voices at different volumes.
 
 Click <kbd>+</kbd> beside the voice or type a space to see what you can change. Drag an underlined number or click an underlined word to try another value.
 
 <!-- Voice options -->
 
-`oct=1` and `trans=-2` add up. `trans=-0.5` lowers the part a quarter tone. `gate=0.5` is staccato. Without `center=`, chords sit around D4, or D2 on low instruments. Each sound has its own defaults for `att=`, `rel=` and `rev=`.
+`oct=1` and `trans=-2` add up. `trans=-0.5` lowers the voice a quarter tone. `gate=0.5` is staccato. Without `center=`, chords sit around D4, or D2 on low instruments. Each sound has its own defaults for `att=`, `rel=` and `rev=`.
 
-Try `voice back clap offset=14` against a kick on the beat, or `voice tick hat offset=-8` to push the hat. The gap stays the same in milliseconds through a tempo bend. An early downbeat plays just before the loop comes round, even in the intro. Only at the very start of the song does it wait for zero.
+Try `voice back clap offset=14` against a kick on the beat, or `voice tick hat offset=-8` to push the hat. The gap stays the same in milliseconds through a tempo bend. An early downbeat plays just before the order comes round, even in the intro. Only at the very start of the song does it wait for zero.
 
 Drum sounds (the Drums group) take drum lanes; every other sound takes notes.
 
-## Patterns and the loop
+## Parts and the order
 
-- `pattern A` starts a pattern; its lines follow as `name | bar | bar |`. It lasts as long as its longest voice. `pattern A tempo=90 beats=3` changes timing for that pattern alone; `tempo`, `beats`, `steps` and `swing` also work as lines inside it.
-- `pattern riff tempo=132>90` slows from 132 to 90 over the whole pattern. `tempo=96>112>84` reaches 112 halfway through the beats, then slows to 84. Each pair gets the same number of beats, with BPM changing evenly over them. Repeat a number to stay there: `tempo=100>100>60` slows only in the second half. Each speed must be 20 to 400. No spaces around `>`.
-- `tempo 132>90` inside a pattern works too. In the head it sets the default bend for each pattern, not one bend across the song. Each repeat starts again at the first speed. To carry the last speed into the next pattern, start that one at the same BPM.
-- `pattern A loose=1>0` lets everything that falls (`roof` and `drip` voices) land around its step instead of on it, and pulls it into time by the end of the pattern. At 1 a drop lands up to about a beat either side, and a bough comes down as separate drops. `loose=0>1` falls apart, `loose=0.5` stays half loose. Players and held rain keep time. The same score lands the same way every time, and a pattern built `from` a loose one is loose too. `rain-check` does both.
-- `pattern B from A` starts as a copy of A. A voice's line in B replaces A's whole line; `lead@3 | … |` replaces bar 3 onwards, as many bars as you write, and keeps the rest. `mute hat snare` drops voices.
-- `play intro` plays once. `loop A A2 B*2 C+5` repeats forever: `*2` twice, `+5` or `-2` transposes. With no `play` or `loop`, every pattern loops in order. A pattern called `intro` on the loop line repeats with everything else. Games join most songs mid-loop, since a radio doesn't wait for you, so the loop has to stand on its own and the intro is a treat for whoever hears the start.
+- `part A` starts a part; its lines follow as `name | bar | bar |`. It lasts as long as its longest voice. `part A tempo=90 beats=3` changes timing for that part alone; `tempo`, `beats`, `steps` and `swing` also work as lines inside it.
+- `part riff tempo=132>90` slows from 132 to 90 over the whole part. `tempo=96>112>84` reaches 112 halfway through the beats, then slows to 84. Each pair gets the same number of beats, with BPM changing evenly over them. Repeat a number to stay there: `tempo=100>100>60` slows only in the second half. Each speed must be 20 to 400. No spaces around `>`.
+- `tempo 132>90` inside a part works too. In the head it sets the default bend for each part, not one bend across the song. Each repeat starts again at the first speed. To carry the last speed into the next part, start that one at the same BPM.
+- `part A loose=1>0` lets everything that falls (`roof` and `drip` voices) land around its step instead of on it, and pulls it into time by the end of the part. At 1 a drop lands up to about a beat either side, and a bough comes down as separate drops. `loose=0>1` falls apart, `loose=0.5` stays half loose. Players and held rain keep time. The same score lands the same way every time, and a part built `from` a loose one is loose too. `rain-check` does both.
+- `part B from A` starts as a copy of A. A voice's line in B replaces A's whole line; `lead@3 | … |` replaces bar 3 onwards, as many bars as you write, and keeps the rest. `mute hat snare` drops voices.
+- `play intro` plays once. `order A A2 B*2 C+5` names the parts that go round forever: `*2` twice, `+5` or `-2` transposes. With no `play` or `loop`, every part goes round as written. A part called `intro` on the order line repeats with everything else. Games join most songs partway through the order, since a radio doesn't wait for you, so the order has to stand on its own and the intro is a treat for whoever hears the start. Older scores say `pattern`, `loop` and `part=` for `part`, `order` and `tones=`. They still play; don't write them.
 
 ## Playing the instruments
 
 <details>
 <summary>Flute: slurs, swells and flutter-tongue</summary>
 
-On a `flute` voice, `~` notes that touch the note before them are slurred: one breath, envelope and vibrato run on while the pitch moves. Write `glide=0.01` on the voice for a slur, a trill or a turn (longer glides slide). Single notes only; a rest, a chord or a new pattern or repeat starts a new breath, unless dashes open it, and `gate=` shortens only the phrase's last note. A trill: `C5 ~D5 ~C5 ~D5`.
+On a `flute` voice, `~` notes that touch the note before them are slurred: one breath, envelope and vibrato run on while the pitch moves. Write `glide=0.01` on the voice for a slur, a trill or a turn (longer glides slide). Single notes only; a rest, a chord or a new part or repeat starts a new breath, unless dashes open it, and `gate=` shortens only the phrase's last note. A trill: `C5 ~D5 ~C5 ~D5`.
 
 On a `flute` voice, breath marks shape a note or hold (`-`) on the same breath, including inside slurs: `<` swells (louder and brighter), `>` tapers (softer and darker), `<>` swells and fades; `:novib` plays straight tone, `:vib` widens vibrato, `:flutter` rolls a flutter-tongue without re-attacking. Split a hold to change mid-note: `G5<-------:novib --------:vib`, `C6---:flutter --------`. Marks go before or after the dashes. Hear it in [The Fourth Tumbler](?song=the-fourth-tumbler).
 
@@ -173,7 +173,7 @@ On a `guitar` voice, a mark says how the right hand strikes, on the note before 
 
 - A chord name under a stroke is the guitar shape by the nut: `[A]` is x02220, `[E]` 022100. Write any other shape out: `Bb2+F3+Bb3+D4+E4`. `trans=2` is a capo at the second fret.
 
-- Ligado: `~` on the notes that touch a stroke, with no stroke mark of their own, is the left hand on the string still ringing: up is a finger hammered on, down is one pulled off. `A4:picado- ~Bb4- ~A4-` strikes once and slurs two; `A4!:picado- ~Bb4 ~A4--` is a mordent. `!` and `?` are how hard the finger lands or pulls. All of it stays on one string, so each note is within five frets of the last (any distance to or from the open string); the score says when no finger can. After a chord it is the string nearest the first `~` note, and the others ring on. A rest, a new stroke or a new pattern ends it. A slurred note is a few dB softer than a struck one: strike where the accent goes.
+- Ligado: `~` on the notes that touch a stroke, with no stroke mark of their own, is the left hand on the string still ringing: up is a finger hammered on, down is one pulled off. `A4:picado- ~Bb4- ~A4-` strikes once and slurs two; `A4!:picado- ~Bb4 ~A4--` is a mordent. `!` and `?` are how hard the finger lands or pulls. All of it stays on one string, so each note is within five frets of the last (any distance to or from the open string); the score says when no finger can. After a chord it is the string nearest the first `~` note, and the others ring on. A rest, a new stroke or a new part ends it. A slurred note is a few dB softer than a struck one: strike where the accent goes.
 
 - `golpe`, the tap on the top, is a drum sound on a voice of its own: `x` the nail, `o` the fingertip. [Faltan Palmas](?song=faltan-palmas) has all of it.
 
@@ -189,9 +189,9 @@ On a `guitar` voice, a mark says how the right hand strikes, on the note before 
 - `echo=3` on a voice repeats it every 3 steps, in time with the song; `tail=` sets how much of each repeat comes back. [Hermannstraße um drei](?song=hermannstrasse-um-drei) uses it on its stab. During a tempo bend the delay changes at each new attack, not on echoes already ringing.
 - `crush=0.6` on several voices drives them through one overdriven channel together, as on a desk with every drum on one input. A hard kick squashes the hat on top of it, and ghost notes come up in between. The number is how hard that voice goes in (1 is 24 dB), and `vol=` counts too: the louder voice wins. The channel's own level tops out, so once it's full, turning a voice up only makes it dirtier; turn the voices outside it up or down instead. `rev=` is still sent clean. Keep the deepest bass out of it, or everything wobbles with each note. `pump` works as usual. [Subsidence](?song=subsidence) has its whole kit in it, with the chord and the sub left out.
 - `motor=4` on `vibes` turns the fans the way the instrument does: one shaft, so the notes of a chord swell and fade together and a note struck late joins the pulse already running. 1 to 5 is what a modern motor gives; `motor=0` switches it off and the bars ring plain, the dry sound of bebop vibes. Without `motor` each note has its own tremolo, as older songs expect. For both in one song, give it two vibes voices.
-- `spot=` on `asnare` places the stick. In the centre (`spot=0`) the hit is loudest and lowest; further out it gets quieter, about 6 dB by the rim (`spot=1`), and a ring a fifth or so up comes through, as loud there as the drum's own note. The drum rings equally long wherever it is struck. Hits without a `spot` land about a third of the way out. For a backbeat in the centre and ghost notes near the edge, give the song two `asnare` parts.
+- `spot=` on `asnare` places the stick. In the centre (`spot=0`) the hit is loudest and lowest; further out it gets quieter, about 6 dB by the rim (`spot=1`), and a ring a fifth or so up comes through, as loud there as the drum's own note. The drum rings equally long wherever it is struck. Hits without a `spot` land about a third of the way out. For a backbeat in the centre and ghost notes near the edge, give the song two `asnare` voices.
 - `spot=` on `atom` moves the stick from the centre to just inside the rim. The low note rings on at every position. Halfway out (`spot=0.6`) a second note about a fifth up starts to come through; by the rim (`spot=1`) it is almost as loud as the low note. See the `Atom` demo.
-- `spot=` on `upright` places the plucking finger: 0 is hard by the bridge, thin, bright and about 10 dB quieter at the same pull; 0.4 is the end of the fingerboard, the jazz spot; towards 1 the finger is well up the neck and the note is round, all fundamental. It is the hand's place, so the same `spot` is a larger share of a stopped note than of an open string. Without `spot` every note is plucked a little above the fingerboard's end, as before. Raise `vol` on a part played by the bridge if it has to sit level with the others.
+- `spot=` on `upright` places the plucking finger: 0 is hard by the bridge, thin, bright and about 10 dB quieter at the same pull; 0.4 is the end of the fingerboard, the jazz spot; towards 1 the finger is well up the neck and the note is round, all fundamental. It is the hand's place, so the same `spot` is a larger share of a stopped note than of an open string. Without `spot` every note is plucked a little above the fingerboard's end, as before. Raise `vol` on a voice played by the bridge if it has to sit level with the others.
 - `pump=0.6` on pads, chords or bass makes the mix breathe with the kick, as in house; the song needs a voice that plays `kick`. `0.3` is a nudge, `0.6` is house, `1` cuts the voice on every hit.
 
 ## Placing it in a game
@@ -200,15 +200,15 @@ On a `guitar` voice, a mark says how the right hand strikes, on the note before 
 
 ## What it can't do yet
 
-- `loose` covers the whole pattern and every `roof` and `drip` voice in it. One voice can't come loose alone, and a player can't.
+- `loose` covers the whole part and every `roof` and `drip` voice in it. One voice can't come loose alone, and a player can't.
 - `pump=` only follows a `kick` voice. With `akick`, nothing ducks.
-- One voice holds one note or chord at a time, so a chord can't ring under a riff on the same voice, in one pattern or across two. Give the riff a second voice with the same sound; on `eguitar` and `cleanguitar` that is a second amp.
-- Dashes hold notes, not drums: a `roof` shower or a `brush` sweep starts again in the next pattern. A guitar's `~` can't slur from a note held over a seam; strike it.
+- One voice holds one note or chord at a time, so a chord can't ring under a riff on the same voice, in one part or across two. Give the riff a second voice with the same sound; on `eguitar` and `cleanguitar` that is a second amp.
+- Dashes hold notes, not drums: a `roof` shower or a `brush` sweep starts again in the next part. A guitar's `~` can't slur from a note held over a seam; strike it.
 - Notes on physical instruments last 14.8 seconds at most, however long they are held.
-- A howl belongs to its chord: notes struck over it don't hear it, and it stops when the chord does. To let it ring on, open the next pattern with dashes. For another `near=`, use another voice, which is another amp.
+- A howl belongs to its chord: notes struck over it don't hear it, and it stops when the chord does. To let it ring on, open the next part with dashes. For another `near=`, use another voice, which is another amp.
 - `vol=`, `pan=` and every other voice option hold for the whole song. For a fade or a move across the room, use several voices with the same sound at different `vol=` and `pan=`. `?` and `!` change how hard a note is played, so its tone may change too.
 - `spot=` belongs to the voice, not the note. Each stick or finger position needs its own voice.
-- `:palm` and the guitar's strokes don't go on `x` steps. Write the part out as notes or chords.
+- `:palm` and the guitar's strokes don't go on `x` steps. Write it out as notes or chords.
 - A guitar hand knows only its own voice: a bass note on one voice doesn't stop a string on another. `~` on a note with its own stroke does nothing.
-- A loud mix is squeezed by the player's compressor, and soft and hard strokes come out alike. For a part that lives on touch, turn every voice down by the same factor until the difference comes back, as `one-beat-short` does.
+- A loud mix is squeezed by the player's compressor, and soft and hard strokes come out alike. For a voice that lives on touch, turn every voice down by the same factor until the difference comes back, as `one-beat-short` does.
 - Only the flute and a guitar under a stroke slur. On other sounds `~` slides the pitch but starts a new note.

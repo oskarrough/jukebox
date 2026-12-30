@@ -13,7 +13,7 @@ import { suggest } from '../src/ui/complete.js'
 import { HINTS } from '../src/ui/hints.js'
 import { inferKey, keyOf, newTitle, setSongKey, transposeScore } from '../src/key.js'
 
-const STARTER_ISH = 'voice kick kick\npattern A\nkick | x... x... x... x... |\nloop A'
+const STARTER_ISH = 'voice kick kick\npart A\nkick | x... x... x... x... |\norder A'
 
 const dir = new URL('../music/', import.meta.url)
 const SCORES = readdirSync(dir)
@@ -49,7 +49,7 @@ describe('quarter tones', () => {
 
 	test('half-flats play, in melodies and glides', () => {
 		const song = compile(`voice oud oud
-pattern A
+part A
 oud | D4- Eq4- F4- ~Eq4- D4------- |`)
 		expect(song.errors).toEqual([])
 		const notes = song.loop.events.map((e) => e.m[0])
@@ -74,7 +74,7 @@ describe('songs say where they belong', () => {
 		expect(score('konvoi').at).toEqual([])
 		expect(score('hasenheide').at).toEqual(['cafe'])
 		for (const name of ['tempelhofer-feld', 'luftbruecke']) expect(score(name).at, `music/${name}.song`).toEqual(['feld'])
-		expect(compile('at Doener  cafe\nvoice a sine\npattern A\na | C4 |').at).toEqual(['doener', 'cafe'])
+		expect(compile('at Doener  cafe\nvoice a sine\npart A\na | C4 |').at).toEqual(['doener', 'cafe'])
 	})
 	test("game names the game a song is for; without it a song is NK GTA's", () => {
 		for (const name of ['dodgethis-theme', 'altamesa', 'overthrow', 'flagfall', 'close-shave', 'six-in-the-bath'])
@@ -117,7 +117,7 @@ describe('playing from a distance', () => {
 	})
 })
 
-describe('loop bricks', () => {
+describe('order bricks', () => {
 	test.each(SCORES)('music/%s.song: every brick drops in and plays', (name) => {
 		const text = readFileSync(new URL(`${name}.song`, dir), 'utf8')
 		for (const brick of BRICKS) {
@@ -132,13 +132,13 @@ describe('loop bricks', () => {
 	})
 
 	test('a brick stretches to a bar of three beats', () => {
-		const text = 'beats 3\nvoice a sine\npattern A\na | C4----------- |\nloop A'
+		const text = 'beats 3\nvoice a sine\npart A\na | C4----------- |\norder A'
 		for (const brick of BRICKS) expect(compile(addBrick(text, brick).text).errors).toEqual([])
 	})
 
 	test('a brick for a track the song has replaces it instead of piling up', () => {
 		const pulse = BRICKS.find((b) => b.id === 'pulse')
-		const bass = addBrick('voice a sine\npattern A\na | C4 |\nloop A', pulse).text
+		const bass = addBrick('voice a sine\npart A\na | C4 |\norder A', pulse).text
 		const again = addBrick(bass, pulse)
 		expect(again.voice).toBe('bass')
 		expect(again.text).toBe(bass)
@@ -164,7 +164,7 @@ describe('loop bricks', () => {
 	})
 
 	test('a brick in a major key sounds major', () => {
-		const song = (key) => `key ${key}\nvoice a sine\npattern A\na | C4 |\nloop A`
+		const song = (key) => `key ${key}\nvoice a sine\npart A\na | C4 |\norder A`
 		const pad = BRICKS.find((b) => b.id === 'pad')
 		const arp = BRICKS.find((b) => b.id === 'arp')
 		expect(addBrick(song('E'), pad).text).toMatch(/^chords \| E \|$/m)
@@ -188,27 +188,27 @@ describe('bricks grow with the song', () => {
 	const lineOf = (t, v) => t.split('\n').find((l) => l.startsWith(`${v} `) || l.startsWith(`${v}|`))
 
 	test('a melodic brick plays the chord row, and brings the key’s chord if there is none', () => {
-		let t = addBrick('key Am\nvoice kick kick\npattern A\nkick | x... x... x... x... |\nloop A', brick('pad')).text
-		expect(t).toContain('pattern A\nchords | Am |\nkick')
+		let t = addBrick('key Am\nvoice kick kick\npart A\nkick | x... x... x... x... |\norder A', brick('pad')).text
+		expect(t).toContain('part A\nchords | Am |\nkick')
 		t = addBrick(t, brick('arp')).text
 		expect(t.match(/^chords/gm)).toHaveLength(1)
 		expect(compile(t).errors).toEqual([])
 		const into = brickInto(
-			'voice kick kick\npattern A\nkick | x... x... x... x... |\npattern B\nkick | x... x... x... x... |\nloop A B',
+			'voice kick kick\npart A\nkick | x... x... x... x... |\npart B\nkick | x... x... x... x... |\norder A B',
 			brick('pulse'),
 			'B',
 		).text
-		expect(into).toContain('pattern B\nchords | C |\n')
+		expect(into).toContain('part B\nchords | C |\n')
 		expect(compile(into).errors).toEqual([])
 	})
 
 	test('a brick fills every bar of its pattern, the chord row too', () => {
-		const t = addBrick('voice kick kick\npattern A\nchords | C | Am | F | G |\nloop A', brick('pad')).text
+		const t = addBrick('voice kick kick\npart A\nchords | C | Am | F | G |\norder A', brick('pad')).text
 		expect(lineOf(t, 'pad')).toBe('pad  | x--- ---- ---- ---- | % | % | % |')
 	})
 
 	test('a longer pattern takes its bricks along', () => {
-		let t = 'voice kick kick\npattern A\nchords | C |\nloop A'
+		let t = 'voice kick kick\npart A\nchords | C |\norder A'
 		for (const id of ['kick', 'hats', 'pad', 'arp', '808']) t = addBrick(t, brick(id)).text
 		const longer = t.replace('chords | C |', 'chords | C | Am | F | G |')
 		const grown = growRepeats(longer, t)
@@ -219,7 +219,7 @@ describe('bricks grow with the song', () => {
 		// Nothing longer, nothing grows: undoing a grow stays undone.
 		expect(growRepeats(longer, longer)).toBe(longer)
 		// A line of notes, or one that changes from bar to bar, is left as written.
-		const own = 'voice a sine\nvoice kick kick\npattern A\na | C4 D4 E4 F4 |\nkick | x... | .x.. |\nchords | C | F |\nloop A'
+		const own = 'voice a sine\nvoice kick kick\npart A\na | C4 D4 E4 F4 |\nkick | x... | .x.. |\nchords | C | F |\norder A'
 		expect(growRepeats(own)).toBe(own)
 	})
 })
@@ -237,7 +237,7 @@ describe('song key', () => {
 		expect(parseKey('C').pc).toBe(0)
 		expect(parseKey('Dm')).toEqual({ letter: 'D', acc: '', minor: true, pc: 2, name: 'Dm' })
 		expect(parseKey('F#').name).toBe('F#')
-		expect(compile('key G\nvoice a sine\npattern A\na | G4 |\nloop A').key.name).toBe('G')
+		expect(compile('key G\nvoice a sine\npart A\na | G4 |\norder A').key.name).toBe('G')
 	})
 
 	test.each(SCORES)('music/%s.song: a missing key stays unset', (name) => {
@@ -260,7 +260,7 @@ describe('song key', () => {
 	})
 
 	test('tags are any words', () => {
-		expect(compile('title X\ntags NKGTA wip\nvoice a sine\npattern A\na | C4 |\nloop A').tags).toEqual(['nkgta', 'wip'])
+		expect(compile('title X\ntags NKGTA wip\nvoice a sine\npart A\na | C4 |\norder A').tags).toEqual(['nkgta', 'wip'])
 	})
 
 	test.each(SCORES)('music/%s.song: has tags', (name) => {
@@ -273,33 +273,33 @@ describe('song key', () => {
 			compile(text)
 				.loop.events.find((e) => e.v === 1)
 				.m.map((n) => n % 12)
-		expect(root(addBrick('key G\nvoice a sine\npattern A\na | G4 |\nloop A', pulse).text)).toEqual([7])
-		expect(root(addBrick('key C\nvoice a sine\npattern A\na | C4 |\nloop A', pulse).text)).toEqual([0])
+		expect(root(addBrick('key G\nvoice a sine\npart A\na | G4 |\norder A', pulse).text)).toEqual([7])
+		expect(root(addBrick('key C\nvoice a sine\npart A\na | C4 |\norder A', pulse).text)).toEqual([0])
 	})
 
 	test('changing key transposes notes and chords in the score', () => {
-		const moved = setSongKey('key C\nvoice pad strings center=E4\npattern A\npad | [C] [Am] C4 |\nloop A', 'D')
+		const moved = setSongKey('key C\nvoice pad strings center=E4\npart A\npad | [C] [Am] C4 |\norder A', 'D')
 		expect(moved).toMatch(/^key\s+D$/m)
 		expect(moved).toMatch(/\[D\].*\[Bm\].*D4/)
 		expect(moved).toMatch(/center=F#4/)
 		expect(transposeScore('lead | C5- Eq4- |', 5, parseKey('F'))).toMatch(/F5-.*Aq4-/)
-		expect(keyOf('voice a sine\npattern A\na | G4 G4 D5 |\nloop A').pc).toBe(7)
-		expect(inferKey(compile('voice a sine\npattern A\na | G4 G4 D5 B4 |\nloop A')).name).toMatch(/^G/)
+		expect(keyOf('voice a sine\npart A\na | G4 G4 D5 |\norder A').pc).toBe(7)
+		expect(inferKey(compile('voice a sine\npart A\na | G4 G4 D5 B4 |\norder A')).name).toMatch(/^G/)
 	})
 })
 
 describe('patching bars with from', () => {
-	const base = 'beats 1\nsteps 4\nvoice a sine\nvoice k kick\npattern A\na | C4--- | D4--- | E4--- | F4--- |\nk | x... | % | % | % |\n'
+	const base = 'beats 1\nsteps 4\nvoice a sine\nvoice k kick\npart A\na | C4--- | D4--- | E4--- | F4--- |\nk | x... | % | % | % |\n'
 	const notes = (song) => song.loop.events.filter((e) => e.m).map((e) => e.m[0])
 	test('voice@N replaces bars from N on and keeps the rest', () => {
-		const song = compile(base + 'pattern B from A\na@3 | G4--- |\nloop B')
+		const song = compile(base + 'part B from A\na@3 | G4--- |\norder B')
 		expect(song.errors).toEqual([])
 		expect(notes(song)).toEqual([60, 62, 67, 65])
 		expect(song.loop.events.filter((e) => !e.m).length).toBe(4)
 	})
 	test('a patch past the end, or with nothing to patch, fills the gap with silence', () => {
-		expect(notes(compile(base + 'pattern B from A\na@6 | G4--- |\nloop B'))).toEqual([60, 62, 64, 65, 67])
-		const song = compile('beats 1\nsteps 4\nvoice a sine\npattern A\na@2 | G4--- |\nloop A')
+		expect(notes(compile(base + 'part B from A\na@6 | G4--- |\norder B'))).toEqual([60, 62, 64, 65, 67])
+		const song = compile('beats 1\nsteps 4\nvoice a sine\npart A\na@2 | G4--- |\norder A')
 		expect(song.errors).toEqual([])
 		expect(song.loop.events.map((e) => e.t)).toEqual([0.5])
 	})
@@ -312,12 +312,12 @@ describe('the score and the roll', () => {
 	const text = `tempo 120
 voice lead square
 voice kick kick
-pattern A
+part A
 lead | C4- D4- E4--- ........ | G4--------------- |
 kick | x...x...x...x... | % |
-pattern B from A
+part B from A
 lead@2 | A4--------------- |
-loop A B`
+order A B`
 	const song = compile(text)
 	const at = (line, col) =>
 		caretAt(
@@ -334,7 +334,7 @@ loop A B`
 		expect(at(5, 7)).toEqual({ ln: 5, k: 0, voice: 'lead', pattern: 'A' })
 		expect(at(5, 36)).toEqual({ ln: 5, k: 1, voice: 'lead', pattern: 'A' })
 		expect(at(4, 3)).toEqual({ ln: 4, k: -1, voice: null, pattern: 'A' })
-		expect(at(9, 7).pattern).toBe('B')
+		expect(at(9, 8).pattern).toBe('B')
 	})
 
 	test("a bar lights wherever it plays, B's copy of A included", () => {
@@ -365,7 +365,7 @@ loop A B`
 describe('nudging', () => {
 	const text = `tempo 112
 voice lead square vol=0.5 pan=-0.1 center=E4
-pattern A
+part A
 lead | C4- D#4- [Am7]------------ |
 kick | x... .o.. X... .... |`
 	const drums = new Set(['kick'])
@@ -401,9 +401,9 @@ describe('suggestions and the piano', () => {
 	const text = `tempo 100
 voice lead squ
 voice kick kick vol=0.8 pa
-pattern A
+part A
 le
-loop A
+order A
 mute ki`
 	const at = (find, extra = 0) => suggest(text, text.indexOf(find) + find.length + extra)
 
@@ -422,11 +422,11 @@ mute ki`
 		const next = (t) => suggest(t, t.length, parseKey('C'))
 		expect(next('tempo 100\nt').items.map((i) => i.word)).toEqual(['title', 'tags'])
 		expect(next('tempo 100\n')).toMatchObject({ quiet: true, items: [{ insert: 'voice ' }] })
-		expect(next('voice kick kick\n\n').items[0].insert).toBe('pattern ')
-		expect(next('voice kick kick\npattern A\n').items[0].insert).toBe('kick | ')
-		expect(next('voice kick kick\npattern A\nkick | ').items[0].insert).toBe('x... x... x... x... |')
-		expect(next('voice lead square\npattern A\nlead | ').items[0].insert).toBe('C4--- E4--- G4--- E4--- |')
-		expect(next('pattern A\npattern B\n\nloop A ').items[0].insert).toBe('B ')
+		expect(next('voice kick kick\n\n').items[0].insert).toBe('part ')
+		expect(next('voice kick kick\npart A\n').items[0].insert).toBe('kick | ')
+		expect(next('voice kick kick\npart A\nkick | ').items[0].insert).toBe('x... x... x... x... |')
+		expect(next('voice lead square\npart A\nlead | ').items[0].insert).toBe('C4--- E4--- G4--- E4--- |')
+		expect(next('part A\npart B\n\norder A ').items[0].insert).toBe('B ')
 	})
 
 	test('a fixed slot shows all its choices before a letter is typed', () => {
@@ -448,13 +448,13 @@ mute ki`
 		expect(at('voice lead pad vol=0.5 ').items.map((i) => i.word)).not.toContain('vol')
 		expect(at('voice lead pad ').items[0].hint).toBe(HINTS.vol)
 		expect(at('voice lead pad vol=')).toBeNull()
-		expect(at('voice a pad part=').items.map((i) => i.word)).toEqual(['chord', 'root', 'rootless', 'top', 'up'])
-		expect(at('pattern A\npattern B from ').items.map((i) => i.word)).toEqual(['A'])
-		expect(at('pattern A ').items[0].word).toBe('from')
-		const loop = at('pattern A\npattern B\nloop ')
+		expect(at('voice a pad tones=').items.map((i) => i.word)).toEqual(['chord', 'root', 'rootless', 'top', 'up'])
+		expect(at('part A\npart B from ').items.map((i) => i.word)).toEqual(['A'])
+		expect(at('part A ').items[0].word).toBe('from')
+		const loop = at('part A\npart B\nloop ')
 		expect(loop).toMatchObject({ likely: true, free: true })
 		expect(loop.items.map((i) => i.insert)).toEqual(['A ', 'B '])
-		expect(at('voice a sine\nvoice b hat\npattern A\nmute a ').items.map((i) => i.word)).toEqual(['b'])
+		expect(at('voice a sine\nvoice b hat\npart A\nmute a ').items.map((i) => i.word)).toEqual(['b'])
 		expect(at('title Some song')).toBeNull()
 		expect(at('title ')).toBeNull()
 	})
@@ -468,14 +468,14 @@ mute ki`
 		expect(head.items[0].insert).toBe('voice ')
 		expect(head.items.map((i) => i.word)).toContain('title')
 		expect(head.items.map((i) => i.word)).not.toContain('tempo')
-		const inside = at('voice a sine\nvoice b hat\npattern A\na | C4 |\n', true)
+		const inside = at('voice a sine\nvoice b hat\npart A\na | C4 |\n', true)
 		expect(inside.items.map((i) => i.insert).slice(0, 3)).toEqual(['b | ', 'a | ', 'chords | '])
 	})
 })
 
 describe('arranging sections', () => {
 	const KONVOI = readFileSync(new URL('konvoi.song', dir), 'utf8')
-	const order = (t) => t.match(/^(play|loop)\b.*$/gm)
+	const order = (t) => t.match(/^(play|order)\b.*$/gm)
 	const brick = (id) => BRICKS.find((b) => b.id === id)
 	// Which voices each pattern plays, by name.
 	const heard = (t) => {
@@ -489,48 +489,48 @@ describe('arranging sections', () => {
 		const { all, fixed } = sectionsOf(KONVOI, compile(KONVOI))
 		expect(fixed).toBe(false)
 		expect(all.map((s) => s.word)).toEqual(['intro', 'A', 'A2', 'A', 'A+5'])
-		const twice = KONVOI.replace('loop A A2 A A+5', 'loop A*2 A2')
+		const twice = KONVOI.replace('order A A2 A A+5', 'order A*2 A2')
 		const [, a, a2] = sectionsOf(twice, compile(twice)).all
 		expect(a.dur).toBeCloseTo(a2.dur * 2)
 		expect(a2.start).toBeCloseTo(a.start + a.dur)
 	})
 
 	test('moving a section reorders its line, and into the other line only well inside it', () => {
-		expect(order(moveSection(KONVOI, 4, 1))).toEqual(['play intro', 'loop A+5 A A2 A'])
-		expect(order(moveSection(KONVOI, 2, 1))).toEqual(['play intro', 'loop A2 A A A+5'])
-		expect(order(moveSection(KONVOI, 0, 3))).toEqual(['loop A A2 intro A A+5'])
-		expect(order(moveSection(KONVOI, 4, 0))).toEqual(['play A+5 intro', 'loop A A2 A'])
+		expect(order(moveSection(KONVOI, 4, 1))).toEqual(['play intro', 'order A+5 A A2 A'])
+		expect(order(moveSection(KONVOI, 2, 1))).toEqual(['play intro', 'order A2 A A A+5'])
+		expect(order(moveSection(KONVOI, 0, 3))).toEqual(['order A A2 intro A A+5'])
+		expect(order(moveSection(KONVOI, 4, 0))).toEqual(['play A+5 intro', 'order A A2 A'])
 	})
 
 	test('copying, repeating and removing a section', () => {
-		expect(order(moveSection(KONVOI, 2, 5, true))).toEqual(['play intro', 'loop A A2 A A+5 A2'])
-		expect(order(repeatSection(KONVOI, 4, 3))).toEqual(['play intro', 'loop A A2 A A+5*3'])
-		expect(order(repeatSection(repeatSection(KONVOI, 4, 3), 4, 1))).toEqual(['play intro', 'loop A A2 A A+5'])
-		expect(order(removeSection(KONVOI, 2))).toEqual(['play intro', 'loop A A A+5'])
-		expect(order(removeSection(KONVOI, 0))).toEqual(['loop A A2 A A+5'])
-		const one = 'voice a sine\npattern A\na | C4 |\nloop A # the end'
+		expect(order(moveSection(KONVOI, 2, 5, true))).toEqual(['play intro', 'order A A2 A A+5 A2'])
+		expect(order(repeatSection(KONVOI, 4, 3))).toEqual(['play intro', 'order A A2 A A+5*3'])
+		expect(order(repeatSection(repeatSection(KONVOI, 4, 3), 4, 1))).toEqual(['play intro', 'order A A2 A A+5'])
+		expect(order(removeSection(KONVOI, 2))).toEqual(['play intro', 'order A A A+5'])
+		expect(order(removeSection(KONVOI, 0))).toEqual(['order A A2 A A+5'])
+		const one = 'voice a sine\npart A\na | C4 |\norder A # the end'
 		expect(removeSection(one, 0)).toBe(one)
-		expect(moveSection(one, 0, 1, true)).toBe('voice a sine\npattern A\na | C4 |\nloop A A # the end')
+		expect(moveSection(one, 0, 1, true)).toBe('voice a sine\npart A\na | C4 |\norder A A # the end')
 	})
 
 	test('adding a section builds a pattern on the one you are in', () => {
 		const { text, name } = addSection(KONVOI, 'A2')
 		expect(name).toBe('A3')
-		expect(text).toContain('mute clar\n\npattern A3 from A2\n')
-		expect(order(text)).toEqual(['play intro', 'loop A A2 A A+5 A3'])
+		expect(text).toContain('mute clar\n\npart A3 from A2\n')
+		expect(order(text)).toEqual(['play intro', 'order A A2 A A+5 A3'])
 		expect(compile(text).errors).toEqual([])
-		const bare = 'voice a sine\npattern A\na | C4 |'
-		expect(order(addSection(bare, 'A').text)).toEqual(['loop A A2'])
+		const bare = 'voice a sine\npart A\na | C4 |'
+		expect(order(addSection(bare, 'A').text)).toEqual(['order A A2'])
 	})
 
 	test('a brick dropped on a section plays there only', () => {
-		let t = 'key C\nvoice kick kick\npattern A\nkick | x... x... x... x... |\npattern A2 from A\npattern A3 from A2\nloop A A2 A3'
+		let t = 'key C\nvoice kick kick\npart A\nkick | x... x... x... x... |\npart A2 from A\npart A3 from A2\norder A A2 A3'
 		t = brickInto(t, brick('hats'), 'A2').text
 		expect(heard(t)).toEqual({ A: ['kick'], A2: ['hat', 'kick'], A3: ['kick'] })
 		// A pattern built on it keeps the track it had.
 		t = brickInto(t, brick('break'), 'A').text
 		expect(compile(t).errors).toEqual([])
-		const kick = (name) => /\n(kick[^\n]*)/.exec(t.slice(t.indexOf(`pattern ${name}`)))?.[1]
+		const kick = (name) => /\n(kick[^\n]*)/.exec(t.slice(t.indexOf(`part ${name}`)))?.[1]
 		expect(kick('A')).toContain('..x. .x..')
 		expect(kick('A2')).toContain('x... x... x... x...')
 		// Another instrument for the same track gets its own voice, in place of the old one there.
@@ -567,7 +567,7 @@ describe('new songs start right', () => {
 describe('bricks come mixed', () => {
 	const brick = (id) => BRICKS.find((b) => b.id === id)
 	const voiceOf = (line) => compile(`voice kick kick\n${line}`).voices[1]
-	const kicked = (line) => compile(`voice kick kick\n${line}\npattern A\nkick | x |\nloop A`)
+	const kicked = (line) => compile(`voice kick kick\n${line}\npart A\nkick | x |\norder A`)
 
 	test('every brick writes its sound into its voice line, and the song reads it back', () => {
 		for (const b of BRICKS) {
@@ -594,7 +594,7 @@ describe('bricks come mixed', () => {
 	})
 
 	test('a brick ducks under the kick only once there is one', () => {
-		const empty = 'tempo 120\npattern A\nchords | C |\n\nloop A'
+		const empty = 'tempo 120\npart A\nchords | C |\n\norder A'
 		const pad = addBrick(empty, brick('pad')).text
 		expect(pad).toContain('voice pad pad vol=0.4 rev=0.6 bright=0.8\n')
 		expect(compile(pad).errors).toEqual([])
@@ -615,7 +615,7 @@ describe('dragging a section', () => {
 	const KONVOI = readFileSync(new URL('konvoi.song', dir), 'utf8')
 	const all = sectionsOf(KONVOI, compile(KONVOI)).all
 	const words = (st) => st.list.filter((s) => !s.gone).map((s) => s.word)
-	const order = (t) => t.match(/^(play|loop)\b.*$/gm)
+	const order = (t) => t.match(/^(play|order)\b.*$/gm)
 
 	test('lists every gap to move or copy to, and taking it out', () => {
 		const states = dragStates(all, 2)
@@ -624,18 +624,18 @@ describe('dragging a section', () => {
 		expect(words(states.find((st) => st.away))).toEqual(['intro', 'A', 'A', 'A+5'])
 		expect(states.filter((st) => unchanged(st, all)).every((st) => !st.copy)).toBe(true)
 		const moved = states.find((st) => !st.copy && st.to === 5)
-		expect(order(writeOrder(KONVOI, moved.list))).toEqual(['play intro', 'loop A A A+5 A2'])
+		expect(order(writeOrder(KONVOI, moved.list))).toEqual(['play intro', 'order A A A+5 A2'])
 	})
 
 	test('by its edge, each count from 1 to 16', () => {
 		const states = dragStates(all, 1, true)
 		expect(states.map((st) => st.times)).toEqual(Array.from({ length: 16 }, (_, k) => k + 1))
-		expect(order(writeOrder(KONVOI, states[2].list))).toEqual(['play intro', 'loop A*3 A2 A A+5'])
+		expect(order(writeOrder(KONVOI, states[2].list))).toEqual(['play intro', 'order A*3 A2 A A+5'])
 		expect(states[1].list[1].dur).toBeCloseTo(all[1].dur * 2)
 	})
 
 	test('the last section left to loop has nowhere to go but along', () => {
-		const one = 'tempo 120\npattern A\nkick | x... |\nloop A'
+		const one = 'tempo 120\npart A\nkick | x... |\norder A'
 		const states = dragStates(sectionsOf(one, compile(one)).all, 0)
 		expect(states.some((st) => st.away)).toBe(false)
 	})
@@ -652,4 +652,19 @@ describe('dragging a section', () => {
 		const spread = layout(all)
 		expect(spread.at(-1).left + spread.at(-1).width).toBeCloseTo(1)
 	})
+})
+
+// Drafts, downloads and games still hold scores in the old words.
+test('a score in the old words plays the same, and editing its order writes the new word', () => {
+	const now = 'voice a pad tones=rootless\npart A\nchords | Dm9 |\na | x--------------- |\npart B from A\norder A B # round'
+	const old = now
+		.replace('tones=', 'part=')
+		.replaceAll(/^part /gm, 'pattern ')
+		.replace(/^order/m, 'loop')
+	const song = compile(old)
+	expect(song.errors).toEqual([])
+	expect(song.loop).toEqual(compile(now).loop)
+	const moved = moveSection(old, 1, 0)
+	expect(moved).toContain('order B A # round')
+	expect(moved).not.toContain('loop')
 })

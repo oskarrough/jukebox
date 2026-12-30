@@ -27,7 +27,7 @@ function line(x, a, b, f) {
 }
 
 test('spot is a snare and tom option, off unless asked for', () => {
-	const song = (voice) => parse(`tempo 120\nvoice s ${voice}\npattern A\ns | x... |\nloop A`)
+	const song = (voice) => parse(`tempo 120\nvoice s ${voice}\npart A\ns | x... |\norder A`)
 	expect(song('asnare').song.voiceMap.s.spot).toBeNull()
 	expect(song('asnare spot=0').song.voiceMap.s.spot).toBe(0)
 	expect(song('asnare spot=1.5').errors[0].msg).toBe('spot takes 0 to 1, the centre of the head to its rim')

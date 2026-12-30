@@ -6,8 +6,8 @@ game     demo
 
 voice pair hat vol=1.1 rev=0.07
 
-pattern pedal
+part pedal
 pair | X.oX O... .... p..o | X.oX O.p. .xoX ..oo |
 pair | XooX ooX. O.p. O.p. | O..p ..O. p... x.oo |
 
-loop pedal
+order pedal

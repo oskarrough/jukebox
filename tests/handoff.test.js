@@ -9,7 +9,7 @@ import { compile } from '../src/score.js'
 
 const RATE = 44100
 const TICK = 0.05
-const score = (voice, bar) => compile(`title Handoff\nkey Am\ntempo 96\nreverb 0\nvoice v ${voice}\n\npattern A\nv | ${bar} | % |\n`, 'A')
+const score = (voice, bar) => compile(`title Handoff\nkey Am\ntempo 96\nreverb 0\nvoice v ${voice}\n\npart A\nv | ${bar} | % |\n`, 'A')
 
 // Plays `song` for `seconds` the way the page does, a tick every 50 ms, with an edit at each of `edits`
 // (seconds on the audio clock, between two ticks). Returns the left channel.

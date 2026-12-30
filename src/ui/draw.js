@@ -17,9 +17,14 @@ import {
 	compile,
 	noteToMidi,
 	parse,
+	ORDER,
+	PART,
 } from '../score.js'
 import { prefersFlats, scaleOf, spellPc, transposeToken } from '../key.js'
 import { barAt, columnOf } from './link.js'
+
+// A line that starts a part, or says what order they go in.
+const BLOCK = new RegExp(`^\\s*(${PART}|play|${ORDER})\\b`, 'i')
 
 const NAME = /(?<![\w#])([A-Ga-g](?:##|bb|#|b|q)?)([0-8])(?![\w#])/g
 const pcOf = (m) => ((m % 12) + 12) % 12
@@ -279,7 +284,7 @@ function mutedIn(patterns, name, voice, seen = new Set()) {
 // The lines of the pattern starting on line `ln` (from 1): [first, last].
 export function blockOf(lines, ln) {
 	let z = ln
-	while (z < lines.length && !/^\s*(pattern|play|loop)\b/i.test(lines[z])) z++
+	while (z < lines.length && !BLOCK.test(lines[z])) z++
 	return [ln, z]
 }
 

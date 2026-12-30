@@ -19,14 +19,14 @@ test('levels include both channels, silence and clipping before PCM clamping', (
 
 test('bar windows follow pattern tempo changes and repeated loops', () => {
 	const song = compile(`voice a sine
-pattern intro
+part intro
 tempo 120
 a | C4--------------- |
-pattern A
+part A
 tempo 60
 a | C4--------------- |
 play intro
-loop A`)
+order A`)
 	expect(song.errors).toEqual([])
 	expect(bars(song, 11)).toEqual([
 		[0, 2],
@@ -36,20 +36,20 @@ loop A`)
 	])
 })
 
-test('pattern windows preserve play order, repetitions, tempo and meter when starting later', () => {
+test('part windows preserve play order, repetitions, tempo and meter when starting later', () => {
 	const song = compile(`voice a sine
-pattern intro
+part intro
 tempo 120
 a | C4--------------- |
-pattern A
+part A
 tempo 60
 beats 3
 a | C4----------- |
-pattern B
+part B
 tempo 120
 a | D4--------------- |
 play intro
-loop A*2 B`)
+order A*2 B`)
 	expect(song.errors).toEqual([])
 	expect(sections(song, 9, 2).map(({ name, start, end, partial }) => [name, start, end, partial])).toEqual([
 		['A', 0, 3, false],
@@ -83,13 +83,13 @@ test('a solo can reuse only its own complete hat performance, even in a partial 
 		compile(`tempo 240
 voice first hat rev=0
 voice second ohat rev=0
-pattern intro
+part intro
 first | x... .... .... .... |
-pattern A
+part A
 first | O.${mark}. .... .... .... |
 second | O... .... .... .... |
 play intro
-loop A`)
+order A`)
 	const song = score('p')
 	expect(song.errors).toEqual([])
 	const take = new Map()
@@ -120,21 +120,21 @@ test('Node CLI renders the real synth, intro and loop, and writes an unnormalize
 			`tempo 240
 voice organ organ vol=0.5
 voice quiet sine vol=0
-pattern intro
+part intro
 organ | _ |
-pattern A
+part A
 organ | [C]--------------- |
 quiet | C4--------------- |
 play intro
-loop A`,
+order A`,
 		)
 		const result = spawnSync('node', ['scripts/render.js', file, '--voices'], { encoding: 'utf8' })
 		expect(result.stderr).toBe('')
 		expect(result.status).toBe(0)
 		expect(result.stdout).toContain('(2.00s, stereo 44.1 kHz, no normalization)')
 		expect(result.stdout).toContain('quiet: peak silent, RMS silent, no clipping, share 0.0%')
-		expect(result.stdout).toMatch(/Solo RMS by pattern .*weighted dBFS/)
-		expect(result.stdout).toMatch(/^Pattern +Start\(s\) +organ +quiet$/m)
+		expect(result.stdout).toMatch(/Solo RMS by part .*weighted dBFS/)
+		expect(result.stdout).toMatch(/^Part +Start\(s\) +organ +quiet$/m)
 		expect(result.stdout).toMatch(/^intro +0\.00 +\. +\.$/m)
 		// With the first half silent, the organ in A is 3 dB above its whole-render RMS.
 		const whole = result.stdout.match(/organ: peak .*?, RMS (-[\d.]+) dBFS/)
@@ -158,7 +158,7 @@ loop A`,
 		expect(mix.stdout).toContain('Overall (finished mix)')
 		expect(mix.stdout).not.toContain('Rendering voice')
 		expect(mix.stdout).not.toContain('Voices (solo')
-		expect(mix.stdout).not.toContain('Solo RMS by pattern')
+		expect(mix.stdout).not.toContain('Solo RMS by part')
 
 		const part = spawnSync('node', ['scripts/render.js', file, '--seconds', '2.5', '--from', 'A', '--voices'], { encoding: 'utf8' })
 		expect(part.stderr).toBe('')
@@ -182,7 +182,7 @@ loop A`,
 		})
 		expect(report.status).toBe(0)
 		expect(report.stdout).toContain('Overall (finished mix)')
-		expect(report.stdout).toContain('Solo RMS by pattern')
+		expect(report.stdout).toContain('Solo RMS by part')
 		expect(report.stdout).toContain('share 100.0%')
 		expect(report.stdout).not.toContain('WAV:')
 		expect(readFileSync(join(folder, 'renders', 'fixture.wav')).equals(excerpt)).toBe(true)
@@ -208,7 +208,7 @@ loop A`,
 		}
 		const missing = spawnSync('node', ['scripts/render.js', file, '--from', 'missing'], { encoding: 'utf8' })
 		expect(missing.status).toBe(1)
-		expect(missing.stderr).toContain('No played pattern called missing')
+		expect(missing.stderr).toContain('No played part called missing')
 	} finally {
 		rmSync(folder, { recursive: true, force: true })
 	}
@@ -223,13 +223,13 @@ test('event levels follow the solo through a loop, stopping before the next hit 
 			`tempo 240
 voice drum kick rev=0
 voice keys sine vol=0
-pattern intro
+part intro
 keys | C4--------------- |
-pattern A
+part A
 drum | oX.. .... .... .... |
 keys | ---- D4+F4----------- |
 play intro
-loop A`,
+order A`,
 		)
 		const run = (...args) =>
 			spawnSync('node', ['scripts/render.js', file, '--from', 'A', '--seconds', '1.04', '--no-wav', '--events', ...args], {
@@ -237,7 +237,7 @@ loop A`,
 			})
 		const all = run('--voices')
 		expect(all.status).toBe(0)
-		expect(all.stdout).toContain('Solo RMS by pattern')
+		expect(all.stdout).toContain('Solo RMS by part')
 		expect(all.stdout.match(/Rendering voice/g)).toHaveLength(2)
 		const rows = all.stdout
 			.split('\n')
@@ -255,7 +255,7 @@ loop A`,
 		expect(one.status).toBe(0)
 		expect(one.stdout).toContain('D4+F4')
 		expect(one.stdout).not.toContain('drum')
-		expect(one.stdout).not.toContain('Solo RMS by pattern')
+		expect(one.stdout).not.toContain('Solo RMS by part')
 		expect(run('unknown').stderr).toContain('No voice called unknown')
 	} finally {
 		rmSync(folder, { recursive: true, force: true })

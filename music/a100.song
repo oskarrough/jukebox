@@ -22,7 +22,7 @@ voice crash crash    vol=0.35 pan=-0.2
 voice bell  cowbell  vol=0.3  pan=0.3
 voice tom   tommid   vol=0.5  pan=-0.15
 
-pattern verse
+part verse
 gtrL   | E2+B2- E2+B2- E2+C#3- E2+B2- E2+D3- E2+C#3- E2+B2- G2 G#2 | E2+B2- E2+B2- E2+C#3- E2+B2- E3--- D3- B2- | E2+B2- E2+B2- E2+C#3- E2+B2- E2+D3- E2+C#3- E2+B2- G2 G#2 | E2+B2- E2+B2- E2+C#3- E2+B2- E3--- D3- B2- |
 gtrL   | A2+E3- A2+E3- A2+F#3- A2+E3- A2+G3- A2+F#3- A2+E3- C3 C#3 | A2+E3- A2+E3- A2+F#3- A2+E3- A3--- G3- E3- | E2+B2- E2+B2- E2+C#3- E2+B2- E2+D3- E2+C#3- E2+B2- G2 G#2 | E2+B2- E2+B2- E2+C#3- E2+B2- E3--- D3- B2- |
 gtrL   | B2+F#3- B2+F#3- B2+G#3- B2+F#3- B2+A3- B2+G#3- B2+F#3- D3 D#3 | A2+E3- A2+E3- A2+F#3- A2+E3- A2+G3- A2+F#3- A2+E3- C3 C#3 | E2+B2- E2+B2- E2+C#3- E2+B2- E2+D3- E2+C#3- E2+B2- G2 G#2 | B2+F#3- B2+F#3- B2+G#3- B2+F#3- B2+A3- B2+G#3- B2+F#3- D3 D#3 |
@@ -41,7 +41,7 @@ lead   | .... E4- E4- G4- A4- G4- E4- | G4 ~A4------- ....... | .... B3- D4- E4-
 lead   | F#4--- F#4- A4- B4--- A4- F#4- | E4--- E4- G4- A4--- G4- E4- | D4- E4- D4- B3- ~E4------- | ........ .. B3- C#4- D#4- |
 
 # A guitar on its own, then the band.
-pattern intro
+part intro
 gtrL   | E2+B2- E2+B2- E2+C#3- E2+B2- E2+D3- E2+C#3- E2+B2- G2 G#2 | E2+B2- E2+B2- E2+C#3- E2+B2- E3--- D3- B2- | E2+B2- E2+B2- E2+C#3- E2+B2- E2+D3- E2+C#3- E2+B2- G2 G#2 | E2+B2- E2+B2- E2+C#3- E2+B2- E3--- D3- B2- |
 gtrL   | E2+B2- E2+B2- E2+C#3- E2+B2- E2+D3- E2+C#3- E2+B2- G2 G#2 | E2+B2- E2+B2- E2+C#3- E2+B2- E3--- D3- B2- | E2+B2- E2+B2- E2+C#3- E2+B2- E2+D3- E2+C#3- E2+B2- G2 G#2 | B2+F#3- B2+F#3- B2+G#3- B2+F#3- B2+A3- B2+G#3- B2+F#3- D3 D#3 |
 gtrR   | _ | _ | _ | _ |
@@ -53,7 +53,7 @@ snare  | _ | _ | _ | .... .... x.x. xxxx | .... x... .... x... | % | % | .... x.
 hat    | _ | _ | _ | _ | x.x. x.x. x.x. x.x. | % | % | % |
 crash  | _ | _ | _ | _ | x... .... .... .... | _ | _ | _ |
 
-pattern chorus
+part chorus
 gtrL   | A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- | E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- | A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- | B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- |
 gtrL   | A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- | E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- | B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- | B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- |
 gtrR   | A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- | E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- E2+B2+E3- | A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- A2+E3+A3- | B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- B2+F#3+B3- |
@@ -71,10 +71,10 @@ bell   | x... x... x... x... | % | % | % | % | % | % | x... x... .... .... |
 crash  | x... .... .... .... | _ | _ | _ | x... .... .... .... | _ | _ | _ |
 tom    | _ | _ | _ | _ | _ | _ | _ | .... .... ..x. x... |
 
-pattern verse2 from verse
+part verse2 from verse
 
 # The lead takes a chorus to itself over the twelve-bar.
-pattern solo from verse
+part solo from verse
 lead   | E4- G4- A4- ~B4--- D5- B4- A4- | G4- E4- G4 ~A4-- ........ | B4 B4 B4 B4 D5- B4- A4- G4- E4- G4- | A4 ~B4----------- ... |
 lead   | E5- E5- D5- E5- ~G5----- E5- | D5- B4- A4- G4- A4------- | B4- D5- B4- A4- G4- A4- G4- E4- | D4 E4 G4 A4 B4 D5 E5 G5 ~A5------- |
 lead   | B5------- A5- G5- F#5- D5- | E5- C#5- B4- A4- ~B4------- | G4- A4- B4- D5- E5--- .. B4- | E5------- .. B3- C#4- D#4- |
@@ -82,7 +82,7 @@ organ  | [E7]--------------- | = | = | = |
 organ  | [A7]--------------- | = | [E7]--------------- | = |
 organ  | [B7]--------------- | [A7]--------------- | [E7]--------------- | [B7]--------------- |
 
-pattern outro
+part outro
 gtrL   | E2+B2- E2+B2- E2+C#3- E2+B2- E2+D3- E2+C#3- E2+B2- G2 G#2 | E2+B2- E2+B2- E2+C#3- E2+B2- E3--- D3- B2- | E2+B2- E2+B2- E2+C#3- E2+B2- E2+D3- E2+C#3- E2+B2- G2 G#2 | E2+B2+E3--------------- |
 gtrR   | E2+B2- E2+B2- E2+C#3- E2+B2- E2+D3- E2+C#3- E2+B2- G2 G#2 | E2+B2- E2+B2- E2+C#3- E2+B2- E3--- D3- B2- | E2+B2- E2+B2- E2+C#3- E2+B2- E2+D3- E2+C#3- E2+B2- G2 G#2 | E2+B2+E3--------------- |
 bass   | E1- E1- E2- E1- D2- E2- B1- G#1- | E1- E1- E2- E1- D2- E2- B1- G#1- | E1- E1- E2- E1- D2- E2- B1- G#1- | E1--------------- |
@@ -92,4 +92,4 @@ hat    | x.x. x.x. x.x. x.x. | % | % | _ |
 crash  | _ | _ | _ | x... .... .... .... |
 tom    | _ | _ | .... .... .... ..xx | _ |
 
-loop intro verse chorus verse2 chorus solo chorus outro
+order intro verse chorus verse2 chorus solo chorus outro

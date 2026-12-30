@@ -9,7 +9,7 @@ import { toScore } from '../src/keep/keep-score.js'
 import { describe, fit } from '../src/track/named.js'
 import { createTake, yours } from '../src/track/take.js'
 
-const bed = compile('tempo 120\nvoice kick kick\npattern a\nkick | x... .... .... .... | % | % | % |\nloop a')
+const bed = compile('tempo 120\nvoice kick kick\npart a\nkick | x... .... .... .... | % | % | % |\norder a')
 function kit(inst, take) {
 	const clock = { steps: 64, stepDur: 0.125, startTime: 0, playing: true, now: () => 0, pos: () => 0 }
 	const track = createTrack('Kit', 'drums', {

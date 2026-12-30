@@ -26,9 +26,9 @@ export const marks = [[0, 'start']]
 
 const score = \`tempo 100
 voice lead marimba
-pattern A
+part A
 lead | C4--- E4--- G4--- C5--- |
-loop A\` // "loop A" repeats until the clip ends, "play A" plays it once
+order A\` // "order A" repeats until the clip ends, "play A" plays it once
 
 export const parts = {
 	// song(score, voice?) plays a score through the jukebox: every instrument, with its room, uncompressed.

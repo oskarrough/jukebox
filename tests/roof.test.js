@@ -4,7 +4,7 @@ import { HANDS } from '../src/roof.js'
 import { measure, render } from '../scripts/render.js'
 
 const song = (loose, lines) =>
-	compile(`tempo 120\nreverb 0\nvoice drops roof\nvoice can drip\nvoice kick kick\npattern A ${loose}\n${lines}\nloop A`)
+	compile(`tempo 120\nreverb 0\nvoice drops roof\nvoice can drip\nvoice kick kick\npart A ${loose}\n${lines}\norder A`)
 const drops = 'drops | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. |'
 const off = (events) => events.map((e) => Math.abs(e.t - (e.b * 16 + e.st) * 0.125))
 

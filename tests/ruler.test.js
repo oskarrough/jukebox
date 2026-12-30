@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { ruler, stepsOf } from '../src/ui/ruler.js'
 
-const HEAD = 'beats 4\nsteps 4\nvoice gtr guitar\nvoice kick kick\npattern A\n'
+const HEAD = 'beats 4\nsteps 4\nvoice gtr guitar\nvoice kick kick\npart A\n'
 // What the ruler marks for the bar with the caret at ^, as class@text.
 const at = (text) => {
 	const pos = text.indexOf('^')
@@ -39,7 +39,7 @@ describe('the beat ruler', () => {
 		expect(at(HEAD + 'gtr | C4--- D4--- E4--- F4--- | ^G4--- |')).toEqual(['tick@G4', 'short@|'])
 	})
 	test('a pattern keeps its own beats, and one built on it the same', () => {
-		const text = 'beats 4\nsteps 4\nvoice gtr guitar\npattern A beats=3\npattern B from A\n'
+		const text = 'beats 4\nsteps 4\nvoice gtr guitar\npart A beats=3\npart B from A\n'
 		expect(at(text + 'gtr | C4--- D4--- E4^--- |')).toEqual(['tick@C4', 'tick@D4', 'tick@E4'])
 		expect(at(text + 'gtr | C4--- D4--- E4--- F4^--- |')).toEqual([
 			'tick@C4',

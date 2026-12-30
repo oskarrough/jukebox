@@ -9,7 +9,7 @@ reverb   0
 
 voice arc crash vol=1.42 rev=0
 
-pattern A
+part A
 arc | o... .... .... .... | X... .... .... .... | x... .... o.o. X... | _ |
 
-loop A
+order A

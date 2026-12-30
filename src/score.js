@@ -27,9 +27,15 @@ function noteToMidi(s) {
 const SETTINGS = ['title', 'key', 'tempo', 'beats', 'steps', 'swing', 'reverb', 'tags', 'about', 'composer', 'by', 'game', 'street', 'at']
 const PATTERN_OPTIONS = ['tempo', 'beats', 'steps', 'swing', 'loose']
 
+// The words that head a part and the order the parts go round in, as regex
+// source. `pattern` and `loop` are what they were called, and scores out there
+// still say so: read both, write only the new ones.
+const PART = '(?:part|pattern)'
+const ORDER = '(?:order|loop)'
+
 // Every option a voice line takes, as in vol=0.8.
 const OPTIONS = Object.keys(VOICE_OPTIONS)
-const PARTS = Object.keys(VOICE_OPTIONS.part.choices)
+const TONES = Object.keys(VOICE_OPTIONS.tones.choices)
 const DEFAULTS = Object.fromEntries(
 	OPTIONS.filter((k) => k !== 'oct' && VOICE_OPTIONS[k].initial !== undefined).map((k) => [k, VOICE_OPTIONS[k].initial]),
 )
@@ -384,13 +390,13 @@ function parse(text) {
 		const pm = /^([A-Za-z_]\w*)(?:@(\d+))?\s*\|(.*)$/.exec(line)
 		if (pm) {
 			if (!cur) {
-				err(ln, 'No pattern above', { kind: 'outside' })
+				err(ln, 'No part above', { kind: 'outside' })
 				return
 			}
-			const parts = pm[3].split('|').map((s) => s.trim())
-			while (parts.length && parts[parts.length - 1] === '') parts.pop()
+			const cells = pm[3].split('|').map((s) => s.trim())
+			while (cells.length && cells[cells.length - 1] === '') cells.pop()
 			const bars = []
-			parts.forEach((b, k) => {
+			cells.forEach((b, k) => {
 				if (b === '') err(ln, 'Empty bar', { kind: 'empty-bar', bar: k })
 				else bars.push(b)
 			})
@@ -451,14 +457,15 @@ function parse(text) {
 			case 'voice':
 				parseVoice(words.slice(1), ln)
 				break
+			case 'part':
 			case 'pattern': {
 				const name = words[1]
 				if (!name || !/^[A-Za-z_]\w*$/.test(name)) {
-					err(ln, name ? 'Names use letters, digits and _' : 'Needs a name', { kind: 'pattern-name', word: name ?? 'pattern' })
+					err(ln, name ? 'Names use letters, digits and _' : 'Needs a name', { kind: 'pattern-name', word: name ?? words[0] })
 					cur = null
 					return
 				}
-				if (song.patterns[name]) err(ln, `${name} is already a pattern`, { kind: 'pattern-twice', word: name })
+				if (song.patterns[name]) err(ln, `${name} is already a part`, { kind: 'pattern-twice', word: name })
 				cur = { name, ln, from: null, opts: {}, raw: {}, chords: [], voiceOrder: [], mute: new Set() }
 				for (let k = 2; k < words.length; k++) {
 					const w = words[k]
@@ -483,10 +490,11 @@ function parse(text) {
 				break
 			}
 			case 'mute':
-				if (!cur) err(ln, 'No pattern above', { kind: 'outside' })
+				if (!cur) err(ln, 'No part above', { kind: 'outside' })
 				else words.slice(1).forEach((w) => cur.mute.add(w))
 				break
 			case 'play':
+			case 'order':
 			case 'loop': {
 				cur = null
 				const list = kw === 'play' ? song.play : song.loop
@@ -501,7 +509,7 @@ function parse(text) {
 				break
 			}
 			default:
-				// Inside a pattern, a word on its own is most likely a voice.
+				// Inside a part, a word on its own is most likely a voice.
 				if (kw.startsWith('tempo=')) err(ln, 'Write tempo 120 or tempo 120>90 without the =', { kind: 'value', word: words[0] })
 				else if (!cur) err(ln, `No setting called ${words[0]}`, { kind: 'line', word: words[0] })
 				else if (song.voiceMap[words[0]]) err(ln, 'Missing |', { kind: 'bars', word: words[0] })
@@ -533,11 +541,13 @@ function parse(text) {
 			if (!kv) {
 				// vol 0.8 or vol:0.8: one slip, not two.
 				const bare = /^(\w+)\W?/.exec(opt)?.[1].toLowerCase()
-				err(ln, OPTIONS.includes(bare) ? 'Missing =' : `No option called ${opt}`, { kind: 'opt-form', word: opt })
-				if (OPTIONS.includes(bare) && opt === bare && w[i + 1]) i++
+				const known = OPTIONS.includes(bare) || bare === 'part'
+				err(ln, known ? 'Missing =' : `No option called ${opt}`, { kind: 'opt-form', word: opt })
+				if (known && opt === bare && w[i + 1]) i++
 				continue
 			}
-			const k = kv[1].toLowerCase(),
+			// part= is what tones= was called.
+			const k = kv[1].toLowerCase() === 'part' ? 'tones' : kv[1].toLowerCase(),
 				val = kv[2]
 			if (!Object.hasOwn(VOICE_OPTIONS, k)) {
 				err(ln, `No option called ${kv[1]}`, { kind: 'opt', word: kv[1] })
@@ -555,7 +565,7 @@ function parse(text) {
 					const values = Object.keys(choices)
 						.join(', ')
 						.replace(/, (\w+)$/, ' or $1')
-					err(ln, `${k} takes ${values}`, { kind: k === 'part' ? 'part' : 'value', word: val })
+					err(ln, `${k} takes ${values}`, { kind: k === 'tones' ? 'tones' : 'value', word: val })
 				}
 			} else if (k === 'center') {
 				const m = noteToMidi(val)
@@ -768,23 +778,23 @@ function follow(e, voice, ctx) {
 		const sym = at[Math.min(s, at.length - 1)]
 		const held = out.at(-1)
 		if (held && held.sym === sym && held.step + held.len === s) held.len++
-		else if (sym) out.push({ step: s, len: 1, vel: e.vel, sym, notes: part(sym, voice, ctx.played, s === e.step) })
+		else if (sym) out.push({ step: s, len: 1, vel: e.vel, sym, notes: chordTones(sym, voice, ctx.played, s === e.step) })
 	}
 	return out
 }
 
 // The notes of chord `sym` that `voice` plays, moving as little as it can
 // from what it played before (`played`, kept per voice).
-function part(sym, voice, played, struck) {
+function chordTones(sym, voice, played, struck) {
 	const c = parseChord(sym)
 	const before = played[voice.name]
-	const rootless = voice.part === 'rootless' && c.ivs.length > 2 ? { root: c.root, ivs: c.ivs.filter((iv) => iv % 12), bass: null } : c
+	const rootless = voice.tones === 'rootless' && c.ivs.length > 2 ? { root: c.root, ivs: c.ivs.filter((iv) => iv % 12), bass: null } : c
 	const notes = before?.sym === sym ? before.notes : (grip(sym, voice) ?? voicing(rootless, voice.center, before?.notes))
 	const up = before?.sym === sym && struck ? (before.up + 1) % notes.length : 0
 	played[voice.name] = { sym, notes, up }
-	if (voice.part === 'root') return [placeNear(c.bass ?? c.root, voice.center - 7)]
-	if (voice.part === 'top') return [notes.at(-1)]
-	if (voice.part === 'up') return [notes[up]]
+	if (voice.tones === 'root') return [placeNear(c.bass ?? c.root, voice.center - 7)]
+	if (voice.tones === 'top') return [notes.at(-1)]
+	if (voice.tones === 'up') return [notes[up]]
 	return notes
 }
 
@@ -938,7 +948,7 @@ function compile(text, only) {
 				err(p.ln, `${name} builds on itself`, { kind: 'self', word: p.from })
 			} else {
 				const base = resolve(p.from, stack.concat(name))
-				if (!base) err(p.ln, `No pattern called ${p.from}`, { kind: 'nopattern', word: p.from, from: true })
+				if (!base) err(p.ln, `No part called ${p.from}`, { kind: 'nopattern', word: p.from, from: true })
 				else {
 					raw = Object.assign({}, base.raw)
 					opts = Object.assign({}, base.opts)
@@ -1028,7 +1038,7 @@ function compile(text, only) {
 			if (ctx.carry) carries[vName] = ctx.carry
 			nBars = Math.max(nBars, bars.length)
 		}
-		if (!nBars) err(r.ln, 'Empty pattern', { kind: 'empty', word: name })
+		if (!nBars) err(r.ln, 'Empty part', { kind: 'empty', word: name })
 		const row = []
 		if (chords)
 			for (let k = 0; k < Math.max(1, nBars) * barSteps; k++) {
@@ -1114,7 +1124,7 @@ function compile(text, only) {
 		for (const ref of refs) {
 			const p = compilePattern(ref.name)
 			if (!p) {
-				err(ref.ln, `No pattern called ${ref.name}`, { kind: 'nopattern', word: ref.name })
+				err(ref.ln, `No part called ${ref.name}`, { kind: 'nopattern', word: ref.name })
 				continue
 			}
 			const timeOf = clockOf(p)
@@ -1329,8 +1339,10 @@ export {
 	DRUMS,
 	LOW,
 	CHORDS,
-	PARTS,
+	TONES,
 	OPTIONS,
 	SETTINGS,
 	PATTERN_OPTIONS,
+	PART,
+	ORDER,
 }

@@ -15,7 +15,7 @@ voice rim   rim      vol=0.4  pan=-0.2
 voice hat   hat      vol=0.3  pan=0.25
 
 # The left hand under every chorus: two bars each of Am7, Cmaj7/B, F/A, Dm/A.
-pattern base
+part base
 keys  | A3+C4+E4+G4--- .. A3+C4+E4+G4- A3+C4+E4+G4- A3+C4+E4+G4- .. A3+C4+E4+G4- | .. A3+C4+E4+G4- .. A3+C4+E4+G4- A3+C4+E4+G4- A3+C4+E4+G4- .... | B3+C4+E4+G4--- .. B3+C4+E4+G4- B3+C4+E4+G4- B3+C4+E4+G4- .. B3+C4+E4+G4- | .. B3+C4+E4+G4- .. B3+C4+E4+G4- B3+C4+E4+G4- B3+C4+E4+G4- .... |
 keys  | A3+C4+E4+F4--- .. A3+C4+E4+F4- A3+C4+E4+F4- A3+C4+E4+F4- .. A3+C4+E4+F4- | .. A3+C4+E4+F4- .. A3+C4+E4+F4- A3+C4+E4+F4- A3+C4+E4+F4- .... | A3+C4+D4+F4--- .. A3+C4+D4+F4- A3+C4+D4+F4- A3+C4+D4+F4- .. A3+C4+D4+F4- | .. A3+C4+D4+F4- .. A3+C4+D4+F4- A3+C4+D4+F4- A3+C4+D4+F4- .... |
 bass  | A1--- .. A1- A1- A1- .. A1- | .. A1- .. A1- A1- A1- .... | C2--- .. C2- C2- C2- .. C2- | .. C2- .. C2- C2- C2- .... |
@@ -25,43 +25,43 @@ rim   | .... x... .... x... | % | % | % | % | % | % | % |
 hat   | ..x. ..x. ..x. ..x. | % | % | % | % | % | % | % |
 
 # Seven bars of keys alone, then the tune picks up on the last.
-pattern intro from base
+part intro from base
 mute kick rim hat
 lead  | _ | _ | _ | _ |
 lead  | _ | _ | _ | .. C5- C5- C5- C5- C5- C5- C5- |
 
-pattern A from base
+part A from base
 lead  | E5- E5- D5- C5- C5- C5- C5- C5- | E5- E5- D5- C5- C5 D5 .. .... | ........ E5- E5- D5- C5- | C5 D5 .. C5- C5- E5- E5- E5- E5- |
 lead  | E5--- D5- C5- C5- E5- D5- C5- | C5 D5 .. C5- C5- E5- E5- E5- E5- | E5--- D5- .. C5- C5- C5- C5- | C5- E5- D5- C5- C5 D5 .. G4 A4 .. |
 
-pattern B from base
+part B from base
 lead  | .... G4 A4 .. .... G4 A4 .. | .... E5- E5- E5- E5- E5- F5- | G5--- F5- E5- E5- E5- D5- C5- | D5 E5 .. .. E5- E5- E5- E5- F5- |
 lead  | G5--- F5--- E5- E5- D5- C5- | D5 E5 .. C5--- .... C5- C5- | E5- D5- C5- C5- C5- C5- C5- C5- | E5--- C5- C5- C5- C5- C5- C5- |
 
-pattern C from base
+part C from base
 lead  | A4--- C5- C5- E5 E5-- E5 F5-- | E5--- D5--- .. C5- C5- C5- | E5- E5- C5- C5- C5- C5- E5- .. | .. E5- E5- F5- E5--- D5--- |
 lead  | .... C5- C5- E5- E5- C5- C5- | E5- E5- C5- C5- E5- E5- E5- F5- | E5--- D5----- C5- D5- .. | .... D5- .. E5- E5- E5- F5- |
 
-pattern D from base
+part D from base
 lead  | E5--- C5----- C5- C5- C5- | C5- E5- D5- C5- C5 D5 .. .... | .. C5- C5- C5- C5- E5- D5- C5- | C5 D5 .. .. C5- E5- E5- E5- F5- |
 lead  | E5--- C5----- .. C5- C5- | C5- E5- D5- C5- C5 D5 .. C5- A4- | -- .. B4 C5 .. .. E5- D5- C5- | C5 D5 .. .... E5- E5- E5- F5- |
 
-pattern E from base
+part E from base
 lead  | E5--- C5----- C5- C5- C5- | C5- E5- D5- C5- C5 D5 .. .... | .. C5- C5- C5- C5- E5- D5- C5- | C5 D5 .. .. C5- E5- E5- E5- F5- |
 lead  | E5--- C5----- .. C5- C5- | C5- E5- D5- C5- C5 D5 .. C5- A4- | -- .. B4 C5 .. .. A4- C5- A4- | C5--- ........ A4-- . |
 
 # Up the octave.
-pattern F from base
+part F from base
 glock | .... E5- E5- E5- E5- .. A5 B5 | -- A5------- .. G5- .. | E5- .. E5- E5- E5- E5- .. A5 B5 | -- A5------- .. G5- .. |
 glock | E5- .. E5- E5- E5- E5- .. A5 B5 | -- A5------- .. G5- .. | E5- .. E5- E5- E5- E5- .. A5 B5 | -- A5------- .. G5- .. |
 
-pattern G from base
+part G from base
 lead  | E5------- .. C5- E5- C5- | E5- C5- E5- C5- E5- C5- C5- C5- | E5- E5- D5- C5- .. C5- E5- C5- | E5- C5- E5- C5- E5- E5- E5- E5- |
 lead  | G5- G5- C5--- .... E5-- . | .. C5- E5- C5- E5- C5- E5- C5- | E5--- E5- E5- G5- G5- G5- G5- | C5-- . .. C5- C5- C5- C5- C5- |
 
 # The tune on its own.
-pattern H
+part H
 lead  | E5- E5- C5- C5- C5- C5- E5- E5- | .. C5- C5- C5- E5- E5- E5- F5- | E5--- D5- C5- E5- E5- C5- C5- | E5- E5- E5- F5- E5--- D5- C5- |
 lead  | E5- E5- E5- E5- E5- F5- E5--- | D5- .. .. C5- E5- E5- C5- C5- | E5- E5- C5- C5- E5--- C5- C5- | E5- E5- E5- F5- E5--- D5-- . |
 
-loop intro A B C D E F G H
+order intro A B C D E F G H

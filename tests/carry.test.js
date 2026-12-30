@@ -16,11 +16,11 @@ const level = ([x], from, to) => measure([x], from * RATE, to * RATE).rms
 const heard = (song) => song.loop.events.map(({ t, d, m, vel, g, breath, slur }) => ({ t, d, m, vel, g, breath, slur: slur?.i }))
 
 test('dashes that open a pattern hold the last note, in the new pattern’s time', () => {
-	const song = compile(`${head()}pattern A
+	const song = compile(`${head()}part A
 a | C4 .... .... .... D4-- |
-pattern B tempo=60
+part B tempo=60
 a | ---- E4--- .... .... |
-loop A B`)
+order A B`)
 	expect(song.errors).toEqual([])
 	expect(song.loop.events.map((e) => [e.t, e.d])).toEqual([
 		[0, 0.125],
@@ -41,8 +41,8 @@ test('split over two patterns, a note is the note it would be in one', () => {
 		['guitar', 'A4:picado--- ~Bb4----------- ', '---- E4:picado----------- '],
 	]
 	for (const [sound, one, two] of same) {
-		const joined = compile(`${head(sound)}pattern A\na | ${one}| ${two}|\nloop A`)
-		const split = compile(`${head(sound)}pattern A\na | ${one}|\npattern B\na | ${two}|\nloop A B`)
+		const joined = compile(`${head(sound)}part A\na | ${one}| ${two}|\norder A`)
+		const split = compile(`${head(sound)}part A\na | ${one}|\npart B\na | ${two}|\norder A B`)
 		expect(msgs(joined)).toEqual([])
 		expect(msgs(split)).toEqual([])
 		expect(heard(split)).toEqual(heard(joined))
@@ -51,24 +51,24 @@ test('split over two patterns, a note is the note it would be in one', () => {
 })
 
 test('it runs on through whole patterns, and gate shortens the whole note', () => {
-	const song = compile(`${head('sine gate=0.5')}pattern A
+	const song = compile(`${head('sine gate=0.5')}part A
 a | C4--------------- |
-pattern B
+part B
 a | = | ---------------- |
-pattern C
+part C
 a | ---- ............ |
-loop A B C`)
+order A B C`)
 	expect(song.errors).toEqual([])
 	expect(song.loop.events.map((e) => e.d)).toEqual([(3 * 2 + 0.5) / 2])
 })
 
 test('round the loop: from the intro, from its own end, and from a repeat', () => {
-	const song = compile(`${head()}pattern I
+	const song = compile(`${head()}part I
 a | C4--------------- |
-pattern A
+part A
 a | ---- ........ D4--- |
 play I
-loop A*2`)
+order A*2`)
 	expect(song.errors).toEqual([])
 	expect(song.intro.events.map((e) => e.d)).toEqual([2.5])
 	expect(song.loop.events.map((e) => [e.t, e.d])).toEqual([
@@ -76,25 +76,25 @@ loop A*2`)
 		[3.5, 1],
 	])
 	// A transposed pattern moves the notes it strikes, never the one it is handed.
-	const up = compile(`${head()}pattern A\na | ---- ........ D4--- |\nloop A A+5`)
+	const up = compile(`${head()}part A\na | ---- ........ D4--- |\norder A A+5`)
 	expect(up.loop.events.map((e) => e.m)).toEqual([[62], [67]])
 	// Nothing but dashes ends after a turn, instead of ringing for ever.
-	expect(compile(`${head()}pattern I\na | C4--------------- |\npattern A\na | = |\nplay I\nloop A`).intro.events[0].d).toBe(4)
+	expect(compile(`${head()}part I\na | C4--------------- |\npart A\na | = |\nplay I\norder A`).intro.events[0].d).toBe(4)
 })
 
 test('after a rest the dashes are silent, and with nothing to hold anywhere they are a mistake', () => {
-	const rest = 'pattern R\na | E4--- ............ |\n'
-	const held = 'pattern H\na | C4--------------- |\n'
-	const next = 'pattern N\na | ---- D4--- ........ |\n'
-	expect(msgs(compile(`${head()}${rest}${next}loop R N`))[0]).toContain('No note to hold')
-	expect(msgs(compile(`${head()}${rest}${held}${next}loop R N`))).toEqual([])
-	expect(msgs(compile(`${head()}${next}${held}loop N H`))).toEqual([])
+	const rest = 'part R\na | E4--- ............ |\n'
+	const held = 'part H\na | C4--------------- |\n'
+	const next = 'part N\na | ---- D4--- ........ |\n'
+	expect(msgs(compile(`${head()}${rest}${next}order R N`))[0]).toContain('No note to hold')
+	expect(msgs(compile(`${head()}${rest}${held}${next}order R N`))).toEqual([])
+	expect(msgs(compile(`${head()}${next}${held}order N H`))).toEqual([])
 	// looping that one pattern to work on it is no mistake
-	expect(msgs(compile(`${head()}${rest}${next}loop R N`, 'N'))).toEqual([])
-	expect(msgs(compile(`${head()}pattern A\na | C4--- .... .... .... | ---- ............ |`))[0]).toContain('No note to hold')
+	expect(msgs(compile(`${head()}${rest}${next}order R N`, 'N'))).toEqual([])
+	expect(msgs(compile(`${head()}part A\na | C4--- .... .... .... | ---- ............ |`))[0]).toContain('No note to hold')
 })
 
-const across = (sound, one, two) => `${head(sound)}pattern A\na | ${one}|\npattern B tempo=60\na | ${two}|\nloop A B`
+const across = (sound, one, two) => `${head(sound)}part A\na | ${one}|\npart B tempo=60\na | ${two}|\norder A B`
 
 test.each([
 	['a howling chord', across('eguitar near=0.75', '[C5]!!- <--- ----------- ', '------------- >--- ')],
@@ -115,7 +115,7 @@ test.each([
 })
 
 test('the player picks a held note up in the middle, on every turn of the loop', async () => {
-	const song = compile(`${head('cello')}pattern A\na | -------- .... C3--- |\nloop A`)
+	const song = compile(`${head('cello')}part A\na | -------- .... C3--- |\norder A`)
 	expect(song.errors).toEqual([])
 	expect(ringingAt(song, 0.5)).toEqual([]) // nothing has been struck yet
 	expect(ringingAt(song, 2.5).map((r) => r.at)).toEqual([1.5])
@@ -176,7 +176,7 @@ test('live, a held note is rendered in the worker and joins as far along as it h
 })
 
 test('on the roll it is one note, also over the start of the loop', () => {
-	const song = compile(`${head()}pattern A\na | -------- .... C4--- |\nloop A`)
+	const song = compile(`${head()}part A\na | -------- .... C4--- |\norder A`)
 	const canvas = { clientWidth: 700, clientHeight: 300 }
 	// 100 px a second, the playhead at 154; C4 is the middle of the only five rows.
 	const at = (t, now) => {
@@ -192,7 +192,7 @@ test('on the roll it is one note, also over the start of the loop', () => {
 })
 
 test('drawing in the bar it rings into keeps the dashes, up to the new note', () => {
-	const text = `${head()}pattern A\na | C4--------------- |\npattern B\na | -------- ........ |\nloop A B`
+	const text = `${head()}part A\na | C4--------------- |\npart B\na | -------- ........ |\norder A B`
 	const song = compile(text)
 	const place = (st) => ({ tl: 'loop', i: 1, off: 0, b: 0, st })
 	expect(addNote(text, song, place(12), 'a', 64, 4, null).text).toContain('a | -------- .... E4--- |')

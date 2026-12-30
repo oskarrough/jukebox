@@ -13,7 +13,7 @@ See README.md for what the jukebox is and docs/code.md for where the code lives.
 - A song's file name is the slug of its title (`src/ui/slug.js`), checked by `bun run check`. Games that load `music/<name>.song` by name need the new name when one is renamed.
 - To see a roll change on a drums-only or 8-drum song, drop a scratch `.song` into `music/` while the dev server runs and delete it before committing.
 - `src/songs.js` uses Vite's `import.meta.glob`, so scripts and tests run by bun can't import it; keep shared pieces in their own file.
-- Songs: `.agents/skills/compose-song/SKILL.md`. Leave sound code alone unless asked. Iterate on the mix with `bun run render <song> --from <pattern> --seconds 8 --no-wav`.
+- Songs: `.agents/skills/compose-song/SKILL.md`. Leave sound code alone unless asked. Iterate on the mix with `bun run render <song> --from <part> --seconds 8 --no-wav`.
 - Sounds: read `docs/sounds.md` first. One agent changes sounds at a time; `bun run compare-sound <sound> [base]` compares only its parts.
 - Leading or judging music: `docs/leading.md` lists approved songs and sounds to leave alone unless asked.
 - Render offline. You can't hear: report measurements, not praise. Send the song link or comparison WAV with times, one listening question and what's still off or impossible to write.

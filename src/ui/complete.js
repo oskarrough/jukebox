@@ -5,7 +5,7 @@
 // next word comes from a fixed list, the whole list is there once you reach
 // it, before you type. On an empty line only the likeliest next thing is
 // offered, for the ghost after the caret, unless you ask for them all.
-import { CHORDS, DRUMS, LOW, MELODIC, PATTERN_OPTIONS, SETTINGS, noteToMidi, parse } from '../score.js'
+import { CHORDS, DRUMS, LOW, MELODIC, PATTERN_OPTIONS, SETTINGS, noteToMidi, parse, ORDER, PART } from '../score.js'
 import { prefersFlats, transposeNoteName } from '../key.js'
 import { DISABLED_SOUNDS, INSTRUMENTS as SOUNDS, VOICE_OPTIONS, choiceHint } from '../instruments.js'
 import { HINTS, START } from './hints.js'
@@ -24,7 +24,8 @@ function voiceSuggestions(sound, rest, after, pos, all) {
 	const suffix = /^\S/.test(after)
 	if (suffix && !/\s$/.test(rest) && !/^(?:\w+=|#)/.test(after)) return null
 	const value = /\s(\w+)=(\w*)$/.exec(rest)
-	const name = value?.[1].toLowerCase()
+	const written = (w) => (w.toLowerCase() === 'part' ? 'tones' : w.toLowerCase())
+	const name = value && written(value[1])
 	const option = sound.options.includes(name) && VOICE_OPTIONS[name]
 	if (option?.choices && !Object.hasOwn(option.choices, value[2].toLowerCase())) {
 		const prefix = value[2].toLowerCase()
@@ -41,7 +42,7 @@ function voiceSuggestions(sound, rest, after, pos, all) {
 	const slot = /\s(\w*)$/.exec(rest)
 	if (!slot && !all) return null
 	const prefix = slot?.[1].toLowerCase() ?? ''
-	const used = new Set([...(rest + ' ' + after).split(/\s+#/)[0].matchAll(/\s(\w+)=/g)].map((m) => m[1].toLowerCase()))
+	const used = new Set([...(rest + ' ' + after).split(/\s+#/)[0].matchAll(/\s(\w+)=/g)].map((m) => written(m[1])))
 	const items = sound.options
 		.filter((w) => !used.has(w) && w.startsWith(prefix))
 		.map((w) => ({
@@ -82,7 +83,7 @@ export function suggest(text, pos, key, all = false) {
 	const above = text.slice(0, lineStart).split('\n').slice(0, -1)
 	const names = (re) => [...new Set([...text.matchAll(re)].map((m) => m[1]))]
 	const voices = names(/^[ \t]*voice[ \t]+(\S+)/gim)
-	const patterns = names(/^[ \t]*pattern[ \t]+(\S+)/gim)
+	const patterns = names(new RegExp(`^[ \\t]*${PART}[ \\t]+(\\S+)`, 'gim'))
 	// The words starting with the one being written, each written in as `write` has it.
 	const offer = (list, write = (w) => w + ' ', { say = () => ({}), likely = false, free = false } = {}) => {
 		const lower = word.toLowerCase()
@@ -98,8 +99,8 @@ export function suggest(text, pos, key, all = false) {
 	let m
 
 	if (/^\s*\w*$/.test(before)) {
-		const pattern = last(/^\s*pattern\b/i)
-		const tail = last(/^\s*(play|loop)\b/i)
+		const pattern = last(new RegExp(`^\\s*${PART}\\b`, 'i'))
+		const tail = last(new RegExp(`^\\s*(play|${ORDER})\\b`, 'i'))
 		const lines = (list, likely, write = (w) => w + ' ') => {
 			if (word) return offer(list, write, { say: told })
 			if (all) return offer(likely ? [likely, ...list] : list, write, { say: told, likely: !!likely, free: true })
@@ -108,21 +109,18 @@ export function suggest(text, pos, key, all = false) {
 		// The head, before the first pattern.
 		if (pattern < 0) {
 			const used = new Set(above.map((l) => /^(\w+)/.exec(l)?.[1].toLowerCase()))
-			return lines(
-				[...SETTINGS.filter((s) => !used.has(s)), 'voice', 'pattern', 'play', 'loop'],
-				voices.length && fresh ? 'pattern' : 'voice',
-			)
+			return lines([...SETTINGS.filter((s) => !used.has(s)), 'voice', 'part', 'play', 'order'], voices.length && fresh ? 'part' : 'voice')
 		}
 		// After a play or loop line.
-		if (tail > pattern) return lines(['pattern', 'play', 'loop'], fresh && 'pattern')
+		if (tail > pattern) return lines(['part', 'play', 'order'], fresh && 'part')
 		// Inside a pattern: its voices and chord row, then whatever ends it.
 		const written = new Set(above.slice(pattern + 1).map((l) => /^\s*(\w+)(@\d+)?\s*\|/.exec(l)?.[1]))
 		const left = voices.filter((v) => !written.has(v))
 		const bars = (w) => w + (voices.includes(w) || w === 'chords' ? ' | ' : ' ')
 		const say = (w) => (voices.includes(w) ? {} : told(w))
-		const list = [...voices, 'chords', 'mute', 'pattern', 'play', 'loop']
+		const list = [...voices, 'chords', 'mute', 'part', 'play', 'order']
 		if (word) return offer(list, bars, { say })
-		const likely = fresh ? 'pattern' : left[0]
+		const likely = fresh ? 'part' : left[0]
 		if (all) return offer(likely ? [likely, ...list] : list, bars, { say, likely: !!likely, free: true })
 		return next(likely && bars(likely))
 	}
@@ -144,17 +142,18 @@ export function suggest(text, pos, key, all = false) {
 		for (const item of s?.items ?? []) if (near.includes(item.word)) item.group = ''
 		return s
 	}
-	if (/^\s*pattern\s+\w*$/i.test(before)) return word ? null : next([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((l) => !patterns.includes(l)))
-	if ((m = /^\s*pattern\s+(\S+)\s+from\s+\w*$/i.exec(before))) {
+	if (new RegExp(`^\\s*${PART}\\s+\\w*$`, 'i').test(before))
+		return word ? null : next([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((l) => !patterns.includes(l)))
+	if ((m = new RegExp(`^\\s*${PART}\\s+(\\S+)\\s+from\\s+\\w*$`, 'i').exec(before))) {
 		const others = patterns.filter((p) => p !== m[1])
 		if (word) return offer(others)
 		return blank ? offer([others.at(-1), ...others].filter(Boolean), undefined, { likely: true }) : null
 	}
-	if (/^\s*pattern\s+\S+\s/i.test(before))
+	if (new RegExp(`^\\s*${PART}\\s+\\S+\\s`, 'i').test(before))
 		return word || blank
 			? offer(['from', ...PATTERN_OPTIONS], (w) => (w === 'from' ? 'from ' : `${w}=${START[w]}`), { say: told, free: true })
 			: null
-	if ((m = /^\s*(play|loop)\s(.*?)\w*$/i.exec(before))) {
+	if ((m = new RegExp(`^\\s*(play|${ORDER})\\s(.*?)\\w*$`, 'i').exec(before))) {
 		if (word) return offer(patterns)
 		if (!blank) return null
 		const prev = /(\w+)\S*\s*$/.exec(m[2])?.[1]
@@ -219,7 +218,8 @@ function firstBar(text, name, above, key) {
 	const { song } = parse(text)
 	const voice = song.voiceMap[name]
 	if (!voice) return null
-	const pattern = /^\s*pattern\s+(\S+)/i.exec(above.findLast((l) => /^\s*pattern\b/i.test(l)) ?? '')?.[1]
+	const head = new RegExp(`^\\s*${PART}\\s+(\\S+)`, 'i')
+	const pattern = head.exec(above.findLast((l) => head.test(l)) ?? '')?.[1]
 	const opts = song.patterns[pattern]?.opts ?? {}
 	const beats = opts.beats ?? song.beats
 	const steps = opts.steps ?? song.steps

@@ -6,9 +6,9 @@ import { jb } from './state.js'
 
 // Compiled in tests/guide.test.js, so it always plays.
 export const FIRST = `voice bass upright
-pattern A
+part A
 bass | D2--- F2--- A2--- C3--- |
-loop A`
+order A`
 
 // oxlint-disable-next-line solid/no-innerhtml -- only the two halves of the checked-in reference, never a player's text
 const Reference = (props) => <div innerHTML={reference[props.part]} />
@@ -42,8 +42,8 @@ export function Guide() {
 				<kbd>⌥↑</kbd> <kbd>⌥↓</kbd>, or <kbd>⌥</kbd>-drag, nudges what's under the caret: a note by a semitone (<kbd>⇧</kbd> an octave), a
 				number by its last digit, a drum step from <code>.</code> to <code>o</code> <code>x</code> <code>X</code>. On a drum line, the pads
 				under the score switch its steps. Drag the strip along the top of the roll, or scroll on the roll, to move through the song; the
-				line over the sections drags too. Click the roll to find a note in the score; the loop button loops the pattern you're in.{' '}
-				<kbd>⌘↩</kbd> plays and stops; save from the menu. Sounds, options, voices and patterns are suggested as you type, or wherever the
+				line over the sections drags too. Click the roll to find a note in the score; the loop button loops the part you're in.{' '}
+				<kbd>⌘↩</kbd> plays and stops; save from the menu. Sounds, options, voices and parts are suggested as you type, or wherever the
 				caret is with <kbd>⌃Space</kbd>: <kbd>Tab</kbd> takes one. The piano button makes the keyboard a piano in the song's key: the row
 				from <kbd>A</kbd> plays its scale, the row above the notes between, <kbd>Z</kbd> <kbd>X</kbd> an octave down and up. On a voice's
 				line, while the song plays, what you play is recorded in time; stopped, each note is written at the caret.

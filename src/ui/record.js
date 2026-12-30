@@ -4,8 +4,11 @@
 // those steps, so a take over a line rewrites it rather than piling up. While
 // it's stopped, each note goes in after the last and lasts to the next beat.
 import { stepAt, stepTime } from '../tempo.js'
-import { HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, compile } from '../score.js'
+import { HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, compile, ORDER, PART } from '../score.js'
 import { barAt, columnOf } from './link.js'
+
+// A line that starts a part, or says what order they go in.
+const BLOCK = new RegExp(`^\\s*(${PART}|play|${ORDER})\\b`, 'i')
 
 const isHoldCell = (c) => c === '-' || c === ' -' || (typeof c === 'string' && HOLD_TOKEN.test(c))
 // A hold cell that attaches directly to the token before it (plain '-' or trailing marks '-:novib').
@@ -139,7 +142,7 @@ export function record(text, song, { voice, from, to, note, chord }) {
 	if (!where?.length) {
 		let at = s.ln
 		let width = 0
-		for (let i = s.ln; i < lines.length && !/^\s*(pattern|play|loop)\b/i.test(lines[i]); i++) {
+		for (let i = s.ln; i < lines.length && !BLOCK.test(lines[i]); i++) {
 			if (lines[i].trim()) at = i + 1
 			if (!width && /^\s*\w+(@\d+)?\s*\|/.test(lines[i])) width = lines[i].indexOf('|')
 		}
@@ -154,7 +157,7 @@ export function record(text, song, { voice, from, to, note, chord }) {
 		const last = where.at(-1)
 		if (last.k < 0) return null
 		let end = s.ln
-		while (end < lines.length && !/^\s*(pattern|play|loop)\b/i.test(lines[end])) end++
+		while (end < lines.length && !BLOCK.test(lines[end])) end++
 		if (last.ln <= s.ln || last.ln > end) {
 			lines.splice(end, 0, `${voice}@${where.length + 1} |${barText(Array(size).fill('.'), s.steps)}|`)
 			for (const source of where) if (source.ln > end) source.ln++
@@ -183,7 +186,7 @@ export function record(text, song, { voice, from, to, note, chord }) {
 		const next = fn(cells)
 		if (next.join() === cells.join()) return true
 		let end = s.ln
-		while (end < lines.length && !/^\s*(pattern|play|loop)\b/i.test(lines[end])) end++
+		while (end < lines.length && !BLOCK.test(lines[end])) end++
 		if (w.ln <= s.ln || w.ln > end) {
 			lines.splice(end, 0, `${voice}@${b + 1} |${barText(next, s.steps)}|`)
 			for (const source of where) if (source.ln > end) source.ln++

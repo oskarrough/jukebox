@@ -4,7 +4,7 @@ import { compile, excerpt } from '../src/score.js'
 import { render } from '../scripts/render.js'
 
 const RATE = 44100
-const song = (line, sound = 'guitar') => compile(`tempo 120\nreverb 0\nvoice g ${sound} rev=0 vol=0.1\npattern A\ng | ${line} |\nloop A`)
+const song = (line, sound = 'guitar') => compile(`tempo 120\nreverb 0\nvoice g ${sound} rev=0 vol=0.1\npart A\ng | ${line} |\norder A`)
 const errors = (line, sound) => song(line, sound).errors.map((e) => e.msg)
 const rms = (x, from, to) => Math.sqrt(x.subarray(from * RATE, to * RATE).reduce((sum, v) => sum + v * v, 0) / ((to - from) * RATE))
 // How much of `hz` is in a tenth of a second from `from`.

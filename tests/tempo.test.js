@@ -16,20 +16,20 @@ const text = `key Dm
 reverb 0
 voice low cello
 voice hand golpe vol=0.4
-pattern fall tempo=240>120
+part fall tempo=240>120
 chords | Dm | Gm | Dm | A |
 low | _ | _ | _ | .... .... D3------- |
 hand | X... x... x... x... | % | % | % |
-pattern lean tempo=120>240>120
+part lean tempo=120>240>120
 chords | Dm | A | Gm | Dm |
 low | -------- .... .... | _ | _ | .... .... A2------- |
 hand | x... x... x... x... | % | % | % |
 play fall
-loop lean`
+order lean`
 
 test('BPM changes evenly with beats, independent of resolution. Each repeat begins again', () => {
 	for (const steps of [1, 3, 4, 12]) {
-		const song = compile(`tempo 120>60\nsteps ${steps}\npattern a\nchords | Dm |\npattern b from a\ntempo 90>90>120\nloop a*2 b`)
+		const song = compile(`tempo 120>60\nsteps ${steps}\npart a\nchords | Dm |\npart b from a\ntempo 90>90>120\norder a*2 b`)
 		expect(song.errors).toEqual([])
 		const [a, again, b] = song.loop.sections
 		expect(a.dur).toBeCloseTo(4 * Math.log(2), 10)
@@ -88,7 +88,7 @@ test('the roll, caret, chord strip and keyboard find the same bar on later turns
 
 test.each([3, 4])('a drawn Steps note swings and releases on the bent score in %i/4', (beats) => {
 	const n = 4 * beats
-	const score = `key Dm\nbeats ${beats}\nswing 0.3\nvoice a cello\npattern a tempo=240>90>180\na | . D3------ ${'.'.repeat(n - 8)} | % | % | % |\nloop a`
+	const score = `key Dm\nbeats ${beats}\nswing 0.3\nvoice a cello\npart a tempo=240>90>180\na | . D3------ ${'.'.repeat(n - 8)} | % | % | % |\norder a`
 	const on = loadBacking(score, WHOLE)
 	expect(whyNotLoaded(on, WHOLE)).toBeNull()
 	const clock = { ...drawingTime(on.sections[0], on), startTime: 5, elapsed: () => 0 }
@@ -114,7 +114,7 @@ test.each([3, 4])('a drawn Steps note swings and releases on the bent score in %
 })
 
 test('drawings follow the whole arrangement over many turns, including a steady section', () => {
-	const on = loadBacking(text.replace('loop lean', 'pattern rest from lean tempo=120\nloop lean rest'), WHOLE)
+	const on = loadBacking(text.replace('order lean', 'part rest from lean tempo=120\norder lean rest'), WHOLE)
 	expect(whyNotLoaded(on, WHOLE)).toBeNull()
 	const clock = { ...drawingTime(on.sections[0], on), startTime: 1 }
 	for (const turn of [0, 1, 49])

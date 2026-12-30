@@ -56,7 +56,7 @@ describe('a bar as steps', () => {
 })
 
 describe('recording while it plays', () => {
-	const A = `${head}pattern A\nbass | ................ | ................ |\nkick | x... x... x... x... |\nloop A`
+	const A = `${head}part A\nbass | ................ | ................ |\nkick | x... x... x... x... |\norder A`
 
 	test('a note lands on the nearest step, as long as it was held', () => {
 		const t = take(A, [{ note: 'D2', from: 4 * STEP + 0.04, to: 8 * STEP }])
@@ -81,14 +81,14 @@ describe('recording while it plays', () => {
 	})
 
 	test('a note ending on the bar line cuts what held into the next bar', () => {
-		const t = take(`${head}pattern A\nbass | C2--------------- | ---- .... .... .... |\nloop A`, [
+		const t = take(`${head}part A\nbass | C2--------------- | ---- .... .... .... |\norder A`, [
 			{ note: 'D2', from: 12 * STEP, to: 16 * STEP },
 		])
 		expect(line(t, 'bass')).toBe('bass | C2----------- D2--- | .... .... .... .... |')
 	})
 
 	test('a voice with no line in the pattern gets one', () => {
-		const t = take(`${head}pattern A\nkick   | x... x... x... x... | % |\n\nloop A`, [{ note: 'D2', from: 0, to: STEP }])
+		const t = take(`${head}part A\nkick   | x... x... x... x... | % |\n\norder A`, [{ note: 'D2', from: 0, to: STEP }])
 		expect(line(t, 'bass')).toBe('bass   | D2 ... .... .... .... | .... .... .... .... |')
 		expect(t.split('\n').indexOf(line(t, 'bass'))).toBe(t.split('\n').indexOf(line(t, 'kick')) + 1)
 		expect(songOf(t).errors).toEqual([])
@@ -102,7 +102,7 @@ describe('recording while it plays', () => {
 	})
 
 	test('the moment rounds to the next pattern when you play just ahead of it', () => {
-		const s = compile(`${head}pattern A\nbass | ................ |\npattern B\nbass | ................ |\nloop A B`)
+		const s = compile(`${head}part A\nbass | ................ |\npart B\nbass | ................ |\norder A B`)
 		expect(moment(s, 2 - 0.03).s.name).toBe('B')
 		expect(moment(s, 4 - 0.03)).toMatchObject({ step: 0 })
 		expect(moment(s, 4 - 0.03).s.name).toBe('A')
@@ -110,7 +110,7 @@ describe('recording while it plays', () => {
 })
 
 describe('the visible piano and its chosen voice', () => {
-	const text = 'key C\ntempo 120\nvoice pad pad\nvoice bass ebass\npattern A\npad | [C]--------------- |\nbass | _ |\nloop A'
+	const text = 'key C\ntempo 120\nvoice pad pad\nvoice bass ebass\npart A\npad | [C]--------------- |\nbass | _ |\norder A'
 
 	test('every visible key plays its labelled note in the chosen scale', () => {
 		for (const name of ['C', 'Dm', 'F#']) {
@@ -143,7 +143,7 @@ describe('the visible piano and its chosen voice', () => {
 	})
 
 	test('punching an inherited bar adds a patch, never rewrites the source', () => {
-		const t = text.replace('bass | _ |\nloop A', 'bass | C2--------------- |\npattern B from A\nloop A B')
+		const t = text.replace('bass | _ |\norder A', 'bass | C2--------------- |\npart B from A\norder A B')
 		const out = record(t, compile(t), { voice: 'bass', from: 2 + 2 * STEP, to: 2 + 4 * STEP, note: 'D2' })
 		expect(out.text).toContain('bass | C2--------------- |')
 		expect(out.text).toContain('bass@1 | C2- D2- .... .... .... |')
@@ -152,7 +152,7 @@ describe('the visible piano and its chosen voice', () => {
 	})
 
 	test('extending a short inherited line leaves the source pattern alone', () => {
-		const t = text.replace('pad | [C]--------------- |', 'pad | [C]--------------- | % |').replace('loop A', 'pattern B from A\nloop A B')
+		const t = text.replace('pad | [C]--------------- |', 'pad | [C]--------------- | % |').replace('order A', 'part B from A\norder A B')
 		const out = record(t, compile(t), { voice: 'bass', from: 6, to: 6 + STEP, note: 'D2' })
 		expect(out.text).toContain('bass | _ |')
 		expect(out.text).toContain('bass@2 | D2 ... .... .... .... |')

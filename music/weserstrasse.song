@@ -13,19 +13,19 @@ voice kick  kick     vol=0.85
 voice snare snare    vol=0.5
 voice hat   hat      vol=0.4  pan=0.2
 
-pattern intro
+part intro
 kick | x...x.x. | % |
 hat  | xxxxxxxx | % |
 
-pattern A
+part A
 bass  | E2 E2 E3 E2 E2 E2 E3 E2 | % | D2 D2 D3 D2 D2 D2 D3 D2 | E2 E2 E3 E2 E2 E2 E3 E2 |
 drone | E4+B4------- | = | D4+A4------- | E4+B4------- |
 kick  | x...x.x. | % | % | % |
 snare | ..x...x. | % | % | ..x...xx |
 hat   | xxxxxxxx | % | % | % |
 
-pattern A2 from A
+part A2 from A
 lead | B4- E5- F#5- G5- | A5--- G5- F#5- | E5------- | . . B4 D5 E5 F#5 G5 A5 |
 
 play intro
-loop A A2 A2 A
+order A A2 A2 A

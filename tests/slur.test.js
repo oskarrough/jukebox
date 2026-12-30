@@ -3,7 +3,7 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile, excerpt } from '../src/score.js'
 import { createSynth } from '../src/synth.js'
 
-const song = (bar, voice = 'flute glide=0.01', head = '') => `${head}voice a ${voice}\npattern A\na | ${bar} |\nloop A`
+const song = (bar, voice = 'flute glide=0.01', head = '') => `${head}voice a ${voice}\npart A\na | ${bar} |\norder A`
 const runs = (text) => compile(text).loop.events.map((e) => e.slur?.i ?? null)
 
 test('touching ~ flute notes share a run, and every note stays an event', () => {
@@ -18,7 +18,7 @@ test('rests, chords, plain notes, other sounds and new patterns break a slur', (
 	expect(runs(song('C5--- .... ~D5--- ~E5---'))).toEqual([null, 0, 1])
 	expect(runs(song('C5--- D5--- ~C5+E5--- ~D5---'))).toEqual([null, null, null, null])
 	expect(runs(song('C5------- ~D5-------', 'oboe'))).toEqual([null, null])
-	expect(runs(song('C5------- ~D5-------').replace('loop A', 'loop A*2'))).toEqual([0, 1, 0, 1])
+	expect(runs(song('C5------- ~D5-------').replace('order A', 'order A*2'))).toEqual([0, 1, 0, 1])
 })
 
 // Counts the envelopes (one gain automation from zero each) and breaths a

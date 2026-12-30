@@ -61,11 +61,11 @@ key Dm
 tempo 104
 voice bass upright
 
-pattern A
+part A
 chords | Dm | Gm | C | F |
 bass | D2--- .... .... .... | G2--- .... .... .... | C2--- .... .... .... | F2--- .... .... .... |
 
-loop A
+order A
 `
 	const ok = shareablePart(good, 'A')
 	expect(ok.ok).toBe(true)
@@ -73,7 +73,7 @@ loop A
 	expect(ok.backing.pattern).toBe('A')
 	expect(ok.backing.title).toBe('Demo')
 
-	const bend = shareablePart(good.replace('pattern A', 'pattern A tempo=96>112>84'), 'A')
+	const bend = shareablePart(good.replace('part A', 'part A tempo=96>112>84'), 'A')
 	expect(bend.ok).toBe(false)
 	expect(bend.why).toContain('steady tempo')
 
@@ -83,11 +83,11 @@ tempo 104
 beats 5
 voice bass upright
 
-pattern A
+part A
 chords | Dm | Gm | C | F |
 bass | D2--- .... .... .... .... | G2--- .... .... .... .... | C2--- .... .... .... .... | F2--- .... .... .... .... |
 
-loop A
+order A
 `
 	const badMeter = shareablePart(oddMeter, 'A')
 	expect(badMeter.ok).toBe(false)
@@ -98,11 +98,11 @@ key Am
 tempo 96
 voice pad pad
 
-pattern A
+part A
 chords | Am | G |
 pad | x... .... .... .... | x... .... .... .... |
 
-loop A
+order A
 `
 	const badBars = shareablePart(twoBars, 'A')
 	expect(badBars.ok).toBe(false)

@@ -18,11 +18,11 @@ voice tek   tek      vol=0.55 pan=0.2
 voice riq   riq      vol=0.35 pan=-0.3
 
 # a short taqsim before the band comes in
-pattern intro
+part intro
 oud | D4-- Eq4- F4--- Eq4- D4---- | A3- C4- D4- Eq4- F4- G4- F4 Eq4 D4- |
 dum | _ | .... .... .... X... |
 
-pattern A
+part A
 oud  | D4- Eq4- F4- G4- A4--- G4- F4- | G4- F4- Eq4- F4- D4------- | F4- G4- A4- Bb4- A4- G4- F4- G4- | A4- G4 F4 Eq4- F4 Eq4 D4------- |
 vln  | D4- Eq4- F4- G4- A4--- G4- F4- | G4- F4- Eq4- F4- D4------- | F4- G4- A4- Bb4- A4- G4- F4- G4- | A4- G4 F4 Eq4- F4 Eq4 D4------- |
 bass | D2--- . D2 A1- D2--- A1--- | % | G1--- . G1 D2- G1--- D2--- | D2--- . D2 A1- D2--- A1--- |
@@ -30,12 +30,12 @@ dum  | X... .... X... .... | % | % | X... .... X... x.x. |
 tek  | ..x. ..x. .... x... | ..x. o.x. o... x.o. | % | ..x. o.x. o... .... |
 
 # the qanun doubles the line in tremolo, the riq comes in
-pattern A2 from A
+part A2 from A
 qanun | D5 D5 Eq5 Eq5 F5 F5 G5 G5 A5 A5 A5 A5 G5 G5 F5 F5 | G5 G5 F5 F5 Eq5 Eq5 F5 F5 D5 D5 D5 D5 D5 . . . | F5 F5 G5 G5 A5 A5 Bb5 Bb5 A5 A5 G5 G5 F5 F5 G5 G5 | A5 A5 G5 F5 Eq5 Eq5 F5 Eq5 D5 D5 D5 D5 D5 . . . |
 riq   | x.o. x.o. x.o. x.oo | % | % | x.o. x.o. x.xx X... |
 
 # up to the top of the maqam and back down
-pattern B
+part B
 oud   | A4- Bb4- C5- D5- C5--- Bb4- A4- | Bb4- A4- G4- A4- Bb4------- | A4- Bb4 A4 G4- F4- G4- A4- G4- F4- | Eq4- F4- G4- F4- Eq4- D4----- |
 vln   | A4- Bb4- C5- D5- C5--- Bb4- A4- | Bb4- A4- G4- A4- Bb4------- | A4- Bb4 A4 G4- F4- G4- A4- G4- F4- | Eq4- F4- G4- F4- Eq4- D4----- |
 qanun | _ | .... .... Bb5 A5 G5 A5 Bb5 C6 Bb5 A5 | _ | .... .... Eq5 F5 Eq5 D5 D5 . . . |
@@ -45,4 +45,4 @@ tek   | ..x. ..x. .... x... | ..x. o.x. o... x.o. | % | ..x. o.x. o... .... |
 riq   | x.o. x.o. x.o. x.oo | % | % | x.o. x.o. x.xx X... |
 
 play intro
-loop A A2 B A2
+order A A2 B A2

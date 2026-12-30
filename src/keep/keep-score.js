@@ -132,11 +132,11 @@ export function toScore(kept, { title = 'Kept take', pattern = 'take' } = {}) {
 		'',
 		...lines.map(([voice]) => voice),
 		'',
-		// Its own time and feel, so the pattern means the same in another song.
-		`pattern ${pattern} tempo=${tempo} beats=${beats} steps=${steps} swing=${swing}`,
+		// Its own time and feel, so the part means the same in another song.
+		`part ${pattern} tempo=${tempo} beats=${beats} steps=${steps} swing=${swing}`,
 		...lines.map(([, music]) => music),
 		'',
-		`loop ${pattern}`,
+		`order ${pattern}`,
 		'',
 	].join('\n')
 	return compare(text, tracks, loop.dur)

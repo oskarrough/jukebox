@@ -15,7 +15,7 @@ function ride() {
 }
 
 test('a bell accent lands on the same ringing ride through Keep, Edit and the next change to the bar', () => {
-	const bed = compile('tempo 120\nvoice kick kick\npattern a\nkick | x... .... .... .... |\nloop a')
+	const bed = compile('tempo 120\nvoice kick kick\npart a\nkick | x... .... .... .... |\norder a')
 	const track = ride()
 	const take = createTake()
 	expect(track.controls()).toMatchObject([{ id: 'ride.zone', value: 'bow', options: ['bow', 'bell'] }])

@@ -4,7 +4,7 @@ import { render } from '../scripts/render.js'
 import { suggest } from '../src/ui/complete.js'
 
 const song = (opts, kick = 'voice kick kick vol=0.01') =>
-	`tempo 120\nreverb 0\nvoice pad sine vol=0.5 rev=0 ${opts}\n${kick}\npattern A\npad | C4--------------- |\nkick | x... .... .... .... |\nloop A`
+	`tempo 120\nreverb 0\nvoice pad sine vol=0.5 rev=0 ${opts}\n${kick}\npart A\npad | C4--------------- |\nkick | x... .... .... .... |\norder A`
 
 test('pump parses as an option, off by default, and is suggested', () => {
 	expect(parse(song('')).song.voiceMap.pad.pump).toBe(0)

@@ -15,13 +15,13 @@ import { compile } from '../score.js'
 export const chords = ['Dm7', 'F6', 'C', 'Gm7']
 export const score = (bars) => `key Dm
 tempo 104
-voice bass upright part=root
+voice bass upright tones=root
 voice keys rhodes vol=0.45
-pattern A
+part A
 chords | ${bars.join(' | ')} |
 bass | x-----....x-.... |%|%|%|
 keys | ...x--..x---.x-. |%|%|%|
-loop A`
+order A`
 
 export function aboutSong({ sheet, stage, roll, onBeat, onStop }) {
 	let song = compile(score(chords))

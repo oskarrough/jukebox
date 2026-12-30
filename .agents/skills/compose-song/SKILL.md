@@ -9,11 +9,11 @@ description: Write or compose a song for the jukebox, NK GTA (nkgta) or Ekko, as
 
 Half a sentence ("can we do some X?") is a whole brief. Don't ask back, write it:
 
-1. Settle the size. If the ask gives one, that's it. Otherwise take it from the wording: a sketch, idea or loop is one pattern, a song has sections that each bring something new, an epic runs about three minutes. No hint at all: start small, one pattern of roughly 4 to 20 seconds, and stop there. Someone who loves it will ask for more.
-2. Find one unforgettable idea. Before writing notes, finish this sentence: "it's the one where…". It can be a tune, a groove, a sound or a chord change. Everything else makes room for it; a part that doesn't help it goes.
+1. Settle the size. If the ask gives one, that's it. Otherwise take it from the wording: a sketch, idea or loop is one part, a song has parts that each bring something new, an epic runs about three minutes. No hint at all: start small, one part of roughly 4 to 20 seconds, and stop there. Someone who loves it will ask for more.
+2. Find one unforgettable idea. Before writing notes, finish this sentence: "it's the one where…". It can be a tune, a groove, a sound or a chord change. Everything else makes room for it; anything that doesn't help it goes.
 3. Write in the spirit, never a copy. From an artist or record they name, take the feel, groove, harmony and arrangement. Never its melody, riff or lyrics.
 4. Use only the physical instruments (`bun scripts/physical-sounds.js`), without `brush`, unless they ask for a synth. Most older songs use synths: learn their bars, not their sounds.
-5. Fake nothing. If the style leans on a sound we don't have (a sitar, a pedal steel), leave its part out; a near sound in its place, or a voice named after it, is still a fake. Write for what the instruments we have do well, and say what's missing in one line.
+5. Fake nothing. If the style leans on a sound we don't have (a sitar, a pedal steel), leave it out; a near sound in its place, or a voice named after it, is still a fake. Write for what the instruments we have do well, and say what's missing in one line.
 6. If it gets chaotic or harsh, take away before you add.
 
 A second round polishes the same song: keep its idea, chords and shape, and change how it's played (timing, ghost notes, force, balance), unless the person asks for a new one. “Nice, but too easy” asks for more bite, not another tune.
@@ -22,7 +22,7 @@ For NK GTA, Ekko or anything a game plays, read [games.md](games.md) too: its le
 
 ### The answer
 
-At most four short lines, no tour of the sections:
+At most four short lines, no tour of the parts:
 
 - hash and `https://jukebox.0sk.ar/song/<name>` (say it's for after deploy; no preview server for finished songs)
 - duration and one second to listen at, with a specific question for the listener
@@ -33,7 +33,7 @@ At most four short lines, no tour of the sections:
 
 Songs live in `music/<name>.song`, one per file; the page and `bun test` find new ones on their own. Everything the format can say is in [reference.md](reference.md), which ends with what it can't do yet; every sound and voice option, with its range, choices and defaults, is in `src/instruments.js` (`GROUPS` and `VOICE_OPTIONS`). Then read one or two of the examples below, nearest your style first: they show how much goes in a bar, not how long to write.
 
-A Sound is what you hear. An Instrument is a playing surface plus a sound. A score names only the sound: `voice bass upright part=root` is the voice `bass`, its sound `upright` and its chord role `root`. A track is what someone draws on a surface, never a line in a score.
+A Sound is what you hear. An Instrument is a playing surface plus a sound. A score names only the sound: `voice bass upright tones=root` is the voice `bass`, its sound `upright` and `tones=root` has it play the chord's root. A track is what someone draws on a surface, never a line in a score.
 
 For the physical palette, run `bun scripts/physical-sounds.js` from the repo root. It lists the exact `.song` names for notes and drums. Count the playable instruments in the ensemble, not the code behind them: kick, snare and tom share a drumhead solver but are three drums. `hat` and `ohat` are one pair with different default strikes (closed or open). Each voice gets its own pair, so keep open strikes and foot closes on the same voice.
 
@@ -49,24 +49,24 @@ voice bass  upright vol=0.9
 voice kick  akick
 voice hat   hat     vol=0.4
 
-pattern A
+part A
 lead | A4- C5- E5--- .... D5- C5- | [Am7]--------------- |
 bass | A1------- .. A1- ~E2--- | F1------- .. F1- ~G1--- |
 kick | X... .... X.x. .... | % |
 hat  | x.x. x.x. x.x. x.x. | % |
 
 # B is A with a new second bar for the lead
-pattern B from A
+part B from A
 lead@2 | E5--- D5--- C5------- |
 
-pattern intro from A
+part intro from A
 mute bass kick
 
 play intro
-loop A B A B*2
+order A B A B*2
 ```
 
-To bend the tempo, write `pattern riff tempo=132>90`. For a slow ending try `tempo=96>96>56`; to lean into a landing and hang back after it, `tempo=96>112>84`. The middle speed falls halfway through the written beats. Each repeat starts the bend again. Dashes hold a note through it.
+To bend the tempo, write `part riff tempo=132>90`. For a slow ending try `tempo=96>96>56`; to lean into a landing and hang back after it, `tempo=96>112>84`. The middle speed falls halfway through the written beats. Each repeat starts the bend again. Dashes hold a note through it.
 
 For piano, give the bass its own voice so it can ring under changing notes. Stack touch marks for in-between strengths: `?` is soft (0.48), `!?` is a little stronger (0.60), unmarked is normal (0.80). The same marks work on drum hits. No volume changes needed.
 
@@ -74,7 +74,7 @@ For piano, give the bass its own voice so it can ring under changing notes. Stac
 voice line piano
 voice low  piano
 
-pattern dusk
+part dusk
 line | B4!?------- G4?------- |
 low  | E2--------------- |
 ```
@@ -126,9 +126,9 @@ While editing, check a short stretch of the **finished mix** first:
 bun run render subsidence --from B --seconds 8 --no-wav
 ```
 
-Start one pattern earlier if the lead-in matters: `--from` starts at the first occurrence, with held notes but no earlier reverb tails. `--seconds` cuts off mid-note if needed and repeats the loop if you ask for more. `--no-wav` leaves any audition WAV alone.
+Start one part earlier if the lead-in matters: `--from` starts at the first occurrence, with held notes but no earlier reverb tails. `--seconds` cuts off mid-note if needed and repeats the loop if you ask for more. `--no-wav` leaves any audition WAV alone.
 
-If a pattern average hides a quiet hit, add `--events snare` to check just that voice. For example, compare the guitar chops and scratches with `bun run render nobody-on-one --from A --seconds 2 --events skank --no-wav`.
+If a part's average hides a quiet hit, add `--events snare` to check just that voice. For example, compare the guitar chops and scratches with `bun run render nobody-on-one --from A --seconds 2 --events skank --no-wav`.
 
 `--voices` and `--events` without a voice name render every voice again. A solo misses interactions: in a shared `crush` channel a harder kick can swallow the snare, so the snare alone reads louder than its share of the mix. Check the change in the mix.
 
@@ -139,9 +139,9 @@ When one instrument takes over another's note in unison, put `trans=0.06` on one
 ## Check it
 
 - `bun test`: every song compiles without errors and loops; a failure names its song file.
-- Once at the end, `bun run render <name>` renders the intro and one loop to `music/renders/<name>.wav` (gitignored; Node 22+, no audio device). Check peak, RMS, clipping, intro vs loop and levels by pattern and bar.
-- `--voices` adds solo peak, RMS and energy share. The table shows roughly K-weighted dBFS per pattern before shared compression, including tails. `*` means partial, `.` silent or below −120 dBFS. Shares aren't exact contributions to the mix.
-- `--events [voice]` lists solo peak and RMS in weighted dBFS for the first 120 ms of each hit, note or chord, cut short at the next onset in that voice or the end of the render. Earlier notes can still be ringing: `Before` is the preceding 40 ms RMS. Times start at the excerpt, bars at 1 in the pattern and steps at 1 in the bar. `Vel` is the written strength, not the measured level.
+- Once at the end, `bun run render <name>` renders the intro and one loop to `music/renders/<name>.wav` (gitignored; Node 22+, no audio device). Check peak, RMS, clipping, intro vs loop and levels by part and bar.
+- `--voices` adds solo peak, RMS and energy share. The table shows roughly K-weighted dBFS per part before shared compression, including tails. `*` means partial, `.` silent or below −120 dBFS. Shares aren't exact contributions to the mix.
+- `--events [voice]` lists solo peak and RMS in weighted dBFS for the first 120 ms of each hit, note or chord, cut short at the next onset in that voice or the end of the render. Earlier notes can still be ringing: `Before` is the preceding 40 ms RMS. Times start at the excerpt, bars at 1 in the part and steps at 1 in the bar. `Vel` is the written strength, not the measured level.
 - A score change needs no browser. If checking the page itself, errors show under the score; the roll shows voices crowding one register or a bar left empty by mistake.
 
 ## You can't hear it

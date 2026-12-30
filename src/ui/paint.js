@@ -41,7 +41,7 @@ export function paint(line, voices) {
 				push('value', o[4])
 			} else push('value', o[5])
 		}
-	} else if ((m = body.match(/^(\s*)(pattern|loop|play|mute)\b(.*)$/i))) {
+	} else if ((m = body.match(/^(\s*)(part|pattern|order|loop|play|mute)\b(.*)$/i))) {
 		push('space', m[1])
 		push('word', m[2])
 		words(m[3], m[2].toLowerCase() === 'mute' ? 'name' : 'part')

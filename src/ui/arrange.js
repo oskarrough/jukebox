@@ -1,18 +1,20 @@
-// The song's shape as you arrange it: the words on its play and loop lines,
+// The song's shape as you arrange it: the words on its play and order lines,
 // each a section of the song, and the score rewritten when you move, copy,
-// remove or add one. The play line plays once, then the loop line goes round.
+// remove or add one. The play line plays once, then the order line goes round.
 import { bodyOf } from '../bricks.js'
-import { parse } from '../score.js'
+import { parse, ORDER } from '../score.js'
 
 const comment = (line) => {
 	const m = line.match(/(^|\s)#/)
 	return m ? m.index + m[1].length : line.length
 }
 const WORD = /^([A-Za-z_]\w*?)([+-]\d+)?(?:\*(\d+))?$/
-const isLine = (kw) => (l) => new RegExp(`^\\s*${kw}\\b`, 'i').test(l)
+// `kw` is the list's name; the loop's line is headed by the word for the order.
+const isLine = (kw) => (l) => new RegExp(`^\\s*${kw === 'loop' ? ORDER : kw}\\b`, 'i').test(l)
+const headOf = (kw) => (kw === 'loop' ? 'order' : kw)
 
-// The play and loop words of `text`, as { line, word, name, trans, times }.
-// A song without either loops every pattern in order.
+// The play and order words of `text`, as { line, word, name, trans, times }.
+// A song without either loops every part as written.
 function arrangement(text) {
 	const lines = text.split('\n')
 	const out = { play: [], loop: [], implicit: false }
@@ -72,7 +74,7 @@ function reorder(list, from, to, copy) {
 	return out.some((s) => s.line === 'loop') ? out : null
 }
 
-// `text` with its play and loop lines saying `list` (from arrangement or
+// `text` with its play and order lines saying `list` (from arrangement or
 // reorder), each keeping its comment; an empty play line goes.
 export function writeOrder(text, list) {
 	const lines = text.split('\n')
@@ -83,13 +85,14 @@ export function writeOrder(text, list) {
 		for (const i of at.slice(1)) lines[i] = null
 		if (at.length) {
 			const l = lines[at[0]]
-			const head = /^\s*\w+/.exec(l)[0]
+			const head = /^\s*/.exec(l)[0] + headOf(kw)
+			const from = /^\s*\w+/.exec(l)[0].length
 			const c = comment(l)
-			lines[at[0]] = words.length ? `${head} ${words.join(' ')}${c < l.length ? ` ${l.slice(c)}` : ''}` : null
+			lines[at[0]] = words.length ? `${head} ${words.join(' ')}${c < l.length && c >= from ? ` ${l.slice(c)}` : ''}` : null
 		} else if (words.length) {
 			const loop = lines.findIndex((l) => l != null && isLine('loop')(l))
 			if (kw === 'play' && loop >= 0) lines.splice(loop, 0, `play ${words.join(' ')}`)
-			else lines.splice(end, 0, ...(lines[end - 1]?.trim() ? [''] : []), `${kw} ${words.join(' ')}`)
+			else lines.splice(end, 0, ...(lines[end - 1]?.trim() ? [''] : []), `${headOf(kw)} ${words.join(' ')}`)
 		}
 	}
 	return lines.filter((l) => l != null).join('\n')
@@ -102,7 +105,7 @@ export function moveSection(text, from, to, copy) {
 	return next ? writeOrder(text, next) : text
 }
 
-// Takes section `i` out of the song; its pattern stays in the score. The
+// Takes section `i` out of the song; its part stays in the score. The
 // last one left to loop stays.
 export function removeSection(text, i) {
 	const { play, loop } = arrangement(text)
@@ -111,7 +114,7 @@ export function removeSection(text, i) {
 	return list.some((s) => s.line === 'loop') ? writeOrder(text, list) : text
 }
 
-// A new pattern from pattern `base`, written after the last pattern and
+// A new part from part `base`, written after the last part and
 // added to the end of the loop: { text, name }. It's named after its base,
 // counting up: A2 from A, A3 from A2.
 export function addSection(text, base) {
@@ -123,7 +126,7 @@ export function addSection(text, base) {
 	const name = stem + n
 	const lines = text.split('\n')
 	const lastPattern = Object.values(song.patterns).reduce((a, b) => (b.ln > a.ln ? b : a))
-	lines.splice(bodyOf(lines, lastPattern).last + 1, 0, '', `pattern ${name} from ${base}`)
+	lines.splice(bodyOf(lines, lastPattern).last + 1, 0, '', `part ${name} from ${base}`)
 	const grown = lines.join('\n')
 	const { play, loop, implicit } = arrangement(grown)
 	const list = [...play, ...loop]

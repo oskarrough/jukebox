@@ -9,8 +9,7 @@ import { createSynth } from '../src/synth.js'
 import { render } from '../scripts/render.js'
 
 const RATE = 44100
-const song = (line, sound = 'cleanguitar') =>
-	compile(`tempo 120\nreverb 0\nvoice g ${sound} rev=0 vol=0.01\npattern A\ng | ${line} |\nplay A`)
+const song = (line, sound = 'cleanguitar') => compile(`tempo 120\nreverb 0\nvoice g ${sound} rev=0 vol=0.01\npart A\ng | ${line} |\nplay A`)
 const play = async (line) => (await render(song(line), 2))[0]
 const rms = (x, from, to) => {
 	const part = x.subarray(from * RATE, to * RATE)

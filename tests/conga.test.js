@@ -9,7 +9,7 @@ import { RingingDrum } from '../src/hat.js'
 const rate = 44100
 
 test('soft and open tones and slaps share one conga in the score and in a seat', async () => {
-	const song = compile('tempo 120\nvoice hands conga vol=1 rev=0\npattern A\nhands | x.oX oo.x .Xoo x... |\nloop A')
+	const song = compile('tempo 120\nvoice hands conga vol=1 rev=0\npart A\nhands | x.oX oo.x .Xoo x... |\norder A')
 	expect(song.errors).toEqual([])
 	expect(isPhysical('conga')).toBe(true)
 	const audio = new OfflineAudioContext(3, rate * 2, rate)

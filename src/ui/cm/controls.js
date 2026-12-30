@@ -1,6 +1,6 @@
 // The live controls in the score, as text: the numbers you can drag, what a
 // drag makes of one, and what the pointer is over. Every control writes text.
-import { HIT_STEP, SETTINGS, hitVelocity } from '../../score.js'
+import { HIT_STEP, SETTINGS, hitVelocity, PART } from '../../score.js'
 import { VOICE_OPTIONS } from '../../instruments.js'
 import { paint } from '../paint.js'
 import { barAt } from '../link.js'
@@ -11,13 +11,13 @@ const HEAD = new RegExp(`^(${SETTINGS.join('|')})(\\s+)(${NUMBER})\\s*$`, 'i')
 // Settings that count whole things, from one.
 const WHOLE = new Set(['beats', 'steps'])
 
-// The numbers in `line` you can drag: a voice's or a pattern's options
+// The numbers in `line` you can drag: a voice's or a part's options
 // (vol=0.6, tempo=120) and the head's settings (tempo 100), each
 // { start, end, name } in columns of the line.
 export function numbersIn(line) {
 	const hash = line.search(/(^|\s)#/)
 	const body = hash < 0 ? line : line.slice(0, hash)
-	if (/^\s*(voice|pattern)\s/i.test(body))
+	if (new RegExp(`^\\s*(voice|${PART})\\s`, 'i').test(body))
 		return [...body.matchAll(new RegExp(`(\\w+)=(${NUMBER})(?=\\s|$)`, 'g'))].map((m) => ({
 			start: m.index + m[1].length + 1,
 			end: m.index + m[0].length,
@@ -89,7 +89,9 @@ export function hintAt(line, col, names, drums, { insts = {}, muted = new Set() 
 	}
 	const head = /\S*$/.exec(line.slice(0, col))[0]
 	const name = /^\w+/.exec(head + /^\S*/.exec(line.slice(col))[0])?.[0].toLowerCase()
-	return Object.hasOwn(HINTS, name) && kind !== 'name' ? { start: col - head.length, tip: HINTS[name] } : null
+	// An old part= is the option tones=, not the line that heads a part.
+	const key = kind === 'opt' && name === 'part' ? 'tones' : name
+	return Object.hasOwn(HINTS, key) && kind !== 'name' ? { start: col - head.length, tip: HINTS[key] } : null
 }
 
 // A drum step flipped by a tap on its pad: a rest becomes a hit, anything

@@ -52,7 +52,7 @@ for (const [name, voices] of [
 }
 
 test('no worker for native sounds, or for physical sounds that enter later', () => {
-	const song = compile('voice a sine\nvoice b piano\npattern A\na | C4 ............... |\nb | . D4 .............. |\nloop A')
+	const song = compile('voice a sine\nvoice b piano\npart A\na | C4 ............... |\nb | . D4 .............. |\norder A')
 	expect(song.errors).toEqual([])
 	expect(prepareOpening({ ctx: { sampleRate: rate } }, song)).toBeNull()
 })

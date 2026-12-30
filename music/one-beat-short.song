@@ -14,7 +14,7 @@ voice snare asnare  vol=0.15 spot=0.1
 voice hat   hat     vol=0.2125 pan=0.25
 voice crash crash   vol=0.225 pan=0.25
 
-pattern A
+part A
 riff  | [C5]!:palm- [C5]:palm- .. [C5]?:palm- [Eb5]!--- [C5]:palm- .. | [C5]!:palm- [C5]:palm- .. [C5]?:palm- [Gb5]!--- [F5]--- | [C5]!:palm- [C5]:palm- .. [C5]?:palm- [Eb5]!--- [C5]:palm- Db2- |
 bass  | C2- C2- .. C2?- Eb2--- C2- .. | C2- C2- .. C2?- Gb2--- F2--- | C2- C2- .. C2?- Eb2--- C2- Db2- |
 kick  | X.....x.X....... | X.....x.X.....x. | X.....x.X....... |
@@ -22,14 +22,14 @@ snare | ....X.......X... | ....X.......X... | ....X.......X..o |
 hat   | x.o.x.o.x.o.x.o. | % | % |
 
 # the short bar: three beats, one string at a time
-pattern turn beats=3
+part turn beats=3
 riff  | Bb2!- C3- .. Gb2!- ~F2- Eb2- |
 bass  | Bb1- C2- .. Gb2- F2- Eb2- |
 kick  | X.....x..... |
 snare | ....X...o.X. |
 hat   | x.o.x.o.x... |
 
-pattern B from A
+part B from A
 riff@3  | [Db5]!--------------- |
 bass@3  | Db2--------------- |
 kick@3  | X............... |
@@ -38,10 +38,10 @@ hat@3   | _ |
 crash   | _ | _ | X............... |
 
 # left alone, the hand digs in: six strokes, whisper to as hard as it goes
-pattern dig beats=3
+part dig beats=3
 riff  | [C5]??:palm- [C5]?:palm- [C5]:palm- [C5]:palm- [C5]!:palm- [C5]!!:palm- |
 bass  | .... .... C2- C2!- |
 kick  | ........X.X. |
 snare | ..........X. |
 
-loop A turn B dig
+order A turn B dig

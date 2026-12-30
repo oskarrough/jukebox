@@ -10,7 +10,7 @@ import { toScore } from '../src/keep/keep-score.js'
 import { describe, fit } from '../src/track/named.js'
 import { createTake, yours } from '../src/track/take.js'
 
-const bed = compile('tempo 120\nvoice kick kick\npattern a\nkick | x... .... .... .... | % | % | % |\nloop a')
+const bed = compile('tempo 120\nvoice kick kick\npart a\nkick | x... .... .... .... | % | % | % |\norder a')
 function brush(id) {
 	const take = createTake()
 	const track = createTrack('Brush', id, {

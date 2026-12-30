@@ -11,19 +11,19 @@ voice half   asnare vol=0.8 rev=0 spot=0.5
 voice rim    asnare vol=0.8 rev=0 spot=1
 
 # 0:00 as it was; 0:02.5 centre; 0:05 halfway; 0:07.5 by the rim. Four hits each.
-pattern A
+part A
 plain  | x... x... x... x... |
-pattern B
+part B
 centre | x... x... x... x... |
-pattern C
+part C
 half   | x... x... x... x... |
-pattern D
+part D
 rim    | x... x... x... x... |
 # 0:10 a groove as it was, two bars; 0:15 the same with backbeats in the centre and ghosts by the rim.
-pattern E
+part E
 plain  | ..o. x..o .o.. x.o. | ..o. x..o .o.o x.oo |
-pattern F
+part F
 centre | .... x... .... x... | .... x... .... x... |
 rim    | ..o. ...o .o.. ..o. | ..o. ...o .o.o ..oo |
 
-loop A B C D E F
+order A B C D E F

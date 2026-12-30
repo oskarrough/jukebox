@@ -8,7 +8,7 @@ reverb   0
 
 voice stick ride vol=0.72625 rev=0
 
-pattern A
+part A
 stick | o.. ... x.. ... | O.. ... b.. ... | x.. x.o b.. x.O | X.. ... ... ... |
 
-loop A
+order A

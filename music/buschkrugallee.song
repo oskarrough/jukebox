@@ -19,11 +19,11 @@ voice conga conga     vol=0.5  pan=0.3
 voice tumba tumba     vol=0.45 pan=0.35
 voice shake shaker    vol=0.3  pan=-0.3
 
-pattern intro
+part intro
 strum  | E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- E3+B3+D4+G4- | A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- | E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- E3+B3+D4+G4- | A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- |
 shake  | _ | _ | xxxx xxxx xxxx xxxx | % |
 
-pattern verse
+part verse
 strum  | E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- E3+B3+D4+G4- | A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- | E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- E3+B3+D4+G4- | A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- |
 strum  | E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- E3+B3+D4+G4- | A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- | E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- E3+B3+D4+G4- | A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- |
 bass   | E2----- . E2 B1--- E2--- | A1----- . A1 E2--- A1--- | E2----- . E2 B1--- E2--- | A1----- . A1 E2--- A1--- |
@@ -36,7 +36,7 @@ conga  | ..x. ..xx ..x. .x.x | % | % | % | % | % | % | % |
 tumba  | .... .... .... x... | % | % | % | % | % | % | % |
 shake  | xxxx xxxx xxxx xxxx | % | % | % | % | % | % | % |
 
-pattern chorus from verse
+part chorus from verse
 strum  | C3+E3+G3+C4+E4- .. C3+E3+G3+C4+E4- C3+E3+G3+C4+E4- .. C3+E3+G3+C4+E4- C3+E3+G3+C4+E4- C3+E3+G3+C4+E4- | G2+B2+D3+G3+D4- .. G2+B2+D3+G3+D4- G2+B2+D3+G3+D4- .. G2+B2+D3+G3+D4- G2+B2+D3+G3+D4- G2+B2+D3+G3+D4- | D3+A3+D4+F#4- .. D3+A3+D4+F#4- D3+A3+D4+F#4- .. D3+A3+D4+F#4- D3+A3+D4+F#4- D3+A3+D4+F#4- | A2+E3+A3+C#4+E4- .. A2+E3+A3+C#4+E4- A2+E3+A3+C#4+E4- .. A2+E3+A3+C#4+E4- A2+E3+A3+C#4+E4- A2+E3+A3+C#4+E4- |
 strum  | C3+E3+G3+C4+E4- .. C3+E3+G3+C4+E4- C3+E3+G3+C4+E4- .. C3+E3+G3+C4+E4- C3+E3+G3+C4+E4- C3+E3+G3+C4+E4- | G2+B2+D3+G3+D4- .. G2+B2+D3+G3+D4- G2+B2+D3+G3+D4- .. G2+B2+D3+G3+D4- G2+B2+D3+G3+D4- G2+B2+D3+G3+D4- | D3+A3+D4+F#4- .. D3+A3+D4+F#4- D3+A3+D4+F#4- .. D3+A3+D4+F#4- D3+A3+D4+F#4- D3+A3+D4+F#4- | A2+E3+A3+C#4+E4- .. A2+E3+A3+C#4+E4- A2+E3+A3+C#4+E4- .. A2+E3+A3+C#4+E4- A2+E3+A3+C#4+E4- A2+E3+A3+C#4+E4- |
 bass   | C2----- . C2 G1--- C2--- | G1----- . G1 D2--- G1--- | D2----- . D2 A1--- D2--- | A1----- . A1 E2--- A1--- |
@@ -47,18 +47,18 @@ lo     | C5------- B4--- A4--- | B4------- G4------- | A4--- A4--- F#4--- F#4---
 lo     | C5------- B4--- A4--- | B4------- G4------- | A4--- A4--- F#4--- F#4--- | C#5--------------- |
 mute harp
 
-pattern verse2 from verse
+part verse2 from verse
 
 # The harmonica takes the chorus on its own.
-pattern break from chorus
+part break from chorus
 mute hi lo
 harp   | E5--- D5- C5- B4- C5- D5- E5- | D5--- B4- G4- ~B4------- | A4- B4- C#5- D5- F#5--- E5- D5- | C#5------- .. E4- A4- C#5- |
 harp   | E5- E5- D5- C5- E5--- G5--- | ~G5------- F#5- E5- D5- B4- | A4- D5- F#5- A5- F#5- E5- D5- C#5- | ~E5----------- .... |
 
-pattern outro from verse
+part outro from verse
 harp   | _ | _ | _ | _ |
 harp   | _ | _ | _ | _ |
 strum  | E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- E3+B3+D4+G4- | A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- | E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- E3+B3+D4+G4- | A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- |
 strum  | E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- E3+B3+D4+G4- | A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- .. A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- A2+E3+A3+B3+E4- | E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- .. E3+B3+D4+G4- E3+B3+D4+G4- E3+B3+D4+G4- | E3+B3+D4+G4--------------- |
 
-loop intro verse chorus verse2 chorus break chorus outro
+order intro verse chorus verse2 chorus break chorus outro

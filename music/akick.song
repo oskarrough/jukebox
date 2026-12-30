@@ -8,7 +8,7 @@ game     demo
 
 voice pedal akick vol=0.93
 
-pattern A
+part A
 pedal | X.. ..o X.. ..o | X.. x.o X.. x.o | X.. ... ... .xo | X.. ..o X.o x.o |
 
-loop A
+order A

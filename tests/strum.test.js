@@ -40,7 +40,7 @@ test("the strings follow the section's chord row, the half bar included", () => 
 })
 
 test('rests are silent, and a chord held over the loop seam keeps ringing', () => {
-	const song = 'title t\ntempo 96\nbeats 4\nsteps 4\nvoice v vibes\npattern a\nchords | C . | F | . | C |\n'
+	const song = 'title t\ntempo 96\nbeats 4\nsteps 4\nvoice v vibes\npart a\nchords | C . | F | . | C |\n'
 	const at = strumStrings(compile(song, 'a').loop.sections)
 	expect(at(8)).toBeNull()
 	expect(at(40)).toBeNull()
@@ -98,7 +98,7 @@ test('a hand on the strings previews at the playhead and writes where it swiped'
 })
 
 test('in Flip the drawing comes round under a longer passage and follows its chords', () => {
-	const song = 'title t\ntempo 96\nbeats 4\nsteps 4\nvoice v vibes\npattern a\nchords | C | F | G | C | Am | Dm | . | E7 |\n'
+	const song = 'title t\ntempo 96\nbeats 4\nsteps 4\nvoice v vibes\npart a\nchords | C | F | G | C | Am | Dm | . | E7 |\n'
 	const strings = strumStrings(compile(song, 'a').loop.sections)
 	const played = []
 	const audio = new OfflineAudioContext(1, 1, 44100)

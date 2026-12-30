@@ -17,7 +17,7 @@ A **song** is the whole piece. A **loopjam** goes round one part of it, or a fre
 
 Alone, it's still a loopjam: the other seats are empty, and you can move between them yourself. Alone, you can also let the whole song go round instead of one part. What friends share is always one loop, never a whole song.
 
-Press Loopjam to share a pattern. Everyone at the link gets the score and plays the same pattern. Press Invite to copy the link again. The display shows who’s here, including listeners. Press ⋯ to set your name or choose New room. New room takes just you to an empty table and copies its link. The people and drawings in the old room stay there. Your solo drawings stay in your browser.
+Press Loopjam to share a part. Everyone at the link gets the score and plays the same part. Press Invite to copy the link again. The display shows who’s here, including listeners. Press ⋯ to set your name or choose New room. New room takes just you to an empty table and copies its link. The people and drawings in the old room stay there. Your solo drawings stay in your browser.
 
 ## Keeping something
 
@@ -76,5 +76,4 @@ Next, in order:
 - **track**: `src/play/play.js` uses it for the score's voices too, and so does the code of the inspector, though not its words.
 - **player**: `src/player.js` is the playback engine, not a person.
 - One at a time: the key belongs to the audio context (`kit(audio).key`) and the take to the whole page (`src/track/take.js`), so two live songs can't share a page yet.
-- **loop**: in a score, the `loop` line is the order of the patterns that repeat, often the whole song, not one part going round.
 - **table**: it shows the four bars a drawing lasts, even when what's playing is longer.

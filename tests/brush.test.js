@@ -5,9 +5,9 @@ import { render, measure } from '../scripts/render.js'
 test('hold one brush stroke for a continuous sweep; an unheld stroke still taps', async () => {
 	const song = compile(`tempo 120
 voice hand brush rev=0
-pattern A
+part A
 hand | x------- x... .... | % |
-loop A`)
+order A`)
 	expect(song.errors).toEqual([])
 	expect(song.loop.events.map((e) => [e.t, e.d, !!e.sweep])).toEqual([
 		[0, 1, true],
@@ -28,9 +28,9 @@ test('a brush crosses the bar without a second attack; a snare dash still rests'
 		compile(`tempo 120
 beats 2
 voice hand ${name}
-pattern A
+part A
 hand | .... ..X- | ---- .o.. |
-loop A`).loop.events.map((e) => [e.t, e.d, e.vel, !!e.sweep])
+order A`).loop.events.map((e) => [e.t, e.d, e.vel, !!e.sweep])
 	expect(lane('brush')).toEqual([
 		[0.75, 0.75, 1.05, true],
 		[1.625, 0.125, 0.42, false],
@@ -45,9 +45,9 @@ test('gate can shorten a two-step sweep to one step without changing the tap', (
 	const song = compile(`tempo 120
 beats 1
 voice hand brush gate=0.5
-pattern A
+part A
 hand | x-x. |
-loop A`)
+order A`)
 	expect(song.errors).toEqual([])
 	expect(song.loop.events.map((e) => [e.t, e.d, !!e.sweep])).toEqual([
 		[0, 0.125, true],
@@ -58,9 +58,9 @@ loop A`)
 test('successive taps keep the same loudness without replaying one landing', async () => {
 	const song = compile(`tempo 120
 voice hand brush rev=0
-pattern A
+part A
 hand | x... x... x... x... |
-loop A`)
+order A`)
 	const [x] = await render(song, 2, 0)
 	const windows = [0, 0.5, 1, 1.5].map((t) => x.slice(Math.round(44100 * (t + 0.01)), Math.round(44100 * (t + 0.01)) + 2425))
 	const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0)

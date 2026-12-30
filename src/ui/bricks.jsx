@@ -19,7 +19,7 @@ export function Bricks() {
 							class="brick"
 							style={{ '--c': jb.colors()[placed(b)] }}
 							draggable="true"
-							aria-label={`Add ${b.label} (${b.inst}) to every pattern, or drag it onto one`}
+							aria-label={`Add ${b.label} (${b.inst}) to every part, or drag it onto one`}
 							onClick={() => jb.drop(b.id)}
 							onPointerEnter={() => jb.hearBrick(b.id)}
 							onPointerLeave={() => jb.stopSample()}

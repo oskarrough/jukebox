@@ -24,12 +24,12 @@ function swing(samples, from, to, pulse) {
 
 test('motor is a vibes option, off unless asked for', () => {
 	const head = 'tempo 120\nvoice v vibes'
-	expect(parse(`${head}\npattern A\nv | C4 |\nloop A`).song.voiceMap.v.motor).toBeNull()
-	expect(parse(`${head} motor=0\npattern A\nv | C4 |\nloop A`).song.voiceMap.v.motor).toBe(0)
-	expect(parse(`${head} motor=13\npattern A\nv | C4 |\nloop A`).errors[0].msg).toBe(
+	expect(parse(`${head}\npart A\nv | C4 |\norder A`).song.voiceMap.v.motor).toBeNull()
+	expect(parse(`${head} motor=0\npart A\nv | C4 |\norder A`).song.voiceMap.v.motor).toBe(0)
+	expect(parse(`${head} motor=13\npart A\nv | C4 |\norder A`).errors[0].msg).toBe(
 		'motor takes 0 to 12 pulses a second, 0 for the motor off',
 	)
-	expect(parse('tempo 120\nvoice v piano motor=4\npattern A\nv | C4 |\nloop A').errors[0].msg).toContain('only vibes')
+	expect(parse('tempo 120\nvoice v piano motor=4\npart A\nv | C4 |\norder A').errors[0].msg).toContain('only vibes')
 })
 
 test('a chord on one motor pulses together; on separate fans it smears, and with the motor off it rings plain', async () => {

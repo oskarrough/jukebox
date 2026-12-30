@@ -9,7 +9,7 @@ import { render } from '../scripts/render.js'
 
 const RATE = 44100
 const song = (line, sound = 'eguitar', chords = '') =>
-	compile(`tempo 120\nreverb 0\nvoice g ${sound} rev=0 vol=0.01\npattern A\n${chords}\ng | ${line} |\nloop A`)
+	compile(`tempo 120\nreverb 0\nvoice g ${sound} rev=0 vol=0.01\npart A\n${chords}\ng | ${line} |\norder A`)
 const rms = (x, from, to) => {
 	const part = x.subarray(from * RATE, to * RATE)
 	return Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length)
@@ -94,7 +94,7 @@ test('One Beat Short keeps its soft and hard strokes apart, clear of the compres
 
 const near = (metres, line) =>
 	compile(
-		`tempo 60\nreverb 0\nvoice g eguitar rev=0 vol=0.01 drive=1 bright=0.8 near=${metres}\npattern A beats=9 steps=1\ng | ${line} |\nplay A`,
+		`tempo 60\nreverb 0\nvoice g eguitar rev=0 vol=0.01 drive=1 bright=0.8 near=${metres}\npart A beats=9 steps=1\ng | ${line} |\nplay A`,
 	)
 
 test('< leans into the amp and the chord howls, > steps back and it dies, and distance picks the note', async () => {
@@ -123,7 +123,7 @@ test('a chord prepared ahead of time is the one that plays', async () => {
 })
 
 test('near= is for eguitar, and a mark after its dashes is explained', () => {
-	expect(compile('voice g guitar near=1\npattern A\ng | C4--- _ |').errors[0].msg).toContain('only eguitar takes it')
+	expect(compile('voice g guitar near=1\npart A\ng | C4--- _ |').errors[0].msg).toContain('only eguitar takes it')
 	const said = (line) => near(0.65, line).errors.map((e) => [e.msg, e.to])
 	expect(said('[C5]--- ---< --')).toEqual([['< goes before the dashes it covers', '<---']])
 	expect(said('[C5]---<-----')).toEqual([['< covers the dashes after it, as a word of its own: put a space before it', '[C5]--- <-----']])

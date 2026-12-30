@@ -14,20 +14,20 @@ voice rim   rim      vol=0.35 pan=-0.3
 voice hat   hat      vol=0.3  pan=0.3
 voice ohat  ohat     vol=0.35 pan=-0.15
 
-pattern intro
+part intro
 hat  | .x.x .x.x .x.x .x.x | % |
 ohat | ..x. ..x. ..x. ..x. | % |
 
-pattern A
+part A
 kick | x... x... x... x... | % | % | % |
 rumb | . F1 F1 . . F1 F1 . . F1 F1 . . F1 F1 . | % | % | . F1 F1 . . F1 F1 . . Eb1 Eb1 . . Eb1 Eb1 . |
 hat  | .x.x .x.x .x.x .x.x | % | % | % |
 ohat | ..x. ..x. ..x. ..x. | % | % | % |
 rim  | .... ...x .... ..x. | % | % | % |
 
-pattern B from A
+part B from A
 stab | . . . [Fm7]? . . . . . . [Fm7]? . . . . . | % | % | . . . [Ebsus2]? . . . . . . [Ebsus2]? . . . . . |
 pad  | [Fm]?--------------- | = | [Dbmaj7]?--------------- | [Eb]?--------------- |
 
 play intro
-loop A A B B B A
+order A A B B B A

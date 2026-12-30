@@ -3,7 +3,7 @@ import { drawingTime, loadBacking, stepDrawing } from '../src/play/backings.js'
 import { createClock, POLL_MS } from '../src/play/clock.js'
 
 function grid(tempo, beats = 4) {
-	const backing = loadBacking(`key C\nbeats ${beats}\npattern A tempo=${tempo}\nchords | C | F | G | C |\nloop A`, 'A')
+	const backing = loadBacking(`key C\nbeats ${beats}\npart A tempo=${tempo}\nchords | C | F | G | C |\norder A`, 'A')
 	return drawingTime(backing.sections[0], backing)
 }
 

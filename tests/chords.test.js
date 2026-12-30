@@ -11,7 +11,7 @@ const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
 const name = (m) => NAMES[m % 12] + (Math.floor(m / 12) - 1)
 const names = (ms) => ms.map(name).join(' ')
 
-const song = (body, voices = 'voice pad pad') => compile(`${voices}\npattern A\n${body}\nloop A`)
+const song = (body, voices = 'voice pad pad') => compile(`${voices}\npart A\n${body}\norder A`)
 // Each event of voice `v` as [step in the pattern, its notes].
 const played = (s, v = 0) => s.loop.events.filter((e) => e.v === v).map((e) => [e.b * 16 + e.st, names(e.m)])
 
@@ -38,20 +38,21 @@ test('the last chord rings on, and % and _ work as in notes', () => {
 
 test('a from pattern inherits the row; chords@ patches it', () => {
 	const s = compile(
-		`voice pad pad\npattern A\nchords | C | F | G | C |\npad | x--------------- | % | % | % |\npattern B from A\nchords@3 | Am |\nloop A B`,
+		`voice pad pad\npart A\nchords | C | F | G | C |\npad | x--------------- | % | % | % |\npart B from A\nchords@3 | Am |\norder A B`,
 	)
 	expect(s.errors).toEqual([])
 	expect(s.loop.sections[1].chords.map((c) => c.sym)).toEqual(['C', 'F', 'Am', 'C'])
 })
 
 test('+5 on the loop line and the key switch move the row', () => {
-	const s = compile(`voice bass 808 part=root\npattern A\nchords | Dm |\nbass | x... .... .... .... |\nloop A A+5`)
+	const s = compile(`voice bass 808 tones=root\npart A\nchords | Dm |\nbass | x... .... .... .... |\norder A A+5`)
 	expect(s.loop.events.map((e) => name(e.m[0]))).toEqual(['D2', 'G2'])
-	expect(setSongKey('key Dm\npattern A\nchords | Dm9 | Bbmaj9 C6/9 | - . % |', 'Em')).toContain('chords | Em9 | Cmaj9 D6/9 | - . % |')
+	expect(setSongKey('key Dm\npart A\nchords | Dm9 | Bbmaj9 C6/9 | - . % |', 'Em')).toContain('chords | Em9 | Cmaj9 D6/9 | - . % |')
 })
 
 test('part says what a voice plays of the chord', () => {
-	const voices = 'voice pad pad\nvoice bass 808 part=root\nvoice top pad part=top\nvoice arp chip part=up\nvoice keys rhodes part=rootless'
+	const voices =
+		'voice pad pad\nvoice bass 808 tones=root\nvoice top pad tones=top\nvoice arp chip tones=up\nvoice keys rhodes tones=rootless'
 	const s = song(
 		'chords | Dm9 | C/E |\npad | x... .... .... .... |\nbass | x... .... .... .... | x... .... .... .... |\ntop | x... .... .... .... |\narp | xxxx xx.. .... .... |\nkeys | x... .... .... .... |',
 		voices,
@@ -92,27 +93,27 @@ test('plain errors, each with a fix', () => {
 		const s = compile(text)
 		return [...mistakes(text, s.errors).values()].flat()
 	}
-	const [unknown] = check('voice pad pad\npattern A\nchords | Dmm9 |\npad | x... .... .... .... |\nloop A')
+	const [unknown] = check('voice pad pad\npart A\nchords | Dmm9 |\npad | x... .... .... .... |\norder A')
 	expect(unknown.msg).toBe('No chord called Dmm9')
 	expect(unknown.fix.to).toBe('Dm9')
-	const [bracket] = check('voice pad pad\npattern A\nchords | [Dm9] |\npad | x... .... .... .... |\nloop A')
+	const [bracket] = check('voice pad pad\npart A\nchords | [Dm9] |\npad | x... .... .... .... |\norder A')
 	expect(bracket.fix.to).toBe('Dm9')
-	const text = 'key Dm\nvoice pad pad\npattern A\npad | x... .... .... .... |\nloop A'
+	const text = 'key Dm\nvoice pad pad\npart A\npad | x... .... .... .... |\norder A'
 	const [none] = check(text)
 	expect(none.msg).toBe('No chords to follow')
 	expect(none.fix.to).toBe('chords | Dm |\n')
-	const [part] = check('voice pad pad part=roots\npattern A\npad | A4 |\nloop A')
+	const [part] = check('voice pad pad tones=roots\npart A\npad | A4 |\norder A')
 	expect(part.fix.to).toBe('root')
 	expect(parse('voice chords pad').errors[0].msg).toBe('chords is the chord row')
 })
 
 test('the editor suggests and colours the row', () => {
 	const key = parseKey('Dm')
-	const head = 'key Dm\nvoice pad pad\npattern A\n'
+	const head = 'key Dm\nvoice pad pad\npart A\n'
 	expect(suggest(head + 'cho', head.length + 3, key).items[0].insert).toBe('chords | ')
 	expect(suggest(head + 'chords |', head.length + 8, key).items[0].insert).toBe(' Dm | Bb | F | C |')
 	expect(suggest(head + 'chords | G', head.length + 10, key).items[0].word).toBe('Gm')
-	expect(suggest('voice a pad part=r', 18, key).items[0].word).toBe('root')
+	expect(suggest('voice a pad tones=r', 19, key).items[0].word).toBe('root')
 	const kinds = paint('chords | Dm9 - | % |', ['pad']).filter(([k]) => k !== 'space')
 	expect(kinds).toEqual([
 		['word', 'chords', undefined],

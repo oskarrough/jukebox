@@ -15,7 +15,7 @@ import { createWait } from '../src/keep/keep-wait.js'
 import { createTake, yours } from '../src/track/take.js'
 import { rendersAlike } from './fixtures/renders-alike.js'
 
-const song = compile('key Am\ntempo 180\nreverb 0\nvoice kick kick\npattern a\nkick | x... .... .... .... | % | % | % |\nplay a\nloop a')
+const song = compile('key Am\ntempo 180\nreverb 0\nvoice kick kick\npart a\nkick | x... .... .... .... | % | % | % |\nplay a\norder a')
 const { intro, loop } = song
 const stepDur = loop.dur / 64
 

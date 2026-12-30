@@ -31,7 +31,7 @@ function toneAt(x, f, top, from = 0) {
 }
 
 test('a sax keeps < and > as its breath; a clarinet ignores them', () => {
-	const song = (inst) => compile(`reverb 0\nvoice a ${inst}\npattern A\na | D4<--- ---- ---- >---- |\nloop A`)
+	const song = (inst) => compile(`reverb 0\nvoice a ${inst}\npart A\na | D4<--- ---- ---- >---- |\norder A`)
 	expect(song('sax').errors).toEqual([])
 	expect(song('sax').loop.events[0].breath.map((b) => b.shape)).toEqual(['<', '', '', '>'])
 	expect(song('clarinet').loop.events[0].breath).toBeUndefined()

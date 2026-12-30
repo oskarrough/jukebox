@@ -31,7 +31,7 @@ voice ride   ride     vol=0.3 pan=-0.22 rev=0.06 crush=0.35
 voice crash  crash    vol=0.4  pan=0.2 rev=0.3
 
 # The ghosts drag into each snare, and a soft kick leans over the bar line. No kick on beat three until 1:07; the chord stands in the hole.
-pattern A
+part A
 chords | Am9 | % | % | % |
 dark  | .... ..x. x-.x .... | ..x. .... x-.x ..x. | .... ..x. x-.x .... | ..x. .... x-.x ..x. |
 sub   | .. A1--- .. A1--- . A1- . | .. A1--- .. A1- .. A1-- . | .. A1--- .. A1--- . A1- . | .. A1--- .. A1- .. A1- A1- |
@@ -43,38 +43,38 @@ ghost | .o.o? ..o?o .x.o? ..o. | .o.. ..o?o .x.o ..oo! | .o.o? ..o?o .x.o? ..o. 
 hat   | o?.X. o?ox. o?.Xo o?.x. | o?.X. o?ox. o?.Xo O.p. | o?.X. o?ox. o?.Xo o?.x. | o?.Xo o?.x. o?oX. O.p. |
 
 # The filter starts to give: the long hit on three goes to the half-open stab.
-pattern A2 from A
+part A2 from A
 dark  | .... ..x. ...x .... | ..x. .... ...x ..x. | .... ..x. ...x .... | ..x. .... .... .... |
 half  | .... .... x-.. .... | .... .... x-.. .... | .... .... x-.. .... | .... .... x-.x ..x. |
 clap  | .... x... .... x... | % | % | % |
 tom   | _ | .... .... .... ...o | _ | .... .... .... .xo. |
 
-pattern B from A2
+part B from A2
 dark  | .... ..x. .... .... | ..x. .... .... ..x. | .... ..x. .... .... | ..x. .... .... .... |
 half  | .... .... x--x .... | .... .... x--x .... | .... .... x--x .... | .... .... ...x ..x- |
 wide  | _ | _ | _ | .... .... x-.. .... |
 ride  | ..x. ..x. ..x. ..x. | % | % | % |
 
-pattern B1 from B
+part B1 from B
 half  | .... .... ...x .... | .... .... ...x ..x. | .... .... ...x .... | .... .... ...x .... |
 wide  | .... .... x-.. .... | .... .... x-.. .... | .... .... x-.. .... | .... .... x-.. ..x- |
 kick@4 | X..x x... ..x. ...x |
 
-pattern B2 from B
+part B2 from B
 dark  | _ | ..x. .... .... .... | _ | ..x. .... .... .... |
 half  | .... ..x. ...x .... | .... .... ...x ..x. | .... ..x. ...x .... | .... .... ...x .... |
 wide  | .... .... x--. .... | .... .... x--. .... | .... .... x--. .... | .... .... x--. ..x- |
 tom   | .... .... .... ..o. | .... ...x .... .... | .... .... .... ..o. | .... ...x .... .xo. |
 
 # The chord gets longer and the kick stumbles before each fourth bar.
-pattern B3 from B2
+part B3 from B2
 half  | .... ..x. ...x .... | ..x. .... ...x ..x. | .... ..x. ...x .... | ..x. .... ...x .... |
 dark  | _ | _ | _ | _ |
 wide  | .... .... x---- ... | .... .... x---- ... | .... .... x---- ... | ..x. .... x---- .x. |
 kick@3 | X..x .... ..x. x... | X... x..o ..x. .x.x |
 
 # The floor is gone. The stab goes dark again, the drums leave one by one, and the last half bar is only echo.
-pattern hang from A
+part hang from A
 mute sub grit
 dark  | .... ..x. x--x .... | ..x. .... x--x ..x. | .... ..x. x--- .... | ..x. .... .... .... |
 wash  | x--------------- | ---------------- | ---------------- | -------- .... .... |
@@ -85,7 +85,7 @@ ghost | .o.. ...o .x.. ..o. | .o.. ...o .x.o ..o. | .o.. ...o .o.. ...o | .o.. .
 hat   | o?.X. o?ox. o?.Xo o?.x. | o?.X. o?ox. o?.Xo O.p. | o.x. o.x. ..x. ..x. | ..x. .... .... .... |
 
 # 1:07.5. Same chord, and the bass lands on F, on the one for the first time. Beat three gets its kick.
-pattern fall
+part fall
 chords | Am9 | % | % | % |
 wide  | x--. ..x. x--x .... | ..x. .... x--x ..x. | x--. ..x. x--x .... | ..x. .... x--x ..x. |
 keys  | x--. ..x. x--x .... | ..x. .... x--x ..x. | x--. ..x. x--x .... | ..x. .... x--x ..x. |
@@ -101,33 +101,33 @@ hat   | o?.X. o?ox. o?.Xo o?.x. | o?.X. o?ox. o?.Xo O.p. | o?.X. o?ox. o?.Xo o?.
 ride  | ..x. ..x. ..x. ..x. | % | % | % |
 crash | X... .... .... .... | _ | _ | _ |
 
-pattern fall2 from fall
+part fall2 from fall
 mute crash
 tom   | _ | .... ...x .... .... | _ | .... ...x .... .xo. |
 
 # D under it: the same five notes again, and a different room.
-pattern far from fall2
+part far from fall2
 sub   | D2------- .. D2--- . D2 | D2----- .. D2--- .. C2- | F1------- .. F1--- . F1 | F1----- .. F1--- .. G1- |
 grit  | D3------- .. D3--- . D3 | D3----- .. D3--- .. C3- | F2------- .. F2--- . F2 | F2----- .. F2--- .. G2- |
 ride  | x.x. x.x. x.x. x.x. | % | % | % |
 
 # Climbs home by step.
-pattern home from far
+part home from far
 sub   | F1------- .. F1--- . F1 | G1----- .. G1--- .. G1- | A1------- .. A1--- . A1 | A1----- .. A1- .... .. |
 grit  | F2------- .. F2--- . F2 | G2----- .. G2--- .. G2- | A2------- .. A2--- . A2 | A2----- .. A2- .... .. |
 
 # Back on A with the hole in the beat; only the piano still has the light on.
-pattern out from A
+part out from A
 keys  | .... .... x--- .... | _ | .... .... x--- .... | _ |
 half  | _ | .... .... x-.. .... | _ | .... .... x-.. .... |
 dark  | .... ..x. ...x .... | ..x. .... ...x ..x. | .... ..x. ...x .... | ..x. .... ...x ..x. |
 
-pattern intro from A
+part intro from A
 mute sub grit dark skin snare hat
 hat   | _ | _ | ..x. ..x. ..x. ..x. | ..x. ..x. ..xo O.p. |
 
-pattern intro2 from A
+part intro2 from A
 mute sub grit
 
 play intro intro2
-loop A A2 B B1 B2 B3 hang fall fall2 far home out
+order A A2 B B1 B2 B3 hang fall fall2 far home out

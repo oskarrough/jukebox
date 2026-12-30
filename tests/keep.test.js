@@ -13,16 +13,16 @@ key Am
 tempo ${tempo}
 voice kick kick
 
-pattern lead
+part lead
 chords | Am |
 kick | x... .... .... .... |
 
-pattern bed
+part bed
 chords | Am | F | G | Am |
 kick | x... .... .... .... | x... .... .... .... | x... .... .... .... | x... .... .... .... |
 
 play lead
-loop bed
+order bed
 `
 const song = compile(score(97))
 if (song.errors.length) throw new Error(song.errors[0].msg)

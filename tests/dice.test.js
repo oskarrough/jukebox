@@ -116,10 +116,10 @@ describe('rolling a voice', () => {
 
 	test('a voice a pattern takes from another gets a line of its own there', () => {
 		const out = roll(HERMANN, 'B2', 'bass', 1).text
-		const b2 = out.slice(out.indexOf('pattern B2'), out.indexOf('pattern intro'))
+		const b2 = out.slice(out.indexOf('part B2'), out.indexOf('part intro'))
 		expect(linesOf(b2, 'bass')).toHaveLength(1)
-		expect(linesOf(out.slice(out.indexOf('pattern B from')), 'bass')[0]).toBe(
-			linesOf(HERMANN.slice(HERMANN.indexOf('pattern B from')), 'bass')[0],
+		expect(linesOf(out.slice(out.indexOf('part B from')), 'bass')[0]).toBe(
+			linesOf(HERMANN.slice(HERMANN.indexOf('part B from')), 'bass')[0],
 		)
 	})
 
@@ -130,7 +130,7 @@ describe('rolling a voice', () => {
 
 	test('splitting a note or filling a rest leaves one breath intact through edits and transposition', () => {
 		for (const tail of ['D5---', '....']) {
-			const text = `key Gm\nvoice flute flute\npattern A\nflute | G5<---:novib ----:vib C6-:flutter -- ${tail} |\nloop A`
+			const text = `key Gm\nvoice flute flute\npart A\nflute | G5<---:novib ----:vib C6-:flutter -- ${tail} |\norder A`
 			// With this seed Dice changes the rhythm. Only the last beat is unmarked.
 			const rolled = roll(text, 'A', 'flute', 1).text
 			const song = compile(rolled)

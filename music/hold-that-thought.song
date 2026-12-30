@@ -9,7 +9,7 @@ reverb   0.24
 voice horn   trumpet      vol=0.80 pan=-0.06 rel=0.12 rev=0.26
 voice sax    sax          vol=0.50 pan=0.28  rel=0.12 rev=0.24
 voice reed   bassclarinet vol=1.00 pan=-0.24 rel=0.14 rev=0.16
-voice keys   rhodes       vol=0.80 pan=0.24  center=Bb3 part=rootless rel=0.18 rev=0.18
+voice keys   rhodes       vol=0.80 pan=0.24  center=Bb3 tones=rootless rel=0.18 rev=0.18
 voice chop   guitar       vol=0.70 pan=-0.36 rev=0.12
 voice bass   upright      vol=1.40 pan=0.03  spot=0.5 rel=0.14 rev=0.05
 voice kick   akick        vol=0.72 rev=0.05
@@ -22,7 +22,7 @@ voice tom    atom         vol=0.50 pan=0.14  rev=0.14
 voice crash  crash        vol=1.00 pan=-0.22 rev=0.20
 
 # 0:00, two bars: bass and drums alone, then the trumpet leans in half a beat early.
-pattern intro
+part intro
 chords | Dm9 | Dm9 |
 horn   | _ | .... .... .... .. F4!?- |
 bass   | D2!----- . C2 .. D2!- . F2? A2- | D2!----- . C2 .. D2!- . E2? C2- |
@@ -32,7 +32,7 @@ ghost  | .... ...o .o.. ...o | % |
 hat    | x.o. x.o. x.o. x.O. | p.o. x.o. x.o. x.O. |
 
 # 0:05.2, four bars: the tune, quiet. It lands on F four times; the chord under it is new each time.
-pattern A
+part A
 chords | Dm9 | Bbmaj7 | Gm9 | A7 |
 horn   | ------ ... A4!? G4? . E4? . F4!?- | ------ ... A4!? G4? . D4? . F4!?- | ------ ... A4!? C5 . A4!? . G4!?- | -- . F4!? E4? . C#4!?- .... .. F4- |
 keys   | ..x-......o-.... | ..x-......o-.... | ..x-......o-.... | .. G3+C#4+F4- .... .. G3+C#4+F4?- .... |
@@ -43,7 +43,7 @@ ghost  | .... ...o .o.. ...o | % | % | .... ...o .o.. ..oo |
 hat    | p.o. x.o. x.o. x.O. | % | % | % |
 
 # 0:15.7, four bars: the same tune, played out, so every held F has time to brighten. It climbs at the end.
-pattern A2 from A
+part A2 from A
 horn   | ------ ... A4! G4 . E4 . F4!- | ------ ... A4! G4 . D4 . F4!- | ------ ... A4! C5! . A4 . G4!- | -- . A4 C#5- E5! . C#5 E5! .. .... |
 chop   | .... F3+A3+C4+E4:down- .. .... F3+A3+C4+E4:down- .. | .... F3+A3+Bb3+D4:down- .. .... F3+A3+Bb3+D4:down- .. | % | .... G3+C#4+F4:down- .. .... .... |
 bass@4 | A1!----- . G1 .. A1!- .... |
@@ -53,7 +53,7 @@ snare@4 | .... X... .... X.xx |
 hat@4  | p.o. x.o. x.o. x... |
 
 # 0:26.1, two bars: one hit and the band is gone. The F again, an octave up: a bar of murmur, a bar of swell.
-pattern stop
+part stop
 horn   | F5!--------------- | <---------------- |
 keys   | A3+C#4+G4!- .. .... .... .... | _ |
 bass   | A1!- .. .... .... .... | _ |
@@ -63,7 +63,7 @@ tom    | _ | .... .... ..o. .x.. |
 hat    | X... p... .... p... | .... p... .... p... |
 
 # 0:31.3, four bars: they land in D flat under the note he is still holding. Same tune, up top, everybody in.
-pattern B
+part B
 chords | Dbmaj9 | Bbm9 | Gbmaj9 | A7 |
 horn   | ------ ... Ab5! Gb5 . Eb5 . F5!- | ------ ... Ab5! Gb5 . Db5 . F5!- | ------ ... Eb5 F5! . Ab5! . F5!- | -- . E5! C#5 . A4!- .... .. F4!?- |
 sax    | Ab4!----- ... C5 Bb4 . Ab4 . Ab4!- | ------ ... C5 Bb4 . F4 . Bb4!- | ------ ... Ab4 Bb4 . Db5 . Bb4!- | -- . G4 E4 . C#4!- .... .... |
@@ -80,4 +80,4 @@ conga  | ..o. ..o. ..o. x.x. | ..o. ..o. ..o. x.oo | ..o. ..o. ..o. x.x. | _ |
 crash  | X... .... .... .... | _ | _ | _ |
 
 play intro
-loop A A2 stop B
+order A A2 stop B

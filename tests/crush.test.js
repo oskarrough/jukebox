@@ -3,7 +3,7 @@ import { compile, parse } from '../src/score.js'
 import { render } from '../scripts/render.js'
 
 const song = (kick = '', hat = '') =>
-	`tempo 120\nreverb 0\nvoice kick kick vol=1 rev=0 ${kick}\nvoice tone sine vol=0.1 rev=0 ${hat}\npattern A\nkick | .... x... .... .... |\ntone | A5--------------- |\nloop A`
+	`tempo 120\nreverb 0\nvoice kick kick vol=1 rev=0 ${kick}\nvoice tone sine vol=0.1 rev=0 ${hat}\npart A\nkick | .... x... .... .... |\ntone | A5--------------- |\norder A`
 
 test('crush parses as an option, off by default, and says what it takes', () => {
 	expect(parse(song()).song.voiceMap.kick.crush).toBe(0)

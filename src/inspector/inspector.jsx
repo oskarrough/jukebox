@@ -875,8 +875,8 @@ export function mountInspector(root, model) {
 						</optgroup>
 					</select>
 				</label>
-				<label class="choose" data-inspect="Pattern" aria-description="Choose which part of the song repeats.">
-					Pattern
+				<label class="choose" data-inspect="Part" aria-description="Choose which part of the song repeats.">
+					Part
 					<select onChange={(e) => model.choose(tune().name, e.currentTarget.value)}>
 						<For each={passages()}>
 							{(p) => (
@@ -887,7 +887,7 @@ export function mountInspector(root, model) {
 						</For>
 					</select>
 				</label>
-				<p>Your drawings play over any pattern. Another song has its own.</p>
+				<p>Your drawings play over any part. Another song has its own.</p>
 			</>
 		)
 	}
@@ -946,7 +946,7 @@ export function mountInspector(root, model) {
 				<h2>{song().title}</h2>
 				<Backing />
 				<Link to="Arrangement">{whole() ? `Whole song · ${groove().name} now` : `Loop ${groove().name}`}</Link>
-				<Link to="Pattern">
+				<Link to="Part">
 					{groove().name} · {groove().bars} bars
 				</Link>
 				<Link to="Harmony">{harmony()}</Link>
@@ -979,7 +979,7 @@ export function mountInspector(root, model) {
 						)}
 					</For>
 				</Show>
-				<Link to="Pattern">{groove().name}</Link>
+				<Link to="Part">{groove().name}</Link>
 				<Link to="Clock & beat">Pass {pass()}</Link>
 				<p>
 					{whole() ? 'As written:' : 'In the full song:'}{' '}
@@ -991,7 +991,7 @@ export function mountInspector(root, model) {
 				</button>
 			</>
 		),
-		Pattern: () => (
+		Part: () => (
 			<>
 				<h2>
 					{groove().name} · {groove().bars} bars
@@ -1021,7 +1021,7 @@ export function mountInspector(root, model) {
 						</div>
 					)}
 				</For>
-				<Link to="Pattern">{groove().name}</Link>
+				<Link to="Part">{groove().name}</Link>
 				<Link to="Playing surface">{surfaceName()}</Link>
 			</>
 		),
@@ -1091,7 +1091,7 @@ export function mountInspector(root, model) {
 							<Link to="Sound" item={track.voice}>
 								{soundName(track.voice)}
 							</Link>
-							<Link to="Pattern">
+							<Link to="Part">
 								{groove().name} · {events(track).length} events
 							</Link>
 						</>
@@ -1511,7 +1511,7 @@ export function mountInspector(root, model) {
 						{n.label ?? backingLabel(event)} · {seconds(event.t)}
 					</h2>
 					<p>
-						{n.track ? 'From take start' : whole() ? 'From song start' : 'From pattern start'} ·{' '}
+						{n.track ? 'From take start' : whole() ? 'From song start' : 'From part start'} ·{' '}
 						{voice().drum && !event.sweep ? 'Hit' : `${seconds(event.d)} long`} · velocity {percent(event.vel)}
 					</p>
 					<Show when={n.line}>

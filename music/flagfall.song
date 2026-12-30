@@ -26,7 +26,7 @@ voice guiro  guiro    vol=0.2  pan=0.4
 voice crash  ride     vol=0.25
 
 # the gardens wake: insects, frogs, and the Rhodes coming up through the leaves
-pattern intro
+part intro
 keys   | [Fm9]-- ... [Fm9]- .. [Fm9]----- | [Bb9]-- ... [Bb9]- .. [Bb9]----- | [Fm9]-- ... [Fm9]- .. [Fm9]----- | [Bb9]-- ... [Bb9]- .. [Bb9]----- |
 bugs   | oooooooooooooooo | % | % | % |
 frog   | ......x........x | ................ | ...x............ | ................ |
@@ -34,7 +34,7 @@ orchid | ............ C6 ... | ................ | ......... G6 ...... | ........
 bass   | _ | _ | F2-- . F3- C3- F2-- . Eb3- C3- | Bb1-- . Bb2- F2- Bb1-- . Ab2- F2- |
 guiro  | _ | _ | _ | ............x... |
 
-pattern A
+part A
 keys   | [Fm9]-- ... [Fm9]- .. [Fm9]----- | [Bb9]-- ... [Bb9]- .. [Bb9]----- | [Fm9]-- ... [Fm9]- .. [Fm9]----- | [Bb9]-- ... [Bb9]- .. [Bb9]----- | [Dbmaj9]-- ... [Dbmaj9]- .. [Dbmaj9]----- | [C7sus4]-- ... [C7sus4]- .. [C7]----- | [Fm9]-- ... [Fm9]- .. [Fm9]----- | [Bb9]-- ... [Bb9]- .. [Bb9]----- |
 bass   | F2-- . F3- C3- F2-- . Eb3- C3- | Bb1-- . Bb2- F2- Bb1-- . Ab2- F2- | F2-- . F3- C3- F2-- . Eb3- C3- | Bb1-- . Bb2- F2- Bb1-- . Ab2- F2- | Db2-- . Db3- Ab2- Db2-- . C3- Ab2- | C2-- . C3- G2- C2-- . Bb2- E2- | F2-- . F3- C3- F2-- . Eb3- C3- | Bb1-- . Bb2- F2- Bb1-- . Ab2- F2- |
 bells  | C5--- Eb5- F5- G5- Ab5- G5- Eb5- | F5------- D5- C5- Ab4- ~Bb4- | C5--- Eb5- F5- G5- Bb5- Ab5- G5- | F5--------------- | Ab5--- F5- Eb5- C5------- | Bb4- C5- F5- Eb5----- E5--- | F5------- Ab5- G5- F5- Eb5- | F5------- ........ |
@@ -48,12 +48,12 @@ guiro  | _ | _ | _ | ............x... | _ | _ | _ | ............x... |
 crash  | x............... | _ | _ | _ | _ | _ | _ | _ |
 
 # the Moog takes the tune down an octave, the bells answer
-pattern A2 from A
+part A2 from A
 lead   | C4--- D#4- F4- G4- G#4- G4- D#4- | F4------- D4- C4- G#3- ~A#3- | C4--- D#4- F4- G4- A#4- G#4- G4- | F4--------------- | G#4--- F4- D#4- C4------- | A#3- C4- F4- D#4----- E4--- | F4------- G#4- G4- F4- D#4- | F4------- ........ |
 orchid | _ | ............ C6 ... | _ | ............ F6 ... | _ | ............ G6 ... | _ | ........ C6 Bb5 Ab5 G5 F5 Eb5 C5 Bb4 |
 
 # deeper in: the chords wander and the vocoder hums along
-pattern B
+part B
 keys   | [Bbm9]-- ... [Bbm9]- .. [Bbm9]----- | [Eb9]-- ... [Eb9]- .. [Eb9]----- | [Abmaj9]-- ... [Abmaj9]- .. [Abmaj9]----- | [Dbmaj9]-- ... [Dbmaj9]- .. [Dbmaj9]----- | [Gm7b5]-- ... [Gm7b5]- .. [Gm7b5]----- | [C7]-- ... [C7]- .. [C7]----- | [Fm9]-- ... [Fm9]- .. [Fm9]----- | [C7sus4]-- ... [C7sus4]- .. [C7sus4]----- |
 ahh    | [Bbm9]--------------- | [Eb9]--------------- | [Abmaj9]--------------- | [Dbmaj9]--------------- | [Gm7b5]--------------- | [C7]--------------- | [Fm9]--------------- | [C7sus4]--------------- |
 bass   | Bb1-- . Bb2- F2- Bb1-- . Ab2- Db3- | Eb2-- . Eb3- Bb2- Eb2-- . Db3- Bb2- | Ab1-- . Ab2- Eb2- Ab1-- . G2- Eb2- | Db2-- . Db3- Ab2- Db2-- . C3- Ab2- | G1-- . G2- Db2- G1-- . F2- Db2- | C2-- . C3- G2- C2-- . Bb2- E2- | F2-- . F3- C3- F2-- . Eb3- C3- | C2-- . C3- G2- C2-- . Bb2- E2- |
@@ -67,7 +67,7 @@ bugs   | oooooooooooooooo | % | % | % | % | % | % | % |
 crash  | x............... | _ | _ | _ | x............... | _ | _ | _ |
 
 # the orchids glow: the main theme on celesta, nothing but the night around it
-pattern C
+part C
 bells  | D#5- . C5 D#5- F5- G#5--- F5- D#5- | D5- . F5 . A#5- C6------ A#5- | C6- . A#5 G#5- G5- G#5--- D#5- F5- | G#5------- . . A#5- G#5- F5- |
 keys   | [Abmaj9]--------------- | [Bb/Ab]--------------- | [Fm9]--------------- | [Dbmaj9]------- [Eb7sus4]------- |
 ahh    | [Abmaj9]--------------- | [Bb/Ab]--------------- | [Fm9]--------------- | [Dbmaj9]------- [Eb7sus4]------- |
@@ -77,4 +77,4 @@ frog   | ......x........x | ................ | ...x...x........ | ......x.....x.
 orchid | ..... C6 .......... | ............ Eb6 ... | ......... Ab6 ...... | ................ |
 
 play intro
-loop A A2 B A2 C
+order A A2 B A2 C

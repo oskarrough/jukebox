@@ -12,13 +12,13 @@ voice off   vibes vol=0.52 rev=0 rel=0.6 motor=0
 voice slow  vibes vol=0.6  rev=0 rel=0.6 motor=1.5
 
 # 0:00 each bar its own fan; 0:04 one motor; 0:08 motor off; 0:12 slow motor
-pattern A
+part A
 each | D4+G4+Bb4+E5--------------- | ------------ .... |
-pattern B
+part B
 one  | D4+G4+Bb4+E5--------------- | ------------ .... |
-pattern C
+part C
 off  | D4+G4+Bb4+E5--------------- | ------------ .... |
-pattern D
+part D
 slow | D4+G4+Bb4+E5--------------- | ------------ .... |
 
-loop A B C D
+order A B C D

@@ -2,17 +2,17 @@
 // one is obvious: the word it should be, or a line it needs. Errors you're
 // still writing wait: those on the line you're typing on, and those that are
 // only there because that line isn't finished yet.
-import { CHORDS, FOLLOW_BAR, HIT_STEP, OPTIONS, PARTS, PATTERN_OPTIONS, SETTINGS, chordToMidis, parse } from '../score.js'
+import { CHORDS, FOLLOW_BAR, HIT_STEP, OPTIONS, ORDER, PART, PATTERN_OPTIONS, SETTINGS, TONES, chordToMidis, parse } from '../score.js'
 import { INSTRUMENTS } from './complete.js'
 import { barAt } from './link.js'
 
-const KEYWORDS = [...SETTINGS, 'voice', 'pattern', 'play', 'loop', 'mute', 'chords']
+const KEYWORDS = [...SETTINGS, 'voice', 'part', 'play', 'order', 'mute', 'chords']
 const KEYS = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'].flatMap((k) => [k, k + 'm'])
 const MUSIC = /^\s*([A-Za-z_]\w*)(@\d+)?\s*\|/
 const starts = (word) => (line) => new RegExp(`^\\s*${word}\\b`, 'i').test(line ?? '')
 const isVoice = starts('voice')
-const isPattern = starts('pattern')
-const isPlay = starts('(play|loop)')
+const isPattern = starts(PART)
+const isPlay = starts(`(play|${ORDER})`)
 
 // For each line with errors, by line number: [{ start, end, msg, fix }],
 // start and end the columns to underline, fix null or { label, tip, start,
@@ -35,7 +35,7 @@ export function mistakes(text, errors, { caret = 0, typing = 0 } = {}) {
 		let end = body.trimEnd().length
 		if (bar && !bar.text.trim()) [start, end] = [bar.start, bar.end]
 		else if (bar) [start, end] = [bar.start + bar.text.search(/\S|$/), bar.start + bar.text.trimEnd().length]
-		// A pattern's base is the word after its from.
+		// A part's base is the word after its from.
 		if (e.kind === 'self' || (e.kind === 'nopattern' && e.from)) start = Math.max(start, body.search(/\sfrom\s/i) + 1)
 		const at = e.word ? find(body, e.word, start, end) : -1
 		if (at >= 0) [start, end] = [at, at + e.word.length]
@@ -59,7 +59,7 @@ export function mistakes(text, errors, { caret = 0, typing = 0 } = {}) {
 }
 
 // An error that another one already tells of: a voice whose own line is
-// wrong, music below a pattern line that's wrong, or a pattern whose lines
+// wrong, music below a part line that's wrong, or a part whose lines
 // are wrong.
 function echo(e, lines, errors) {
 	if (e.kind === 'novoice') return lines.some((l) => new RegExp(`^\\s*voice\\s+${e.word}(\\s|$)`, 'i').test(l))
@@ -72,7 +72,7 @@ function echo(e, lines, errors) {
 }
 
 // Whether `e` waits: it's on the line being typed, or only there because
-// that line isn't finished, or it's a pattern with no music yet and the
+// that line isn't finished, or it's a part with no music yet and the
 // caret is in it.
 function waits(e, lines, caret, typing) {
 	if (e.kind === 'empty' && caret && (caret === e.line || above(lines, caret) === e.line)) return true
@@ -84,13 +84,13 @@ function waits(e, lines, caret, typing) {
 	return false
 }
 
-// The nearest pattern, play or loop line above line `ln`, or 0.
+// The nearest part, play or order line above line `ln`, or 0.
 function above(lines, ln) {
 	for (let i = ln - 1; i > 0; i--) if (isPattern(lines[i - 1]) || isPlay(lines[i - 1])) return i
 	return 0
 }
 
-// The lines inside the pattern on line `ln`.
+// The lines inside the part on line `ln`.
 function span(lines, ln) {
 	const out = []
 	for (let i = ln; i < lines.length && !isPattern(lines[i]) && !isPlay(lines[i]); i++) out.push(lines[i])
@@ -176,8 +176,8 @@ const FIX = {
 		const to = row && sym !== ctx.e.word && chordToMidis(sym, 60) ? sym : chord(sym)
 		return to && word(ctx, row ? to : `[${to}]`)
 	},
-	part: slip(PARTS),
-	// x steps with no chord row to follow: one, on the tonic, under the pattern line.
+	tones: slip(TONES),
+	// x steps with no chord row to follow: one, on the tonic, under the part line.
 	nochords: (ctx) => {
 		const { lines, song } = ctx
 		const ln = above(lines, ctx.line)
@@ -214,7 +214,7 @@ const FIX = {
 		// Above the first of the music lines here.
 		let ln = e.line
 		for (let i = ln - 1; i > 0 && (MUSIC.test(lines[i - 1]) || !lines[i - 1].trim()); i--) if (MUSIC.test(lines[i - 1])) ln = i
-		const to = `pattern ${freeLetter(song)}`
+		const to = `part ${freeLetter(song)}`
 		return { ln, start: 0, end: 0, to: `${to}\n`, label: `+ ${to}`, tip: `Add ${to} above` }
 	},
 	steps: (ctx) => {

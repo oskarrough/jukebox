@@ -191,7 +191,7 @@ export const VOICE_OPTIONS = {
 		usual: 'normal',
 		choices: { low: 'Flamenco buzz on hard strokes', normal: 'Clear, ringing strings' },
 	},
-	part: {
+	tones: {
 		offer: melodic,
 		hint: 'Which chord notes an x plays',
 		initial: 'chord',

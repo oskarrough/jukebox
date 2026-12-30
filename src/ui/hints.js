@@ -18,8 +18,8 @@ export const START = {
 
 export const HINTS = {
 	...Object.fromEntries(Object.entries(VOICE_OPTIONS).map(([k, o]) => [k, optionHint(o)])),
-	// settings, in the head or on a pattern
-	tempo: 'Beats a minute. Try 120>80 to slow down over the pattern.',
+	// settings, in the head or on a part
+	tempo: 'Beats a minute. Try 120>80 to slow down over the part.',
 	beats: 'Beats to a bar',
 	steps: 'Steps to a beat',
 	swing: 'Lazy off-beats',
@@ -30,10 +30,13 @@ export const HINTS = {
 	// lines
 	voice: 'A voice: its name, then its sound',
 	chords: 'The chords, bar by bar, that voices written in x steps play',
-	from: 'Starts as a copy of that pattern',
+	from: 'Starts as a copy of that part',
 	mute: 'Drops voices',
-	play: 'Plays once, before the loop',
-	loop: 'Repeats forever: *2 plays a pattern twice, +5 or -2 transposes it',
+	part: 'A part of the song, like A or B: its name, then its music below',
+	play: 'Plays once, before the order',
+	order: 'The parts, going round forever: *2 plays one twice, +5 or -2 transposes it',
+	pattern: 'The old word for part',
+	loop: 'The old word for order',
 }
 
 // The notes of chord `sym` around D4, as in Dm9: D3 F3 A3 C4 E4. Null if

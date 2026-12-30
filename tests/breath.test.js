@@ -11,7 +11,7 @@ import { paint } from '../src/ui/paint.js'
 import { barText, cellsOf, place, record } from '../src/ui/record.js'
 import { ruler, stepsOf } from '../src/ui/ruler.js'
 
-const song = (bar, voice = 'flute glide=0.01', head = 'reverb 0\n') => `${head}voice a ${voice}\npattern A\na | ${bar} |\nloop A`
+const song = (bar, voice = 'flute glide=0.01', head = 'reverb 0\n') => `${head}voice a ${voice}\npart A\na | ${bar} |\norder A`
 
 async function renderMono(text, seconds = 2.4) {
 	const SR = 44100

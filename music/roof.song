@@ -9,13 +9,13 @@ voice rain  roof vol=0.7
 voice drops roof
 voice bough roof vol=0.7
 
-pattern A loose=1>0
+part A loose=1>0
 rain  | x--------------- | x?--------------- |
 drops | x.o. xoo. x.oo x.o. | xoo. xoxo x.oo xoxo |
 bough | .... X... .... X... | .... X... .... X... |
 
-pattern B
+part B
 drops | xoxo xoxo xoxo xoxo | xoxo xoxx oxxo xoxo |
 bough | .... X... .... X..X | .... X..X .... X.X. |
 
-loop A B
+order A B

@@ -8,8 +8,8 @@ game     demo
 
 voice cloud pad vol=1.15 att=0.46 rel=1.15
 
-pattern A
+part A
 cloud | D3+A3+E4+F#4+D5--------------- | B2+A3+D4+F#4+D5--------- G2+B3+E4+A4+D5----- |
 cloud | ------ G2+Bb3+F4+A4+D5!--------- | D3+A3+E4+F#4+C#5--------- .. A3+E4+C#5?--- |
 
-loop A
+order A

@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { compile, parse } from '../src/score.js'
 import { suggest } from '../src/ui/complete.js'
 
-const song = (opts) => `voice rim rim ${opts}\npattern A\nrim | x... .... .... .... |\nloop A`
+const song = (opts) => `voice rim rim ${opts}\npart A\nrim | x... .... .... .... |\norder A`
 
 test('echo and tail parse as options, off by default', () => {
 	const plain = parse(song('')).song.voiceMap.rim
@@ -27,7 +27,7 @@ test('bad echo values give a plain error', () => {
 })
 
 test('events say how long a step is only for voices with an echo', () => {
-	const s = compile(`tempo 90\nvoice a rim echo=2\nvoice b rim\npattern A\na | x... .... .... .... |\nb | x... .... .... .... |\nloop A`)
+	const s = compile(`tempo 90\nvoice a rim echo=2\nvoice b rim\npart A\na | x... .... .... .... |\nb | x... .... .... .... |\norder A`)
 	expect(s.errors).toEqual([])
 	const [a, b] = s.loop.events
 	expect(a.sd).toBeCloseTo(60 / 90 / 4)

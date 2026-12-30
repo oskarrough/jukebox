@@ -8,8 +8,8 @@ game     demo
 
 voice keys rhodes vol=1.1
 
-pattern A
+part A
 keys | G2!-- . .. Bb3+D4+F4+A4?----- D5- C5- | Bb4--- G4- . F4 G4!---- . D4?- |
 keys | Eb3+G3+D4+F4----- .. Bb4- G4- F4--- | A3+C4+F4--- F#4 G4 A4- D3+C4+F#4+Bb4----- .. |
 
-loop A
+order A

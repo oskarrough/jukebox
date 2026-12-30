@@ -78,7 +78,7 @@ await screenshot('/', async (page) => {
 	assert.equal(await title.inputValue(), 'Dorian')
 	await page.goto(new URL('/', page.url()).href)
 	await check(page, 'flute', 2)
-	await button('Song and pattern').click()
+	await button('Song and part').click()
 	await page.locator('#inspector [data-inspect=Song] select').selectOption('new')
 	await at('new')
 	await check(page, 'vibes', 1)

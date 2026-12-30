@@ -2,13 +2,13 @@
 // which bars on the roll that is, and where in the text a note on the roll
 // was written.
 import { barTime } from '../tempo.js'
-import { FOLLOW_BAR, HIT_STEP, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN } from '../score.js'
+import { FOLLOW_BAR, HIT_STEP, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, ORDER, PART } from '../score.js'
 
 const MUSIC = /^\s*([A-Za-z_]\w*)(?:@\d+)?\s*\|/
 
 // Where `pos` in `text` is: its line `ln` (from 1), the pattern it's in, and
 // on a music line its voice and bar `k` on that line (-1 left of the first |).
-// On a play or loop line, the pattern is the name under the caret.
+// On a play or order line, the pattern is the name under the caret.
 export function caretAt(text, pos) {
 	const before = text.slice(0, pos)
 	const ln = before.split('\n').length
@@ -16,12 +16,13 @@ export function caretAt(text, pos) {
 	const line = lines[ln - 1]
 	const col = pos - before.lastIndexOf('\n') - 1
 	const music = MUSIC.exec(line)
-	if (/^\s*(play|loop)\b/i.test(line)) {
+	if (new RegExp(`^\\s*(play|${ORDER})\\b`, 'i').test(line)) {
 		const word = /\S*$/.exec(line.slice(0, col))[0] + /^\S*/.exec(line.slice(col))[0]
 		return { ln, k: -1, voice: null, pattern: word.replace(/[*+-]\d+$/, '') || null }
 	}
 	let pattern = null
-	for (let i = ln - 1; i >= 0 && !pattern; i--) pattern = /^\s*pattern\s+(\S+)/i.exec(lines[i])?.[1] ?? null
+	const head = new RegExp(`^\\s*${PART}\\s+(\\S+)`, 'i')
+	for (let i = ln - 1; i >= 0 && !pattern; i--) pattern = head.exec(lines[i])?.[1] ?? null
 	if (!music) return { ln, k: -1, voice: null, pattern }
 	const k = line.slice(0, col).split('|').length - 2
 	return { ln, k, voice: music[1], pattern }

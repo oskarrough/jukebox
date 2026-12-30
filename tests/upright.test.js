@@ -138,7 +138,7 @@ test('upright bass keeps accurate register pitch, low-G H2>=H1 balance, woody-to
 
 test('repeated upright bass plucks alternate physically instead of replaying bit-identical cached clones', async () => {
 	const SR = 44100
-	const text = 'reverb 0\ntempo 120\nvoice bass upright rel=0.18\npattern A\nbass | D2- .. D2- .. D2- .. D2- .. |\nloop A'
+	const text = 'reverb 0\ntempo 120\nvoice bass upright rel=0.18\npart A\nbass | D2- .. D2- .. D2- .. D2- .. |\norder A'
 	const s = compile(text)
 	const ctx = new OfflineAudioContext(2, Math.ceil(SR * 2.2), SR)
 	const synth = createSynth(ctx, ctx.destination, { raw: true, strict: true })

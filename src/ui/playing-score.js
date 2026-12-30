@@ -3,5 +3,5 @@
 export function playingScore(text, song) {
 	if (song.patternCount || song.errors[0]?.kind !== 'nothing') return text
 	const chord = song.key?.name ?? 'C'
-	return `${text}\n${song.key ? '' : 'key C\n'}pattern A\nchords | ${chord} | % | % | % |\nloop A\n`
+	return `${text}\n${song.key ? '' : 'key C\n'}part A\nchords | ${chord} | % | % | % |\norder A\n`
 }

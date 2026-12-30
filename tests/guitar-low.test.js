@@ -7,7 +7,7 @@ import { render } from '../scripts/render.js'
 const RATE = 44100
 const song = (line, opts = '', golpe = '') =>
 	compile(
-		`tempo 120\nreverb 0\nvoice g guitar rev=0 vol=0.1 ${opts}\nvoice k golpe rev=0 vol=0.1\npattern A\ng | ${line} |\n${golpe && `k | ${golpe} |`}\nloop A`,
+		`tempo 120\nreverb 0\nvoice g guitar rev=0 vol=0.1 ${opts}\nvoice k golpe rev=0 vol=0.1\npart A\ng | ${line} |\n${golpe && `k | ${golpe} |`}\norder A`,
 	)
 const rms = (x, from = 0, to = x.length / RATE) =>
 	Math.sqrt(x.subarray(from * RATE, to * RATE).reduce((sum, v) => sum + v * v, 0) / ((to - from) * RATE))
@@ -18,7 +18,7 @@ test('action is for guitar and normal is the same as leaving it out', () => {
 	expect(song('A2--- .... .... ....', 'action=normal').voices).toEqual(song('A2--- .... .... ....').voices)
 	expect(song('A2:thumb--- .... .... ....', 'action=low').errors).toEqual([])
 	expect(song('A2--- .... .... ....', 'action=high').errors[0].msg).toContain('takes low')
-	expect(compile('voice g harp action=low\npattern A\ng | C4--- _ |').errors[0].msg).toContain('only guitar takes it')
+	expect(compile('voice g harp action=low\npart A\ng | C4--- _ |').errors[0].msg).toContain('only guitar takes it')
 	const plain = song('[A]:down--- A4:picado- ~B4- .... ....', '', '.... x... .... ....').loop.events
 	expect(plain.some((e) => e.shakes || e.hand?.some((n) => 'low' in n.hand))).toBe(false)
 })

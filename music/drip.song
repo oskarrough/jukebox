@@ -8,10 +8,10 @@ game     demo
 
 voice cans drip vol=1.2 echo=3 tail=0.3 rev=0.45
 
-pattern A loose=1>0
+part A loose=1>0
 cans | A5 .. D6 .. C6 . A5 .. F5 . G5 .. | A5 .. D6 .. C6 . A5 .. F5 . E5 .. |
 
-pattern B
+part B
 cans | A5 .. D6 .. C6 . A5 .. F5 . G5 .. | A4 .. C5 .. F5 . E5 .. C5 . D5 .. |
 
-loop A B
+order A B

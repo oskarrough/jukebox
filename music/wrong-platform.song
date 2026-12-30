@@ -9,15 +9,15 @@ swing    0.08
 reverb   0.30
 
 voice tune   piano        vol=1.00 pan=-0.18 bright=1.1 rev=0.22
-voice pah    piano        vol=0.60 pan=-0.24 part=rootless center=C4 gate=0.6 rev=0.22
+voice pah    piano        vol=0.60 pan=-0.24 tones=rootless center=C4 gate=0.6 rev=0.22
 voice oom    piano        vol=0.70 pan=-0.20 rev=0.18
 voice horn   trumpet      vol=0.55 pan=0.22  gate=0.85 rel=0.10 rev=0.28
 voice bcl    bassclarinet vol=0.85 pan=0.30  rev=0.16
 voice sax    sax          vol=0.60 pan=-0.32 rev=0.34
 voice bass   upright      vol=1.10 pan=-0.04 rel=0.16 rev=0.10
-voice keys   rhodes       vol=0.60 pan=0.10  part=rootless center=E4 gate=0.7 rev=0.25
+voice keys   rhodes       vol=0.60 pan=0.10  tones=rootless center=E4 gate=0.7 rev=0.25
 voice chime  vibes        vol=1.00 pan=0.05  motor=3 rel=1.6 rev=0.55
-voice mar    marimba      vol=0.60 pan=0.36  part=up center=C5 rev=0.25
+voice mar    marimba      vol=0.60 pan=0.36  tones=up center=C5 rev=0.25
 voice akick  akick        vol=0.70 rev=0.06
 voice asnare asnare       vol=0.50 pan=-0.06 rev=0.18
 voice atom   atom         vol=0.42 pan=0.20  rev=0.20
@@ -29,7 +29,7 @@ voice conga  conga        vol=0.60 pan=0.38  rev=0.18
 voice horn2  trumpet      vol=0.58 pan=0.22  bright=0.75 gate=0.9 rel=0.14 rev=0.32
 
 # Two bars of 1926: stride piano alone. Then 1996 walks in underneath it.
-pattern intro
+part intro
 chords | Am | E7 | Am | E7 |
 oom    | A2--- .... E2--- .... | E2--- .... B2--- .... | A2--- .... E2--- .... | E2--- .... E2- G#2- B2- D3- |
 pah    | .... x-.. .... x-.. | % | % | .... x-.. .... .... |
@@ -42,7 +42,7 @@ asnare | _ | _ | .... X..o ...X .o.. | .... X..o ...X .oxX |
 hat    | _ | .... .... .... x.x. | x.xo x.x. xox. O.p. | % |
 
 # A: the chase, on the piano's downbeat. Everyone agrees, for eight bars.
-pattern A
+part A
 chords | Am | % | Dm | E7 | Am | F | Bm7b5 E7 | Am |
 tune   | A4 C5 E5 A5- . G#5 A5 C6- B5- A5- E5- | C5- . E5 . D#5 E5 . A5--- .... | D5 F5 A5 D6- . C#6 D6 F6- E6- D6- A5- | G#5- . B5 . A5 G#5 . E5--- D5- B4- | A4 C5 E5 A5- . G#5 A5 C6- B5- A5- E5- | C6- . A5 . F5 A5 . C6--- A5- F5- | D5 F5 A5 B5- . A5 F5 E5 G#5 B5 D6- . B5 G#5 | A5- . E5 . C5 . A4 A4--- .... |
 pah    | .... x-.. .... x-.. | % | % | % | % | % | % | % |
@@ -55,7 +55,7 @@ atom   | _ | _ | _ | _ | _ | _ | _ | .... .... .... ..x. |
 
 # B: the trumpet has the same tune and a different downbeat, three eighths late.
 # Bass clarinet and conga believe the trumpet; kick and upright believe the piano.
-pattern B from A
+part B from A
 horn   | ...... A3 C4 E4 A4- . G#4 A4 C5- | B4- A4- E4- C4- . E4 . D#4 E4 . A4- | -- .... D4 F4 A4 D5- . C#5 D5 F5- | E5- D5- A4- G#4- . B4 . A4 G#4 . E4- | -- D4- B3- A3 C4 E4 A4- . G#4 A4 C5- | B4- A4- E4- C5- . A4 . F4 A4 . C5- | -- A4- F4- D4 F4 A4 B4- . A4 F4 E4 G#4 | B4 D5- . B4 G#4 A4- . E4 . C4 . A3 A3- |
 bcl    | ...... A2!-- ..... E2- | % | ...... D2!-- ..... A2- | ...... E2!-- ..... B2- | ...... A2!-- ..... E2- | ...... F2!-- ..... C3- | ...... B2!-- ..... E2- | ...... A2!-- ..... E2- |
 conga  | .o.. ..X. .o.x ..X. | % | % | % | % | % | % | % |
@@ -63,7 +63,7 @@ atom   | .... ..x. .... .... | % | % | % | % | % | % | .... ..x. .... ..xx |
 
 # C: each politely moves to the other's beat. Now the piano, its left hand, the upright and the kick are late
 # and the trumpet is early. The marimba panics.
-pattern C
+part C
 chords | Am | % | Dm | E7 | Am | F |
 horn   | A3 C4 E4 A4- . G#4 A4 C5- B4- A4- E4- | C4- . E4 . D#4 E4 . A4--- .... | D4 F4 A4 D5- . C#5 D5 F5- E5- D5- A4- | G#4- . B4 . A4 G#4 . E4--- D4- B3- | A3 C4 E4 A4- . G#4 A4 C5- B4- A4- E4- | C5- . A4 . F4 A4 . C5--- A4- F4- |
 tune   | ...... A4 C5 E5 A5- . G#5 A5 C6- | B5- A5- E5- C5- . E5 . D#5 E5 . A5- | -- .... D5 F5 A5 D6- . C#6 D6 F6- | E6- D6- A5- G#5- . B5 . A5 G#5 . E5- | -- D5- B4- A4 C5 E5 A5- . G#5 A5 C6- | B5- A5- E5- C6- . A5 . F5 A5 . C6- |
@@ -78,7 +78,7 @@ conga  | X.o. .x.. X.o. .x.o | % | % | % | % | % |
 mar    | _ | _ | x.xx .xx. x.xx .xx. | % | % | xxxx xxxx xxxx xxxx |
 
 # Stumble: four bars of three. The head of the tune, thrown back and forth up the stairs, closer each time.
-pattern stumble beats=3
+part stumble beats=3
 chords | Am | Bb | Bdim | E7 |
 tune   | A4 C5 E5 A5- . ...... | Bb4 D5 F5 Bb5- . ...... | B4 D5 F5 B5 .. B4 D5 F5 B5 .. | E5 F5 F#5 G5 G#5 A5 A#5 B5 C6 C#6 D6 D#6 |
 horn   | ...... A3 C4 E4 A4- . | ...... Bb3 D4 F4 Bb4- . | ... B3 D4 F4 B4 .. B3 D4 F4 | E4<--- ---- ---- |
@@ -92,7 +92,7 @@ hat    | x.x. x.x. x.x. | % | % | % |
 
 # The door: one dry thud, then nothing. The station chime, alone (C A Ab E, up an octave).
 # A far-off bass clarinet under its last note, two stick clicks, and both run the same pickup.
-pattern slam
+part slam
 akick  | X... .... .... .... | _ | _ |
 asnare | X... .... .... .... | _ | _ |
 atom   | X... .... .... .... | _ | _ |
@@ -106,7 +106,7 @@ horn   | _ | _ | .... .... .... E4 G#4 B4 D5 |
 # D: it fits, and that is all that happens. Piano tune, the trumpet a sixth or tenth under it, upright, kick, hat,
 # and the door where the snare was: the slam's own tom and low piano cluster. No snare, rhodes, sax, conga or bass clarinet
 # for four bars; the rhodes comes back for the second four. The door stutters once, in the last bar.
-pattern D from A
+part D from A
 mute asnare
 horn2  | C4 E4 A4 C5- . B4 C5 E5- D5- C5- A4- | E4- . A4 . F#4 A4 . C5--- C5 B4 A4 G4 | F4 A4 D5 D5- . C#5 D5 D5- C#5- A4- F4- | B4- . D5 . C5 B4 . G#4--- B4- G#4- | C4 E4 A4 C5- . B4 C5 E5- D5- C5- A4- | E5- . C5 . A4 C5 . E5--- C5- A4- | F4 A4 B4 D5- . B4 A4 G#4 B4 D5 E5- . D5 B4 | C5- . C5 . A4 . E4 E4--- .... |
 keys   | _ | _ | _ | _ | ..x. .x.. ..x- .... | % | % | % |
@@ -117,7 +117,7 @@ oom    | .... E1+F1+Bb1 ... ... E1+F1+Bb1 .... | % | % | % | % | % | % | % |
 # E: the trio, in C, with room in it. The trumpet's tune, the stride left hand, upright, a soft sax line, ride,
 # and the door plainly on two and four. The piano answers only twice (bars 3 and 5) and turns the corner in bar 8,
 # where the far-off bass clarinet passes once and the kit wakes up for the chase.
-pattern E
+part E
 chords | C | G7 | C | C7 | F | F#dim7 | C/G G7 | E7 |
 horn2  | G3- C4- E4----- . D4- C4- . | B3- D4- F4----- . E4- D4- . | E4- G4- C5>----------- | Bb4--- A4- .. G4- E4- .. C4- | A4------- F4- C4- A3- C4- | Eb4------- C4- A3- F#3- A3- | G3- C4- E4- G4- F4- D4- B3- G3- | G#3<--- ---- B3- D4- E4 . .. |
 tune   | _ | _ | .... .... E5 G5 C6 E6 G6 E6 C6 G5 | _ | .. C5 F5 A5 C6 F6- ........ | _ | _ | .... .... E5 G#5 B5 D6 E6 . .. |
@@ -133,4 +133,4 @@ oom    | .... E1+F1+Bb1 ... .... E1+F1+Bb1 ... | % | % | % | % | % | % | % |
 ride   | x..x x.ox x..x x.ob | % | % | % | % | % | % | % |
 
 play intro
-loop A B C stumble slam D E
+order A B C stumble slam D E

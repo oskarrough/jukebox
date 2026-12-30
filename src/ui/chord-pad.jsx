@@ -21,7 +21,7 @@ export function ChordPad() {
 	const columns = () => padChords(jb.key(), jb.mod())
 	const where = () => {
 		const t = jb.target()
-		return t.pattern ? `bar ${t.bar + 1} of ${t.pattern}` : 'a new pattern'
+		return t.pattern ? `bar ${t.bar + 1} of ${t.pattern}` : 'a new part'
 	}
 	const chorded = () => [jb.whole()?.intro, jb.whole()?.loop].some((tl) => tl?.sections.some((s) => s.chords?.length))
 

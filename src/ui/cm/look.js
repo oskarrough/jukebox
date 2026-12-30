@@ -7,7 +7,7 @@ import { StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import { completionStatus, selectedCompletion } from '@codemirror/autocomplete'
 import { forEachDiagnostic } from '@codemirror/lint'
-import { HIT_STEP, hitVelocity } from '../../score.js'
+import { HIT_STEP, hitVelocity, PART } from '../../score.js'
 import { INSTRUMENTS, VOICE_OPTIONS } from '../../instruments.js'
 import { paint } from '../paint.js'
 import { ruler } from '../ruler.js'
@@ -61,7 +61,7 @@ class Die extends WidgetType {
 		const el = document.createElement('span')
 		el.className = 'k die'
 		el.innerHTML = `<button type="button" tabindex="-1"><svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="3" /><circle cx="7.3" cy="7.3" r="1.1" fill="currentColor" stroke="none" /><circle cx="10" cy="10" r="1.1" fill="currentColor" stroke="none" /><circle cx="12.7" cy="12.7" r="1.1" fill="currentColor" stroke="none" /></svg></button>`
-		el.firstChild.ariaLabel = `Vary ${this.voice} in this pattern`
+		el.firstChild.ariaLabel = `Vary ${this.voice} in this part`
 		el.dataset.voice = this.voice
 		return el
 	}
@@ -89,9 +89,10 @@ const addOption = Decoration.widget({ widget: new AddOption(), side: -1 })
 const LINE = Decoration.line({ class: 'line' })
 const HERE = Decoration.line({ class: 'line here' })
 
-// Whether line `ln` (from 1) is in a pattern, not before the first.
+const PART_LINE = new RegExp(`^\\s*${PART}\\s`, 'i')
+// Whether line `ln` (from 1) is in a part, not before the first.
 function inPattern(state, ln) {
-	for (let i = ln - 1; i >= 1; i--) if (/^\s*pattern\s/i.test(state.doc.line(i).text)) return true
+	for (let i = ln - 1; i >= 1; i--) if (PART_LINE.test(state.doc.line(i).text)) return true
 	return false
 }
 
@@ -119,7 +120,8 @@ function paintView(view) {
 					if (sound) out.push(addOption.range(at))
 				}
 				if (kind === 'opt' && sound) {
-					const name = text.slice(0, -1).toLowerCase()
+					const written = text.slice(0, -1).toLowerCase()
+					const name = written === 'part' ? 'tones' : written
 					choice = sound.options.includes(name) && VOICE_OPTIONS[name].choices
 				} else if (kind === 'value' && choice) out.push(markOf('choice').range(at + col, at + col + text.length))
 				else choice = null

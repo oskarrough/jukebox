@@ -150,8 +150,8 @@ export function Surface(props) {
 						<button
 							type="button"
 
-							aria-label="Song and pattern"
-							aria-description="Choose a song or pattern to play over"
+							aria-label="Song and part"
+							aria-description="Choose a song or part to play over"
 							aria-haspopup="dialog"
 							data-inspect="Song"
 							onClick={(e) => hands()?.inspect('Song', undefined, e.currentTarget)}

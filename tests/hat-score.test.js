@@ -5,9 +5,9 @@ import { nudge } from '../src/ui/nudge.js'
 const rhythm = (name) =>
 	compile(`beats 2
 voice top ${name}
-pattern A
+part A
 top | xXo. O.pc | % |
-loop A`)
+order A`)
 
 test('one hat lane can open, close by foot and strike closed, even in a repeated bar', () => {
 	for (const name of ['hat', 'ohat']) {

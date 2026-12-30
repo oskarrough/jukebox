@@ -7,5 +7,5 @@ tempo    120
 
 voice amp eguitar vol=0.3
 
-pattern chord
+part chord
 amp | [C5]?:palm--- .... [C5]:palm--- .... | [C5]!!:palm--- .... [C5]!------- | = | -------- ........ |

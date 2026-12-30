@@ -122,7 +122,7 @@ test('Drift: drums use position for time and have no pitch controls', () => {
 test('Bloom: colour comes from the actual chord, including a half-bar change', () => {
 	const key = parseKey('Dm')
 	const chords = 'chords | Dm9 | Gm9 | C13 | Fmaj9 A7b9 |'
-	const at = strumStrings(compile(`key Dm\npattern A\n${chords}\nloop A`).loop.sections)
+	const at = strumStrings(compile(`key Dm\npart A\n${chords}\norder A`).loop.sections)
 	const chord = (i) => bloomChord(at(i), key)
 	expect(chord(0)).toEqual({ chord: 'Dm9', tones: [50, 53, 57, 60, 64] })
 	expect(chord(32).tones).toEqual([60, 64, 67, 70, 74])

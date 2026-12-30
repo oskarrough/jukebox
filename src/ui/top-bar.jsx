@@ -110,7 +110,7 @@ export function TopBar(props) {
 					<button
 						type="button"
 						aria-pressed={String(jb.looping())}
-						aria-label={jb.looping() ? 'Play the whole song again' : 'Loop the pattern you’re writing'}
+						aria-label={jb.looping() ? 'Play the whole song again' : 'Loop the part you’re writing'}
 						onClick={jb.toggleLoop}
 					>
 						<LoopIcon />
@@ -187,7 +187,7 @@ export function TopBar(props) {
 					<button
 						type="button"
 						aria-pressed={String(jb.padOpen())}
-						aria-label={jb.padOpen() ? 'Hide the chord pad' : 'Tap chords into the pattern you’re in'}
+						aria-label={jb.padOpen() ? 'Hide the chord pad' : 'Tap chords into the part you’re in'}
 						onClick={jb.togglePad}
 					>
 						<ChordIcon />

@@ -31,7 +31,7 @@ describe('the pad', () => {
 		expect(padChords(parseKey('C'), 'add9')[2].minor).toBe('Dmadd9')
 		for (const mod of ['7', '9', 'sus', 'add9'])
 			for (const c of padChords(parseKey('Bb'), mod))
-				expect(compile(`pattern A\nchords | ${c.major} ${c.minor} |\nloop A`).errors).toEqual([])
+				expect(compile(`part A\nchords | ${c.major} ${c.minor} |\norder A`).errors).toEqual([])
 	})
 })
 
@@ -39,7 +39,7 @@ describe('a chord tapped in', () => {
 	test('starts a new song with a pattern and its row', () => {
 		const t = 'title Velvet Echo\nkey C\n'
 		let out = ok(writeChord(t, 'A', 0, 'Am'))
-		expect(out.text.endsWith('\npattern A\nchords | Am |\n\nloop A\n')).toBe(true)
+		expect(out.text.endsWith('\npart A\nchords | Am |\n\norder A\n')).toBe(true)
 		expect(out.text.split('\n')[out.ln - 1].slice(out.col, out.col + 2)).toBe('Am')
 		for (const [bar, sym] of [
 			[1, 'F'],
@@ -51,24 +51,24 @@ describe('a chord tapped in', () => {
 		expect(barsOf(out.text, 'A')).toEqual({ row: 4, voices: 0 })
 	})
 	test('replaces a bar in place, keeping the bar that repeated it', () => {
-		const t = 'pattern A\nchords | Dm | % | Gm |\nloop A'
+		const t = 'part A\nchords | Dm | % | Gm |\norder A'
 		const out = ok(writeChord(t, 'A', 0, 'Bbmaj7'))
 		expect(out.text.split('\n')[1]).toBe('chords | Bbmaj7 | Dm | Gm |')
 		expect(ok(writeChord(t, 'A', 2, 'C')).text.split('\n')[1]).toBe('chords | Dm | % | C |')
 	})
 	test('past the row, the bars between repeat the last chord', () => {
-		const out = ok(writeChord('pattern A\nchords | Dm |\nloop A', 'A', 3, 'C'))
+		const out = ok(writeChord('part A\nchords | Dm |\norder A', 'A', 3, 'C'))
 		expect(out.text.split('\n')[1]).toBe('chords | Dm | % | % | C |')
 		expect(rowOf(out.text)).toEqual(['Dm', 'C'])
 	})
 	test('a pattern without a row gets one under its name', () => {
-		const t = 'voice kick kick\npattern A\nkick | x... x... x... x... | % |\nloop A'
+		const t = 'voice kick kick\npart A\nkick | x... x... x... x... | % |\norder A'
 		const out = ok(writeChord(t, 'A', 1, 'Em'))
-		expect(out.text.split('\n').slice(1, 3)).toEqual(['pattern A', 'chords | _ | Em |'])
+		expect(out.text.split('\n').slice(1, 3)).toEqual(['part A', 'chords | _ | Em |'])
 		expect(out.ln).toBe(3)
 	})
 	test('a pattern built on another patches its row and leaves the other as it was', () => {
-		const t = 'pattern A\nchords | C | F | G | C |\npattern B from A\nloop A B'
+		const t = 'part A\nchords | C | F | G | C |\npart B from A\norder A B'
 		let out = ok(writeChord(t, 'B', 2, 'Am'))
 		expect(out.text.split('\n')[3]).toBe('chords@3 | Am |')
 		out = ok(writeChord(out.text, 'B', 3, 'F'))
@@ -83,7 +83,7 @@ describe('a chord tapped in', () => {
 describe('tapping a progression', () => {
 	test('each tap the next bar, and the bricks follow across them all', () => {
 		let t =
-			'key C\nvoice kick kick\nvoice pad pad vol=0.35\npattern A\nchords | C |\nkick | x... x... x... x... |\npad  | x--- ---- ---- ---- |\nloop A'
+			'key C\nvoice kick kick\nvoice pad pad vol=0.35\npart A\nchords | C |\nkick | x... x... x... x... |\npad  | x--- ---- ---- ---- |\norder A'
 		;['Am', 'F', 'G', 'C'].forEach((sym, bar) => {
 			const was = t
 			t = growRepeats(ok(writeChord(t, 'A', bar, sym)).text, was)
@@ -102,14 +102,14 @@ describe('a pad to play them', () => {
 		const out = addPad(t)
 		expect(out.voice).toBe('pad')
 		expect(out.text).toContain(
-			'voice pad pad vol=0.4 rev=0.6 bright=0.8\n\npattern A\nchords | Am | F | C | G |\npad | x--------------- | % | % | % |\n',
+			'voice pad pad vol=0.4 rev=0.6 bright=0.8\n\npart A\nchords | Am | F | C | G |\npad | x--------------- | % | % | % |\n',
 		)
 		expect(compile(out.text).errors).toEqual([])
 		expect(harmonyVoice(out.text)).toBe('pad')
 	})
 	test('takes a free name, after the voices, the length of the pattern', () => {
 		const t =
-			'beats 3\nvoice pad organ\nvoice bass 808 part=root\npattern A\nchords | Dm |\npad | D4----------- |\nbass | x.. ... ... ... | % |\nloop A'
+			'beats 3\nvoice pad organ\nvoice bass 808 tones=root\npart A\nchords | Dm |\npad | D4----------- |\nbass | x.. ... ... ... | % |\norder A'
 		expect(harmonyVoice(t)).toBeNull()
 		const out = addPad(t)
 		expect(out.voice).toBe('pad2')
@@ -134,7 +134,7 @@ describe('a chord dragged', () => {
 			['Csus4', 'C'],
 			['F#m11', 'A'],
 		])
-			for (const c of chordLadder(sym, parseKey(key)).chords) expect(compile(`pattern A\nchords | ${c} |\nloop A`).errors).toEqual([])
+			for (const c of chordLadder(sym, parseKey(key)).chords) expect(compile(`part A\nchords | ${c} |\norder A`).errors).toEqual([])
 	})
 	test('a chord from outside the key takes its own rung', () => {
 		const out = chordLadder('E7', parseKey('C'))

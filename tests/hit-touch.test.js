@@ -11,7 +11,7 @@ import { stepsOf } from '../src/ui/ruler.js'
 import { paint } from '../src/ui/paint.js'
 
 const run = (bar, hold = false) => {
-	const source = `voice hand guitar part=rootless\nvoice snare asnare\npattern A\nchords | Fm9 | Dbmaj7 |\nhand | ${bar} | % |\nsnare | ${hold ? bar.replaceAll('-', '.') : bar} | % |\nloop A`
+	const source = `voice hand guitar tones=rootless\nvoice snare asnare\npart A\nchords | Fm9 | Dbmaj7 |\nhand | ${bar} | % |\nsnare | ${hold ? bar.replaceAll('-', '.') : bar} | % |\norder A`
 	const painted = source
 		.split('\n')
 		.map((l) =>
@@ -51,10 +51,10 @@ test('only the hit takes a mark, not a dot, gap or dash', () => {
 
 const rhythm = (inst, bar) => `beats 2
 voice hand ${inst}
-pattern A
+part A
 chords | Am | F | G |
 hand | ${bar} | % |
-loop A`
+order A`
 
 test('the ruler and the roll find the same steps on drums and chord followers', () => {
 	for (const drum of [true, false]) {

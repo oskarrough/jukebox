@@ -27,7 +27,7 @@ voice riq    riq     vol=0.3  pan=0.3
 voice clap   clap    vol=0.4  pan=0.2
 
 # The saz says the hook alone, then the band falls in on bar three.
-pattern intro
+part intro
 saz    | D4- D4 . Eq4 F4 G4- F4 Eq4 D4- Eq4 D4 C4- | D4- . D4 C4 D4- A3- . A3 Bb3 C4 D4 Eq4- | D4- D4 . Eq4 F4 G4- F4 Eq4 D4- Eq4 D4 C4- | D4- . D4 C4 D4- A3- . A3 Bb3 C4 Bb3 A3- |
 riq    | x.x. x.x. x.x. x.x. | % | % | % |
 dum    | _ | _ | X..x ..x. X... ..x. | X... ..x. X..x .... |
@@ -37,7 +37,7 @@ wah    | _ | _ | D3+A3 . D3+A3 D3+A3 . D3+A3 . D3+A3 D3+A3 . D3+A3 D3+A3 . D3+A3
 keys   | _ | _ | ... [Dm7]- ..... [Dm7]-- ... | % |
 
 # The verse: hook twice, a lift to G, the hook twice more.
-pattern A
+part A
 saz    | D4- D4 . Eq4 F4 G4- F4 Eq4 D4- Eq4 D4 C4- | D4- . D4 C4 D4- A3- . A3 Bb3 C4 D4 Eq4- | D4- D4 . Eq4 F4 G4- F4 Eq4 D4- Eq4 D4 C4- | D4- . D4 C4 D4- A3- . A3 Bb3 C4 Bb3 A3- | G4- G4 . A4 Bb4 C5- Bb4 A4 G4- A4 G4 F4- | G4- . G4 F4 G4- D4- . D4 Eq4 F4 G4 A4- | D4- D4 . Eq4 F4 G4- F4 Eq4 D4- Eq4 D4 C4- | D4- . D4 C4 D4- A3- . A3 Bb3 C4 Bb3 A3- |
 bass   | D2- . D2 . D3 . C3 . D2- . A1 . C2 D2 | D2- . D2 . D3 . C3 . D2 . F2 . G2 A2- | D2- . D2 . D3 . C3 . D2- . A1 . C2 D2 | D2- . D2 . D3 . C3 . D2 . F2 . G2 A2- | G1- . G1 . G2 . F2 . G1- . D2 . F2 G2 | G1- . G1 . G2 . F2 . D2 . F2 . G2 A2- | D2- . D2 . D3 . C3 . D2- . A1 . C2 D2 | D2- . D2 . D3 . C3 . D2 . F2 . G2 A2- |
 wah    | D3+A3 . D3+A3 D3+A3 . D3+A3 . D3+A3 D3+A3 . D3+A3 D3+A3 . D3+A3 . D3+A3 | % | % | % | G3+D4 . G3+D4 G3+D4 . G3+D4 . G3+D4 G3+D4 . G3+D4 G3+D4 . G3+D4 . G3+D4 | % | D3+A3 . D3+A3 D3+A3 . D3+A3 . D3+A3 D3+A3 . D3+A3 D3+A3 . D3+A3 . D3+A3 | % |
@@ -47,11 +47,11 @@ tek    | .... X... ..x. X... | .... X... .... X.xx | .... X... ..x. X... | .... 
 riq    | x.x. x.x. x.x. x.x. | % | % | % | % | % | % | % |
 
 # The ney sings over it.
-pattern A2 from A
+part A2 from A
 ney    | A4--- G4- F4- Eq4--- D4- Eq4- | F4--- Eq4- D4- D4----- .. | G4--- A4- Bb4- A4--- G4- A4- | G4- F4- Eq4- F4- Eq4--- D4--- | D5--- C5- Bb4- A4--- G4- A4- | Bb4--- A4- G4- A4----- .. | G4--- F4- Eq4- F4--- G4- A4- | G4- F4- Eq4- F4- Eq4- D4----- |
 
 # The chorus, in Hicaz: the saz turns into a pulse, the fuzz takes the tune.
-pattern B
+part B
 fuzz   | A4- A4 . Bb4 A4 G4- F#4 G4 F#4- Eb4 D4-- | D4--- . F#4 G4 ~A4- Bb4- A4-- G4- | Bb4- Bb4 . Bb4 C5 Bb4- A4 G4 F#4- Eb4 F#4-- | G4--- F#4- Eb4- D4------- | D5- D5 . D5 C5 Bb4- A4 Bb4 C5- Bb4 A4-- | Bb4--- A4- G4- F#4--- G4- A4- | Bb4- Bb4 . Bb4 A4 G4- F#4 G4 A4- Bb4 C5-- | D5--- C5- Bb4- A4-- G4 F#4 Eb4 D4- |
 saz    | D3- D3- A3- D3- D3- A3- D3- A3- | D3- D3- A3- D3- D3- A3- D3- A3- | Eb3- Eb3- Bb3- Eb3- Eb3- Bb3- Eb3- Bb3- | D3- D3- A3- D3- D3- A3- D3- A3- | G3- G3- D4- G3- G3- D4- G3- D4- | Eb3- Eb3- Bb3- Eb3- Eb3- Bb3- Eb3- Bb3- | C3- C3- G3- C3- C3- G3- C3- G3- | D3- D3- A3- D3- D3- A3- D3- A3- |
 bass   | D2- . D2 . D3 . D2- . D2 . A1 . C2 D2 | D2- . D2 . D3 . D2- . D2 . A1 . C2 D2 | Eb2- . Eb2 . Eb3 . Eb2- . Eb2 . Bb1 . D2 Eb2 | D2- . D2 . D3 . D2- . D2 . A1 . F#2 A2 | G2- . G2 . G3 . G2- . G2 . D2 . F2 G2 | Eb2- . Eb2 . Eb3 . Eb2- . Eb2 . Bb1 . D2 Eb2 | C2- . C2 . C3 . C2- . C2 . G1 . Bb1 C2 | D2- . D2 . D3 . D2- . D2 . A1 . F#2 A2 |
@@ -63,7 +63,7 @@ clap   | .... x... .... x... | .... x... .... x... | .... x... .... x... | .... 
 riq    | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx |
 
 # Breakdown: the darbuka and a drone under a moog that slides through the quarter tones, then Hicaz.
-pattern K
+part K
 moog   | A4------- ~D5------- | D5- C5- Bb4- A4- G4-- F4 Eq4 D4-- | D4 Eq4 F4 G4 A4 Bb4 A4 G4 F4 Eq4 F4 G4 A4--- | Bb4------- A4--- G4- F4- | D4 Eb4 F#4 G4 A4 Bb4 A4 G4 F#4 Eb4 D4 Eb4 F#4--- | A4- Bb4- A4- G4- F#4--- G4- Eb4- | F#4- G4- A4- Bb4- C5- D5- C5- Bb4- | A4---- G4 F#4 Eb4 D4 ....... |
 saz    | D3 A3 D3 A3 D3 A3 D3 A3 D3 A3 D3 A3 D3 A3 D3 A3 | % | % | % | % | Eb3 Bb3 Eb3 Bb3 Eb3 Bb3 Eb3 Bb3 Eb3 Bb3 Eb3 Bb3 Eb3 Bb3 Eb3 Bb3 | D3 A3 D3 A3 D3 A3 D3 A3 D3 A3 D3 A3 D3 A3 D3 A3 | % |
 bass   | D2------- . . A1- D2--- | D2------- . . A1- D2--- | D2------- . . A1- D2--- | D2------- . . A1- D2--- | D2------- . . A1- D2--- | Eb2------- . . Bb1- Eb2--- | D2------- . . A1- D2--- | A1------- ........ |
@@ -73,13 +73,13 @@ tek    | ..x. X.x. ..x. X.xx | ..x. X.x. ..x. X.xx | ..x. X.x. ..x. X.xx | ..x. 
 riq    | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx |
 
 # Back to the verse, the fuzz an octave up on the hook, claps on two and four.
-pattern A3 from A
+part A3 from A
 fuzzhi | D4- D4 . Eq4 F4 G4- F4 Eq4 D4- Eq4 D4 C4- | D4- . D4 C4 D4- A3- . A3 Bb3 C4 D4 Eq4- | D4- D4 . Eq4 F4 G4- F4 Eq4 D4- Eq4 D4 C4- | D4- . D4 C4 D4- A3- . A3 Bb3 C4 Bb3 A3- | G4- G4 . A4 Bb4 C5- Bb4 A4 G4- A4 G4 F4- | G4- . G4 F4 G4- D4- . D4 Eq4 F4 G4 A4- | D4- D4 . Eq4 F4 G4- F4 Eq4 D4- Eq4 D4 C4- | D4- . D4 C4 D4- A3- . A3 Bb3 C4 Bb3 A3- |
 clap   | .... x... .... x... | % | % | % | % | % | % | % |
 
 # Last chorus: a ney an octave above the fuzz.
-pattern B2 from B
+part B2 from B
 neyhi  | A4- A4 . Bb4 A4 G4- F#4 G4 F#4- Eb4 D4-- | D4--- . F#4 G4 ~A4- Bb4- A4-- G4- | Bb4- Bb4 . Bb4 C5 Bb4- A4 G4 F#4- Eb4 F#4-- | G4--- F#4- Eb4- D4------- | D5- D5 . D5 C5 Bb4- A4 Bb4 C5- Bb4 A4-- | Bb4--- A4- G4- F#4--- G4- A4- | Bb4- Bb4 . Bb4 A4 G4- F#4 G4 A4- Bb4 C5-- | D5--- C5- Bb4- A4-- G4 F#4 Eb4 D4- |
 
 play intro
-loop A A2 B K A3 B2
+order A A2 B K A3 B2

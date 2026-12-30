@@ -6,7 +6,7 @@ import { render } from '../scripts/render.js'
 
 const RATE = 44100
 const song = (line, sound = 'guitar', opts = '') =>
-	compile(`tempo 120\nreverb 0\nvoice g ${sound} rev=0 vol=0.1 ${opts}\npattern A\ng | ${line} |\nloop A`)
+	compile(`tempo 120\nreverb 0\nvoice g ${sound} rev=0 vol=0.1 ${opts}\npart A\ng | ${line} |\norder A`)
 const hands = (line, opts) => song(line, 'guitar', opts).loop.events.map((e) => e.hand)
 const rms = (x, from, to) => {
 	const part = x.subarray(from * RATE, to * RATE)
@@ -33,7 +33,7 @@ test('named chords become guitar shapes, but only under a stroke', () => {
 	expect(notes('[A]:down')).toEqual([45, 52, 57, 61, 64]) // x02220
 	expect(notes('[E]:down')).toEqual([40, 47, 52, 56, 59, 64]) // 022100
 	expect(notes('[Dm]:down')).toEqual([50, 57, 62, 65]) // xx0231
-	expect(notes('[A]')).toEqual(compile('voice g harp\npattern A\ng | [A]--------------- |').loop.events[0].m)
+	expect(notes('[A]')).toEqual(compile('voice g harp\npart A\ng | [A]--------------- |').loop.events[0].m)
 })
 
 test('a finger crosses the strings one by one, low to high going down and back again going up', () => {

@@ -8,7 +8,7 @@ import { inherited, repeats } from '../src/ui/cm/meaning.js'
 
 describe('numbers you can drag', () => {
 	test("a voice's options", () => {
-		const line = 'voice keys   rhodes  vol=0.4  pan=-0.35 gate=0.9 part=top'
+		const line = 'voice keys   rhodes  vol=0.4  pan=-0.35 gate=0.9 tones=top'
 		expect(numbersIn(line).map((n) => [n.name, line.slice(n.start, n.end)])).toEqual([
 			['vol', '0.4'],
 			['pan', '-0.35'],
@@ -16,7 +16,7 @@ describe('numbers you can drag', () => {
 		])
 	})
 	test("a pattern's settings and the head's", () => {
-		const line = 'pattern B from A tempo=120 swing=0.1'
+		const line = 'part B from A tempo=120 swing=0.1'
 		expect(numbersIn(line).map((n) => line.slice(n.start, n.end))).toEqual(['120', '0.1'])
 		expect(numbersIn('tempo    106')).toEqual([{ start: 9, end: 12, name: 'tempo' }])
 	})
@@ -76,24 +76,16 @@ test("a voice's name says it mutes, and plays its instrument", () => {
 })
 
 describe('the shorthand, said plainly', () => {
-	const song = [
-		'pattern A',
-		'chords | C | F |',
-		'kick | x... |',
-		'keys | C4 |',
-		'',
-		'pattern A2 from A',
-		'kick | x.x. |',
-		'',
-		'loop A A2',
-	].join('\n')
+	const song = ['part A', 'chords | C | F |', 'kick | x... |', 'keys | C4 |', '', 'part A2 from A', 'kick | x.x. |', '', 'order A A2'].join(
+		'\n',
+	)
 	test('a pattern built on another shows the lines it does not write', () => {
 		const r = inherited(song)
 		expect(r.map((b) => [b.name, b.lines.map((l) => l.voice)])).toEqual([['A2', ['chords', 'keys']]])
 		expect(song.slice(r[0].at - 13, r[0].at)).toBe('kick | x.x. |')
 	})
 	test('a muted voice or a chain', () => {
-		const t = song.replace('loop', 'mute keys\n\npattern A3 from A2\n\nloop')
+		const t = song.replace('order', 'mute keys\n\npart A3 from A2\n\norder')
 		expect(inherited(t).map((b) => [b.name, b.lines.map((l) => l.voice)])).toEqual([
 			['A2', ['chords']],
 			['A3', ['chords', 'kick']],
@@ -152,7 +144,7 @@ describe('voice options', () => {
 		expect(words('voice p piano ')).not.toContain('glide')
 		expect(words('voice a guitar ')).not.toContain('att')
 		expect(words('voice a pad action=')).toBeUndefined()
-		expect(words('voice a clap part=')).toBeUndefined()
+		expect(words('voice a clap tones=')).toBeUndefined()
 	})
 	test('a gap before another option, with no duplicates or words from a comment', () => {
 		const line = 'voice hand guitar VOL=0.7 '
@@ -171,7 +163,7 @@ describe('voice options', () => {
 		expect(at(line).items[1].hint).toContain('default')
 		expect(words(line + 'L')).toEqual(['low'])
 		expect(at(line + 'low')).toBeNull()
-		expect(at('voice bass upright part=root')).toBeNull()
+		expect(at('voice bass upright tones=root')).toBeNull()
 		expect(hintAt('voice a guitar vol=1', 16, [], new Set()).tip).toContain('0 to 2')
 	})
 	test('every option reaches a menu and the reader accepts every suggestion', () => {

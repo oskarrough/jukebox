@@ -8,8 +8,8 @@ game     demo
 
 voice lead moog vol=0.82 glide=0.16 bright=0.86
 
-pattern A
+part A
 lead | G3! . D4? . G3- ~Bb4!------ . A4 G4 | ~D4---- . F4 G4 Bb3- . C4? ~D4--- |
 lead | G3! . D4? . G3- ~Bb4!---- ~C5-- .. | A4- Bb4 A4 ~G4--- ~G3!---- . D4?- |
 
-loop A
+order A

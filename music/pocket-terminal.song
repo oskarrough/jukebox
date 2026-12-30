@@ -15,7 +15,7 @@ tags     departures physical arcade percussion
 voice marimba  marimba      vol=1.18 pan=-0.18 bright=1.12 rev=0.14
 voice vibes    vibes        vol=0.92 pan=0.18  bright=1.08 rel=0.26 motor=0 rev=0.18
 voice chime    vibes        vol=0.96 pan=0.02  bright=0.96 rel=0.68 motor=4.2 rev=0.38
-voice keys     rhodes       vol=0.70 pan=-0.24 bright=0.94 rel=0.18 part=rootless center=F4 rev=0.20
+voice keys     rhodes       vol=0.70 pan=-0.24 bright=0.94 rel=0.18 tones=rootless center=F4 rev=0.20
 voice piano    piano        vol=0.84 pan=0.24  bright=0.92 gate=0.80 rel=0.16 rev=0.16
 voice horn     trumpet      vol=0.58 pan=-0.10 bright=0.95 att=0.022 rel=0.11 glide=0.05 rev=0.20
 voice reed     bassclarinet vol=1.50 pan=0.06  bright=0.94 rel=0.14 rev=0.14
@@ -33,7 +33,7 @@ voice crash    crash        vol=1.22 pan=-0.22 rev=0.18
 
 # 0:00.0 (4 bars @ 144 BPM = 6.67s) — Baggage Carousel Startup
 # 3+3+3+3+4 stereo mallet puzzle between marimba and dry vibes, two-pitch tom walk, then 3-2-1-GO break.
-pattern intro
+part intro
 chords  | Fmaj9 | G9/F | Bbmaj9 | C9sus4 |
 marimba | F4! A4? . G4! Bb4? . A4! C5? . C5! D5? . F5! . E5? C5? | B4! G4? . A4! F4? . G4! B4? . D5! B4? . G5! . F5? D5? | D5! . C5? Bb4 A4! . F4 A4 C5! . Bb4? A4 F4- G4 A4 | G4! . . A4! . . Bb4! . . C5! . . .... |
 vibes   | .. C5? .. D5? .. E5? .. F5? . A5! . G5? | .. D5? .. C5? .. D5? .. F5? . B5! . A5? | . F5? .. .. D5? . . E5? . D5? .. C5! A4 | C5! . . D5! . . F5! . . G5! . . .... |
@@ -52,7 +52,7 @@ crash   | _ | _ | _ | .... .... .o.. .... |
 
 # 0:06.7 (8 bars @ 144 BPM = 13.33s) — Terminal Sprint (Main Hook)
 # Bright, whistleable arcade hook hocketed across marimba (left) and dry vibes (right).
-pattern A
+part A
 chords  | Fmaj9 | G9 | Em7 | Am9 | Bbmaj9 | C13 | Dm9 | C9sus4 |
 marimba | C5! . A4? F4 G4!- A4 C5 . D5! . C5 A4- . G4? | B4! . G4? D4 E4!- G4 B4 . A4! . G4 F4- E4- | G4! . B4? D5 E5!- D5 B4 . A4! . G4 E4- G4- | C5! . B4? A4 G4!- E4 G4 A4! . C5! . E5!--- |
 marimba | D5! . C5? Bb4 A4!- F4 A4 . C5! . Bb4 A4- F4- | E5! . D5? C5 Bb4!- G4 Bb4 . D5! . C5 A4- G4- | F5! . E5? D5 C5!- A4 C5 D5! . E5! . F5!- E5 D5 | C5! . Bb4? G4 F4!- G4 A4 C5! . D5! . E5! . G5! . |
@@ -75,7 +75,7 @@ hat     | x.ox .ox. x.ox .ox. | x.ox .ox. x.ox O.p. | x.ox .ox. x.ox .ox. | x.ox
 
 # 0:20.0 (8 bars @ 144 BPM = 13.33s) — Conveyor Belt Puzzle
 # Adds a 3+3+3+3+4 ride-bell puzzle, crisp piano punches, two-pitch tom answers, and cheeky trumpet bursts.
-pattern A2 from A
+part A2 from A
 piano   | [Fmaj9]! . . [Fmaj9]? . . [Fmaj9]! . .. [Fmaj9] . .... | .. [G9] . .. [G9]! . .. [G9]? . .. [G9] . | [Em7]! . . [Em7]? . . [Em7]! . .. [Em7] . .... | .. [Am9] . ... [Am9]! . . [Am9]! . .... |
 piano   | [Bbmaj9]! . . [Bbmaj9]? . . [Bbmaj9]! . .. [Bbmaj9] . .... | .. [C13] . .. [C13]! . .. [C13]? . .. [C13] . | [Dm9]! . . [Dm9]? . . [Dm9]! . .. [Dm9] . .. [Dm9]! . | [C9sus4]! . . [C9sus4]! . . [C9sus4] . .... [C9sus4]! . .. |
 horn    | _ | _ | _ | .... .. A4! C5 E5! . G5!--- .. |
@@ -91,7 +91,7 @@ crash   | _ | _ | _ | _ |
 
 # 0:33.3 (8 bars @ 144 BPM = 13.33s) — Skywalk Express (Bright Modulation & 5+5+6 Puzzle)
 # Lifts to Db/Eb/F sunshine. Vibes, ride bell, and edge snare interlock in 5+5+6 over a 4/4 groove while trumpet soars.
-pattern B
+part B
 chords  | Dbmaj9 | Eb13 | Fmaj9 | D7b9 | Gm9 | C13 | Am7 D7sus4 | Gm9 C9sus4 |
 horn    | Ab4!--- ~Bb4- .. C5!<>----- .. | G4!--- ~Bb4- .. F5!--- Eb5- D5- | C5!<>------- .. A4- C5-- . | F#4!--- A4- C5!- Eb5!- D5- C5- .. |
 horn    | Bb4!--- ~C5- .. D5!<>----- .. | A4!--- ~C5- .. G5!--- F5- E5- | E5!--- D5- C5- D5!--- C5- A4- | Bb4!<>----- .. C5>------- |
@@ -129,7 +129,7 @@ crash   | o... .... .... .... | _ | _ | _ |
 # 0:46.7 (4 bars @ 144 BPM = 6.67s) — Boarding Call (The Station Chime)
 # Everything clears out. The shared Departures station chime C4 A4 Ab4 E4 rings out ONCE on
 # spinning motor-vibes over soft Rhodes & neck-plucked upright. Bar 4 fakes a quiet return, then bass clarinet inhales.
-pattern gate
+part gate
 chords   | Fmaj9 | Fm6 Cmaj9/E | Bbmaj9 | C7#9 |
 chime    | .. C4!----- A4!------- | Ab4!----- .. E4!------- | _ | _ |
 vibes    | _ | _ | .. A5? . . F5? . . D5? . ...... | _ |
@@ -148,7 +148,7 @@ crash    | o... .... .... .... | _ | _ | _ |
 # 144 straight drops by exact 4:3 to 108 swung heavyweight acoustic funk.
 # Bars 1-4 clear space for snarling bass clarinet swells, neck-plucked upright, low piano octaves,
 # and hard wooden mallet stabs; bars 5-8 erupt into the mutated swung shout-chorus.
-pattern drop tempo=108 swing=0.22
+part drop tempo=108 swing=0.22
 chords   | F9 | Eb9 | Dm9 Db9 | C9sus4 C7#9 | F9 | Abmaj9 | Gm9 Gb7#9 | F9 C7#9 |
 reed     | F2!<>----- .. Eb2?- D2- C2! . D2? . | Eb2!<>----- .. Db2?- C2- Bb1! . C2? . | D2!<>--- .. C2? . Db2!<>--- .. B1? . | C2!<>----- .. Bb1?- G1?- C2! . Eb2! . |
 reed     | F2!<>----- .. G2?- F2- Eb2! . D2? . | Ab2!<>----- .. G2?- F2- Eb2! . C2? . | G2!<>--- .. F2? . Gb2!<>--- .. E2? . | F2!<>--- .. Eb2? . C2!<------- |
@@ -187,7 +187,7 @@ crash    | X... .... .... .... | _ | _ | _ |
 
 # 1:11.1 (1 bar of 3/4 @ 108 BPM straight = 1.67s) — Gear Shift (Exact 4:3 Metric Modulation)
 # 12 sixteenth-notes at 108 BPM grouped in 3s: each 3-step hit is 0.4167s = one exact 144 BPM quarter-note beat.
-pattern lock tempo=108 beats=3 steps=4 swing=0
+part lock tempo=108 beats=3 steps=4 swing=0
 chords  | C9sus4 |
 marimba | C5! . . D5! . . E5! . . G5! . . |
 vibes   | G4! . . Bb4! . . C5! . . D5! . . |
@@ -206,7 +206,7 @@ crash   | ... ... ... o.. |
 # 1:12.8 (8 bars @ 144 BPM = 13.33s) — Final Boarding Sprint
 # Explodes back into 144 BPM straight: main hook with triumphant trumpet counter-melody,
 # motor-vibes upper sheen, and sneaky bass clarinet punches from the drop.
-pattern C from A2
+part C from A2
 chime   | [Fmaj9]?--------------- | _ | _ | _ |
 chime   | [Bbmaj9]?--------------- | _ | [Dm9]?--------------- | [C9sus4]?------- .... .... |
 horn    | A4!--- C5- .. E5!--- D5- C5- | B4!<>----- .. .. G4- B4-- . | G4!--- B4- .. D5!--- C5- B4- | A4! . C5! . .. D5! . E5!<>----- .. |
@@ -218,7 +218,7 @@ crash   | o... .... .... .... | _ | _ | _ |
 
 # 1:26.1 (4 bars @ 144 BPM = 6.67s) — Carousel Reset (Seamless Loop Turnaround)
 # Strips smoothly back to the stereo mallet puzzle so the seam back into A hits fresh.
-pattern out
+part out
 chords  | Bbmaj9 | C13 | Dm9 | C9sus4 |
 marimba | D5! . C5? Bb4 A4!- F4 A4 . C5! . Bb4 A4- F4- | E5! . D5? C5 Bb4!- G4 Bb4 . D5! . C5 A4- G4- | F4! A4? . G4! Bb4? . A4! C5? . C5! D5? . F5! . E5? D5? | C5! . Bb4? G4 F4!- G4 A4 C5! . D5! . E5!--- |
 vibes   | . F5? .. .. D5? . E5! . D5? . .. C5! A4 | . G5? .. .. E5? . F5! . E5? . .. D5! C5 | .. C5? .. D5? .. E5? .. F5? . A5! . G5? | .. G5? . .. Bb4? C5 . D5? . F5? . G5! .. |
@@ -234,4 +234,4 @@ hat     | x.ox .ox. x.ox .ox. | x.ox .ox. x.ox O.p. | x.o. x.o. x.o. O.p. | x.ox
 ride    | _ | _ | b..b ..b. .b.. B... | b..b ..b. .B.. .... |
 
 play intro
-loop A A2 B gate drop lock C out
+order A A2 B gate drop lock C out

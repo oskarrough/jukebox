@@ -21,7 +21,7 @@ voice hand    conga  vol=1.3  pan=0.24 rev=0.2
 # Bars 1-3 lean in. In bar 4 the hand waits, and its late answer lands on bar 5.
 # Bar 6 swaps them: hand asks, guitar answers. Bar 7 backs off.
 # In bar 8 the hand asks alone, and the guitar's answer is bar 1.
-pattern step
+part step
 thumb   | Dq3?--------- .. Dq3??--- | Gq2??--------- .. Gq2??--- | Dq3!?--------- .. Dq3?--- | Cq3!?--------------- |
 fingers | .. Cq4?? Dq4?? Eq4??------- .... | .. Cq4? Dq4? Eq4?------- .... | .. Cq4!? Dq4!? Eq4!?------- .... | .. Cq4 Dq4 Eq4----------- |
 hand    | .... .... ..o??o?? o?... | .... .... ..o?o? o... | .... .... ..oo x?!... | .... .... .... ..xx |
@@ -30,4 +30,4 @@ thumb   | Dq3!----- Dq3-- . Dq3!---- . | Gq2----- Gq2?-- . Gq2---- . | Cq3!?----
 fingers | .. Aq3+Cq4! Aq3+Dq4! Aq3+Eq4!------- .... | .... .... .. Aq3+Cq4! Aq3+Dq4! Aq3+Eq4!--- | .. Cq4!? Dq4!? Eq4?------- .... | _ |
 hand    | x.xX x.o. o.xx x..o | o.xx x.o. X... .... | .... .... ..oo o?... | ..o?o?? o??... .... .... |
 
-loop step
+order step

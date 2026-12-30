@@ -9,7 +9,7 @@ steps    4
 
 voice bow cello vol=1.1
 
-pattern tide
+part tide
 bow | G2<>----------- | Eb3--- D3----- Bb2- | F3- G3- Bb3>------- | A3--- D3>----- A2?- |
 
-loop tide
+order tide

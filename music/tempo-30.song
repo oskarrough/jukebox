@@ -21,7 +21,7 @@ voice ohat  ohat     vol=0.25 pan=0.25
 voice cow   cowbell  vol=0.3  pan=0.1
 voice crash crash    vol=0.3  pan=-0.2
 
-pattern A
+part A
 bell  | C#5 .. C#5 .. E5- C#5- B4- G#4- B4- | C#5 .. C#5 .. E5- F#5- E5- C#5- B4 C#5 |
 bell  | C#5 .. C#5 .. E5- C#5- B4- A4- B4- | G#4 .. G#4 .. B4- C5- D#5- C5- G#4- |
 cow   | x..x .... .... .... | % | % | x..x .... .... .... |
@@ -33,37 +33,37 @@ hat   | x.x. x.x. x.x. x.x. | x.x. x.xx x.x. x.x. | x.x. x.x. x.x. x.x. | x.x. x
 crash | x... .... .... .... | _ | _ | _ |
 
 # The voice comes in, slowed down and sliding off every word.
-pattern A2 from A
+part A2 from A
 vox   | ........ G#4--- ~E4--- | _ | ........ A4--- ~E4--- | ........ G#4----- ~D#4- |
 ohat  | .... ..x. .... ..x. | % | % | % |
 hat   | x.x. x.x. x.x. xxxx | x.x. x.xx x.x. x.x. | x.x. x.x. xxxx x.x. | xxxx xxxx XxXx XxXx |
 crash | _ | _ | _ | _ |
 
 # The riff climbs: same rhythm, an octave of trouble higher.
-pattern B from A2
+part B from A2
 bell  | G#5 .. G#5 .. F#5- E5- F#5- E5- C#5- | E5 .. E5 .. F#5- G#5- F#5- E5- C#5 E5 |
 bell  | A5 .. A5 .. G#5- E5- C#5- E5- G#5- | G#5 .. G#5 .. D#5- C5- G#4- C5- D#5- |
 vox   | C#5------- ~G#4------- | _ | C#5------- ~A4------- | ~G#4----------- ~D#4--- |
 cow   | _ | _ | _ | _ |
 crash | x... .... .... .... | _ | _ | _ |
 
-pattern B2 from B
+part B2 from B
 hat   | x.x. x.x. x.x. x.x. | x.xx x.x. x.x. xxxx | x.x. x.x. x.x. x.x. | XxXx XxXx XxXx XxXx |
 snare | .... .... X... .... | % | % | .... .... X... xxXX |
 crash | _ | _ | _ | _ |
 
 # The kit gets out of the way and the 808 drifts on its own.
-pattern C from A
+part C from A
 mute bell kick snare clap hat crash
 vox   | C#4------- ~E4------- | ~C#4--------------- | A3------- ~E4------- | ~D#4----------- .... |
 cow   | x... .... x... .... | % | % | x..x ..x. x.x. xxxx |
 snare | _ | _ | _ | .... .... x.x. XXXX |
 
 # The riff on its own, the voice behind it, then the hats and a roll into the drop.
-pattern intro from A2
+part intro from A2
 mute b808 kick clap ohat crash
 hat   | _ | _ | x.x. x.x. x.x. x.x. | x.x. xxxx XxXx XxXx |
 snare | _ | _ | _ | .... .... x.x. XXXX |
 
 play intro
-loop A A2 B B2 C A A2 B B2
+order A A2 B B2 C A A2 B B2

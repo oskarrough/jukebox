@@ -25,7 +25,7 @@ const TIPS = {
 	note: 'Find this note in the score. Drag to move, double-click to delete.',
 	end: 'Drag to change the note’s length',
 	hit: 'Add or erase a hit. Drag across steps to change several.',
-	jump: 'Jump here and find the pattern in the score',
+	jump: 'Jump here and find the part in the score',
 	tape: 'Click to jump here or drag to scrub',
 	chord: 'Open the chord pad. Drag up or down to change the chord.',
 	broken: 'Fix this bar in the score to draw here',
@@ -248,7 +248,7 @@ export function Roll() {
 	}
 	function refuse(cur, place, v) {
 		const why = place && blocked(cur.text, cur.song, place, v.name)
-		say('not-allowed', why === 'muted' ? `Unmute ${v.name} in this pattern to draw here` : TIPS.broken)
+		say('not-allowed', why === 'muted' ? `Unmute ${v.name} in this part to draw here` : TIPS.broken)
 	}
 	function say(cursor, tip) {
 		brush.hidden = true

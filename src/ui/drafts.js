@@ -25,10 +25,10 @@ key Dm
 tempo 96
 reverb 0.38
 
-pattern A
+part A
 chords | Dm9 | Gm9 | C13 | Fmaj9 A7b9 |
 
-loop A
+order A
 `
 
 // Everything here that imports (migrate, legacyDrawing, legacySurface, importDrawing, ?tracks links in address.js,

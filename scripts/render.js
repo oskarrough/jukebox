@@ -29,14 +29,14 @@ export async function render(song, seconds, voice = null, from = 0, progress = n
 			if (voice != null && event.v !== voice) continue
 			if (time >= 0) {
 				session.play(event, time)
-				onsets?.push({ event, time, start: Math.round(time * SAMPLE_RATE), pattern: timeline.sections[event.s].name })
+				onsets?.push({ event, time, start: Math.round(time * SAMPLE_RATE), part: timeline.sections[event.s].name })
 			} else if (event.carried && time + event.d > 0) {
-				// Still ringing from an earlier pattern, not a new onset.
+				// Still ringing from an earlier part, not a new onset.
 				session.ring(event, time, 0)
 			}
 		}
 	}
-	// A pattern start is a fresh start, without earlier notes or reverb tails, except a note held into it.
+	// A part start is a fresh start, without earlier notes or reverb tails, except a note held into it.
 	schedule('intro', 0)
 	if (song.loop.dur > 0) for (let offset = song.intro.dur; offset < from + seconds; offset += song.loop.dur) schedule('loop', offset)
 	const timer = progress && setInterval(() => progress(Math.min(100, (100 * context.currentTime) / seconds)), 2000)
@@ -148,7 +148,7 @@ function eventRows(song, audio, onsets) {
 	const flats = prefersFlats(song.key)
 	const rows = []
 	let next = 0
-	for (const { event, time, start, pattern } of onsets) {
+	for (const { event, time, start, part } of onsets) {
 		if (start >= audio[0].length) break
 		// Simultaneous hits share one window. Never include a later attack.
 		while (next < onsets.length && onsets[next].start <= start) next++
@@ -160,7 +160,7 @@ function eventRows(song, audio, onsets) {
 		const marks = [event.hat, event.ride, event.stroke, event.mute && 'mute', event.palm && 'palm', event.scoop && 'scoop']
 		rows.push([
 			time.toFixed(3),
-			pattern,
+			part,
 			String(event.b + 1),
 			String(event.st + 1),
 			voice.name,
@@ -177,10 +177,10 @@ function eventRows(song, audio, onsets) {
 
 async function main(args) {
 	const [name, ...flags] = args
-	const usage = 'Usage: bun run render <song or path.song> [--from pattern] [--seconds 20] [--voices] [--events [voice]] [--no-wav]'
+	const usage = 'Usage: bun run render <song or path.song> [--from part] [--seconds 20] [--voices] [--events [voice]] [--no-wav]'
 	if (!name || name.startsWith('--')) throw new Error(usage)
 	let duration,
-		pattern,
+		part,
 		solos = false,
 		events = false,
 		writeWav = true
@@ -194,16 +194,16 @@ async function main(args) {
 		else if (flag === '--no-wav') writeWav = false
 		else if ((flag === '--seconds' || flag === '--from') && flags[i + 1] && !flags[i + 1].startsWith('--')) {
 			if (flag === '--seconds') duration = flags[++i]
-			else pattern = flags[++i]
+			else part = flags[++i]
 		} else throw new Error(usage)
 	}
 	const file = resolve(name.endsWith('.song') || name.includes('/') ? name : join('music', `${name}.song`))
 	const song = compile(await readFile(file, 'utf8'))
 	if (song.errors.length) throw new Error(song.errors.map((error) => `Line ${error.line}: ${error.msg}`).join('\n'))
 	let from = 0
-	if (pattern !== undefined) {
-		const section = sections(song, song.intro.dur + song.loop.dur).find((section) => section.name === pattern)
-		if (!section) throw new Error(`No played pattern called ${pattern}`)
+	if (part !== undefined) {
+		const section = sections(song, song.intro.dur + song.loop.dur).find((section) => section.name === part)
+		if (!section) throw new Error(`No played part called ${part}`)
 		from = section.start
 	}
 	const seconds = duration === undefined ? song.intro.dur + song.loop.dur - from : Number(duration)
@@ -215,7 +215,7 @@ async function main(args) {
 	const attacks = []
 	async function renderPart(label, voice = null, log = console.log) {
 		const started = performance.now()
-		log(`Rendering ${label}: ${seconds.toFixed(2)}s${pattern === undefined ? '' : ` from ${pattern}`}…`)
+		log(`Rendering ${label}: ${seconds.toFixed(2)}s${part === undefined ? '' : ` from ${part}`}…`)
 		const progress = (percent) => {
 			log(`Rendering ${label}: ${percent.toFixed(0)}% (${((performance.now() - started) / 1000).toFixed(1)}s elapsed)`)
 		}
@@ -248,9 +248,9 @@ async function main(args) {
 			`Intro vs loop RMS: ${db(intro.rms)} / ${db(loop.rms)}; ${difference}${seconds < boundary + song.loop.dur ? '; partial loop' : ''}`,
 		)
 	}
-	const patterns = sections(song, seconds, from)
-	console.log('RMS by pattern (finished mix, in play order):')
-	for (const section of patterns) {
+	const parts = sections(song, seconds, from)
+	console.log('RMS by part (finished mix, in play order):')
+	for (const section of parts) {
 		const rms = measure(mix, section.start * SAMPLE_RATE, section.end * SAMPLE_RATE).rms
 		console.log(
 			`  ${section.name}: RMS ${db(rms)} (${section.start.toFixed(2)}–${section.end.toFixed(2)}s${section.partial ? '; partial' : ''})`,
@@ -277,8 +277,8 @@ async function main(args) {
 				const log = (line) => (voice === printing ? console.log(line) : logs[voice].push(line))
 				const audio = await renderPart(`voice ${voice + 1}/${song.voices.length} (${song.voices[voice].name})`, voice, log)
 				const stats = measure(audio)
-				const byPattern = solos && patterns.map(({ start, end }) => measure(audio, start * SAMPLE_RATE, end * SAMPLE_RATE).rms)
-				voices[voice] = { ...stats, byPattern }
+				const byPart = solos && parts.map(({ start, end }) => measure(audio, start * SAMPLE_RATE, end * SAMPLE_RATE).rms)
+				voices[voice] = { ...stats, byPart }
 				log(`  ${song.voices[voice].name}: ${levels(stats)}`)
 				while (voices[printing]) logs[++printing]?.forEach((line) => console.log(line))
 			}
@@ -294,19 +294,19 @@ async function main(args) {
 				`  ${song.voices[index].name}: ${levels(stats)}, share ${totalEnergy ? ((100 * stats.energy) / totalEnergy).toFixed(1) : '0.0'}%`,
 			)
 		})
-		console.log('Solo RMS by pattern (weighted dBFS, including tails; . = silent or below -120 dBFS; * = partial):')
-		const rows = patterns.map(({ name, start, partial }, i) => [
+		console.log('Solo RMS by part (weighted dBFS, including tails; . = silent or below -120 dBFS; * = partial):')
+		const rows = parts.map(({ name, start, partial }, i) => [
 			`${name}${partial ? '*' : ''}`,
 			start.toFixed(2),
-			...voices.map(({ byPattern }) => (byPattern[i] < 1e-6 ? '.' : decibels(byPattern[i]))),
+			...voices.map(({ byPart }) => (byPart[i] < 1e-6 ? '.' : decibels(byPart[i]))),
 		])
-		const header = ['Pattern', 'Start(s)', ...song.voices.map((voice) => voice.name)]
+		const header = ['Part', 'Start(s)', ...song.voices.map((voice) => voice.name)]
 		table(header, rows)
 	}
 	if (events) {
 		const rows = attacks.flat().sort((a, b) => a[0] - b[0])
 		console.log('Solo events (weighted dBFS, including tails; first 120 ms or until next onset in voice; Before = preceding 40 ms RMS):')
-		if (rows.length) table(['Start(s)', 'Pattern', 'Bar', 'Step', 'Voice', 'Note/hit', 'Vel', 'ms', 'Peak', 'RMS', 'Before'], rows)
+		if (rows.length) table(['Start(s)', 'Part', 'Bar', 'Step', 'Voice', 'Note/hit', 'Vel', 'ms', 'Peak', 'RMS', 'Before'], rows)
 		else console.log('No new notes or hits in this excerpt.')
 	}
 	console.log('Adjust voice vol= for balance; reduce levels if clipping. RMS is a level guide, not a listening judgment.')

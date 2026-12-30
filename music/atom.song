@@ -12,10 +12,10 @@ voice in     atom vol=0.52 spot=0.4
 voice out    atom vol=0.56 spot=0.7
 voice rim    atom vol=0.64 spot=1
 
-pattern A
+part A
 centre | X..x .... ..x. .... | X..x .... oo.. .... | .... .... ..x. ..x. | .... ..oo ..x. .... |
 in     | .... .... .o.. ...o | .... .... ..ox .... | .... .... .o.. .... | .... xo.. .... ...o |
 out    | ..o. .o.. .... ..o. | ..o. .o.. .... ox.. | .... .... .... .... | ..xo .... .... .... |
 rim    | .... ..x. .... x... | .... ..x. .... ..xx | X... .oxo .... xo.. | Xx.. .... .... ..o. |
 
-loop A
+order A

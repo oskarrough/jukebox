@@ -12,9 +12,9 @@ test('bell and bow share strengths but never switch a hat or a kick to ride', ()
 	const pattern = (inst) =>
 		compile(`beats 2
 voice top ${inst}
-pattern A
+part A
 top | xXo. bBO. | % |
-loop A`)
+order A`)
 	const song = pattern('ride')
 	expect(song.errors).toEqual([])
 	expect(isPhysical('ride')).toBe(true)

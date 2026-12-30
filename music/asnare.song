@@ -7,8 +7,8 @@ game     demo
 voice centre asnare spot=0 vol=1.04
 voice edge   asnare spot=0.94 vol=1.44
 
-pattern A
+part A
 centre | X... ..x. X... .... | _ | X... .... X... .... | X... ..x. .... X... |
 edge   | _ | X... ..x. X... .... | ..oo ..x. ..oo ..x. | ..x. o... X.oo ...o |
 
-loop A
+order A

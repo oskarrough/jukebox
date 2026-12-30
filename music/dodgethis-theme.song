@@ -28,7 +28,7 @@ voice tom    tommid   vol=0.55
 voice crash  crash    vol=0.3
 
 # one tongue, then the Rhodes and the bass answer it
-pattern intro
+part intro
 arp    | D4 F#4 A4 C#5 E5 C#5 A4 F#4 D4 F#4 A4 C#5 E5 C#5 A4 F#4 | D4 G#4 B4 E5 F#5 E5 B4 G#4 D4 G#4 B4 E5 F#5 E5 B4 G#4 | B3 D4 F#4 A4 C#5 A4 F#4 D4 B3 D4 F#4 A4 C#5 A4 F#4 D4 | G3 B3 D4 F#4 A4 F#4 D4 B3 A3 D4 E4 G4 B4 G4 E4 D4 | D4 F#4 A4 C#5 E5 C#5 A4 F#4 D4 F#4 A4 C#5 E5 C#5 A4 F#4 | D4 G#4 B4 E5 F#5 E5 B4 G#4 D4 G#4 B4 E5 F#5 E5 B4 G#4 | B3 D4 F#4 A4 C#5 A4 F#4 D4 B3 D4 F#4 A4 C#5 A4 F#4 D4 | G3 B3 D4 F#4 A4 F#4 D4 B3 A3 D4 E4 G4 B4 G4 E4 D4 |
 shaker | _ | _ | XoxoXoxoXoxoXoxo | % | % | % | % | % |
 keys   | _ | _ | _ | _ | [Dmaj9]-- ... [Dmaj9]- .. [Dmaj9]----- | [E/D]-- ... [E/D]- .. [E/D]----- | [Bm9]-- ... [Bm9]- .. [Bm9]----- | [Gmaj9]-- ... [Gmaj9]- .. [A7sus4]----- |
@@ -36,7 +36,7 @@ bass   | _ | _ | _ | _ | D2-- . D3- A2- D2-- . C#3- A2- | D2-- . D3- B2- D2-- . 
 cuica  | _ | _ | _ | _ | _ | _ | _ | ........x.o.X.x. |
 crash  | _ | _ | _ | _ | x............... | _ | _ | _ |
 
-pattern A
+part A
 arp    | D4 F#4 A4 C#5 E5 C#5 A4 F#4 D4 F#4 A4 C#5 E5 C#5 A4 F#4 | D4 G#4 B4 E5 F#5 E5 B4 G#4 D4 G#4 B4 E5 F#5 E5 B4 G#4 | B3 D4 F#4 A4 C#5 A4 F#4 D4 B3 D4 F#4 A4 C#5 A4 F#4 D4 | G3 B3 D4 F#4 A4 F#4 D4 B3 A3 D4 E4 G4 B4 G4 E4 D4 |
 keys   | [Dmaj9]-- ... [Dmaj9]- .. [Dmaj9]----- | [E/D]-- ... [E/D]- .. [E/D]----- | [Bm9]-- ... [Bm9]- .. [Bm9]----- | [Gmaj9]-- ... [Gmaj9]- .. [A7sus4]----- |
 bass   | D2-- . D3- A2- D2-- . C#3- A2- | D2-- . D3- B2- D2-- . E3- F#3- | B1-- . B2- F#2- B1-- . A2- C#3- | G1-- . G2- D2- A1-- . G2- ~A2- |
@@ -50,13 +50,13 @@ cuica  | _ | _ | _ | ........x.o.X.x. |
 crash  | x............... | _ | _ | _ |
 
 # the hook again, a square wave on top and synth brass answering
-pattern A2 from A
+part A2 from A
 lead   | A4- . F#4 A4- B4- D5--- B4- A4- | G#4- . B4 . E5- F#5------ E5- | F#5- . E5 D5- C#5- D5--- A4- B4- | D5------- E5 F#5 A5--- ~B5- |
 tongue | A5- . F#5 A5- B5- D6--- B5- A5- | G#5- . B5 . E6- F#6------ E6- | F#6- . E6 D6- C#6- D6--- A5- B5- | D6------- E6 F#6 A6--- ~B6- |
 brass  | _ | ............ [E/D]- [E/D]- | _ | ............ [A7sus4]- [A7sus4]- |
 
 # the chords lift and the Moog sings over vocoder air
-pattern B
+part B
 arp    | G3 B3 D4 F#4 A4 F#4 D4 B3 G3 B3 D4 F#4 A4 F#4 D4 B3 | F#3 A3 C#4 E4 G#4 E4 C#4 A3 F#3 A3 C#4 E4 G#4 E4 C#4 A3 | E3 G3 B3 D4 F#4 D4 B3 G3 E3 G3 B3 D4 F#4 D4 B3 G3 | A3 D4 E4 G4 B4 G4 E4 D4 A3 D4 E4 G4 B4 G4 E4 D4 | G3 B3 D4 F#4 A4 F#4 D4 B3 G3 B3 D4 F#4 A4 F#4 D4 B3 | F#3 A3 C#4 E4 G#4 E4 C#4 A3 F#3 A3 C#4 E4 G#4 E4 C#4 A3 | Bb3 D4 F4 A4 C5 A4 F4 D4 Bb3 D4 F4 A4 C5 A4 F4 D4 | A3 D4 E4 G4 B4 G4 E4 D4 A3 D4 E4 G4 B4 G4 E4 D4 |
 keys   | [Gmaj9]-- ... [Gmaj9]- .. [Gmaj9]----- | [F#m9]-- ... [F#m9]- .. [F#m9]----- | [Em9]-- ... [Em9]- .. [Em9]----- | [A7sus4]-- ... [A7sus4]- .. [A7sus4]----- | [Gmaj9]-- ... [Gmaj9]- .. [Gmaj9]----- | [F#m9]-- ... [F#m9]- .. [F#m9]----- | [Bbmaj7]-- ... [Bbmaj7]- .. [Bbmaj7]----- | [A7sus4]-- ... [A7sus4]- .. [A7sus4]----- |
 ahh    | [Gmaj9]--------------- | [F#m9]--------------- | [Em9]--------------- | [A7sus4]--------------- | [Gmaj9]--------------- | [F#m9]--------------- | [Bbmaj7]--------------- | [A7sus4]--------------- |
@@ -71,7 +71,7 @@ cuica  | _ | _ | _ | ........x.o.X.x. | _ | _ | _ | ..x.o.X.x.o.X... |
 crash  | x............... | _ | _ | _ | _ | _ | _ | _ |
 
 # Babel: the brass and the vibes take up the hook a bar after the last, in their own octaves; the square joins the lead in step when everyone is talking at once
-pattern C
+part C
 keys   | [Dmaj9]-- ... [Dmaj9]- .. [Dmaj9]----- | [E/D]-- ... [E/D]- .. [E/D]----- | [Dmaj9]-- ... [Dmaj9]- .. [Dmaj9]----- | [E/D]-- ... [E/D]- .. [E/D]----- | [Dmaj9]-- ... [Dmaj9]- .. [Dmaj9]----- | [E/D]-- ... [E/D]- .. [E/D]----- | [Bbmaj7]-- ... [Bbmaj7]- .. [Bbmaj7]----- | [A7sus4]--------------- |
 bass   | D2-- . D3- A2- D2-- . C#3- A2- | D2-- . D3- B2- D2-- . E3- F#3- | D2-- . D3- A2- D2-- . C#3- A2- | D2-- . D3- B2- D2-- . E3- F#3- | D2-- . D3- A2- D2-- . C#3- A2- | D2-- . D3- B2- D2-- . E3- F#3- | Bb1-- . Bb2- F2- Bb1-- . A2- F2- | A1--------------- |
 sub    | D2- D3- D2- D3- D2- D3- D2- D3- | % | % | % | % | % | Bb1- Bb2- Bb1- Bb2- Bb1- Bb2- Bb1- Bb2- | A1- A2- A1- A2- A1- A2- A1- A2- |
@@ -88,7 +88,7 @@ tom    | _ | _ | _ | _ | _ | _ | _ | ........x.x.xxxx |
 crash  | x............... | _ | _ | _ | x............... | _ | _ | _ |
 
 # the tower comes down: the arpeggio falls into threes against the bar, and only the shaker keeps time
-pattern D
+part D
 arp    | D4 A4 E5 D4 A4 E5 D4 A4 E5 D4 A4 E5 D4 A4 E5 C#5 | D4 A4 E5 D4 A4 E5 D4 A4 E5 D4 A4 E5 D4 A4 E5 C#5 | D4 A4 E5 D4 A4 E5 D4 A4 E5 D4 A4 E5 D4 A4 E5 C#5 | D4 A4 E5 D4 A4 E5 D4 A4 E5 D4 A4 E5 D4 A4 E5 C#5 |
 ahh    | [Dmaj9]--------------- | [E/D]--------------- | [Bm9]--------------- | [A7sus4]--------------- |
 bass   | D2--------------- | _ | B1--------------- | A1------- ~A2------- |
@@ -97,4 +97,4 @@ cuica  | _ | ........x.o.X... | _ | ..x.o.X.x.o.X.x. |
 crash  | X............... | _ | _ | _ |
 
 play intro
-loop A A2 B A2 C D
+order A A2 B A2 C D

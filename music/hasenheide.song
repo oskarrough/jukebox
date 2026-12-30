@@ -17,11 +17,11 @@ voice kick    kick     vol=0.55
 voice conga   conga    vol=0.45 pan=-0.3
 voice shaker  shaker   vol=0.35 pan=0.4
 
-pattern intro
+part intro
 pad | [Fmaj7]?--------------- | [Em7]?--------------- |
 gtr | .- [Fmaj7]- .- [Fmaj7]- .- [Fmaj7]- .- [Fmaj7]- | .- [Em7]- .- [Em7]- .- [Em7]- .- [Em7]- |
 
-pattern A
+part A
 gtr     | .- [Fmaj7]- .- [Fmaj7]- .- [Fmaj7]- .- [Fmaj7]- | .- [Em7]- .- [Em7]- .- [Em7]- .- [Em7]- | .- [Dm7]- .- [Dm7]- .- [Dm7]- .- [Dm7]- | .- [Em7]- .- [Em7]- .- [Em7]- .- [Em7]- |
 marimba | C5- A4- F4- A4- C5- A4- F4- E4- | B4- G4- E4- G4- B4- G4- E4- D4- | A4- F4- D4- F4- A4- F4- D4- C4- | B4- G4- E4- G4- D5- B4- G4- E4- |
 pad     | [Fmaj7]?--------------- | [Em7]?--------------- | [Dm7]?--------------- | [Em7]?--------------- |
@@ -30,8 +30,8 @@ kick    | x... .... x... .... | % | % | % |
 conga   | ..x. .o.x ..x. .o.. | % | % | % |
 shaker  | o.x. o.xo o.x. o.xo | % | % | % |
 
-pattern A2 from A
+part A2 from A
 flute | A5------- G5--- E5--- | G5------- E5--- D5--- | F5--------------- | E5--------------- |
 
 play intro
-loop A A2 A2 A
+order A A2 A2 A

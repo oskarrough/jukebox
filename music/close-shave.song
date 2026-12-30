@@ -15,7 +15,7 @@ reverb   0.2
 voice cursor marimba      vol=0.95 pan=-0.14 bright=1.2 rev=0.06
 voice mirror rhodes       vol=0.55 pan=0.16  bright=0.8 rev=0.3
 voice tune   piano        vol=0.66 pan=0.04  gate=0.6 rel=0.08 rev=0.12
-voice cut    guitar       vol=0.62 pan=-0.12 gate=0.35 rel=0.06 part=rootless center=C4 rev=0.08
+voice cut    guitar       vol=0.62 pan=-0.12 gate=0.35 rel=0.06 tones=rootless center=C4 rev=0.08
 voice bass   upright      vol=1.9  glide=0.1 spot=0.35 rev=0.03
 # The plucked bass dies away in half a second, so the piano's low strings hold the floor under it.
 # They come in a sixteenth later, to leave the landing its punch.
@@ -29,11 +29,11 @@ voice hat    hat          vol=0.55 pan=0.12  rev=0.04
 voice tom    atom         vol=0.34 spot=0.2  rev=0.08
 
 # three clicks, all on time. Then again, and it has learned something.
-pattern intro
+part intro
 cursor | A4!--- D5!--- G5!--- .... | A4!--- D5!-- Bb4 .... .... |
 
 # the dodge. After some of them it looks over the rim.
-pattern A
+part A
 chords | Gm9 | F6/9 | Ebmaj7#11 | Bbmaj9 | Gm9 | F6/9 | Ebmaj7#11 | D7sus4 |
 cursor | A4!--- D5!-- Bb4 .... .... | G4!--- C5!-- A4 .... .. D5? . | A4!--- D5!-- F4 .... .... | C5!--- F5!-- D5 .... .... |
 cursor | A4!--- D5!-- Bb4 .... .... | G4!--- C5!-- A4 .... .. D5? F5? | D5!--- G5!-- F5 .... .... | C5!--- G5!-- A4 .... .... |
@@ -49,12 +49,12 @@ hat    | ..x. ..x. ..o. ..x. | ..x. ..x. ..o. .xo. | % | % | ..x. ..x. ..o. ..x.
 tom    | _ | _ | _ | _ | _ | _ | _ | .... .... .... x.xX |
 
 # the reflection turns up: the same shape upside down, a beat late
-pattern A2 from A
+part A2 from A
 mirror | .... D5?--- A4?-- Bb4? .... | .... C5?--- G4?-- A4? .... | .... D5?--- A4?-- C5? .... | .... F5?--- C5?-- D5? .... |
 mirror | .... D5?--- A4?-- Bb4? .... | .... C5?--- G4?-- A4? .... | .... G5?--- D5?-- F5? .... | _ |
 
 # the menu, on. Every phrase of the tune gets out of the way of three as well.
-pattern B
+part B
 chords | Ebmaj9 | F6/9 | Gm9 | Dm7 | Ebmaj9 | F6/9 | C9 | D7sus4 |
 tune   | D5! . F5 . G5!- . D5 .... Bb4- C5 . | C5! . D5 . F5!- . C5 .... A4- Bb4 . | Bb4! . D5 . G5!- . F5 .... D5- C5 . | A4!- . C5 D5!- . A4 .... .... |
 tune   | G5! . F5 . D5!- . Bb4 .... G4- Bb4 . | C5! . D5 . F5!- . A5 .... G5- F5 . | E5!- . G5 D5!- . C5 .... Bb4- C5 . | D5!- . C5 A4!- . G4 .... .... |
@@ -69,7 +69,7 @@ hat    | x.ox ..x. x.ox ..x. | % | % | x.ox ..x. x.ox .xo. | x.ox ..x. x.ox ..x.
 tom    | _ | _ | _ | _ | _ | _ | _ | .... .... .... .xxX |
 
 # stand still and look across. Nothing lands on three, until the reflection forgets itself and plays all three clicks on time.
-pattern still
+part still
 chords | Gm9 | % | Ebmaj7#11 | % |
 cursor | A4--- D5-- Bb4 .... .... | _ | A4?--- D5?-- F4? .... .... | _ |
 mirror | .... D5?--- A4?-- Bb4? .... | _ | .... .... .... .... | A4--- D5--- G5------- |
@@ -77,19 +77,19 @@ bow    | G2<>--------------- | --------------- . | Eb2<>--------------- | ------
 hat    | ..o. .... .... .... | _ | ..o. .... .... .... | _ |
 
 # back under it: the bass clarinet leans in threes, three, three and two
-pattern drop from A2
+part drop from A2
 growl  | .... .... G2!<>-- G2<>-- G2<>- | .... .... F2!<>-- F2<>-- F2<>- | .... .... Eb2!<>-- Eb2<>-- Eb2<>- | .... .... Bb1!<>----- C2<>- |
 growl  | .... .... G2!<>-- G2<>-- G2<>- | .... .... F2!<>-- F2<>-- F2<>- | .... .... Eb2!<>-- Eb2<>-- F2<>- | .... .... D2!<>--- .... |
 hat    | x.ox ..x. x.ox ..x. | % | x.ox ..x. x.ox .xo. | x.ox ..x. x.ox ..x. | % | % | x.ox ..x. x.ox .xo. | ..x. ..x. .... .... |
 
 # the tune over the weight, with the cursor peeping over the rim
-pattern B2 from B
+part B2 from B
 growl  | .... .... Eb2!<>-- Eb2<>-- Eb2<>- | .... .... F2!<>-- F2<>-- F2<>- | .... .... G2!<>-- G2<>-- G2<>- | .... .... D2!<>----- .. |
 growl  | .... .... Eb2!<>-- Eb2<>-- Eb2<>- | .... .... F2!<>-- F2<>-- F2<>- | .... .... C2!<>-- C2<>-- C2<>- | .... .... D2!<>--- .... |
 cursor | _ | .... .... .... .. D5? F5? | _ | .... .... .... F5?- A5?- | _ | .... .... .... .. D5? F5? | _ | _ |
 
 # four bars of floor, so the first click is news again
-pattern floor
+part floor
 chords | Gm9 | % | % | D7sus4 |
 bass   | .... .... G1!------- | .... .... G1!---- . F1?- | .... .... G1!------- | .... .... D2!--- .... |
 cut    | .... .... ..x. .... | .... .... ..x. ...x | .... .... ..x. .... | _ |
@@ -99,4 +99,4 @@ snare  | .... .... X... .... | % | % | % |
 hat    | ..x. ..x. ..o. ..x. | ..x. ..x. ..o. .xo. | ..x. ..x. ..o. ..x. | ..x. .... .... .... |
 
 play intro
-loop A A2 B still drop B2 floor
+order A A2 B still drop B2 floor

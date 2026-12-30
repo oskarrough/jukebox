@@ -9,7 +9,7 @@ import { checkLoop } from '../src/keep/keep-check.js'
 import { createKept } from '../src/keep/keep-store.js'
 import { createTake, yours } from '../src/track/take.js'
 
-const song = compile('key Am\ntempo 97\nvoice kick kick\npattern a\nkick | x... .... .... .... | % | % | % |\nplay a\nloop a')
+const song = compile('key Am\ntempo 97\nvoice kick kick\npart a\nkick | x... .... .... .... | % | % | % |\nplay a\norder a')
 const stepDur = song.loop.dur / 64
 const newTrack = (name, surface, playNote) => {
 	const clock = { steps: 64, beats: 4, stepDur, startTime: 0, playing: true, now: () => 0, pos: () => 0 }
@@ -116,7 +116,7 @@ test('loops kept before each song had its own drawings come back over the right 
 })
 
 test('changing a sound mid-loop survives replay, reload and Edit as new song', () => {
-	const bed = compile('tempo 120\nvoice kick kick\npattern a\nkick | x... .... .... .... | % |\nloop a')
+	const bed = compile('tempo 120\nvoice kick kick\npart a\nkick | x... .... .... .... | % |\norder a')
 	const track = newTrack('Tune', 'steps')
 	const take = createTake()
 	const heard = []

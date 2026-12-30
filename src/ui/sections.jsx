@@ -1,10 +1,10 @@
 // The song's sections in play order, each as long as it lasts, in the
-// display where the position bar was: the play line once, then the loop
+// display where the position bar was: the play line once, then the order
 // (its first section edged green). Click one to play from that bar; drag to move,
 // ⌥-drag to copy, drag down to take it out; drop a brick on one to add it
 // there only. While held, marks show where it can land, the score and the
 // tape show the song as it would be and you hear the join; Esc puts it back.
-// Each change rewrites the play and loop lines. Drag the play line to move
+// Each change rewrites the play and order lines. Drag the play line to move
 // through the song.
 import { For, Show, createMemo, createSignal, flush } from 'solid-js'
 import { dragStates, layout, nearest, unchanged, writeOrder } from './arrange.js'
@@ -228,12 +228,7 @@ export function Sections() {
 				</Show>
 			</div>
 			<span class="k moulded add-section">
-				<button
-					type="button"
-					disabled={fixed() || !shown().length}
-					aria-label="Add a new pattern based on this one"
-					onClick={jb.addSection}
-				>
+				<button type="button" disabled={fixed() || !shown().length} aria-label="Add a new part based on this one" onClick={jb.addSection}>
 					<PlusIcon />
 				</button>
 			</span>
