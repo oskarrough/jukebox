@@ -78,7 +78,7 @@ Blood wants a type on a float that starts a sum: `let x: f64 = 0.0`.
 A changed sound shifts the balance of every song that uses it, and not evenly. When the acoustic snare was replaced, quiet rim hits came up while centre backbeats went down, by up to 7 dB between them in one song.
 
 1. `bun run compare-sound asnare` compares HEAD to this checkout before committing; add a base revision after the sound to go further back. It renders only matching solo voices, intro and one loop, one pair at a time. It holds the room and noise constant, compares both channels sample for sample and prints RMS/peak dBFS. Added or removed parts have no pair. Use only trusted revisions: it runs their code.
-2. For a changed balance, `bun run render <name> --voices --no-wav` gives the mix and levels by pattern. Averages hide single hits: compare soft and loud drum hits too. If shared code changed, spot-check a few other songs. Never render the whole library: it takes over half an hour and `bun test` already reads every score.
+2. For a changed balance, `bun run render <name> --voices --no-wav` gives the mix and levels by pattern. Averages hide single hits: add `--events snare` to compare soft hits and backbeats on a voice named `snare`. If shared code changed, spot-check a few other songs. Never render the whole library: it takes over half an hour and `bun test` already reads every score.
 3. Restore the old balance with that track's `vol=`: first the gap between its quiet and loud parts, then its level against the band. Leave notes, positions and other tracks alone, and leave shifts under about 2 dB.
 4. Check that nothing clips. Jam plays the same sounds, so `tests/jam-sounds.test.js` counts too.
 

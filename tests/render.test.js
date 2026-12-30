@@ -213,3 +213,51 @@ loop A`,
 		rmSync(folder, { recursive: true, force: true })
 	}
 })
+
+test('event levels follow the solo through a loop, stopping before the next hit or the cut', () => {
+	const folder = mkdtempSync(join(tmpdir(), 'jukebox-events-'))
+	try {
+		const file = join(folder, 'events.song')
+		writeFileSync(
+			file,
+			`tempo 240
+voice drum kick rev=0
+voice keys sine vol=0
+pattern intro
+keys | C4--------------- |
+pattern A
+drum | oX.. .... .... .... |
+keys | ---- D4+F4----------- |
+play intro
+loop A`,
+		)
+		const run = (...args) =>
+			spawnSync('node', ['scripts/render.js', file, '--from', 'A', '--seconds', '1.04', '--no-wav', '--events', ...args], {
+				encoding: 'utf8',
+			})
+		const all = run('--voices')
+		expect(all.status).toBe(0)
+		expect(all.stdout).toContain('Solo RMS by pattern')
+		expect(all.stdout.match(/Rendering voice/g)).toHaveLength(2)
+		const rows = all.stdout
+			.split('\n')
+			.filter((line) => /^\d+\.\d+ +A /.test(line))
+			.map((line) => line.split(/ +/))
+		expect(rows.map((row) => row.slice(0, 8))).toEqual([
+			['0.000', 'A', '1', '1', 'drum', 'kick', '0.42', '62.5'],
+			['0.063', 'A', '1', '2', 'drum', 'kick', '1.05', '120.0'],
+			['0.250', 'A', '1', '5', 'keys', 'D4+F4', '0.80', '120.0'],
+			['1.000', 'A', '1', '1', 'drum', 'kick', '0.42', '40.0'],
+		])
+		expect(Number(rows[0][9])).toBeLessThan(Number(rows[1][9]))
+		expect(rows[2].slice(8)).toEqual(['silent', 'silent', 'silent'])
+		const one = run('keys')
+		expect(one.status).toBe(0)
+		expect(one.stdout).toContain('D4+F4')
+		expect(one.stdout).not.toContain('drum')
+		expect(one.stdout).not.toContain('Solo RMS by pattern')
+		expect(run('unknown').stderr).toContain('No voice called unknown')
+	} finally {
+		rmSync(folder, { recursive: true, force: true })
+	}
+})

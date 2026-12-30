@@ -128,7 +128,9 @@ bun run render subsidence --from B --seconds 8 --no-wav
 
 Start one pattern earlier if the lead-in matters: `--from` starts at the first occurrence, with held notes but no earlier reverb tails. `--seconds` cuts off mid-note if needed and repeats the loop if you ask for more. `--no-wav` leaves any audition WAV alone.
 
-Add `--voices` only to isolate a problem. It renders every voice again, and a solo misses interactions: in a shared `crush` channel a harder kick can swallow the snare. Check the change in the mix.
+If a pattern average hides a quiet hit, add `--events snare` to check just that voice. For example, compare the guitar chops and scratches with `bun run render nobody-on-one --from A --seconds 2 --events skank --no-wav`.
+
+`--voices` and `--events` without a voice name render every voice again. A solo misses interactions: in a shared `crush` channel a harder kick can swallow the snare. Check the change in the mix.
 
 Finished mixes sit around −14 to −18 dBFS RMS with no clipping. A deliberately quiet piece can sit lower.
 
@@ -139,6 +141,7 @@ When one instrument takes over another's note in unison, put `trans=0.06` on one
 - `bun test`: every song compiles without errors and loops; a failure names its song file.
 - Once at the end, `bun run render <name>` renders the intro and one loop to `music/renders/<name>.wav` (gitignored; Node 22+, no audio device). Check peak, RMS, clipping, intro vs loop and levels by pattern and bar.
 - `--voices` adds solo peak, RMS and energy share. The table shows roughly K-weighted dBFS per pattern before shared compression, including tails. `*` means partial, `.` silent or below −120 dBFS. Shares aren't exact contributions to the mix.
+- `--events [voice]` lists solo peak and RMS in weighted dBFS for the first 120 ms of each hit, note or chord, cut short at the next onset in that voice or the end of the render. Earlier notes can still be ringing: `Before` is the preceding 40 ms RMS. Times start at the excerpt, bars at 1 in the pattern and steps at 1 in the bar. `Vel` is the written strength, not the measured level.
 - A score change needs no browser. If checking the page itself, errors show under the score; the roll shows voices crowding one register or a bar left empty by mistake.
 
 ## You can't hear it

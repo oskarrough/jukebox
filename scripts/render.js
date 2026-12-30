@@ -3,6 +3,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { compile } from '../src/score.js'
+import { fromMidi, prefersFlats } from '../src/key.js'
 import { barTime } from '../src/tempo.js'
 import { isHat, shareOfflineHat } from '../src/dsp.js'
 import { createSynth } from '../src/synth.js'
@@ -11,7 +12,7 @@ const SAMPLE_RATE = 44100
 
 // Schedule directly: the live player's lookahead guard deliberately limits work
 // per frame, whereas an offline context needs every note before rendering.
-export async function render(song, seconds, voice = null, from = 0, progress = null, hatTake = null) {
+export async function render(song, seconds, voice = null, from = 0, progress = null, hatTake = null, onsets = null) {
 	const context = new OfflineAudioContext(2, Math.ceil(seconds * SAMPLE_RATE), SAMPLE_RATE)
 	const synth = createSynth(context, context.destination, { raw: voice != null, strict: true })
 	synth.out.gain.value = 0.6 // same output level as the jukebox player
@@ -25,9 +26,13 @@ export async function render(song, seconds, voice = null, from = 0, progress = n
 			const time = offset + event.t - from
 			if (time >= seconds) break
 			if (voice != null && event.v !== voice) continue
-			if (time >= 0) session.play(event, time)
-			// Held over from the pattern before, it is still ringing here.
-			else if (event.carried && time + event.d > 0) session.ring(event, time, 0)
+			if (time >= 0) {
+				session.play(event, time)
+				onsets?.push({ event, time, start: Math.round(time * SAMPLE_RATE), pattern: timeline.sections[event.s].name })
+			} else if (event.carried && time + event.d > 0) {
+				// Still ringing from an earlier pattern, not a new onset.
+				session.ring(event, time, 0)
+			}
 		}
 	}
 	// A pattern start is a fresh start, without earlier notes or reverb tails, except a note held into it.
@@ -64,7 +69,8 @@ export function measure(channels, start = 0, end = channels[0].length) {
 	return { peak, energy, rms: count ? Math.sqrt(energy / count) : 0, clipped }
 }
 
-const db = (value) => (value > 0 ? `${(20 * Math.log10(value)).toFixed(1)} dBFS` : 'silent')
+const decibels = (value) => (value > 0 ? (20 * Math.log10(value)).toFixed(1) : 'silent')
+const db = (value) => (value > 0 ? `${decibels(value)} dBFS` : 'silent')
 const levels = (stats) =>
 	`peak ${db(stats.peak)}, RMS ${db(stats.rms)}, ${stats.clipped ? `CLIPS (${stats.clipped} samples)` : 'no clipping'}`
 
@@ -131,13 +137,51 @@ export function bars(song, seconds, from = 0) {
 	return windows
 }
 
+function table(header, rows) {
+	const widths = header.map((label, i) => rows.reduce((width, row) => Math.max(width, row[i].length), label.length))
+	for (const row of [header, ...rows]) console.log(row.map((cell, i) => (i ? cell.padStart(widths[i]) : cell.padEnd(widths[i]))).join('  '))
+}
+
+// Measure the played solo, not a fresh strike: a pedal close or a slur depends on what came before.
+function eventRows(song, audio, onsets) {
+	const flats = prefersFlats(song.key)
+	const rows = []
+	let next = 0
+	for (const { event, time, start, pattern } of onsets) {
+		if (start >= audio[0].length) break
+		// Simultaneous hits share one window. Never include a later attack.
+		while (next < onsets.length && onsets[next].start <= start) next++
+		const end = Math.min(onsets[next]?.start ?? audio[0].length, start + 0.12 * SAMPLE_RATE)
+		const { peak, rms } = measure(audio, start, end)
+		const before = measure(audio, start - 0.04 * SAMPLE_RATE, start).rms
+		const voice = song.voices[event.v]
+		const note = event.m?.map((m) => fromMidi(m, flats)).join('+') ?? voice.inst
+		const marks = [event.hat, event.ride, event.stroke, event.mute && 'mute', event.palm && 'palm', event.scoop && 'scoop']
+		rows.push([
+			time.toFixed(3),
+			pattern,
+			String(event.b + 1),
+			String(event.st + 1),
+			voice.name,
+			[note, ...marks].filter(Boolean).join(':'),
+			event.vel.toFixed(2),
+			(((end - start) * 1000) / SAMPLE_RATE).toFixed(1),
+			decibels(peak),
+			decibels(rms),
+			start ? decibels(before) : '-',
+		])
+	}
+	return rows
+}
+
 async function main(args) {
 	const [name, ...flags] = args
-	const usage = 'Usage: bun run render <song or path.song> [--from pattern] [--seconds 20] [--voices] [--no-wav]'
+	const usage = 'Usage: bun run render <song or path.song> [--from pattern] [--seconds 20] [--voices] [--events [voice]] [--no-wav]'
 	if (!name || name.startsWith('--')) throw new Error(usage)
 	let duration,
 		pattern,
 		solos = false,
+		events = false,
 		writeWav = true
 	const seen = new Set()
 	for (let i = 0; i < flags.length; i++) {
@@ -145,6 +189,7 @@ async function main(args) {
 		if (seen.has(flag)) throw new Error(usage)
 		seen.add(flag)
 		if (flag === '--voices') solos = true
+		else if (flag === '--events') events = flags[i + 1] && !flags[i + 1].startsWith('--') ? flags[++i] : true
 		else if (flag === '--no-wav') writeWav = false
 		else if ((flag === '--seconds' || flag === '--from') && flags[i + 1] && !flags[i + 1].startsWith('--')) {
 			if (flag === '--seconds') duration = flags[++i]
@@ -163,14 +208,19 @@ async function main(args) {
 	const seconds = duration === undefined ? song.intro.dur + song.loop.dur - from : Number(duration)
 	if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600)
 		throw new Error('Render length must be more than 0 and at most 600 seconds')
-	const hatTake = solos ? new Map() : null
+	const eventVoice = song.voices.findIndex((v) => v.name === events)
+	if (typeof events === 'string' && eventVoice < 0) throw new Error(`No voice called ${events}`)
+	const hatTake = solos || events ? new Map() : null
+	const attacks = []
 	async function renderPart(label, voice = null, log = console.log) {
 		const started = performance.now()
 		log(`Rendering ${label}: ${seconds.toFixed(2)}s${pattern === undefined ? '' : ` from ${pattern}`}…`)
 		const progress = (percent) => {
 			log(`Rendering ${label}: ${percent.toFixed(0)}% (${((performance.now() - started) / 1000).toFixed(1)}s elapsed)`)
 		}
-		const audio = await render(song, seconds, voice, from, progress, hatTake)
+		const onsets = voice != null && (events === true || eventVoice === voice) ? [] : null
+		const audio = await render(song, seconds, voice, from, progress, hatTake, onsets)
+		if (onsets) attacks[voice] = eventRows(song, audio, onsets)
 		log(`Rendered ${label} in ${((performance.now() - started) / 1000).toFixed(2)}s`)
 		return audio
 	}
@@ -213,8 +263,8 @@ async function main(args) {
 		})
 		.join('')
 	console.log(`RMS by bar: ${strip} (_ silent; 1 < -42, 2 -42…-36, …, 9 >= 0 dBFS; last bar may be partial)`)
-	if (solos) {
-		const voices = []
+	const voices = []
+	if (solos || events === true) {
 		// Schedule in score order (including random draws), but let two native renders
 		// overlap. Keep longer songs serial to bound the extra audio buffers.
 		const logs = song.voices.map(() => [])
@@ -226,7 +276,7 @@ async function main(args) {
 				const log = (line) => (voice === printing ? console.log(line) : logs[voice].push(line))
 				const audio = await renderPart(`voice ${voice + 1}/${song.voices.length} (${song.voices[voice].name})`, voice, log)
 				const stats = measure(audio)
-				const byPattern = patterns.map(({ start, end }) => measure(audio, start * SAMPLE_RATE, end * SAMPLE_RATE).rms)
+				const byPattern = solos && patterns.map(({ start, end }) => measure(audio, start * SAMPLE_RATE, end * SAMPLE_RATE).rms)
 				voices[voice] = { ...stats, byPattern }
 				log(`  ${song.voices[voice].name}: ${levels(stats)}`)
 				while (voices[printing]) logs[++printing]?.forEach((line) => console.log(line))
@@ -234,6 +284,8 @@ async function main(args) {
 		}
 		if (seconds <= 120) await Promise.all([lane(), lane()])
 		else await lane()
+	} else if (eventVoice >= 0) await renderPart(`voice ${events}`, eventVoice)
+	if (solos) {
 		const totalEnergy = voices.reduce((sum, voice) => sum + voice.energy, 0)
 		console.log('Voices (solo, weighted, before shared compression; share = solo energy / total solo energy):')
 		voices.forEach((stats, index) => {
@@ -245,12 +297,16 @@ async function main(args) {
 		const rows = patterns.map(({ name, start, partial }, i) => [
 			`${name}${partial ? '*' : ''}`,
 			start.toFixed(2),
-			...voices.map(({ byPattern }) => (byPattern[i] < 1e-6 ? '.' : (20 * Math.log10(byPattern[i])).toFixed(1))),
+			...voices.map(({ byPattern }) => (byPattern[i] < 1e-6 ? '.' : decibels(byPattern[i]))),
 		])
 		const header = ['Pattern', 'Start(s)', ...song.voices.map((voice) => voice.name)]
-		const widths = header.map((label, i) => rows.reduce((width, row) => Math.max(width, row[i].length), label.length))
-		for (const row of [header, ...rows])
-			console.log(row.map((cell, i) => (i ? cell.padStart(widths[i]) : cell.padEnd(widths[i]))).join('  '))
+		table(header, rows)
+	}
+	if (events) {
+		const rows = attacks.flat().sort((a, b) => a[0] - b[0])
+		console.log('Solo events (weighted dBFS, including tails; first 120 ms or until next onset in voice; Before = preceding 40 ms RMS):')
+		if (rows.length) table(['Start(s)', 'Pattern', 'Bar', 'Step', 'Voice', 'Note/hit', 'Vel', 'ms', 'Peak', 'RMS', 'Before'], rows)
+		else console.log('No new notes or hits in this excerpt.')
 	}
 	console.log('Adjust voice vol= for balance; reduce levels if clipping. RMS is a level guide, not a listening judgment.')
 }
