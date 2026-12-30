@@ -27,6 +27,16 @@ export BLOOD_DB="$(mktemp -d)"
 - Turn one measured relationship at a time into a Blood → WASM control with a `blood test`, playable from a score or a surface. Jam shares the player's gestures, never rendered sound, so a control has to be something a gesture can carry.
 - Old scores sound the same unless they opt in. When a better sound replaces the old one instead, rebalance the songs, as below.
 
+### Generated sounds
+
+Use real recordings as targets. Asked for 110 Hz, all six ElevenLabs guitar plucks peaked near 220 Hz, and none of three low vibraphone strikes had the recorded bar’s high metallic knock. A hummed voice in a mix is a more promising use.
+
+ElevenLabs terms checked 30 December 2026:
+
+- [Use policy §12](https://elevenlabs.io/use-policy): listening for ideas appears fine for a noncompeting physical synth. Don’t use output to develop AI models or competing products.
+- [Sound Effects, Exhibit 4 §2](https://elevenlabs.io/creative-terms): publish in a mix, never as isolated clips or samples. Commercial use needs a plan that permits it.
+- [Music, §4 and Exhibit A](https://elevenlabs.io/music-terms): streaming distribution needs Creator or higher. Standard plans don’t clear music output for Studio Games.
+
 ### Papers
 
 - For multiple copies of a paper, fetch in parallel with a short timeout (`curl -fsSL --max-time 8`). Use the first valid PDF of the right paper; cancel the other downloads and don't retry a stalled copy.
