@@ -28,6 +28,7 @@ The `roof` is linear: drops rendered one at a time and added sound exactly like 
 
 - Ask what the player can change while the note rings, and what physical cause changes the tone, not just the gain: breath brightens a flute as it swells, and a flutter is one breath, not repeated attacks. Where the instrument has one continuous excitation, let the gesture evolve through it.
 - Base a model on the acoustics literature, not on taste. Have Sonnet agents search for primary sources and read the whole paper or PDF, then cite the measurement or figure the model rests on. Say in the Blood source which numbers are measured and which were tuned or assumed.
+- When a tone is wrong, check the model's parts against the real object's sizes before adding a filter. The trumpet's dull low notes came from a bell too simple and a missing mouthpiece; with both built to size, the filters that had been covering for them could go.
 - Turn one measured relationship at a time into a Blood → WASM control with a `blood test`, playable from a score or a surface. Jam shares the player's gestures, never rendered sound, so a control has to be something a gesture can carry.
 - Old scores sound the same unless they opt in. When a better sound replaces the old one instead, rebalance the songs, as below.
 

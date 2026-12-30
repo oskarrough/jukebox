@@ -10,12 +10,14 @@ This is a list of where to look, not a listening test. The recordings have diffe
 
 ### Trumpet, low notes
 
-Sure of the gap in the body of the note; less sure of the cause.
+Rebuilt in December 2026 (`dsp/trumpet.blood`) and measured again the same way; nobody has judged it by ear yet. Harmonics 1 to 16 of seven notes, F3 to D5, soft and loud, are now a mean 5.3 dB from the VSCO recordings, against 9.9 before.
 
-- On loud C4 and G4 at 200–350 ms the strongest harmonics are the 5th and 2nd in the recording, and the 1st in ours.
-- Loud C4's centroid climbs from 1062 to 1224 Hz between 40–140 and 550–700 ms, the brass ring growing out of the attack. Ours stays at 513–530.
-- D5 is much closer (1041 against 965 Hz). Touch isn't the problem: the edge rises 11 dB from soft to hard, ours 8.
-- Compare the pressure inside the bore with what the bell radiates around 0.8–1.4 kHz before adding more wave steepening. The bell is a single pole. Myers et al. (2012), Fig. 4, supports separating inside from outside, but it measured a trombone, so it isn't a target.
+- The cause was the instrument, not the lips. The old bell let out about 12 dB more at 1.4 kHz than at B♭3's fundamental where a real flare gives about 24, and there was no mouthpiece at all. Both are now worked out from the sizes of a real trumpet, and the filters that shaped the old tone are gone.
+- Loud C4 at 200–350 ms: its fifth harmonic is 1 dB below the first, recorded 1 above, was 20 below. Its centroid is 954 Hz, against 1093 recorded and 520 before. Each cycle is one narrow spike over a nearly flat floor, as recorded; it was a broad hump.
+- From soft to hard the edge rises 11, 17 and 10 dB at C4, G4 and D5, against 4, 14 and 15 recorded and 5, 8 and 8 before.
+- The University of Iowa's trumpet, recorded nearly without a room, peaks at 1.2–1.5 kHz from F3 to B♭4 at every dynamic, with a fundamental 10–20 dB weaker than VSCO's. We follow VSCO's; the microphone could explain the difference.
+- Fitted by search: the cup, throat, lips and breath, all within what a trumpet and a player could have. The names and values are at the top of the file.
+- Still off: a loud recorded C4 keeps brightening for half a second (1022 to 1222 Hz), ours hardly does (937 to 976). Loud notes from B♭4 up are 3–10 dB short from the fifth harmonic on. Real notes above F♯4 use the tube's fifth, sixth and eighth harmonics; ours stay on the fourth, because one mass per lip pair won't hold the others.
 
 ### Guitar
 
@@ -77,6 +79,7 @@ Nothing here supports one touch fix for every instrument.
 | Vibes, tenor, conga, marimba, piano, closed hat, snare, tom | [VCSL](https://github.com/sgossner/VCSL/tree/7f9e4b50cf48d03092cbcb8091c77bc67cd81409): Soft Mallets `v2`; Brett non-vibrato `vl2` to `vl3`; `HitN` `v1` to `v3`; Outrigger; Steinway B `NoSus`; Hi-Hat Cymbal; Modern 1; Tom 2 |
 | Vibes, second instrument                                    | [University of Iowa](https://theremin.music.uiowa.edu/MISVibraphone.html): `sustain` at `pp`, `mf` and `ff`, `C3B3` and `C4B4`                                                                                                  |
 | Trumpet, upright                                            | [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2), CC0: unmuted sustains `v1` to `v3`; solo contrabass pizzicato                                                                 |
+| Trumpet, second instrument                                  | [University of Iowa](https://theremin.music.uiowa.edu/MISBbtrumpet.html): `novib` at `pp`, `mf` and `ff`, `E3B3` and `C4B4`                                                                                                     |
 | Crash, ride, open hat, kick                                 | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc), overhead microphones                                                                                      |
 | Bass clarinet                                               | Freesound 714009 to 714012, CC0                                                                                                                                                                                                 |
 

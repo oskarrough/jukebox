@@ -1,0 +1,635 @@
+/// A trumpet in pascals, metres and seconds: lips, mouthpiece, tube and bell, solved together at
+/// twice the sample rate. Nothing after the bell shapes the tone.
+///
+/// ```
+/// breath -> lips -> cup | throat -> tube (steepens, loses) -> bell flare -> mouth -> out
+///            ^                          |                        |
+///            '------ pressure ----------'<------ reflection -----'
+/// ```
+///
+/// Physics, from the literature:
+/// - One mass per lip pair, blown open by the mouth and shut by the cup (Adachi & Sato 1996;
+///   Vergez & Rodet 2000), with Bernoulli flow through the gap.
+/// - The cup is a spring of air and the throat a plug of it. Together they lift harmonics up to
+///   about 1.5 kHz and hold back those above, and pull the tube's upper modes flat.
+/// - The bell is a Bessel horn (Benade 1976, ch. 20) in 28 steps. Low notes turn back deep inside
+///   it, high ones near the rim, which with the mouthpiece turns a closed pipe's 1, 3, 5, 7 into a
+///   trumpet's 0.7, 2, 3, 4. It lets out about 24 dB more power at 1.4 kHz than at B♭3's
+///   fundamental: the ring that makes a low note sound like a trumpet.
+/// - Wave crests outrun troughs by a constant of the tube (Hirschberg et al. 1996, pp. 1755-1757).
+///   Loud notes brighten by that and by the lips shutting harder; no control follows loudness.
+///
+/// Measured or built: bore 11.68 mm, bell rim 122 mm, wall loss 3e-5 sqrt(f) / radius.
+/// Fitted by search to 14 recorded notes, F3 to D5, soft and loud (VSCO 2 CE): the constants
+/// marked `fitted`. They stay within what a trumpet and a player could have.
+/// Approximated: from F♯4 up every note is the tube's fourth harmonic, on a shorter and shorter tube,
+/// where a real player goes on to the fifth, sixth and eighth; one mass won't hold those.
+namespace jukebox.dsp
+
+const AIR: f64 = 1.18
+const SOUND: f64 = 346.0
+const BORE: f64 = 0.00584
+const RIM: f64 = 0.061
+const FLARE: f64 = 0.7
+const BELL: f64 = 0.6
+const STEPS: u64 = 28
+const STEP_LEN: u64 = 64
+const STEP_MASK: u64 = 63
+
+/// Cup volume (m3) and the cup's resonance with the throat (Hz); fitted. The throat that implies
+/// is about 10 mm of the usual 3.7 mm hole.
+const CUP: f64 = 1.5e-6
+const CUP_HZ: f64 = 1450.0
+/// Throat resistance, as a share of the tube's wave impedance; fitted.
+const THROAT_LOSS: f64 = 0.5
+
+/// Lips: mass per area at B♭3 (kg/m2) and how fast it falls with pitch, resonance as a share of the
+/// note, Q, width (m), gap at rest (m), and the extra stiffness and damping when shut; all fitted.
+const LIP_MASS: f64 = 3.0
+const LIP_THIN: f64 = 1.092
+const LIP_RATIO: f64 = 0.7371
+const LIP_Q: f64 = 9.29
+const LIP_WIDTH: f64 = 0.0072
+const LIP_GAP: f64 = 8.73e-5
+const LIP_SHUT: f64 = 1.53
+const LIP_SHUT_LOSS: f64 = 0.843
+
+/// Mouth pressure (Pa) at B♭3 for no velocity, and what full velocity adds; fitted. It rises with
+/// pitch as players' does (Fletcher & Tarnopolsky 1999: a threshold of 4-8 Pa per Hz).
+const BREATH_LEAST: f64 = 484.0
+const BREATH_SPAN: f64 = 5126.0
+
+/// Mouth pressure at the soft and the full end of a written breath, as multiples of the note's
+/// own. pp to ff takes about twice the pressure at B♭3 (Freour et al. 2010, sec. 3.1); wider here,
+/// because these lips speak well below a player's softest.
+const BREATH_SOFT: f64 = 0.40
+const BREATH_FULL: f64 = 1.30
+
+/// Holds the top of a swell within about 1 dB of the same note unmarked.
+const SWELL_TOP: f64 = 0.82
+
+/// One written breath on a trumpet note (`<`, `>`, `<>`): the mouth pressure rises over
+/// `rise_from..rise_to` and falls over `fall_from..fall_to` (seconds into the note; an empty span
+/// is a rise or fall that isn't written). Nothing else is played.
+@derive(Copy)
+pub struct TrumpetBreath {
+    shaped: bool
+    rise_from: f64
+    rise_to: f64
+    fall_from: f64
+    fall_to: f64
+    // True when played. A test turns it off to tell what steepening adds.
+    steepen: bool
+}
+
+@derive(Copy)
+priv struct Phasor {
+    re: f64
+    im: f64
+}
+
+@inline
+priv fn ph_mul(a: Phasor, b: Phasor) -> Phasor {
+    Phasor { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }
+}
+
+@inline
+priv fn ph_div(a: Phasor, b: Phasor) -> Phasor {
+    let m = b.re * b.re + b.im * b.im
+    Phasor { re: (a.re * b.re + a.im * b.im) / m, im: (a.im * b.re - a.re * b.im) / m }
+}
+
+@inline
+priv fn ph_turn(angle: f64) -> Phasor {
+    Phasor { re: angle.cos(), im: angle.sin() }
+}
+
+/// Everything about one fingering that doesn't change while it sounds.
+pub struct TrumpetTube {
+    rate: f64
+    turns: f64
+    length: f64
+    span: Vec<u64>
+    bounce: Vec<f64>
+    wall_a: f64
+    wall_b: f64
+    wall_pole: f64
+    mass_l: f64
+    mouth_g: f64
+    spring: f64
+    plug: f64
+    zc: f64
+    throat: f64
+}
+
+/// `freq` is the note, `mode` the harmonic of the tube it is played on.
+priv fn trumpet_tube(rate: f64, freq: f64, mode: f64, bright: f64) -> TrumpetTube {
+    let area = std.f64.PI * BORE * BORE
+    let zc = AIR * SOUND / area
+    let length = SOUND / freq * mode * 0.5
+    // Equal steps in log radius, each a whole number of samples long.
+    let x0 = BELL / ((RIM / BORE).pow(1.0 / FLARE) - 1.0)
+    let growth = (RIM / BORE).ln()
+    let span: Vec<u64> = Vec.filled(STEPS, 1u64)
+    let bounce: Vec<f64> = Vec.filled(STEPS, 0.0)
+    let along = 0.0
+    let done: u64 = 0
+    let before = BORE
+    let radius = BORE
+    for j in 0..STEPS {
+        let ra = BORE * (growth * j.to_f64() / STEPS.to_f64()).exp()
+        let rz = BORE * (growth * (j + 1).to_f64() / STEPS.to_f64()).exp()
+        along += x0 * ((RIM / ra).pow(1.0 / FLARE) - (RIM / rz).pow(1.0 / FLARE))
+        let upto = (along / SOUND * rate + 0.5).floor().to_u64()
+        let d = if upto > done + STEP_MASK { STEP_MASK } else if upto > done { upto - done } else { 1u64 }
+        span[j] = d
+        done += d
+        radius = (ra * rz).sqrt()
+        bounce[j] = (before * before - radius * radius) / (before * before + radius * radius)
+        before = radius
+    }
+    // Wall loss one way, exp(-3e-5 sqrt(f) length / radius), as a shelf fitted at 150 Hz to 4 kHz.
+    let wall_a = 0.9961 + length * (-0.28836 + 0.026286 * length)
+    let wall_b = 0.004945 + length * (0.2313 - 0.028418 * length)
+    // Air at the rim: a mass (0.6133 radii of it) beside a resistance.
+    let mass_l = 0.6133 * radius / SOUND
+    // `bright` is partly the mouthpiece: a shallower cup and shorter throat ring higher. Less so up
+    // high, where a soft note would slip down a register.
+    let cup_hz = CUP_HZ * bright.pow(if bright > 1.0 { 0.25 * (330.0 / freq).pow(3.0).min(1.0) } else { 0.4 })
+    let spring = CUP / (AIR * SOUND * SOUND)
+    let w = std.f64.TAU * cup_hz
+    TrumpetTube {
+        rate,
+        turns: 0.0,
+        length,
+        span: move span,
+        bounce: move bounce,
+        wall_a,
+        wall_b,
+        wall_pole: (-std.f64.TAU * 900.0 / rate).exp(),
+        mass_l,
+        mouth_g: 1.0 / (2.0 * mass_l * rate),
+        spring,
+        plug: 1.0 / (spring * w * w),
+        zc,
+        throat: THROAT_LOSS * zc,
+    }
+}
+
+/// Phase a round trip gains apart from the plain tube, in (-TAU, 0]: bell, walls and mouthpiece,
+/// worked out exactly at `freq`, so each note's tube can be cut to length without listening to it.
+priv fn trumpet_phase(tube: TrumpetTube, freq: f64) -> f64 {
+    let w = std.f64.TAU * freq / tube.rate
+    let z = ph_turn(-w)
+    let one = Phasor { re: 1.0, im: 0.0 }
+    // rim: pressure over flow with the air mass and resistance side by side
+    let yl = ph_div(Phasor { re: tube.mouth_g * (1.0 + z.re), im: tube.mouth_g * z.im }, Phasor { re: 1.0 - z.re, im: -z.im })
+    let zl = ph_div(one, Phasor { re: 1.0 / RIM_LOAD + yl.re, im: yl.im })
+    let g = ph_div(Phasor { re: zl.re - 1.0, im: zl.im }, Phasor { re: zl.re + 1.0, im: zl.im })
+    for back in 0..STEPS {
+        let j = STEPS - 1 - back
+        let k = tube.bounce[j]
+        g = ph_mul(g, ph_turn(-w * 2.0 * tube.span[j].to_f64()))
+        g = ph_div(Phasor { re: g.re + k, im: g.im }, Phasor { re: 1.0 + k * g.re, im: k * g.im })
+    }
+    let a = tube.wall_pole
+    let shelf = ph_div(Phasor { re: tube.wall_b * (1.0 - a), im: 0.0 }, Phasor { re: 1.0 - a * z.re, im: -a * z.im })
+    let wall = Phasor { re: tube.wall_a + shelf.re, im: shelf.im }
+    let om = std.f64.TAU * freq
+    let x = om * tube.plug - 1.0 / (om * tube.spring)
+    let cup = ph_div(Phasor { re: tube.throat - tube.zc, im: x }, Phasor { re: tube.throat + tube.zc, im: x })
+    let all = ph_mul(ph_mul(g, cup), ph_mul(wall, wall))
+    let ph = all.im.atan2(all.re)
+    if ph > 0.0 { ph - std.f64.TAU } else { ph }
+}
+
+/// Resistance at the rim against a plane wave's.
+const RIM_LOAD: f64 = 1.2
+
+/// How much longer the tube must be than its resonance says, in periods: lips blown open sound
+/// above it, more so the harder they are blown. Fitted to this model within 3 cents, by harmonic
+/// played; `v` is the breath as a velocity.
+priv fn trumpet_pull(freq: f64, mode: f64, v: f64) -> f64 {
+    let midi = 69.0 + 12.0 * (freq / 440.0).log2()
+    let u = (v.clamp(0.24, 1.4) / 0.8).ln()
+    let high = freq > 700.0
+    let c: [f64; 9] = if mode < 2.5 {
+        [0.06057, -0.05678, 0.0112, 0.10635, -0.00417, 0.00301, 0.033, 0.00284, 0.01301]
+    } else if high {
+        [0.02021, -0.05235, 0.02739, -0.06948, -0.00065, -0.0006, -0.19157, -0.00677, 0.03374]
+    } else if mode < 3.5 {
+        [0.05942, -0.00482, 0.01826, 0.01386, -0.01438, 0.00659, 0.01865, 0.00416, -0.01344]
+    } else {
+        [0.04626, -0.02826, 0.02393, 0.00945, 0.00697, 0.00716, 0.01004, 0.00346, 0.00443]
+    }
+    let centre = if mode < 2.5 { 55.0 } else if high { 80.0 } else if mode < 3.5 { 62.0 } else { 71.0 }
+    let s = (midi - centre) / 12.0
+    c[0] + c[1] * s + u * (c[2] + c[4] * s + c[6] * s * s) + c[3] * s * s + u * u * (c[5] + c[8] * s) + c[7] * u * u * u
+}
+
+/// Render one trumpet note into `out`, returning frames written.
+/// A negative `rise_from` plays the note unshaped, as every score without breath marks does.
+pub fn render_trumpet_into(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    from_freq: f32,
+    glide: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    att: f32,
+    rel: f32,
+    seed: u32,
+    rise_from: f32,
+    rise_to: f32,
+    fall_from: f32,
+    fall_to: f32,
+) -> u32 {
+    let breath = TrumpetBreath {
+        shaped: rise_from >= 0.0,
+        rise_from: rise_from.to_f64(),
+        rise_to: rise_to.to_f64(),
+        fall_from: fall_from.to_f64(),
+        fall_to: fall_to.to_f64(),
+        steepen: true,
+    }
+    render_trumpet_breath(mut out, sr, freq, from_freq, glide, dur, vel, bright, att, rel, seed, breath)
+}
+
+priv fn render_trumpet_breath(
+    mut out: [f32],
+    sr: f32,
+    freq: f32,
+    from_freq: f32,
+    glide: f32,
+    dur: f32,
+    vel: f32,
+    bright: f32,
+    att: f32,
+    rel: f32,
+    seed: u32,
+    shape: TrumpetBreath,
+) -> u32 {
+    let max_frames = out.len()
+    if max_frames == 0 { return 0 }
+
+    let sr64 = sr.to_f64().clamp(8000.0, 192000.0)
+    let dt = 1.0 / sr64
+    let sung = freq.to_f64().clamp(80.0, 1800.0)
+    let sung_from = if from_freq > 20.0 { from_freq.to_f64().clamp(80.0, 1800.0) } else { sung }
+    // Outside E3 to B♭5 the whole instrument is scaled, like a bass trumpet or a piccolo: the same
+    // model run slower or faster.
+    let note = sung.clamp(164.8, 932.4)
+    let rate = sr64 * 2.0 * note / sung
+    let step = 1.0 / rate
+    let start = note * sung_from / sung
+
+    let glide_t = glide.to_f64().clamp(0.005, 2.0)
+    let dur_t = dur.to_f64().clamp(0.02, 16.0)
+    let v_in = vel.to_f64().clamp(0.05, 1.5)
+    let br = bright.to_f64().clamp(0.25, 3.0)
+    let att_t = if att > 0.0 { att.to_f64().clamp(0.008, 1.5) } else { 0.042 }
+    let rel_t = if rel > 0.0 { rel.to_f64().clamp(0.02, 1.5) } else { 0.13 }
+    let tail_t = (rel_t * 2.4).clamp(0.16, 1.6)
+    let want_frames = ((dur_t + tail_t) * sr64).ceil().to_u64()
+    let frames = if want_frames < max_frames { want_frames } else { max_frames }
+
+    // Fingering: the harmonic this note is played on, changed where a player would up to F♯4. From
+    // F♯5 the walls count for less (3, not 4), or soft notes won't speak; the tube stays the same.
+    let mode = if note < 240.0 { 2.0 } else if note < 355.0 { 3.0 } else if note < 720.0 { 4.0 } else { 3.0 }
+    let tube = trumpet_tube(rate, note, mode, br)
+    let bell_len = 0.0
+    for j in 0..STEPS { bell_len += tube.span[j].to_f64() }
+
+    // Tube outside the bell, there and back, in samples: whole turns of the wave at each end of the
+    // glide, less the phase that bell, walls and mouthpiece already give it.
+    let ph_to = trumpet_phase(tube, note)
+    let ph_from = trumpet_phase(tube, start)
+    let expect = 2.0 * (tube.length / SOUND * rate - bell_len)
+    let nearest = ((expect * note / rate) - ph_to / std.f64.TAU).round()
+    // Near the top the bell alone is almost long enough; keep some tube in front of it.
+    let turns = if (nearest + ph_to / std.f64.TAU) * rate / note < 8.0 { nearest + 1.0 } else { nearest }
+    let trip_to = (turns + ph_to / std.f64.TAU) * rate / note
+    let trip_from = (turns + ph_from / std.f64.TAU) * rate / start
+    let log_trip = (trip_to / trip_from.max(20.0)).ln()
+
+    let height = note / 233.08
+    let press = height.pow(0.9)
+    // Softer than this the lips would stop, so the quietest touches only get quieter.
+    let v_floor = 0.2 + 0.15 * ((note - 600.0) / 330.0).clamp(0.0, 1.0)
+    let v_blown = v_in.max(v_floor)
+    let peak = (BREATH_LEAST + BREATH_SPAN * v_blown) * press
+    let least = (BREATH_LEAST + BREATH_SPAN * v_floor) * press / peak
+    let mass = LIP_MASS * height.pow(-LIP_THIN)
+    let flow = LIP_WIDTH * (2.0 / AIR).sqrt()
+    // (gamma + 1) / (2 gamma P c), 1/Pa per metre of tube, one way
+    let lead = if shape.steepen { (tube.length - BELL) * 2.4 / (2.8 * 101325.0 * SOUND) * rate } else { 0.0 }
+
+    let bore: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let home: Vec<f64> = Vec.filled(DELAY_LEN, 0.0)
+    let fw: Vec<f64> = Vec.filled(STEPS * STEP_LEN, 0.0)
+    let bw: Vec<f64> = Vec.filled(STEPS * STEP_LEN, 0.0)
+    let w_idx: u64 = 0
+    let fw_end: Vec<f64> = Vec.filled(STEPS, 0.0)
+    let bw_end: Vec<f64> = Vec.filled(STEPS, 0.0)
+    let wall_out = 0.0
+    let wall_back = 0.0
+    let d_prev = 0.0
+    let rim_flow = 0.0
+    let rim_p = 0.0
+    let rim_u = 0.0
+    let beam = 0.0
+
+    let cup_p = 0.0
+    let cup_u = 0.0
+    let throat_u = 0.0
+    let back_p = 0.0
+    let throat_k = step / (2.0 * tube.plug)
+    let cup_k = step / (2.0 * tube.spring)
+    let load = tube.throat + tube.zc
+    let throat_d = 1.0 / (1.0 + throat_k * load)
+    let ta = throat_k * throat_d
+    let cup_d = 1.0 / (1.0 + cup_k * ta)
+    let cup_z = cup_k * cup_d
+
+    let mut_rng = if seed == 0 { 0xbeef_1234u32 } else { seed }
+    let j1 = ((seed & 255u32).to_f64() / 255.0) - 0.5
+    let vib_rate = 5.0 + 0.5 * j1
+    let vib_delay = att_t + 0.26
+    let vib_depth = 0.0032 + 0.0026 * v_in.clamp(0.2, 1.3)
+    let hiss = 0.18 * height.pow(-0.7)
+    let quiver = 0.0
+    let quiver_k = std.f64.TAU * 60.0 * step
+    let quiver_g = (rate / 60.0).sqrt()
+
+    // The tongue lets go of built-up pressure in 2 ms and leaves the lips swinging. A slow attack
+    // has less of it. Tuned to how soon the recordings speak: about 30 ms loud, 50 soft.
+    let tongue = (0.035 / att_t).min(1.0)
+    let v_start = if shape.shaped && shape.rise_to > shape.rise_from { v_in * BREATH_SOFT } else { v_in }
+    let gap = LIP_GAP
+    let gap_v = (1.5 + 5.0 * v_start) * 0.001 * std.f64.TAU * note * tongue.max(0.4)
+
+    let lp1 = biquad_lowpass(sr64 * 2.0, 17000.0_f64.min(sr64 * 0.4), 0.54)
+    let lp2 = biquad_lowpass(sr64 * 2.0, 17000.0_f64.min(sr64 * 0.4), 1.31)
+    // A bell aimed a little past you: on axis its pressure keeps rising with frequency, off axis the
+    // beam narrows above about 4 kHz. `bright` also turns it towards you or away.
+    let beam_hz = (4000.0 * br.pow(1.5)).clamp(1200.0, 14000.0)
+    let beam_k = 1.0 - (-std.f64.TAU * beam_hz / rate).exp()
+    let gain = trumpet_level(note, v_in) * (v_in / v_blown).pow(1.3) * if shape.shaped { SWELL_TOP } else { 1.0 }
+
+    let trip = trip_to
+    let lip_w = 0.0
+    let effort = 1.0
+
+    for i in 0..frames {
+        let t = i.to_f64() * dt
+
+        // Player's hands and lips: slow enough to set every eighth frame.
+        if (i & 7) == 0 {
+            let slide = if from_freq > 20.0 && t < glide_t { t / glide_t } else { 1.0 }
+            let vib_env = ease((t - vib_delay) / 0.45)
+            let vib = 1.0 + vib_env * vib_depth * (std.f64.TAU * vib_rate * (t - vib_delay)).sin()
+            effort = if shape.shaped {
+                let up = if shape.rise_to > shape.rise_from {
+                    ease((t - shape.rise_from) / (shape.rise_to - shape.rise_from))
+                } else {
+                    1.0
+                }
+                let down = if shape.fall_to > shape.fall_from {
+                    1.0 - ease((t - shape.fall_from) / (shape.fall_to - shape.fall_from))
+                } else {
+                    1.0
+                }
+                BREATH_SOFT + (BREATH_FULL - BREATH_SOFT) * up * down
+            } else {
+                // an unmarked note still leans in and eases off a little
+                0.88 + 0.16 * (std.f64.PI * (t / dur_t).clamp(0.0, 1.0).pow(0.75)).sin()
+            }
+            effort = effort.max(least)
+            // the ear keeps the pitch while the breath changes
+            let v_now = (peak * effort / press - BREATH_LEAST) / BREATH_SPAN
+            let pull = trumpet_pull(note, mode, v_now)
+            let f_now = start * (note / start).pow(slide)
+            trip = (trip_from.max(20.0) * (log_trip * slide).exp() + pull * rate / f_now) / vib
+            lip_w = std.f64.TAU * f_now * vib * (LIP_RATIO + 0.12 * (-t / 0.05).exp())
+        }
+
+        let env = if t < dur_t {
+            let lean = 1.2 * tongue
+            // a slow attack starts where the lips just speak, not from no breath at all
+            let soft = (least + (1.0 - least) * ease(t / att_t)) * ease(t / 0.01)
+            lean * ease(t / (0.002 / tongue)) + (1.0 - lean) * soft
+        } else {
+            (-(t - dur_t) / (rel_t * 0.34).max(0.015)).exp()
+        }
+        let p_mouth = peak * effort * env
+        let half = trip * 0.5
+
+        let y = 0.0
+        for _sub in 0..2 {
+            // 1. Down the tube: crests run ahead, walls take their share.
+            let plain = read_cubic(bore, w_idx, half)
+            // the slope guard keeps a crest from overtaking the wave in front of it
+            let d = (half - lead * plain).max(d_prev - 0.85).max(3.0)
+            d_prev = d
+            let there = read_cubic(bore, w_idx, d)
+            wall_out = (1.0 - tube.wall_pole) * there + tube.wall_pole * wall_out
+            let into_bell = tube.wall_a * there + tube.wall_b * wall_out
+
+            // 2. Bell: every step passes some of the wave on and turns some back.
+            let ix = w_idx & STEP_MASK
+            for j in 0..STEPS {
+                let at = j * STEP_LEN + ((w_idx + STEP_LEN - tube.span[j]) & STEP_MASK)
+                fw_end[j] = fw[at]
+                bw_end[j] = bw[at]
+            }
+            let coming = into_bell
+            let turned = 0.0
+            for j in 0..STEPS {
+                let lost = tube.bounce[j] * (coming - bw_end[j])
+                if j == 0 {
+                    turned = bw_end[j] + lost
+                } else {
+                    bw[(j - 1) * STEP_LEN + ix] = bw_end[j] + lost
+                }
+                fw[j * STEP_LEN + ix] = coming + lost
+                coming = fw_end[j]
+            }
+
+            // 3. Rim: the air outside, a mass beside a resistance.
+            let p_rim = (2.0 * coming - rim_flow - tube.mouth_g * rim_p) / (1.0 / RIM_LOAD + 1.0 + tube.mouth_g)
+            rim_flow += tube.mouth_g * (p_rim + rim_p)
+            rim_p = p_rim
+            bw[(STEPS - 1) * STEP_LEN + ix] = p_rim - coming
+            let u_rim = 2.0 * coming - p_rim
+            beam += beam_k * (tube.mass_l * rate * (u_rim - rim_u) - beam)
+            rim_u = u_rim
+            home[w_idx] = turned
+
+            // 4. Back to the mouthpiece.
+            let here = read_cubic(home, w_idx, half)
+            wall_back = (1.0 - tube.wall_pole) * here + tube.wall_pole * wall_back
+            let p_back = tube.wall_a * here + tube.wall_b * wall_back
+
+            // 5. Lips: the mouth blows them open, the cup pushes them shut. Turbulence in the gap
+            // and a slight quiver are the breath you hear between the harmonics (about 30 dB down,
+            // as recorded).
+            let n = next_noise(mut mut_rng)
+            quiver += quiver_k * (next_noise(mut mut_rng) * quiver_g - quiver)
+            let wl = lip_w * (1.0 + 0.01 * quiver)
+            let shut = gap < 0.0
+            let ks = wl * wl * (if shut { LIP_SHUT } else { 1.0 })
+            let cl = wl / LIP_Q + (if shut { LIP_SHUT_LOSS * wl } else { 0.0 })
+            let hold = 0.5 * step * cl + 0.25 * step * step * ks
+            let push = (p_mouth - cup_p) / mass + wl * wl * LIP_GAP - ks * gap
+            let v_new = (gap_v * (1.0 - hold) + step * push) / (1.0 + hold)
+            gap += 0.5 * step * (gap_v + v_new)
+            gap_v = v_new
+
+            // 6. Flow through the gap into the cup and on through the throat, solved together.
+            let open = flow * gap.max(0.0) * (1.0 + hiss * n)
+            let t0 = (throat_u * (1.0 - throat_k * load) + throat_k * (cup_p - 2.0 * (back_p + p_back))) * throat_d
+            let still = (cup_p + cup_k * (cup_u - throat_u - t0)) * cup_d
+            let drop = p_mouth - still
+            let ob = open * cup_z
+            let root = 0.5 * ((ob * ob + 4.0 * drop.abs()).sqrt() - ob)
+            cup_u = if drop < 0.0 { -open * root } else { open * root }
+            cup_p = still + cup_z * cup_u
+            throat_u = t0 + ta * cup_p
+            back_p = p_back
+
+            let next_w = (w_idx + 1) & DELAY_MASK
+            bore[next_w] = p_back + tube.zc * throat_u
+            w_idx = next_w
+            y = biquad_tick(mut lp2, biquad_tick(mut lp1, beam))
+        }
+
+        let rem = (frames - 1 - i).to_f64() * dt
+        out[i] = (y * gain * (rem / 0.014).clamp(0.0, 1.0)).to_f32()
+    }
+
+    frames.to_u32()
+}
+
+/// Pascals to samples. A real trumpet gets far louder with pitch and touch than a song can use, so
+/// this gives back the old balance across pitch and half the extra range of touch. Within a note the
+/// breath's own dynamics are left alone. Fitted by K-weighted level, within 2 dB.
+priv fn trumpet_level(note: f64, v: f64) -> f64 {
+    let s = (note / 349.23).log2()
+    let u = (v.clamp(0.2, 1.5) / 0.8).ln()
+    let db = 10.45 - 5.87 * s - 2.83 * u + 0.55 * s * s + 0.23 * s * u
+    0.001 * 10.0_f64.pow(db / 20.0)
+}
+
+/// Pitch near `guess`, the harmonic-number centroid of H1-H18 (Myers et al. 2012, Eq. 8) and the
+/// share of energy in H8-H18, over 80 ms centred on `at` seconds.
+priv fn brass_spectrum(xs: Vec<f32>, sr: f64, at: f64, guess: f64) -> (f64, f64, f64) {
+    let len = (0.08 * sr).to_u64()
+    let from = (at * sr).to_u64() - len / 2
+    let f0 = guess
+    let best = 0.0
+    for k in 0..121u64 {
+        let f = guess * (0.97 + 0.0005 * k.to_f64())
+        let a = partial_level(xs, sr, from, len, f) + partial_level(xs, sr, from, len, 2.0 * f)
+        if a > best {
+            best = a
+            f0 = f
+        }
+    }
+    let num = 0.0
+    let den = 0.0
+    let high = 0.0
+    let all = 0.0
+    for h in 1..=18u64 {
+        let a = partial_level(xs, sr, from, len, f0 * h.to_f64())
+        num += h.to_f64() * a
+        den += a
+        all += a * a
+        if h >= 8 { high += a * a }
+    }
+    (f0, num / den, high / all)
+}
+
+priv fn trumpet_take(freq: f64, dur: f64, vel: f64, seed: u32, shape: TrumpetBreath) -> Vec<f32> {
+    let buf: Vec<f32> = Vec.filled(((dur + 0.3) * 44100.0).to_u64(), 0.0f32)
+    let n = buf.len()
+    let _ = render_trumpet_breath(mut buf.slice_mut(0, n), 44100.0f32, freq.to_f32(), 0.0f32, 0.07f32, dur.to_f32(), vel.to_f32(), 1.0f32, 0.028f32, 0.12f32, seed, shape)
+    buf
+}
+
+priv fn plain_breath() -> TrumpetBreath {
+    TrumpetBreath { shaped: false, rise_from: 0.0, rise_to: 0.0, fall_from: 0.0, fall_to: 0.0, steepen: true }
+}
+
+test "a held trumpet stays in tune from F3 to B♭5, whispered to accented" {
+    let notes: [f64; 9] = [174.61, 233.08, 261.63, 349.23, 440.0, 523.25, 659.26, 783.99, 932.33]
+    let vels: [f64; 3] = [0.25, 0.8, 1.15]
+    for k in 0..9u64 {
+        for v in 0..3u64 {
+            let buf = trumpet_take(notes[k], 1.0, vels[v], 7u32, plain_breath())
+            let (register, cents) = register_of(buf, 44100.0, 15435, 22050, notes[k])
+            assert register == 1
+            assert cents.abs() < 8.0
+        }
+    }
+}
+
+test "trumpet notes speak within 70 ms, low and soft ones too" {
+    let notes: [f64; 5] = [174.61, 261.63, 392.0, 587.33, 880.0]
+    let vels: [f64; 2] = [0.3, 0.9]
+    for k in 0..5u64 {
+        for v in 0..2u64 {
+            let buf = trumpet_take(notes[k], 0.6, vels[v], 11u32, plain_breath())
+            assert rms_slice(buf, 3087, 4851) > 0.6 * rms_slice(buf, 11025, 22050)
+        }
+    }
+}
+
+test "a loud low trumpet note rings around its fifth harmonic, a soft one stays round" {
+    // VSCO 2 CE, C4 loud at 200-350 ms: H5 level with H1 and H2, H7 4 dB down. Soft: H5 8 down.
+    // The old model had H5 20 dB down however hard it was blown.
+    let sr = 44100.0
+    let loud = trumpet_take(261.63, 1.0, 0.93, 7u32, plain_breath())
+    let soft = trumpet_take(261.63, 1.0, 0.25, 7u32, plain_breath())
+    let l1 = partial_level(loud, sr, 17640, 13230, 261.63)
+    let s1 = partial_level(soft, sr, 17640, 13230, 261.63)
+    assert partial_level(loud, sr, 17640, 13230, 5.0 * 261.63) > 0.5 * l1
+    assert partial_level(loud, sr, 17640, 13230, 9.0 * 261.63) > 0.16 * l1
+    assert partial_level(soft, sr, 17640, 13230, 9.0 * 261.63) < 0.12 * s1
+}
+
+test "one trumpet breath blooms, partly in the tube, and comes back round on pitch" {
+    let sr = 44100.0
+    let swell = TrumpetBreath { shaped: true, rise_from: 0.0, rise_to: 0.6, fall_from: 0.6, fall_to: 1.2, steepen: true }
+    let played = trumpet_take(233.08, 1.2, 0.8, 7u32, swell)
+    let (f_a, c_a, _h_a) = brass_spectrum(played, sr, 0.12, 233.08)
+    let (f_b, c_b, h_b) = brass_spectrum(played, sr, 0.60, 233.08)
+    let (_f_c, c_c, _h_c) = brass_spectrum(played, sr, 1.10, 233.08)
+    assert c_b > 1.2 * c_a
+    assert c_b > 1.2 * c_c
+    assert (f_b - f_a).abs() / f_b < 0.0058
+    assert rms_slice(played, 24255, 28665) > 3.0 * rms_slice(played, 3528, 7056)
+    // the same breath in a tube that can't steepen a wave
+    let flat = trumpet_take(233.08, 1.2, 0.8, 7u32, TrumpetBreath { shaped: true, rise_from: 0.0, rise_to: 0.6, fall_from: 0.6, fall_to: 1.2, steepen: false })
+    let (_f_d, _c_d, h_d) = brass_spectrum(flat, sr, 0.60, 233.08)
+    assert h_b > 1.3 * h_d
+}
+
+test "a shaped trumpet breath speaks from its soft end across B♭3 to G5, soft and loud" {
+    let notes: [f64; 5] = [233.08, 349.23, 523.25, 622.25, 783.99]
+    let vels: [f64; 2] = [0.3, 1.3]
+    let swell = TrumpetBreath { shaped: true, rise_from: 0.0, rise_to: 0.3, fall_from: 0.3, fall_to: 0.6, steepen: true }
+    for k in 0..5u64 {
+        for v in 0..2u64 {
+            let buf = trumpet_take(notes[k], 0.6, vels[v], (k + 51).to_u32(), swell)
+            for i in 0..buf.len() { assert buf[i].is_finite() }
+            let start = rms_slice(buf, 3087, 5292)
+            assert start > 0.005
+            assert rms_slice(buf, 11000, 15400) > 1.4 * start
+            let (register, cents) = register_of(buf, 44100.0, 9900, 6600, notes[k])
+            assert register == 1
+            assert cents.abs() < 14.0
+        }
+    }
+}
