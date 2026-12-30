@@ -42,16 +42,43 @@ function range(song) {
 	if (!ranges.has(song)) {
 		let lo = 127
 		let hi = 0
+		let maxDur = 0.2
 		for (const tl of [song.intro, song.loop])
-			for (const e of tl.events) if (e.m) for (const m of e.m) [lo, hi] = [Math.min(lo, m), Math.max(hi, m)]
+			for (const e of tl.events) {
+				if (e.d > maxDur) maxDur = e.d
+				if (e.m) for (const m of e.m) [lo, hi] = [Math.min(lo, m), Math.max(hi, m)]
+			}
 		// a melodic voice with nothing written yet still gets room for notes
 		const melodic = lo <= hi || song.voices.some((v) => !v.drum)
 		if (lo > hi) [lo, hi] = [48, 72]
 		const drums = song.voices.flatMap((v, i) => (v.drum ? [i] : []))
+		const drumLane = new Int32Array(song.voices.length).fill(-1)
+		drums.forEach((v, lane) => (drumLane[v] = lane))
 		const chorded = [song.intro, song.loop].some((tl) => tl.sections.some((s) => s.chords?.length))
-		ranges.set(song, { lo: Math.floor(lo) - 2, hi: Math.ceil(hi) + 2, melodic, drums, chorded, colors: voiceColors(song) })
+		ranges.set(song, {
+			lo: Math.floor(lo) - 2,
+			hi: Math.ceil(hi) + 2,
+			maxDur,
+			melodic,
+			drums,
+			drumLane,
+			chorded,
+			colors: voiceColors(song),
+		})
 	}
 	return ranges.get(song)
+}
+
+// First index in sorted `events` whose `e.t >= minT`.
+function firstAt(events, minT) {
+	let lo = 0
+	let hi = events.length
+	while (lo < hi) {
+		const mid = (lo + hi) >>> 1
+		if (events[mid].t < minT) lo = mid + 1
+		else hi = mid
+	}
+	return lo
 }
 
 // Where everything goes on a `W`×`H` roll of `song` at `at` seconds from its
@@ -87,7 +114,7 @@ function takeTimes(song, take, e, windows) {
 }
 
 function layout(song, at, W, H, frame = song) {
-	const { lo, hi, melodic, drums, chorded, colors } = range(frame)
+	const { lo, hi, maxDur, melodic, drums, drumLane, chorded, colors } = range(frame)
 	const span = across(W)
 	const pre = span * 0.22 // of them already played
 	const pps = W / span
@@ -121,8 +148,10 @@ function layout(song, at, W, H, frame = song) {
 	return {
 		lo,
 		hi,
+		maxDur,
 		melodic,
 		drums,
+		drumLane,
 		chorded,
 		colors,
 		head,
@@ -208,11 +237,11 @@ export function hitRoll(canvas, song, at, x, y, frame, take) {
 // ({ pattern, bar }), that bar of the chords is outlined: where the next
 // chord goes. With `take`, your take over it, in lanes after the song's.
 // Returns which voices are sounding at `at`, by index.
-export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next, take) {
+export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next, take, size) {
 	if (take) frame = withTake(frame ?? song, take)
 	const dpr = window.devicePixelRatio || 1
-	const W = canvas.clientWidth
-	const H = canvas.clientHeight
+	const W = size?.w || canvas.clientWidth
+	const H = size?.h || canvas.clientHeight
 	if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
 		canvas.width = Math.round(W * dpr)
 		canvas.height = Math.round(H * dpr)
@@ -221,7 +250,13 @@ export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next, tak
 	g.setTransform(dpr, 0, 0, dpr, 0, 0)
 	g.fillStyle = '#0b0b0b'
 	g.fillRect(0, 0, W, H)
-	const { lo, hi, melodic, drums, chorded, colors, pps, x0, a, z, windows, laneH, drumTop, noteH, yOf } = layout(song, at, W, H, frame)
+	const { lo, hi, maxDur, melodic, drums, drumLane, chorded, colors, pps, x0, a, z, windows, laneH, drumTop, noteH, yOf } = layout(
+		song,
+		at,
+		W,
+		H,
+		frame,
+	)
 
 	g.fillStyle = '#1d1d1d'
 	g.fillRect(0, 0, W, TAPE)
@@ -282,7 +317,14 @@ export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next, tak
 					g.restore()
 				}
 			}
-		for (const e of tl.events) note(e, song.voices[e.v], off + e.t)
+		const evs = tl.events
+		const start = firstAt(evs, a - off - maxDur)
+		for (let i = start; i < evs.length; i++) {
+			const e = evs[i]
+			const t = off + e.t
+			if (t > z) break
+			note(e, song.voices[e.v], t)
+		}
 	}
 	if (take) for (const e of take.events) for (const t of takeTimes(song, take, e, windows)) note(e, frame.voices[e.v], t)
 	// One note or hit `e`, played by `v` at `t`.
@@ -297,7 +339,7 @@ export function drawRoll(canvas, song, at, muted, marks, ghost, frame, next, tak
 			// a block per hit like the step pads: a ghost note is faint, an accent has an edge
 			const pad = laneH > 10 ? 2 : 1
 			const bx = Math.round(x)
-			const by = Math.round(drumTop + drums.indexOf(e.v) * laneH) + pad
+			const by = Math.round(drumTop + drumLane[e.v] * laneH) + pad
 			const bw = Math.max(2, Math.round(e.d * pps - 1))
 			const bh = Math.max(1, Math.round(laneH) - 1 - 2 * pad)
 			g.globalAlpha = (dim ? 0.2 : on ? 1 : t > at ? 0.85 : 0.4) * (e.vel < 0.6 ? 0.5 : 1)

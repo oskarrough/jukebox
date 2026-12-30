@@ -47,26 +47,75 @@ export function Roll() {
 	onSettled(() => {
 		let frame = 0
 		let levels = []
+		let settled = false
+		let last = null
+		const size = { w: canvas.clientWidth, h: canvas.clientHeight }
+		const ro =
+			typeof ResizeObserver === 'function'
+				? new ResizeObserver((entries) => {
+						const r = entries[0]?.contentRect
+						if (!r) return
+						size.w = Math.round(r.width)
+						size.h = Math.round(r.height)
+						last = null
+					})
+				: null
+		ro?.observe(canvas)
 		const draw = () => {
 			frame = requestAnimationFrame(draw)
 			const song = jb.nowPlaying()
-			if (!song) return canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height)
+			if (!song) {
+				if (last !== null) {
+					canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height)
+					last = null
+				}
+				return
+			}
+			const shown = preview ?? jb.previewSong() ?? song
+			const at = jb.elapsed()
+			const muted = jb.mutedSet()
+			const marks = jb.marks()
 			const bar = jb.padOpen() ? jb.target() : null
-			const sounding = drawRoll(
-				canvas,
-				preview ?? jb.previewSong() ?? song,
-				jb.elapsed(),
-				jb.mutedSet(),
-				jb.marks(),
-				ghost,
-				drag?.song,
-				bar,
-				shownTake(),
+			const take = shownTake()
+			const live = jb.live()
+			// While stopped and idle with unchanged inputs, skip redrawing the identical frame.
+			if (
+				!live &&
+				!drag &&
+				settled &&
+				last &&
+				last.shown === shown &&
+				last.at === at &&
+				last.muted === muted &&
+				last.marks === marks &&
+				last.ghost === ghost &&
+				last.bar === bar &&
+				last.take === take &&
+				last.takeLen === (take?.events?.length ?? 0) &&
+				last.takePicked === take?.picked &&
+				last.w === size.w &&
+				last.h === size.h
 			)
-			const next = song.voices.map((_, i) => (jb.live() && sounding.has(i) ? 1 : (levels[i] ?? 0) * 0.85))
+				return
+			const sounding = drawRoll(canvas, shown, at, muted, marks, ghost, drag?.song, bar, take, size)
+			last = {
+				shown,
+				at,
+				muted,
+				marks,
+				ghost,
+				bar,
+				take,
+				takeLen: take?.events?.length ?? 0,
+				takePicked: take?.picked,
+				w: size.w,
+				h: size.h,
+			}
+			const next = song.voices.map((_, i) => (live && sounding.has(i) ? 1 : (levels[i] ?? 0) * 0.85))
 			const quiet = (l) => (l < 0.01 ? 0 : l)
-			if (next.some((l, i) => Math.abs(quiet(l) - quiet(levels[i] ?? 0)) > 0.01) || next.length !== levels.length)
-				jb.setLevels(next.map(quiet))
+			const rounded = next.map(quiet)
+			settled = !live && rounded.every((l) => l === 0)
+			if (rounded.some((l, i) => Math.abs(l - quiet(levels[i] ?? 0)) > 0.01) || next.length !== levels.length) jb.setLevels(rounded)
 			levels = next
 		}
 		draw()
@@ -84,6 +133,7 @@ export function Roll() {
 		}
 		canvas.addEventListener('wheel', wind, { passive: false })
 		return () => {
+			ro?.disconnect()
 			cancelAnimationFrame(frame)
 			clearTimeout(rest)
 			canvas.removeEventListener('wheel', wind)
