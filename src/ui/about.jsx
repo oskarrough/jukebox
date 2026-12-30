@@ -7,7 +7,7 @@ import { paint } from './paint.js'
 import { drawn, starting } from './ready.js'
 import { Glyph } from './surface-picker.jsx'
 import { playable } from '../../tools/surfaces.js'
-import jukebox from './about/jukebox.png'
+import ekkoleg from './about/ekkoleg.png'
 import vibes from './about/vibes.png'
 import guitar from './about/guitar.png'
 import cello from './about/cello.png'
@@ -77,7 +77,7 @@ export default function About() {
 	const [beat, setBeat] = createSignal(-1)
 	const [sound, setSound] = createSignal('vibes')
 	const [controls, setControls] = createSignal([])
-	// Opened from the Jukebox, which is still there in its own tab with everything as you left it.
+	// Opened from Ekkoleg, which is still there in its own tab with everything as you left it.
 	const [opened, setOpened] = createSignal(false)
 	function back(e) {
 		if (!window.opener || window.opener.closed) return
@@ -86,7 +86,7 @@ export default function About() {
 	}
 	const playing = () => beat() >= 0
 	onSettled(() => {
-		document.title = 'About the Jukebox'
+		document.title = 'About Ekkoleg'
 		setOpened(!!window.opener)
 		starting('about')
 		song = aboutSong({ sheet, stage, roll, onBeat: setBeat, onStop: () => setBeat(-1) })
@@ -103,13 +103,13 @@ export default function About() {
 		<main id="about">
 			<header>
 				<h1>
-					<img src={jukebox} alt="" />
-					Jukebox
+					<img src={ekkoleg} alt="" />
+					Ekkoleg
 				</h1>
 				<p>Draw music or type it out, from a single sound to a whole song. Have fun!</p>
 				<span class="k wobbly">
 					<a href="/" onClick={back}>
-						{opened() ? 'Back to Jukebox' : 'Open Jukebox →'}
+						{opened() ? 'Back to Ekkoleg' : 'Open Ekkoleg →'}
 					</a>
 				</span>
 			</header>
@@ -147,7 +147,6 @@ export default function About() {
 				</figure>
 				<figure class="round">
 					<div id="table" ref={stage} />
-					<h2>Loopjam</h2>
 					<figcaption>
 						One loop going round, with your tune on top. Draw here or on the surface and both change. To play with friends, open{' '}
 						<a href="https://jam.0sk.ar/">Jam</a> and start a new loop. You all sit round one table, and everyone gets their own ring.
@@ -200,7 +199,7 @@ export default function About() {
 						<p>
 							Lots of music programs play back recordings of real instruments. The four sounds above are worked out from physics instead:
 							how a plucked string shakes, how a bow grabs a string and lets it go, how a trumpet player’s lips buzz. That’s why you can
-							change the bow or the breath. Jukebox has ordinary synths too.
+							change the bow or the breath. Ekkoleg has ordinary synths too.
 						</p>
 					</div>
 					<img src={string} alt="" />

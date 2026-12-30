@@ -221,68 +221,61 @@ function eye(x, y, s) {
 	dot(x - 1, y - 1, paper, 0.83, 0.5)
 }
 // The logo is shown small, so it has its own coarse drawing: one cell here is two pixels on the page, like the
-// landscape in the dial. Three bands of light, the eye, and a grille.
-begin(42, 46)
-shadow(21, 44, 17)
-{
-	const arch = (x, y) => hypot(x - 20.5, min(y - 20, 0))
-	const band = (r0, p, t) => body((x, y) => max(arch(x, y) - r0, y - 40), p, t, 0.5, 0.2, 0)
+// landscape in the dial. The eye, and one note going round it, with its echoes trailing off behind.
+begin(46, 46)
+shadow(23, 44, 13)
+tilt(23, 22, 0, () => {
+	const ring = (r0, p, t) => body((x, y) => hypot(x, y) - r0, p, t, 0.5, 0.2, 0)
 	body(
-		(x, y) => max(arch(x, y) - 19.5, y - 41),
+		(x, y) => hypot(x, y) - 21.5,
 		mauve,
 		() => 0.1,
 		0.4,
 		0.25,
 		1.3,
 	)
-	band(18, rose, (x, y) => 0.86 - 0.012 * y - 0.012 * x)
-	band(14.4, mauve, () => 0.06)
-	band(13.2, brass, (x, y) => 0.86 - 0.011 * y - 0.006 * x)
-	band(10.4, mauve, (x, y) => 0.1 + 0.006 * y)
-	for (let i = 0; i < 7; i++) {
-		const q = PI + ((i + 0.5) / 7) * PI
-		dot(20.5 + cos(q) * 16.2, 20 + sin(q) * 16.2, paper, 1, 0.85)
+	ring(20, rose, (x, y) => 0.72 - 0.012 * y - 0.012 * x)
+	ring(18, mauve, () => 0.08)
+	ring(12.6, brass, (x, y) => 0.72 - 0.014 * y - 0.008 * x)
+	ring(10.6, mauve, (x, y) => 0.12 + 0.006 * y)
+	// the note, then each echo smaller and further into the dark
+	const echoes = [paper, sun, yellow, gold, coral, pink, lilac, violet]
+	for (const [i, c] of echoes.entries()) {
+		const q = -0.85 - i * 0.62 - (i ? 0.12 : 0)
+		ball(15.3 * cos(q), 15.3 * sin(q), 2.9 - i * 0.24, 2.9 - i * 0.24, [mix(c, plum, 0.25), c, c], 0.8, 0.3, 0)
 	}
-	for (const x of [4.6, 36.4]) {
-		streak(x, 25, x, 38, paper, 1, 0.75, 0.1)
-	}
-	// the eye: a tilted almond of light with a hot iris
-	tilt(20.5, 17.5, -0.3, () => {
-		body(
-			(x, y) => (hypot(x / 8.8, y / 5.2) - 1) * 5.2,
-			[pink, coral, paper, paper],
-			(x, y) => 0.62 - 0.05 * y + 0.03 * x,
-			0.6,
-			0.35,
-			0,
-		)
-		streak(-8, 1.6, 0, 4.6, violet, 1, 0.6, 0.2)
-		streak(8, -1.6, 0, -4.6, paper, 1, 0.8, 0.2)
-		body(
-			(x, y) => hypot(x, y) - 3.7,
-			[flame, gold, yellow],
-			(x, y) => 0.7 - 0.1 * y,
-			0.2,
-			0.1,
-			0,
-		)
-		body(
-			(x, y) => hypot(x, y) - 1.7,
-			[ink, ink],
-			() => 0,
-			0,
-			0.05,
-			0,
-		)
-	})
-	dot(19.4, 16.2, paper, 1, 0.5)
-	box(20.5, 25.5, 19, 2.3, 0.8, brass, (x, y) => 0.72 - y * 0.2, 0.3, 1)
-	for (let y = 30; y <= 37; y += 3.4)
-		for (let x = 12; x <= 29; x += 0.6) dot(x, y + 1.2 * cos((x - 20.5) * 0.37), mix(pink, sun, (x - 12) / 17), 0.95, 0.62)
-	box(20.5, 41.5, 20, 2, 0.8, mauve, (x, y) => 0.56 - y * 0.2, 0.4, 1)
-	streak(3, 41, 38, 41, sun, 0.9, 0.8, 0.1)
-}
-finish('jukebox')
+})
+// a tilted almond of light with a hot iris
+tilt(23, 22, -0.3, () => {
+	body(
+		(x, y) => (hypot(x / 9.4, y / 5.6) - 1) * 5.6,
+		[pink, coral, paper, paper],
+		(x, y) => 0.62 - 0.05 * y + 0.03 * x,
+		0.6,
+		0.35,
+		0,
+	)
+	streak(-8.4, 1.7, 0, 5, violet, 1, 0.6, 0.2)
+	streak(8.4, -1.7, 0, -5, paper, 1, 0.8, 0.2)
+	body(
+		(x, y) => hypot(x, y) - 4,
+		[flame, gold, yellow],
+		(x, y) => 0.7 - 0.1 * y,
+		0.2,
+		0.1,
+		0,
+	)
+	body(
+		(x, y) => hypot(x, y) - 1.8,
+		[ink, ink],
+		() => 0,
+		0,
+		0.05,
+		0,
+	)
+})
+dot(21.8, 20.6, paper, 1, 0.5)
+finish('ekkoleg')
 // Mallets and staggered bars
 begin(72, 70)
 shadow(34, 63, 29)

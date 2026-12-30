@@ -43,7 +43,7 @@
 		letter-spacing: -0.055em;
 		gap: 0.12em;
 		& img {
-			width: 84px;
+			width: 92px;
 		}
 	}
 	& header p {
@@ -429,7 +429,7 @@
 		& h1 {
 			font-size: min(10vw, 3rem);
 			& img {
-				width: 42px;
+				width: 46px;
 			}
 		}
 		& header a {

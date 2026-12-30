@@ -15,7 +15,7 @@ await screenshot('/play/steps/piano', async (page) => {
 	const [about] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: 'New here?' }).click()])
 	await about.locator('#about #table > .machine').waitFor()
 	assert.equal(await page.evaluate(async () => (await import('/src/ui/state.js')).jb.live()), false)
-	await Promise.all([about.waitForEvent('close'), about.getByRole('link', { name: 'Back to Jukebox' }).click()])
+	await Promise.all([about.waitForEvent('close'), about.getByRole('link', { name: 'Back to Ekkoleg' }).click()])
 	assert.equal(await drawn(), before)
 })
 
