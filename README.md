@@ -12,6 +12,8 @@ It started as the jukebox in [NK GTA](https://github.com/oskarrough/nkgta), with
 
 Where it is heading, alongside [Jam](jam/README.md): [the shared music model](docs/music.md), which also says what the words mean. A track is written `voice` in a `.song` file.
 
+How to improve a sound is in [docs/sounds.md](docs/sounds.md), and how to lead others making music here in [docs/leading.md](docs/leading.md).
+
 ## Run it
 
 ```sh
@@ -59,7 +61,7 @@ The page depends on `solid-js` and `@solidjs/web`; what games import (`score`, `
 
 ## Using it in a game
 
-Add the repo as a git dependency (it's private, so the machine installing it needs GitHub access):
+Add the repo as a git dependency:
 
 ```sh
 bun add github:oskarrough/jukebox

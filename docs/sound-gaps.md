@@ -1,0 +1,71 @@
+# Where our sounds differ from recordings
+
+Which physical instruments were furthest from real recordings, measured in December 2026 at commit `612f4812`. Remeasure before relying on a row whose model has changed since, and update or remove it when a fix lands.
+
+This is a list of where to look, not a listening test. The recordings have different players, instruments, microphones and rooms, so compare how each one changes from soft to hard; don't match absolute levels or fit their noise. The causes are hypotheses.
+
+"Edge" below is the power at 2–8 kHz relative to 20 Hz–2 kHz, in dB. "Centroid" is the average frequency weighted by power.
+
+## In order
+
+### 1. Guitar
+
+Sure of the gap to a picked steel string; less sure of the cause.
+
+- From soft to hard, the edge of the attack (40 ms) rises a median 27 dB on six real notes and 1.8 dB on ours. All six real notes gain more than 20 dB, all ours less than 3.
+- Hard real notes keep a rasp as they ring. At 200–350 ms their edge is −34 to −7 dB; ours is −103 to −57. A whisper and an accent sound like the same rounded pluck, and then the top dies.
+- In `dsp/strings.blood`, velocity rounds the pluck's corner, but its angle and position depend on brightness and seed. Both directions of string motion share one steep loss.
+- Try the release of the pick or finger first, then separately how the high partials decay. A soft fingertip should stay warm: this is no evidence that every note should sound picked.
+
+### 2. Vibraphone, low notes
+
+Sure of the difference in the attack; less sure how general it is, or why.
+
+- In the first 40 ms the loudest frequency of real F3, A3 and C4 bars is 1.91, 2.36 and 2.72 kHz: a metal knock before the pitch. Ours start on the fundamental, 175, 220 and 262 Hz. Centroids are 1933, 2352 and 2090 Hz against 248, 273 and 297.
+- From G4 to D5 the gap is much smaller.
+- `dsp/vibes.blood` already has the high mode and a yarn mallet. Test whether the mallet stays on the bar too long, and whether that mode radiates too weakly beside the tube-amplified fundamental.
+- The recording's mallet and strike point are unknown. It says nothing about the motor or the decay.
+
+### 3. Tenor sax
+
+Sure of the gap on B♭3 and C4; less sure of the cause. The current tenor is approved, so this is about its response to touch, not its character.
+
+- From soft to hard, the real edge at 200–350 ms rises 11 and 13 dB; ours changes by −1.4 and +1.6.
+- At 550–700 ms the real B♭3 has its centroid at 543 Hz soft and 1288 Hz hard. Ours has 819 and 776: both settle into the same buzz.
+- E4 depended on the random seed, so don't assume the same for other fingerings.
+- In `dsp/winds.blood` an ordinary note keeps the reed opening fixed, unlike a shaped breath. Test whether opening and closing pressure move together into the same regime, and check how much of each cycle the reed is closed, before touching the noise.
+
+### Trumpet, low notes
+
+Sure of the gap in the body of the note; less sure of the cause.
+
+- On loud C4 and G4 at 200–350 ms the strongest harmonics are the 5th and 2nd in the recording, and the 1st in ours.
+- Loud C4's centroid climbs from 1062 to 1224 Hz between 40–140 and 550–700 ms, the brass ring growing out of the attack. Ours stays at 513–530.
+- D5 is much closer (1041 against 965 Hz). Touch isn't the problem: the edge rises 11 dB from soft to hard, ours 8.
+- Compare the pressure inside the bore with what the bell radiates around 0.8–1.4 kHz before adding more wave steepening. The bell is a single pole. Myers et al. (2012), Fig. 4, supports separating inside from outside, but it measured a trombone, so it isn't a target.
+
+## Not ranked
+
+- Conga: ours gains 4.9 dB of edge in the attack, then soft and hard are nearly identical by 40–140 ms. Four real pairs changed by −7 to +8 dB with no pattern, on drums tuned to 161 and 215 Hz against our 340. No reason to change its response to force yet. Open tones only; slaps weren't measured.
+- Marimba responds to force much like the recordings (edge +26 against their +30 dB), though our C5 dies sooner.
+- Crash and ride behave alike: a hard crash blooms, a ride ping loses its highs.
+- Piano and upright have darker upper tails than the recordings, and the hats lose their highs faster. Low confidence: microphone, technique, grip and noise floor all differ.
+- Snare: the recorded tail is less abrupt, but the room can't be separated from it.
+- Tom: weaker stick edge than the recording. Kick: the overhead recording was unsuitable. Bass clarinet: only short, compressed notes were available.
+- No comparable solo cello or Rhodes was found.
+
+Nothing here supports one touch fix for every instrument.
+
+## Method
+
+44.1 kHz, dry defaults, no room, backing or limiter, through `renderPhysical` or the offline strike for ringing drums. Notes held 1.6 s. Soft and hard are velocities 0.25 and 0.93, with 1.15 as an extra check, except on conga, where it becomes a slap. Time starts at the first sample above 2.5% of the peak. Hann windows at 0–40, 40–140, 200–350, 550–700 and 850–1000 ms. The other stereo channel and a second seed were checked.
+
+| Sound                                                       | Recordings                                                                                                                                                                                                                      |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Guitar                                                      | [Meta Steel Guitar](https://github.com/facebookincubator/Meta-open-sound/tree/a35af6ccc89efbb119778d41d12db03ecafb3889/systems/instruments/meta-steel-guitar), CC0; the same string and fret, `Vel01` to `Vel03`                |
+| Vibes, tenor, conga, marimba, piano, closed hat, snare, tom | [VCSL](https://github.com/sgossner/VCSL/tree/7f9e4b50cf48d03092cbcb8091c77bc67cd81409): Soft Mallets `v2`; Brett non-vibrato `vl2` to `vl3`; `HitN` `v1` to `v3`; Outrigger; Steinway B `NoSus`; Hi-Hat Cymbal; Modern 1; Tom 2 |
+| Trumpet, upright                                            | [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2), CC0: unmuted sustains `v1` to `v3`; solo contrabass pizzicato                                                                 |
+| Crash, ride, open hat, kick                                 | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc), overhead microphones                                                                                      |
+| Bass clarinet                                               | Freesound 714009 to 714012, CC0                                                                                                                                                                                                 |
+
+File names in VCSL and VSCO are an octave below the pitch we call by the same name.

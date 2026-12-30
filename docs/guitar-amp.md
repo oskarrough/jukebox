@@ -1,0 +1,126 @@
+# A guitar amp: what the sources support
+
+Research from December 2026 for a small, pushed amp, for heavy desert rock. Nothing is built, and nobody has listened to any of it. "Calculated" marks our own arithmetic, "by ear" a value to tune.
+
+## Before building
+
+1. **The amp must sit on the guitar bus, after the strings are summed.** A score note is rendered on its own. Distorting each note alone gives no intermodulation between a root and fifth, which is most of what a pushed amp does to a riff. Today's `drive` sound clips each note alone, so it can't do this.
+2. **Feed it the string, not the current `guitar`.** `guitar` in `dsp/strings.blood` is acoustic, with body modes at 99, 196 and 238 Hz. Take the signal before `guitar_body_tick`. The amp can only answer the picking if the string does, so the guitar's gaps in [sound-gaps.md](sound-gaps.md) come first.
+3. `src/synth.js` already uses `WaveShaperNode` and `ConvolverNode`, so the first version needs no Blood: biquads + waveshapers (`oversample: '4x'`) on a bus.
+4. **The sound isn't high gain.** Josh Homme's: Peavey Decade (10 W solid state), Ampeg VT-40, bass cabinets, C standard, neck pickup with Kyuss. Interviews, not research: [Guitar World 2026](https://www.guitarworld.com/artists/guitarists/josh-homme-qotsa-tone-peavey-decade-too), [Reverb](https://reverb.com/news/tones-for-the-deaf-nailing-josh-hommes-sound) ("medium gain"). Aim for overdrive, thick mids, neck pickup.
+
+## Shortest chain
+
+```
+strings (summed) → pickup → [high-pass → clip → low-pass] ×2 → power stage → cabinet
+```
+
+The first version can drop the power stage and fold the pickup into two filters. A tone stack is not needed: use fixed EQ ([Yeh & Smith, DAFx-06](https://ccrma.stanford.edu/~dtyeh/papers/yeh06_dafx.pdf) eq. 1 has the Fender formula if knobs are wanted later).
+
+## Links
+
+### 1. Cabinet (build first)
+
+Measured, [Yeh, Bank & Karjalainen, DAFx-08](https://ccrma.stanford.edu/~dtyeh/papers/yeh08_dafx_cab.pdf), one 1×12 with a Vintage 30:
+
+- resonance f0 = 71.2 Hz, Qts = 0.64 (§5.2)
+- 16th-order linear filter (8 pole pairs) "good sounding"; 50th order differs subtly (§4.1, Fig. 9)
+- cone nonlinearity at 30 W, 1.5 m (Table 1): THD −9 dB at 70 Hz, −25 at 100, about −37 to −39 from 140 Hz to 4 kHz. Peak excursion 3 mm. Polynomial hand-fitted; its coefficients are not printed.
+
+Datasheet, [Celestion Vintage 30](https://celestion.com/productpdf.php?id=888): Fs 75 Hz, 70–5000 Hz; plot (read by eye) about +5 dB at 2.5 kHz, about −10 dB at 5 kHz and −25 dB at 10 kHz relative to the mids.
+
+Impulse-response length, [Grimm, DAGA 2026](https://pub.dega-akustik.de/DAGA_2026/files/upload/paper/154.pdf) pp. 510–511, 48 kHz: 200 taps audibly differ; from 400 a closed 4×12 is about indistinguishable, while an open 1×12 was still picked out 68.5% of the time at 400 and 58% at 600 (ABX, 20 listeners).
+
+Low C is 65 Hz, below the speaker resonance, so what you hear of it is mostly harmonics.
+
+By ear: high-pass near 70 Hz, a bump near 100 Hz, presence peak 2–3 kHz, steep low-pass near 5 kHz. 5–8 biquads. Skip the cone nonlinearity at first.
+
+### 2. Gain stages (build second)
+
+Device model: [Koren](https://www.normankoren.com/Audio/Tubemodspice_article.html) Table 1, 12AX7: MU 100, EX 1.4, KG1 1060, KP 600, KVB 300 (fitted to published tube curves).
+Circuit: [Yeh thesis](https://ccrma.stanford.edu/~dtyeh/papers/DavidYehThesissinglesided.pdf) §5.4 p. 128: Rg 70 k, Rk 1.5 k, Rp 100 k, Ri 1 M, Ci 47 nF, Cf 2.5 pF, Ck 25 µF.
+
+**Calculated** from those, assuming a 300 V supply: bias 1.46 V, plate 203 V, small-signal gain −61.
+
+| grid input (V) | −3  | −2  | −1  | 0   | +1  | +2  | +3  |
+| -------------- | --- | --- | --- | --- | --- | --- | --- |
+| plate (V)      | 299 | 289 | 257 | 203 | 137 | 66  | 20  |
+
+So the curve is asymmetric (flattens first on the cutoff side). Grid current, not in this table, starts near +1.5 V. A pickup gives about 0.2 V, which barely bends one stage but drives a second one with about 12 V: two stages is the minimum.
+
+Between stages, by ear: high-pass 80–300 Hz _before_ clipping (tightness; the printed 47 nF/1 M corner is 3 Hz and will be flubby on a low C), low-pass 5–10 kHz after, gain per stage. A tabulated curve or a biased `tanh` will do; no circuit solver.
+
+[Pakarinen & Yeh, CMJ 2009](https://www.effectrode.com/wp-content/uploads/2018/08/a_review_of_digital_techniques_for_modeling_guitar_amplifiers.pdf): a static shaper misses bias shift from grid current ("blocking") and cathode memory.
+
+### 3. Pickup
+
+- Position: comb filter; width: a low-pass ([Paiva, Pakarinen & Välimäki, JAES 2012](https://aaltodoc.aalto.fi/server/api/core/bitstreams/92759095-3b64-4a0f-bf29-8a3617b9d92c/content) pp. 768–775). On a 648 mm scale at C2: notches every ~265 Hz for a pickup 160 mm from the bridge (neck), ~1.05 kHz at 41 mm (bridge) (calculated).
+- Electrical resonance: second-order low-pass; L 1–10 H, R 5–15 kΩ, C 15–200 pF, loss 0.3–3 MΩ (same, p. 774, eq. 30). Cable capacitance lowers it. By ear: 2–4 kHz, Q 1.5–3.
+- Nonlinearity, measured: [Novak et al., Appl. Sci. 2017](https://www.mdpi.com/2076-3417/7/1/50) Table 1 p. 8, one Strat-type SSL-5, string 5 mm away: flux = Σ αₙxⁿ (x in mm), α = 7.50e-2, 6.75e-3, 2.11e-3, 4.75e-4, 8.31e-4; output = d/dt. Calculated for a 1 mm sine: 2nd harmonic about −21 dB, 3rd about −34 dB. Valid as measured 15–500 Hz.
+- Output level: the same paper's Figs. 10–11 show about ±1.5 mm and ±200 mV on a test rig.
+- [Horton & Moore, AJP 2009](https://users.manchester.edu/facstaff/gwclark/PHYS301/AJP%20Articles/AJP%20Electric%20Guitar%20pickup.pdf) Figs. 12–17: vertical motion dominates; horizontal is far weaker (plotted ×5 and ×8 to be seen) and doubles in frequency. So use the vertical polarisation mostly.
+- Humbucker vs single coil differ a lot and distort more close up ([Novak, DAFx-18](https://www.dafx.de/paper-archive/2018/papers/DAFx2018_paper_39.pdf); **only a search excerpt was read**).
+
+The pickup's nonlinearity is mild next to the amp. Position and resonance matter more.
+
+### 4. Power stage (last)
+
+[Macak & Schimmel, DAFx-10](http://dafx10.iem.at/papers/MacakSchimmel_DAFx10_P12.pdf) §7, Fig. 15: push-pull 6L6GC, supply 450 V through 500 Ω into 100 µF (sag time constant 50 ms, calculated), bias −50 V, grid coupling 22 nF with 220 k (about 5 ms). Figures show symmetric limiting and level sag. Transformer and speaker load are ideal there, by their own account.
+Koren 6L6CG: MU 8.7, EX 1.35, KG1 1460, KP 48, KVB 12.
+
+Small version: symmetric soft clip, then a gain that dips with a fast-attack, ~50–150 ms release envelope. All by ear. Yeh's Fig. 5 shows the speaker's impedance going from about 8 Ω to 120 Ω at 70 Hz; a tube power stage with little feedback follows it, so a low bump and a treble lift before the cabinet are justified. How much is by ear.
+
+The evidence here is **thin**: simulations, no measurement of a real power amp against the model. A solid-state Decade has none of this.
+
+## Touch
+
+Inference from the models above, not measured on players.
+
+| Gesture      | What changes                                                                                         | What the chain needs                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Pick harder  | more level and brighter string → more clipping, not much more loudness; sharper attack; sag after it | velocity must reach the amp's input unnormalised; no per-note limiter |
+| Palm mute    | fewer highs and fast decay → tight thump that cleans up quickly                                      | damping on the string itself; input high-pass decides chug vs. flub   |
+| Let ring     | drive falls as the string decays, so it cleans up and blooms                                         | one continuous bus, state not reset per note                          |
+| Root + fifth | difference tones an octave below the root (~33 Hz for C2)                                            | high-pass ~40–60 Hz after clipping                                    |
+| Fast repeats | bias and sag have not recovered                                                                      | power-stage envelope, optional                                        |
+
+## Avoiding digital harshness
+
+- Oversample the clippers. [Yeh §1.5.1](https://ccrma.stanford.edu/~dtyeh/papers/DavidYehThesissinglesided.pdf): 8× at 44.1 kHz is sufficient even for near-hard clipping.
+- Or antiderivative anti-aliasing: [Parker et al., DAFx-16](http://dafx16.vutbr.cz/dafxpapers/20-DAFx-16_paper_41-PN.pdf) Table 1: hard clip needs 12× plain, 4× with the simplest ADAA, 3× with the better one, for similar aliasing.
+- Offline check, one `tanh` stage, gain 30, 1319 Hz sine, worst alias below the fundamental: 1× −29 dB, 2× −47, 4× −80 (ADAA: −36, −62, −101). Real cascades with sharper corners will do worse. 4× is the starting point.
+- Soft corners; no hard clip. Low-pass between stages. Cabinet last and steep above 5 kHz: it does most of the de-fizzing.
+- Remove DC after the asymmetric stages.
+- `WaveShaperNode` `'4x'` leaves the resampling filter to the browser, so offline `node-web-audio-api` may not match the browser. `drive` already uses it.
+
+## CPU
+
+Rough, one bus, 48 kHz. A JavaScript benchmark of pickup polynomial + 3 ADAA tanh stages + 32-tap decimator + 16 biquads, one desktop core: 2× 16 ms per audio second, 4× 36 ms (3.6 %), 8× 69 ms. Native nodes or WASM should be at or under that (assumption). Per link: pickup <0.1 %, cabinet biquads <0.5 % (a 600-tap convolver similar), the oversampled clippers nearly all of it.
+
+## Build order
+
+1. Bus + cabinet filter. Best evidence, linear, cheap, and no distortion can be judged without it.
+2. Two clipping stages with their filters, in front of it. This is the step that makes the one muted chord sound pushed.
+3. Pickup position and resonance.
+4. Sag and power clip, only if 2 sounds stiff.
+
+A first test: one palm-muted C power chord, soft then hard, then left ringing.
+
+## Recordings: clean signal and amp, same playing
+
+No CC0 found. All CC BY 4.0 (credit required). None were downloaded or listened to; the contents are from their own descriptions.
+
+| Set                                                 | Pair                                        | Notes                                                                                             |
+| --------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [EG-IPT](https://zenodo.org/records/15205644)       | DI + six mics, simultaneous; SM57 at 2.5 cm | Best reference. Gibson SG, EVH 5150 III 6L6, Mesa 4×12 V30, flat EQ. Single notes only; 24 GB zip |
+| [Guitar-TECHS](https://zenodo.org/records/14963133) | DI + mic'd amp                              | Has palm mutes and chords. Small household amps (Orange CR, Yamaha bass). Zips 0.1–1.2 GB         |
+| [EGFxSet](https://zenodo.org/records/7044411)       | clean + pedals                              | No amp or speaker                                                                                 |
+
+Using the DI as input and the mic as target tests the amp apart from the strings.
+
+## Where the evidence is thin
+
+- One speaker measured, one pickup with printed coefficients, neither the ones in this style.
+- Tube numbers are device fits and textbook circuits, not a measured amp.
+- Nothing on Homme's amps themselves (Decade, VT-40) beyond interviews.
+- The touch table is reasoning, and every filter corner between stages is tuning.

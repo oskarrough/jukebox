@@ -32,7 +32,7 @@ The file's words are older than the musical ones. In `voice bass upright part=ro
 | `pan`    | -1 to 1, 0       | left to right                                                                                                          |
 | `rev`    | 0 to 1           | send to the shared room; each sound has its own default (808 0.04, pipe 0.55)                                          |
 | `oct`    | -4 to 4          | shifts octaves                                                                                                         |
-| `trans`  | -48 to 48        | shifts semitones                                                                                                       |
+| `trans`  | -48 to 48        | shifts whole semitones; fractions are rounded                                                                          |
 | `gate`   | 0.05 to 1, 1     | how much of each note sounds; 0.5 is staccato                                                                          |
 | `glide`  | 0.005 to 2, 0.07 | seconds a `~` slide takes                                                                                              |
 | `bright` | 0.1 to 4, 1      | dark to bright                                                                                                         |
@@ -108,3 +108,14 @@ On `ride`, `x X o` strike the bow (ordinary, accented, soft). `b B O` strike the
 - `spot=` on `atom` moves the stick from the centre to just inside the rim. The low note rings on at every position. Halfway out (`spot=0.6`) a second note about a fifth up starts to come through; by the rim (`spot=1`) it is almost as loud as the low note. See the `Atom` demo.
 - `spot=` on `upright` places the plucking finger: 0 is hard by the bridge, thin, bright and about 10 dB quieter at the same pull; 0.4 is the end of the fingerboard, the jazz spot; towards 1 the finger is well up the neck and the note is round, all fundamental. It is the hand's place, so the same `spot` is a larger share of a stopped note than of an open string. Without `spot` every note is plucked a little above the fingerboard's end, as before. Raise `vol` on a part played by the bridge if it has to sit level with the others.
 - `pump=0.6` on pads, chords or bass makes the mix breathe with the kick, as in house; the song needs a track that plays `kick`. `0.3` is a nudge, `0.6` is house, `1` cuts the track on every hit.
+
+## What it can't do yet
+
+Composers have run into these. Most give no error; you just hear something else.
+
+- A note can't ring from one pattern into the next. Dashes that open a pattern are silent rests, and `=` in its first bar is an error. Write a passage that has to ring as one longer pattern, or strike the note again softly.
+- `vol=`, `pan=` and every other track option hold for the whole song. For a fade or a move across the room, use several tracks with the same sound at different `vol=` and `pan=`. `?` and `!` change how hard a note is played, so its tone may change too.
+- `spot=` belongs to the track, not the note. Each stick or finger position needs its own track.
+- `trans=` rounds to whole semitones without saying so: `trans=-0.5` does nothing. To tune a part between semitones, write quarter tones (`Dq3`).
+- The tempo can't glide. `tempo=132>90` plays at 132. Step it down over short patterns, but remember that notes stop at each seam.
+- Only the flute slurs. On other sounds `~` slides the pitch but starts a new note.
