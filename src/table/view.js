@@ -12,7 +12,7 @@ export const MIX = { level: 0.9 }
 const TAU = Math.PI * 2
 const BROOM = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="96" height="96" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 3l-4.6 10.4"/><path d="M14.5 11.6l8.6 3.6"/><path d="M14.5 11.6C11 15 8 19.5 6.3 24.5c4.6 2.4 10.4 3.7 15.4 3.7 1.2-4.6 1.5-9 1.4-13"/><path d="M17.3 12.8l-5.2 13.4M20.3 14l-2.3 13.8"/><circle fill="${INK}" cx="26" cy="28" r=".9"/><circle fill="${INK}" cx="28.6" cy="25.6" r=".7"/></svg>`
 const VERMILION = '#d64a28'
-const ORDER = ['flamingo', 'nortel', 'vallotton', 'sand']
+
 const mixHex = (a, b, t) =>
 	'#' +
 	[0, 2, 4]
@@ -73,7 +73,7 @@ export function createView(
 	const g = canvas.getContext('2d')
 	const { seats, transport } = engine
 	const { clock } = transport
-	const opts = { slices: 192, landscape: true, ground: 'vallotton', cycleLoops: 4 }
+
 	const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 	let W, H, S, CX, CY, DPR
 	// sharpness gives way to speed: if frames keep running long (a busy phone), draw the canvas at fewer pixels
@@ -102,24 +102,13 @@ export function createView(
 		zt = 0,
 		moving = false
 	const focus = { on: false, seat: -1 }
-	// the ground is painted once into its own layers under the machine, not copied into every frame
-	let bg = document.createElement('canvas'),
-		bg2 = document.createElement('canvas')
-	for (const b of [bg, bg2]) {
-		b.setAttribute('aria-hidden', 'true')
-		b.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0'
-	}
-	canvas.before(bg, bg2)
-	const show = (b, o) => {
-		const v = o >= 1 ? '' : String(Math.round(o * 1000) / 1000)
-		if (b.style.opacity !== v) b.style.opacity = v
-	}
-	// ground state: current G, and while cycling an incoming one fading in
-	let G = GROUNDS.vallotton,
-		G2 = null,
-		fade = 0,
-		PAPER = G.paper,
-		lastLoopN = -1
+	// Paint the landscape once per resize, underneath the moving dial.
+	const G = GROUNDS.vallotton
+	const PAPER = G.paper
+	const bg = document.createElement('canvas')
+	bg.setAttribute('aria-hidden', 'true')
+	bg.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0'
+	canvas.before(bg)
 	const cursors = new Map() // key -> {seat, x, y, name, until}
 	//  - trails: every pen stroke (yours and everyone's) stays on its ring as thin ink, fading out over one loop
 	//  - ghosts: when a ring changed during the loop, what it held before lingers faintly through the next one
@@ -182,8 +171,7 @@ export function createView(
 		}
 		applyZoom()
 		sizeSeats()
-		paintBackdrop(bg, G)
-		if (G2) paintBackdrop(bg2, G2)
+		paintBackdrop()
 	}
 
 	const Z = {
@@ -765,11 +753,11 @@ export function createView(
 		return path
 	}
 
-	function paintBackdrop(cv, G) {
-		cv.frost = null
-		cv.width = W * DPR
-		cv.height = H * DPR
-		const c = cv.getContext('2d')
+	function paintBackdrop() {
+		bg.frost = null
+		bg.width = W * DPR
+		bg.height = H * DPR
+		const c = bg.getContext('2d')
 		c.setTransform(DPR, 0, 0, DPR, 0, 0)
 		const hy = Math.round(Math.max(H * 0.5, Math.min(H * 0.68, CY + S * 0.06)))
 
@@ -779,27 +767,7 @@ export function createView(
 		sk.addColorStop(1, G.sky[2])
 		c.fillStyle = sk
 		c.fillRect(0, 0, W, H)
-		if (!opts.landscape) {
-			c.fillStyle = G.paper
-			c.fillRect(0, 0, W, H)
-			paintGrain(c)
-			return
-		}
-
-		paintLandscape(cv, { W, H, DPR, hy, G, dial: { x: CX0, y: CY0, r: S0 * 0.475 } })
-	}
-
-	function paintGrain(c) {
-		const t = document.createElement('canvas')
-		t.width = t.height = 160
-		const tg = t.getContext('2d'),
-			R = rng(3)
-		for (let k = 0; k < 1400; k++) {
-			tg.fillStyle = R() < 0.5 ? 'rgba(40,25,10,.09)' : 'rgba(255,250,235,.10)'
-			tg.fillRect(R() * 160, R() * 160, 1, 1 + R() * 1.5)
-		}
-		c.fillStyle = c.createPattern(t, 'repeat')
-		c.fillRect(0, 0, W, H)
+		paintLandscape(bg, { W, H, DPR, hy, G, dial: { x: CX0, y: CY0, r: S0 * 0.475 } })
 	}
 
 	const hatches = new Map()
@@ -844,7 +812,7 @@ export function createView(
 		// (bulge ≈ r·θ²/8), which is ~60 on a phone ring, not the 192 drawImage calls per ring it used to be
 		// a seat with a shorter loop goes round its ring several times; a longer one shows the part playing now
 		const { rep, off } = engine.ringMap(L)
-		const N = Math.ceil((moving ? 48 : Math.min(opts.slices, Math.max(48, Math.ceil(TAU * Math.sqrt(r1 / 1.2))))) / 8) * 8,
+		const N = Math.ceil((moving ? 48 : Math.min(192, Math.max(48, Math.ceil(TAU * Math.sqrt(r1 / 1.2))))) / 8) * 8,
 			W = src.width * (L.frac || 1),
 			sw = (W / N) * rep,
 			dw = ((r0 + r1) / 2) * (TAU / N) + 0.6
@@ -893,32 +861,14 @@ export function createView(
 		wipeJelly.s.step(dt)
 		mixJelly.s.step(dt)
 
-		if (opts.ground === 'cycle' && p) {
-			const ln = Math.floor(p.loops ?? p.beats / ((loop?.bars || 2) * (loop?.beatsPerBar || 4)))
-			if (lastLoopN >= 0 && ln !== lastLoopN && ln % opts.cycleLoops === 0 && !G2)
-				startFade(GROUNDS[ORDER[(ORDER.indexOf(groundName()) + 1) % ORDER.length]])
-			lastLoopN = ln
-		}
-		if (G2) {
-			fade = Math.min(1, fade + dt / (reduce ? 0.01 : 2.5))
-			PAPER = mixHex(G.paper, G2.paper, fade)
-			if (fade >= 1) {
-				;[bg, bg2] = [bg2, bg]
-				canvas.before(bg, bg2) // the incoming one always sits on top
-				G = G2
-				G2 = null
-				PAPER = G.paper
-				applyCss()
-			}
-		}
 		g.setTransform(1, 0, 0, 1, 0, 0)
 		g.clearRect(0, 0, canvas.width, canvas.height)
 		const land = EASES.smooth(ip(INTRO.land, INTRO.landMs)) // the page's own sky shows through until the land is up
-		show(bg, land)
-		show(bg2, G2 ? fade * land : 0)
+		const opacity = land >= 1 ? '' : String(Math.round(land * 1000) / 1000)
+		if (bg.style.opacity !== opacity) bg.style.opacity = opacity
 		g.setTransform(DPR, 0, 0, DPR, 0, 0)
 		g.globalAlpha = land
-		if (opts.landscape) drawDrifters(t)
+		drawDrifters(t)
 		g.globalAlpha = 1
 		seats.forEach(renderSeat)
 		// zoomed, the sheet goes under the machine: the small dial floats on top of it
@@ -930,22 +880,6 @@ export function createView(
 		requestAnimationFrame(frame)
 	}
 
-	const groundName = () => Object.keys(GROUNDS).find((k) => GROUNDS[k] === G)
-	function startFade(next) {
-		if (!next || next === G) return
-		G2 = next
-		fade = 0
-		paintBackdrop(bg2, G2)
-		applyCss(G2)
-	}
-	function applyCss(g0 = G) {
-		const root = stage
-		const r = root.style
-		r.setProperty('--sky', g0.sky[0])
-		r.setProperty('--title', g0.dark ? g0.paper : '#211a2e')
-		root.dataset.ground = Object.keys(GROUNDS).find((k) => GROUNDS[k] === g0)
-		dispatchEvent(new CustomEvent('ground', { detail: { ...g0 } }))
-	}
 	const drifters = Array.from({ length: 5 }, (_, k) => ({
 		u: (k * 0.23 + 0.07) % 1,
 		v: 0.08 + ((k * 0.37) % 0.3),
@@ -953,13 +887,8 @@ export function createView(
 		sp: 0.4 + ((k * 0.29) % 0.6),
 		rot: k * 1.3,
 	}))
-	let wisps = null,
-		wispsFor = null
+	const wisps = makeWisps(G)
 	function drawDrifters(t) {
-		if (wispsFor !== G) {
-			wisps = makeWisps(G)
-			wispsFor = G
-		}
 		const T = reduce ? 0 : t / 1000
 		g.imageSmoothingEnabled = false
 		drifters.forEach((d, k) => {
@@ -1911,16 +1840,13 @@ export function createView(
 	const sized = new ResizeObserver(resize)
 	sized.observe(stage)
 	resize()
-	applyCss()
 	requestAnimationFrame(frame)
 
 	return {
-		opts,
 		dispose() {
 			alive.abort()
 			sized.disconnect()
 			bg.remove()
-			bg2.remove()
 		},
 		showCursor,
 		setFocus,
