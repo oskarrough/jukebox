@@ -54,10 +54,25 @@ Drum sounds (the Drums group) take drum lanes; every other sound takes notes.
 ## Notes
 
 - Each word is one step. `A4` is one step; each dash holds it one more (`A4-` two, `A4---` four). Each dot is a step of rest (`....` four). Bars are split by `|`, and every bar adds up to exactly beats × steps.
-- Within a pattern, start the next bar with dashes to keep a note ringing: `| .... .... .... .. A4- | -- .. D5----------- |` holds A4 for four steps. Holds don’t cross pattern boundaries.
+- Start the next bar with dashes to keep a note ringing: `| .... .... .... .. A4- | -- .. D5----------- |` holds A4 for four steps.
+- The next pattern is no different: start the track's line there with dashes (or `=` for a whole bar) and it holds the note the pattern before ended on, in the new pattern's tempo.
+
+  ```
+  pattern burn tempo=56
+  riff | [C5]!!----------- |
+  pattern day tempo=90
+  riff | ------ C3?-- G3?-- |
+  ```
+
+  - The note before must be written right up to the bar line, and the dashes come first: a dot on either side ends it. A track with no line in the next pattern stops at the seam.
+  - Marks go on as they would in one pattern: `[C5]!!- <--- …` can lean in before the seam and `>---` step back after it, and a flute's `~` stays on the same breath.
+  - It crosses repeats, whole patterns of dashes, the join from `play` to `loop` and the loop's own turn. Opening dashes are silent where the pattern before ends on a rest, as on the first time through a loop with nothing before it. When no pattern leaves that track holding a note, they are an error.
+  - It keeps its pitch: `B+5` moves the notes struck in B, not the one held into it, and a held chord doesn't follow B's chord row.
+  - Looping one pattern on the page plays it without what came before, so listen to a held note from the pattern that strikes it.
+
 - `[Am7]`, `[C/E]`, `[D5]` are chords; `C4+E4+G4` stacks notes yourself.
 - `~D4` slides into D4 from the track's last note. `D4!` is louder, `D4?` softer; marks stack. On a split hold, only `flute` can change loudness with `?` or `!` (`D4- --?`). Write the notes out rather than using `x` steps. On other sounds, strike again (`D4- D4?-`).
-- On a `flute` track, `~` notes that touch the note before them are slurred: one breath, envelope and vibrato run on while the pitch moves. Write `glide=0.01` on the voice for a slur, a trill or a turn (longer glides slide). Single notes only; a rest, a chord or a new pattern or repeat starts a new breath, and `gate=` shortens only the phrase's last note. A trill: `C5 ~D5 ~C5 ~D5`.
+- On a `flute` track, `~` notes that touch the note before them are slurred: one breath, envelope and vibrato run on while the pitch moves. Write `glide=0.01` on the voice for a slur, a trill or a turn (longer glides slide). Single notes only; a rest, a chord or a new pattern or repeat starts a new breath, unless dashes open it, and `gate=` shortens only the phrase's last note. A trill: `C5 ~D5 ~C5 ~D5`.
 - On a `flute` track, breath marks shape a note or hold (`-`) on the same breath, including inside slurs: `<` swells (louder and brighter), `>` tapers (softer and darker), `<>` swells and fades; `:novib` plays straight tone, `:vib` widens vibrato, `:flutter` rolls a flutter-tongue without re-attacking. Split a hold to change mid-note: `G5<-------:novib --------:vib`, `C6---:flutter --------`. Marks go before or after the dashes.
 - On a `trumpet` track, `<`, `>` and `<>` are one breath's pressure: `<` swells from soft and round to full and brassy, `>` relaxes back, `<>` does both, and a split hold places them (`Eb5<--- ---- >----` is 4 + 4 + 4 steps; breath marks take no steps). One rise and one fall per note; the top of a swell is as loud as an unmarked note and brassier, the soft end about 10 dB under it. Only the blowing pressure moves, so the brightening is modest and comes with the loudness. A held note with `!` and no breath mark brightens by itself over its first half second, so give it time to ring. The `:` tags and slurs are for flute only.
 - On a `bassclarinet` track, write concert pitch. Give the low notes time to speak: try `C2!<>----------- .. G2?-` at 80 bpm, as in `below-stairs`. `<` swells from hollow to reedy as the player blows harder and eases the lip, `>` tapers, `<>` does both on one note. Put one rise and one fall anywhere in a hold. Even a swell starts with the tongue. This models the low register, not the register key.
@@ -127,11 +142,13 @@ On `ride`, `x X o` strike the bow (ordinary, accented, soft). `b B O` strike the
 
 - `loose` covers the whole pattern and every `roof` and `drip` track in it. One track can't come loose alone, and a player can't.
 - `pump=` only follows a `kick` track. With `akick`, nothing ducks.
-- A note can't ring from one pattern into the next. Opening a pattern with dashes or `=` is an error. For silence, use dots or `_`. Write a passage that has to ring as one longer pattern, or strike the note again softly.
-- A howl belongs to its chord: notes struck over it don't hear it, and it stops with the pattern. For another `near=`, use another track, which is another amp.
+- One track holds one note or chord at a time, so a chord can't ring under a riff on the same track, in one pattern or across two. Give the riff a second track with the same sound; on `eguitar` that is a second amp.
+- Dashes hold notes, not drums: a `roof` shower or a `brush` sweep starts again in the next pattern. A guitar's `~` can't slur from a note held over a seam; strike it.
+- Notes on physical instruments last 14.8 seconds at most, however long they are held.
+- A howl belongs to its chord: notes struck over it don't hear it, and it stops when the chord does. To let it ring on, open the next pattern with dashes. For another `near=`, use another track, which is another amp.
 - `vol=`, `pan=` and every other track option hold for the whole song. For a fade or a move across the room, use several tracks with the same sound at different `vol=` and `pan=`. `?` and `!` change how hard a note is played, so its tone may change too.
 - `spot=` belongs to the track, not the note. Each stick or finger position needs its own track.
-- The tempo can't glide. Instead of `tempo=132>90`, step it down over short patterns (`pattern A tempo=132`, `pattern B tempo=110`, `pattern C tempo=90`), but remember that notes stop at each seam.
+- The tempo can't glide. Instead of `tempo=132>90`, step it down over short patterns (`pattern A tempo=132`, `pattern B tempo=110`, `pattern C tempo=90`), and open each on dashes to carry a note through.
 - `:palm` and the guitar's strokes don't go on `x` steps. Write the part out as notes or chords.
 - A guitar hand knows only its own track: a bass note on one track doesn't stop a string on another. `~` on a note with its own stroke does nothing.
 - A loud mix is squeezed by the player's compressor, and soft and hard strokes come out alike. For a part that lives on touch, turn every track down by the same factor until the difference comes back, as `one-beat-short` does.

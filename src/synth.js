@@ -5,12 +5,15 @@
 import { amp } from './amp.js'
 import { handNotes } from './guitar-hand.js'
 import {
+	isPhysical,
 	leans,
+	notesOf,
 	physicalDrum,
 	physicalVoice,
 	playGolpe,
 	playHowl,
 	prepareAhead,
+	prepareBatch,
 	stopPrepare,
 	strikeConga,
 	strikeCrash,
@@ -2079,10 +2082,17 @@ function createSynth(ctx, dest, opts = {}) {
 							return
 						}
 						if (leans(c.v, ev)) return playHowl(S, to, t, c.v, ev, mtof)
+						// A synth picked up in the middle starts the note afresh, for what is left of it.
+						if (ev.gone && !isPhysical(c.v.inst)) ev = remains(ev)
 						if (ev.hand) {
 							// The notes of a ligado are one string ringing on.
 							if (s) c.slur = { run: s.run, t: t - ev.t }
-							for (const { m, at, d, vel, hand } of handNotes(ev)) c.def.play(S, to, t + at, d, mtof(m), vel, { bright: c.v.bright, hand })
+							for (const { m, at, d, vel, hand } of handNotes(ev)) {
+								const p = { bright: c.v.bright, hand }
+								// Picked up in the middle, every string is as far along as its finger left it.
+								if (ev.gone) c.def.play(S, to, t, d, mtof(m), vel, { ...p, gone: Math.max(0, ev.gone - at) })
+								else c.def.play(S, to, t + at, d, mtof(m), vel, p)
+							}
 							return
 						}
 						let d = ev.d
@@ -2102,6 +2112,7 @@ function createSynth(ctx, dest, opts = {}) {
 						p.slur = null
 						p.breath = ev.breath || null
 						p.palm = ev.palm
+						p.gone = ev.gone
 						// Played from any note of a slur, the rest of the phrase follows on one breath.
 						if (s && s.i < s.run.length - 1) {
 							c.slur = { run: s.run, t: t - ev.t }
@@ -2120,6 +2131,14 @@ function createSynth(ctx, dest, opts = {}) {
 						if (opts.strict) throw e
 						/* keep the music going if one note fails */
 					}
+				},
+				// Plays `ev`, which began at `start`, from where it has got to by `now`. Live, a physical note is rendered off
+				// the main thread first, however little that takes, and joins as far along as it is by then.
+				ring(ev, start, now) {
+					const from = (t) => !stopped && t < start + ev.d && this.play({ ...ev, gone: t - start }, t)
+					const batch = typeof ctx.startRendering === 'function' ? null : prepareBatch(S, notesOf(S, song, ev, start, mtof), 1000 * ev.d)
+					if (batch) batch.ready.then((ok) => ok && from(Math.max(now, ctx.currentTime + 0.005)))
+					else from(now)
 				},
 				// A note on voice i for as long as a hand is on it: { time, midi, velocity, glide, tone, pan, level, through } gives
 				// { set(changes, time), end(time) }, or null for a sound that isn't in HELD.
@@ -2154,6 +2173,14 @@ function createSynth(ctx, dest, opts = {}) {
 			}
 		},
 	}
+}
+
+// What is left of a note `gone` seconds after it began.
+function remains({ gone, ...ev }) {
+	const breath = ev.breath
+		?.filter((s) => s.at + s.d > gone)
+		.map((s) => ({ ...s, at: Math.max(0, s.at - gone), d: s.d - Math.max(0, gone - s.at) }))
+	return { ...ev, d: Math.max(0.02, ev.d - gone), g: undefined, breath }
 }
 
 export { strikeHat, createSynth, playSound, INST, DRUM, HELD, mtof }

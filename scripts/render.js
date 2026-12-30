@@ -23,10 +23,13 @@ export async function render(song, seconds, voice = null, from = 0, progress = n
 		for (const event of timeline.events) {
 			const time = offset + event.t - from
 			if (time >= seconds) break
-			if (time >= 0 && (voice == null || event.v === voice)) session.play(event, time)
+			if (voice != null && event.v !== voice) continue
+			if (time >= 0) session.play(event, time)
+			// Held over from the pattern before, it is still ringing here.
+			else if (event.carried && time + event.d > 0) session.ring(event, time, 0)
 		}
 	}
-	// A pattern start is a fresh start, without earlier notes or reverb tails.
+	// A pattern start is a fresh start, without earlier notes or reverb tails, except a note held into it.
 	schedule(song.intro, 0)
 	if (song.loop.dur > 0) for (let offset = song.intro.dur; offset < from + seconds; offset += song.loop.dur) schedule(song.loop, offset)
 	const timer = progress && setInterval(() => progress(Math.min(100, (100 * context.currentTime) / seconds)), 2000)

@@ -46,9 +46,9 @@ export function Guide() {
 				<code>|</code>.
 			</p>
 			<p>
-				Within a pattern, start the next bar with dashes to keep a note ringing:{' '}
-				<code>| .... .... .... .. A4- | -- .. D5----------- |</code> holds A4 for four steps. Holds don’t cross pattern boundaries. Keep
-				tied bars in one pattern, or strike again.
+				Start the next bar with dashes to keep a note ringing: <code>| .... .... .... .. A4- | -- .. D5----------- |</code> holds A4 for
+				four steps. The next pattern works the same way: open a track’s line there with dashes and it holds the note the pattern before
+				ended on, in the new tempo. A dot on either side ends it.
 			</p>
 			<p>
 				Chords: <code>[Am7]</code>, <code>[C/E]</code>, <code>[D5]</code>, or stack notes yourself with <code>C4+E4+G4</code>.

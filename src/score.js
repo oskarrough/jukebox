@@ -668,13 +668,17 @@ function parse(text) {
 /* ------------------------------------------------------- pattern bodies */
 function parseMelodicBars(bars, barSteps, voice, ctx) {
 	const events = []
-	let last = null
+	// Dashes before the pattern's first note hold the one the pattern before ended on: its length here, and
+	// any marks on it. It has no strength of its own, so `vel` is null until compile() joins the two.
+	const carry = { step: 0, len: 0, vel: null }
+	let last = carry
 	const out = []
 	bars.forEach((barSrc, bi) => {
 		const start = bi * barSteps
 		const err = (msg, about) => ctx.err(msg, { bar: bi, ...about })
 		const trimmed = barSrc.trim()
-		const noHold = (word) => err('No note to hold. Keep tied bars in one pattern, strike again or rest with dots', { kind: 'hold', word })
+		if (bi === 0) ctx.orphan = () => noHold((FOLLOW_BAR.test(trimmed) ? /^-+/ : /^\S+/).exec(trimmed)[0])
+		const noHold = (word) => err('No note to hold. Strike one, or rest with dots', { kind: 'hold', word })
 		if (trimmed === '%') {
 			const prev = events.filter((e) => e.step >= start - barSteps && e.step < start)
 			if (bi === 0) err('No bar to repeat', { kind: 'repeat', word: '%' })
@@ -806,6 +810,7 @@ function parseMelodicBars(bars, barSteps, voice, ctx) {
 		}
 	})
 	for (const e of events) if (e.len > 0) out.push(...(e.follow ? follow(e, voice, ctx) : [e]))
+	if (carry.len) ctx.carry = { len: carry.len, spans: carry.spans, orphan: ctx.orphan }
 	return out
 }
 
@@ -1037,6 +1042,8 @@ function compile(text, only) {
 		const swing = r.opts.swing != null ? r.opts.swing : song.swing
 		const barSteps = beats * steps
 		const perVoice = {}
+		// The voices that open on dashes, holding what the pattern before ended on.
+		const carries = {}
 		// Where each voice's bars are written: the line, and which bar on it.
 		const where = {}
 		let nBars = 0
@@ -1073,6 +1080,7 @@ function compile(text, only) {
 			where[vName] = lines.flatMap((l) => l.bars.map((_, k) => ({ ln: l.ln, k: (l.k ?? 0) + k })))
 			const ctx = { ...placed(vName, lines), chords, played }
 			perVoice[vName] = voice.drum ? parseDrumBars(bars, barSteps, voice, ctx) : parseMelodicBars(bars, barSteps, voice, ctx)
+			if (ctx.carry) carries[vName] = ctx.carry
 			nBars = Math.max(nBars, bars.length)
 		}
 		if (!nBars) err(r.ln, 'Empty pattern', { kind: 'empty', word: name })
@@ -1094,6 +1102,7 @@ function compile(text, only) {
 			barSteps,
 			bars: Math.max(1, nBars),
 			perVoice,
+			carries,
 			where,
 			chords: row,
 			ln: r.ln,
@@ -1108,10 +1117,54 @@ function compile(text, only) {
 	const lastMidi = {}
 	const pumped = song.voices.some((v) => v.pump)
 
+	// When each step of pattern `p` starts, in seconds from the pattern's own start.
+	const clockOf = (p) => {
+		const sw = p.steps % 2 === 0 ? p.swing : 0
+		return (s) => (s + (s % 2 === 1 ? sw : 0)) * (60 / p.tempo / p.steps)
+	}
+
+	// Which patterns' opening dashes have found a note to hold.
+	const met = new Set()
+	// Holds `ringing` ({ ev, held }, a note that sounds to the end of its pattern) on through the dashes that open `p`, in
+	// `p`'s own time. True when it's still ringing at the end of `p`.
+	function runOn(ringing, p, vName) {
+		const carry = p.carries[vName]
+		met.add(carry)
+		const { ev } = ringing
+		const voice = song.voiceMap[vName]
+		const timeOf = clockOf(p)
+		let spans = carry.spans ?? [{ off: 0, len: carry.len, shape: '', vib: null, flutter: false, vel: null }]
+		if (SHAPED.has(voice.inst) && (carry.spans || ev.breath)) {
+			if (!ev.breath) {
+				// The first span is the plain dashes before any mark, so the unmarked note simply runs on through them.
+				ev.breath = [{ at: 0, d: ringing.held + timeOf(spans[0].len), shape: '', vib: null, flutter: false, vel: 1 }]
+				spans = spans.slice(1)
+			}
+			for (const { off, len, vel, ...marks } of spans) {
+				if (!len) continue
+				const at = timeOf(off)
+				ev.breath.push({
+					at: ringing.held + at,
+					d: timeOf(off + len) - at,
+					...marks,
+					vel: vel == null ? ev.breath.at(-1).vel : vel / ev.vel,
+				})
+			}
+		}
+		ringing.held += timeOf(carry.len)
+		ev.d = Math.max(0.02, ringing.held * voice.gate)
+		// Joined in the middle, this note is heard from there; see ringingAt in player.js.
+		ev.carried = true
+		return carry.len === p.bars * p.barSteps
+	}
+
 	function timeline(refs) {
 		const events = [],
-			sections = []
+			sections = [],
+			patterns = []
 		let t = 0
+		// The notes sounding where the pattern before ends, by voice name.
+		let ringing = {}
 		for (const ref of refs) {
 			const p = compilePattern(ref.name)
 			if (!p) {
@@ -1119,8 +1172,7 @@ function compile(text, only) {
 				continue
 			}
 			const stepDur = 60 / p.tempo / p.steps
-			const sw = p.steps % 2 === 0 ? p.swing : 0
-			const timeOf = (s) => (s + (s % 2 === 1 ? sw : 0)) * stepDur
+			const timeOf = clockOf(p)
 			const total = p.bars * p.barSteps
 			for (let rep = 0; rep < ref.times; rep++) {
 				const sIdx = sections.length
@@ -1139,7 +1191,10 @@ function compile(text, only) {
 					chords: p.chords,
 					ln: p.ln,
 				})
+				patterns.push(p)
 				const evs = []
+				const before = ringing
+				ringing = {}
 				for (const vName in p.perVoice) {
 					const voice = song.voiceMap[vName]
 					const vi = vIndex[vName]
@@ -1148,6 +1203,13 @@ function compile(text, only) {
 					// the last written note of a flute or a flamenco hand, and the run of notes on one breath or one string
 					let held = null
 					let run = null
+					if (before[vName] && p.carries[vName]) {
+						if (runOn(before[vName], p, vName)) ringing[vName] = before[vName]
+						else if (voice.inst === 'flute') {
+							held = { ev: before[vName].ev, end: p.carries[vName].len }
+							run = held.ev.slur?.run ?? null
+						}
+					}
 					for (const e of p.perVoice[vName]) {
 						if (e.step >= total) continue
 						const t0 = timeOf(e.step)
@@ -1172,6 +1234,7 @@ function compile(text, only) {
 							if (e.stroke) ev.stroke = e.stroke
 							if (e.mute) ev.mute = true
 							prev = ev.m[ev.m.length - 1]
+							if (e.step + e.len >= total) ringing[vName] = { ev, held: d }
 							// Breath marks on winds, or one continuous bow stroke on cello.
 							if (e.spans && SHAPED.has(voice.inst)) {
 								const segs = []
@@ -1208,6 +1271,10 @@ function compile(text, only) {
 				t += total * stepDur
 			}
 		}
+		return { events, sections, dur: t, patterns, ringing }
+	}
+
+	function hands({ events, sections }) {
 		// A string rings until a finger comes back to it, across patterns too.
 		voices.forEach((v, i) => {
 			if (v.inst !== 'guitar') return
@@ -1220,7 +1287,6 @@ function compile(text, only) {
 					mine,
 				)
 		})
-		return { events, sections, dur: t }
 	}
 
 	// Not enumerable: a plain copy of one event plays that note alone.
@@ -1237,8 +1303,28 @@ function compile(text, only) {
 		playRefs = []
 		loopRefs = [{ name: only, trans: 0, times: 1, ln: song.patterns[only].ln }]
 	}
-	const intro = timeline(playRefs)
-	const loop = timeline(loopRefs)
+	const { patterns: _, ringing: introEnd, ...intro } = timeline(playRefs)
+	const { patterns, ringing: loopEnd, ...loop } = timeline(loopRefs)
+	// Round to the start of the loop, from the intro and from the loop's own end: once round at most.
+	for (const end of [introEnd, loopEnd])
+		for (const vName in end) for (const p of patterns) if (!p.carries[vName] || !runOn(end[vName], p, vName)) break
+	hands(intro)
+	hands(loop)
+	// Opening dashes are silent wherever the pattern before ends on a rest, so a section can be moved without breaking the
+	// score. Dashes that no pattern in the song could ever hold a note through are a mistake.
+	const orphans = Object.values(compiled).flatMap((p) => Object.entries(p.carries).filter(([, carry]) => !met.has(carry)))
+	// A pattern that's a step short can look as if it ends on a rest, so this waits until the rest is right.
+	if (orphans.length && !only && !errors.length) {
+		// Unplayed patterns count too, without reporting what's wrong in them.
+		const held = new Set()
+		for (const name of song.patternOrder) {
+			const p = compilePattern(name)
+			for (const vName in p?.perVoice)
+				if (!song.voiceMap[vName].drum && p.perVoice[vName].some((e) => e.step + e.len >= p.bars * p.barSteps)) held.add(vName)
+		}
+		errors.length = 0
+		for (const [vName, carry] of orphans) if (!held.has(vName)) carry.orphan()
+	}
 	const empty = !intro.dur && !loop.dur
 	if (empty && !errors.length) errors.push({ line: 1, msg: 'Nothing to play yet', kind: 'nothing' })
 

@@ -28,6 +28,18 @@ export function cueAt(song, elapsed) {
 	return { list, i, offset }
 }
 
+// The notes held over from one pattern into the next that are sounding after `elapsed` seconds, each with when it began.
+// Picked up in the middle, a song would otherwise open on a hole where the score says a note rings on.
+export function ringingAt(song, elapsed) {
+	const { list, offset } = cueAt(song, elapsed)
+	const from = [[song[list].events, offset]]
+	// What the turn before, or the intro, left ringing over the start of this one.
+	if (list === 'loop') from.push(offset > song.intro.dur + 1e-6 ? [song.loop.events, offset - song.loop.dur] : [song.intro.events, 0])
+	return from.flatMap(([events, off]) =>
+		events.filter((e) => e.carried && off + e.t < elapsed && off + e.t + e.d > elapsed).map((ev) => ({ ev, at: off + ev.t })),
+	)
+}
+
 // Radios don't wait for you: a source's song started `since` seconds before the
 // audio clock did, so joining at `now` picks it up wherever it has got to.
 export function join(song, since, now) {
@@ -66,7 +78,7 @@ export function synthFor(context, master) {
 // Starts a source's song through its own level, lowpass and pan, silent until
 // tuned, picking it up wherever it has got to: from the first note `lead`
 // seconds from now, which leaves time to schedule it.
-export function begin(synth, context, src, song, lead = 0.05) {
+export function begin(synth, context, src, song, lead = 0.05, ring = true) {
 	const kind = KINDS[src.kind]
 	const level = context.createGain()
 	level.gain.value = 0
@@ -80,12 +92,13 @@ export function begin(synth, context, src, song, lead = 0.05) {
 	wet.connect(synth.verbIn)
 	// With no running clock to join, start at zero. Reading the clock once to pick
 	// a start and again to join it could skip the entire chord at that instant.
-	const at = src.since == null ? { cue: cueAt(song, 0) } : join(song, src.since, context.currentTime + lead)
+	const from = context.currentTime + lead
+	const at = src.since == null ? { cue: cueAt(song, 0) } : join(song, src.since, from)
 	const session = synth.session(song, level, wet)
 	if (src.since == null) {
 		at.start = context.currentTime + lead
 		src.since = -at.start
-	}
+	} else if (ring) for (const { ev, at: began } of ringingAt(song, from - at.start)) session.ring(ev, at.start + began, from)
 	synth.warm(song, at.cue, undefined, at.start)
 	return { src, song, level, tone, pan, wet, session, ...at }
 }
@@ -105,7 +118,7 @@ export function tune(p, { level, wet, cutoff }, pan, now) {
 export function handoff(p, synth, context, song, chain) {
 	const now = context.currentTime
 	end(p, context, RISE)
-	const next = begin(synth, context, p.src, song, SOONEST)
+	const next = begin(synth, context, p.src, song, SOONEST, false)
 	tune(next, chain, 0, now)
 	// Starting it took a moment. A note too close to be on time by now is left to `p`: late, it would be
 	// heard twice. The rest are scheduled now, not at the next tick, when more would be too close.

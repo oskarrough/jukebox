@@ -43,9 +43,12 @@ function range(song) {
 		let lo = 127
 		let hi = 0
 		let maxDur = 0.2
+		// how far a note held into the next pattern rings past the end of its timeline
+		let over = 0
 		for (const tl of [song.intro, song.loop])
 			for (const e of tl.events) {
 				if (e.d > maxDur) maxDur = e.d
+				if (e.carried) over = Math.max(over, e.t + e.d - tl.dur)
 				if (e.m) for (const m of e.m) [lo, hi] = [Math.min(lo, m), Math.max(hi, m)]
 			}
 		// a melodic voice with nothing written yet still gets room for notes
@@ -59,6 +62,7 @@ function range(song) {
 			lo: Math.floor(lo) - 2,
 			hi: Math.ceil(hi) + 2,
 			maxDur,
+			over,
 			melodic,
 			drums,
 			drumLane,
@@ -135,15 +139,17 @@ function layout(song, at, W, H, frame = song) {
 	const drumTop = melodic ? H - 6 - drums.length * laneH : head
 	// never taller than fits: the lowest note ends above the lanes
 	const noteH = Math.max(0.5, (drumTop - head - 6 - (drums.length ? 4 : 0)) / rows)
-	// the intro once, then as many turns of the loop as are on screen
+	// the intro once, then as many turns of the loop as are on screen, or ring on into it
+	const { over } = range(song)
 	const a = at - pre
 	const z = at + span - pre
 	const windows = []
-	if (a < song.intro.dur) windows.push([song.intro, 0])
+	if (a < song.intro.dur + over) windows.push([song.intro, 0])
 	if (song.loop.dur) {
-		const k0 = Math.max(0, Math.floor((a - song.intro.dur) / song.loop.dur))
+		const k0 = Math.max(0, Math.floor((a - over - song.intro.dur) / song.loop.dur))
 		const k1 = Math.floor((z - song.intro.dur) / song.loop.dur)
-		for (let k = k0; k <= k1 && k < k0 + 4; k++) windows.push([song.loop, song.intro.dur + k * song.loop.dur])
+		for (let k = k0; k <= k1 && k < k0 + 4 + Math.ceil(over / song.loop.dur); k++)
+			windows.push([song.loop, song.intro.dur + k * song.loop.dur])
 	}
 	return {
 		lo,

@@ -1017,16 +1017,27 @@ export function playHowl(S, out, t, voice, ev, mtof) {
 	const [key, args] = howlNote(S, voice, ev, mtof)
 	const src = S.ctx.createBufferSource()
 	src.buffer = storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(...args))
+	if (ev.gone) return pickUp(S, src, out, t, ev.gone)
 	src.connect(out)
 	src.start(t)
+}
+
+// Joins a rendered note `gone` seconds in, faded up over a few milliseconds: the wave is anywhere by then.
+function pickUp(S, src, out, t, gone) {
+	const level = S.ctx.createGain()
+	level.gain.setValueAtTime(0, t)
+	level.gain.linearRampToValueAtTime(1, t + 0.02)
+	src.connect(level).connect(out)
+	src.start(t, gone)
 }
 
 export function physicalVoice(name) {
 	const at = PHYSICAL[name].at
 	return (S, out, t, d, f, v, p) => {
-		const buf = synthesize(S, name, f, d, v, at ? at(p, t) : p)
+		const buf = synthesize(S, name, f, d, v, at ? at(p, t - (p.gone ?? 0)) : p)
 		const src = S.ctx.createBufferSource()
 		src.buffer = buf
+		if (p.gone) return pickUp(S, src, out, t, p.gone + (p.hand?.skip ?? 0))
 		src.connect(out)
 		// A ligado joined in the middle starts where the string has got to.
 		if (p.hand?.skip) src.start(t, p.hand.skip)
@@ -1219,6 +1230,9 @@ function collectNotes(S, song, entries, mtof) {
 	}
 	return { allKeys, missing: [...todo] }
 }
+
+// What has to be rendered before `ev` can play at `t`.
+export const notesOf = (S, song, ev, t, mtof) => collectNotes(S, song, [{ ev, t }], mtof).missing
 
 function windowEntries(song, cue, start, fromTime, untilTime) {
 	const entries = []

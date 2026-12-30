@@ -170,12 +170,12 @@ test('the score points at the whole bad number instead of playing its first digi
 	}
 })
 
-test('a hold needs a note in the same pattern, and a sound that can play its marks', () => {
+test('a hold needs a note before it, and a sound that can play its marks', () => {
 	const score = (bar, sound = 'rhodes') =>
-		`voice a ${sound}\npattern A beats=1\nchords | C |\na | A4--- |\npattern B from A\na | ${bar} |\npattern C from B`
+		`voice a ${sound}\npattern A beats=1\nchords | C |\na | A4-- . |\npattern B from A\na | ${bar} |\npattern C from B`
 	for (const [bar, word] of [
 		['----', '----'],
-		['--x-', '--'],
+		['--x.', '--'],
 		['A4- --?', '--?'],
 		['A4<---', 'A4<---'],
 		['A4--- | ---! -', '---!'],
