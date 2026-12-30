@@ -7,12 +7,16 @@ import { fileURLToPath } from 'node:url'
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const JUKEBOX = join(ROOT, '../src')
 
-// the relative paths a module imports
-export const importsOf = (code) =>
-	[...code.matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+)'/g)].map((m) => m[1])
+// the relative paths a module imports or resolves beside import.meta.url
+export const importsOf = (code) => [
+	...[...code.matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+)'/g)].map((m) => m[1]),
+	...[...code.matchAll(/new URL\(\s*'(\.[^']+)'\s*,\s*import\.meta\.url\s*\)/g)].map((m) => m[1]),
+]
 const names = new Set(['synth.js', 'theme.css'])
-for (const name of names)
+for (const name of names) {
+	if (!/\.(?:m?js|css)$/.test(name)) continue
 	for (const path of importsOf(readFileSync(join(JUKEBOX, name), 'utf8'))) names.add(path.slice(2))
+}
 
 // '/src/synth.js' -> its file in the jukebox
 export const shared = new Map([...names].map((name) => [`/src/${name}`, join(JUKEBOX, name)]))

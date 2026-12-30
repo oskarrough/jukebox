@@ -82,8 +82,8 @@ async function loadWasm() {
 			// Fall back to arrayBuffer instantiation when streaming fails (e.g. proxy headers).
 		}
 	}
-	wasmBytes = new Uint8Array(await res.arrayBuffer())
-	return WebAssembly.instantiate(wasmBytes, {})
+	const bytes = new Uint8Array(await res.arrayBuffer())
+	return WebAssembly.instantiate(bytes, {})
 }
 
 // Lazily start async compilation when a physical instrument is first warmed or used,

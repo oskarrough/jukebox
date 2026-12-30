@@ -21,6 +21,7 @@ const MIME = {
 	'.json': 'application/json',
 	'.md': 'text/plain',
 	'.svg': 'image/svg+xml',
+	'.wasm': 'application/wasm',
 }
 
 const recordings = new Map()

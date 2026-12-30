@@ -16,6 +16,7 @@ const TYPES = {
 	'.png': 'image/png',
 	'.json': 'application/json',
 	'.ico': 'image/x-icon',
+	'.wasm': 'application/wasm',
 	'.webmanifest': 'application/manifest+json',
 }
 
