@@ -31,8 +31,18 @@ async function solo(dir, file, name) {
 	return { audio, levels: `${db(rms)}/${db(peak)}` }
 }
 
-async function compare(sound, base = 'HEAD') {
-	if (!sound || sound.startsWith('-') || process.argv.length > 4) throw new Error('Usage: bun run compare-sound <sound> [base]')
+const usage = `Usage: bun run compare-sound <sound> [base]
+       bun run compare-sound <sound> --recording <note> <file> [--from seconds] [--velocity 0.8]
+       bun run compare-sound <sound> --keys <lowest> <highest> [--velocity 0.8]`
+
+async function compare(sound, base = 'HEAD', ...args) {
+	if (!sound || sound.startsWith('-')) throw new Error(usage)
+	if (base === '--recording' || base === '--keys') {
+		const { compareNote } = await import('./compare-note.js')
+		Math.random = dice(1)
+		return compareNote(sound, base, args, usage)
+	}
+	if (args.length || base.startsWith('-')) throw new Error(usage)
 	const old = mkdtempSync(join(tmpdir(), 'jukebox-sound-'))
 	try {
 		execFileSync('git', [
@@ -74,4 +84,8 @@ if (process.argv[2] === '--pair') {
 	const b = await solo(process.cwd(), file, name)
 	const identical = a.audio.every((channel, i) => Buffer.from(channel.buffer).equals(Buffer.from(b.audio[i].buffer)))
 	console.log(identical ? `identical (${a.levels})` : `changed (${a.levels} → ${b.levels})`)
-} else await compare(...process.argv.slice(2))
+} else
+	await compare(...process.argv.slice(2)).catch((error) => {
+		console.error(error.message)
+		process.exitCode = 1
+	})

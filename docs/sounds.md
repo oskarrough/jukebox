@@ -10,7 +10,7 @@ For adding an instrument or making one more playable or believable. Which ones a
 - Verify with `cd dsp && PATH="$HOME/.blood/bin:$PATH" sh -c 'blood test && blood check && blood lint'` (the installer doesn't put `blood` on `PATH`), then run `bun run build:dsp`. All instruments share `src/dsp.wasm`, so combine changes to the physics before building it once.
 - For a physical voice, follow `dsp/trumpet.blood` (model, tests and export) and `src/trumpet.js` (mix, cache key, tail and render). That keeps tuning changes out of the shared files. Move existing voices to this layout only when you're working on them anyway. Add the voice to `PHYSICAL` in `src/dsp.js` and its mix and `physicalVoice` to `INST` in `src/synth.js`. Drums use `PHYSICAL_DRUMS` and `DRUM`.
 - Blood 0.0.26 keeps every `@export("dsp_*")` by itself. Don't add a wrapper or a call in `dsp/exports.blood`. A plain function can't call an export (`service_wiring`); only `dsp_root`, a test or `main` can. If changing an existing signature, check for an old call in `dsp_root`.
-- Keep WASM loading lazy in `src/dsp.js`, so non-physical songs pay nothing at startup. Refresh `Float32Array(e.memory.buffer, ...)` after every WASM call. Check pitch across the register in `blood test`, and level key by key: a resonance fed into a string can make one key 8 dB louder than its neighbour while every other test passes.
+- Keep WASM loading lazy in `src/dsp.js`, so non-physical songs pay nothing at startup. Refresh `Float32Array(e.memory.buffer, ...)` after every WASM call. Check pitch across the register in `blood test`, and [level key by key](#check-every-key): a resonance fed into a string can make one key 8 dB louder than its neighbour while every other test passes.
 
 ### Private builds
 
@@ -33,6 +33,30 @@ The `roof` is linear: drops rendered one at a time and added sound exactly like 
 - When a tone is wrong, check the model's parts against the real object's sizes before adding a filter. The trumpet's dull low notes came from a bell too simple and a missing mouthpiece; with both built to size, the filters that had been covering for them could go.
 - Turn one measured relationship at a time into a Blood → WASM control with a `blood test`, playable from a score or a surface. A loopjam shares the player's gestures, never rendered sound, so a control has to be something a gesture can carry.
 - Old scores sound the same unless they opt in. When a better sound replaces the old one instead, rebalance the songs, as below.
+
+### Compare a note with a recording
+
+```sh
+bun run compare-sound clavinet --recording F#5 note.wav
+bun run compare-sound clavinet --recording F#5 keyboard.mp3 --from 49.75 --velocity 0.8
+```
+
+Use concert pitch and a single held note. Start just before the strike (`--from` in seconds). The command reads the first channel, looks for the first sample at 3% of the next two seconds’ peak and prints the time it found. Check that time: a stray click can start the clock. Give it at least 250 ms of note, ideally a second. Keep recordings outside the repo.
+
+Read the last column as synth minus recording. Both start at their own attack, so microphone gain and leading silence don't decide the result.
+
+- Pitch and harmonics use 50–250 ms. Cents are relative to the named note. H1 is the fundamental; each peak is in dB relative to the strongest of the first twelve. Use a steady tone with a clear fundamental: this looks near the expected frequencies, not for missing fundamentals or unrelated bell modes.
+- RMS shows how the level changes against that same window, not absolute loudness. Edge compares 2–8 kHz with 20 Hz–2 kHz.
+- Knock compares energy below the note (40 Hz to 0.7 times its frequency) with energy around it (0.8 to 1.2 times). A positive difference at the start and a negative one at 100 ms suggest a knock that dies too fast. Rumble counts too. Below 200 Hz the bands are too close to separate in 40 ms, so use Edge and RMS instead.
+
+### Check every key
+
+```sh
+bun run compare-sound clavinet --keys F1 E6
+bun run compare-sound sax --keys Ab2 E5 --velocity 0.25
+```
+
+Give the lowest and highest notes. Each gets one dry strike offline, at velocity 0.8 unless you set it. Try soft and hard too. The command names silent keys and neighbours at least 4 dB apart, first over the attack and then while held. A jump only at the attack can be a late start; check that before turning a key up. These are leads, not test failures.
 
 ### Generated sounds
 
