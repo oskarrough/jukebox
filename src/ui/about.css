@@ -38,8 +38,8 @@
 		& > img {
 			grid-area: logo;
 			justify-self: end;
-			width: 184px;
-			margin-right: 1.4rem;
+			width: 138px;
+			margin-right: 1.1rem;
 		}
 	}
 	/* scripts/paint-about.js: always at their own size, or the logo's double, so every pixel is the same. */
@@ -49,7 +49,7 @@
 	}
 	& h1 {
 		grid-area: name;
-		font-size: clamp(6rem, 9.4vw, 10rem);
+		font-size: clamp(5rem, 7.4vw, 8rem);
 		line-height: 0.86;
 		letter-spacing: -0.055em;
 	}
@@ -360,13 +360,15 @@
 			justify-content: flex-end;
 		}
 		& section:last-child img {
-			translate: 18% 0.5rem;
+			translate: 18% 0;
 		}
 		& p {
 			text-wrap: pretty;
 		}
 		& h2 {
 			margin-bottom: 0.55rem;
+			/* one line each, so the two stay level */
+			white-space: nowrap;
 		}
 	}
 
@@ -394,11 +396,11 @@
 			grid-template-columns: auto 1fr auto;
 			padding: 1.8rem 0 2.6rem;
 			& > img {
-				width: 138px;
+				width: 92px;
 			}
 		}
 		& h1 {
-			font-size: 5.5rem;
+			font-size: 4.5rem;
 		}
 		& footer section {
 			flex-basis: 36%;
