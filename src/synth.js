@@ -9,6 +9,8 @@ import {
 	physicalDrum,
 	physicalVoice,
 	playHowl,
+	prepareAhead,
+	stopPrepare,
 	strikeConga,
 	strikeCrash,
 	strikeHat,
@@ -1993,8 +1995,8 @@ function createSynth(ctx, dest, opts = {}) {
 		},
 		// Builds plucked-string buffers ahead of time, a few at a time, in the
 		// order they'll be heard from `cue`.
-		warm(song, cue = { list: 'intro', i: 0 }, budgetMs = 12) {
-			warmDsp(S, song, cue, mtof, budgetMs)
+		warm(song, cue = { list: 'intro', i: 0 }, budgetMs = 12, start = null) {
+			warmDsp(S, song, cue, mtof, budgetMs, start)
 			const todo = []
 			const seen = new Set()
 			const rest = song[cue.list].events.slice(cue.i)
@@ -2045,11 +2047,15 @@ function createSynth(ctx, dest, opts = {}) {
 			})
 			const pumping = ch.filter((c) => c.duck)
 			const holding = new Set()
+			const prep = { song: null, start: null, lastScan: -Infinity, pins: null }
 			let stopped = false
 			return {
 				bus,
 				sendBus,
 				ch,
+				prepare(s, start, cue, now) {
+					if (!stopped) prepareAhead(S, s, start, cue, now, mtof, prep)
+				},
 				// `through` is a surface's own filter for the note, see into().
 				play(ev, t, through) {
 					const c = ch[ev.v]
@@ -2125,6 +2131,7 @@ function createSynth(ctx, dest, opts = {}) {
 				stop(fade = 0.06) {
 					const now = ctx.currentTime
 					stopped = true
+					stopPrepare(S, prep)
 					for (const held of holding) held.end(now)
 					holding.clear()
 					bus.gain.cancelScheduledValues(now)

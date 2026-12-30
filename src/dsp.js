@@ -8,7 +8,12 @@ import { addUp, dropKey, dropsOf, hitKey, hitOf } from './roof.js'
 import { shapes } from './amp.js'
 import { STROKES, handNotes } from './guitar-hand.js'
 
-const MAX_CACHE = 240
+// Byte cap for cached physical AudioBuffers so long songs don't exhaust memory on phones.
+const MAX_CACHE_BYTES = 48 * 1024 * 1024
+// Seconds of upcoming notes kept warm in the background worker ahead of the playhead.
+const LOOKAHEAD_SEC = 12
+const SCAN_INTERVAL = 0.25
+const WORKER_IDLE_MS = 5000
 // Landings of one snare stroke. They share its wire collisions, and a hand takes the next each time.
 const SNARE_TAKES = 7
 const MAX_NOTE_SEC = 18
@@ -45,10 +50,18 @@ function ensureReady() {
 	if (wasmExports) return Promise.resolve(wasmExports)
 	if (!wasmReady) {
 		wasmReady = WebAssembly.instantiate(getBytes(), {})
-			.then(({ instance }) => initExports(instance))
+			.then(({ module, instance }) => {
+				drumModule ??= module
+				return initExports(instance)
+			})
 			.catch(() => null)
 	}
 	return wasmReady
+}
+
+function ensureModule() {
+	if (drumModule) return Promise.resolve(drumModule)
+	return ensureReady().then(() => (drumModule ??= new WebAssembly.Module(getBytes())))
 }
 
 function getWasm() {
@@ -546,11 +559,11 @@ function liveRingingDrum(ctx, out, kind) {
 		return () => {}
 	}
 	if (!worklets.has(ctx)) worklets.set(ctx, ctx.audioWorklet.addModule(new URL('./hat.js', import.meta.url)))
-	const loaded = worklets.get(ctx).then(() => {
+	const loaded = Promise.all([worklets.get(ctx), ensureModule()]).then(([, module]) => {
 		const node = new AudioWorkletNode(ctx, 'jukebox-hat', {
 			numberOfInputs: 0,
 			outputChannelCount: [1],
-			processorOptions: { module: drumModule, seed: seeds[kind], kind },
+			processorOptions: { module, seed: seeds[kind], kind },
 		})
 		node.connect(out)
 		return node
@@ -560,6 +573,13 @@ function liveRingingDrum(ctx, out, kind) {
 			node.port.postMessage(event)
 			if (!event) node.disconnect()
 		})
+}
+
+function warmRingingDrums(ctx, song) {
+	if (!ctx?.audioWorklet || ctx.startRendering) return
+	if (!song.voices.some((v) => isRingingDrum(v.inst))) return
+	ensureReady()
+	if (!worklets.has(ctx)) worklets.set(ctx, ctx.audioWorklet.addModule(new URL('./hat.js', import.meta.url)))
 }
 
 export function strikeHat(ctx, out, time, vel, hat = 'closed', pressure = 1) {
@@ -597,8 +617,16 @@ export function strikeConga(ctx, out, time, vel) {
 }
 
 function sendRingingDrum(ctx, out, time, kind, event) {
-	drumModule ??= new WebAssembly.Module(getBytes())
-	if (ctx.startRendering) return offlineRingingDrum(ctx, out, kind, event)
+	if (ctx.startRendering) {
+		drumModule ??= new WebAssembly.Module(getBytes())
+		return offlineRingingDrum(ctx, out, kind, event)
+	}
+	if (!ctx.audioWorklet) {
+		if (!warned)
+			console.warn('Hi-hats, ride, crash and conga are silent here: browsers only play them live on an https address or localhost')
+		warned = true
+		return
+	}
 	const pairs = live[kind]
 	let pair = pairs.get(out)
 	if (!pair) {
@@ -621,27 +649,65 @@ function sendRingingDrum(ctx, out, time, kind, event) {
 export const isPhysical = (name) =>
 	name === 'roof' || isRingingDrum(name) || Object.hasOwn(PHYSICAL, name) || Object.hasOwn(PHYSICAL_DRUMS, name)
 
-function cachePut(S, key, buf) {
-	if (!S.dsp) S.dsp = new Map()
-	drop(key)
-	S.dsp.set(key, buf)
-	S.dspRoom = (S.dspRoom || 0) + room(buf)
-	while (S.dspRoom > MAX_CACHE) drop(S.dsp.keys().next().value)
-	function drop(old) {
-		if (!S.dsp.has(old)) return
-		S.dspRoom -= room(S.dsp.get(old))
+function bufBytes(buf) {
+	if (buf.roll) {
+		let bytes = buf.roll.byteLength
+		const cut = buf.roll.byteLength / SNARE_TAKES
+		for (const c of buf.cuts) if (c) bytes += cut
+		return bytes
+	}
+	return buf.length * (buf.numberOfChannels || 1) * 4
+}
+
+function isPinned(S, key) {
+	if (!S.dspPins) return false
+	for (const owner of S.dspPins) if (owner.pins?.has(key)) return true
+	return false
+}
+
+function evict(S, keepKey) {
+	for (const old of S.dsp.keys()) {
+		if (S.dspBytes <= MAX_CACHE_BYTES) return
+		if (old === keepKey || isPinned(S, old)) continue
+		S.dspBytes -= bufBytes(S.dsp.get(old))
+		S.dsp.delete(old)
+	}
+	for (const old of S.dsp.keys()) {
+		if (S.dspBytes <= MAX_CACHE_BYTES) return
+		if (old === keepKey) continue
+		S.dspBytes -= bufBytes(S.dsp.get(old))
 		S.dsp.delete(old)
 	}
 }
-// A strum is six short notes: four of those take the place of one long one, or a page of flamenco would push out its own notes.
-const room = (buf) => (buf.duration < 0.6 ? 0.25 : 1)
+
+function cachePut(S, key, buf) {
+	if (!S.dsp) S.dsp = new Map()
+	if (S.dsp.has(key)) {
+		S.dspBytes -= bufBytes(S.dsp.get(key))
+		S.dsp.delete(key)
+	}
+	S.dsp.set(key, buf)
+	S.dspBytes = (S.dspBytes || 0) + bufBytes(buf)
+	if (S.dspBytes > MAX_CACHE_BYTES) evict(S, key)
+}
+
+const dropCache = new Map()
+function cachedDrop(sr, drop) {
+	const key = dropKey(sr, drop)
+	let samples = dropCache.get(key)
+	if (!samples) {
+		samples = renderDrop(sr, drop)
+		dropCache.set(key, samples)
+		if (dropCache.size > 64) dropCache.delete(dropCache.keys().next().value)
+	}
+	return samples
+}
 
 // One note as bare samples, with no AudioContext: a worker can call this off the main thread.
 // Blocks while it renders (tens of ms for a long guitar note).
 export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
 	if (name === 'roof') {
-		const drops = new Map(dropsOf(p.hit).map((drop) => [dropKey(sr, drop), renderDrop(sr, drop)]))
-		const ears = finish(addUp(sr, p.hit, (drop) => drops.get(dropKey(sr, drop))))
+		const ears = finish(addUp(sr, p.hit, (drop) => cachedDrop(sr, drop)))
 		return { ears, buffer: ears[0].buffer }
 	}
 	if (name === 'howl') return finish(howl(sr, f, d, v, p))
@@ -778,6 +844,10 @@ function snareBuffer(S, hand, t, v, at, event) {
 		const b = S.ctx.createBuffer(1, n, sr)
 		b.getChannelData(0).set(bank.roll.subarray(n * slot, n * (slot + 1)))
 		bank.cuts[slot] = b
+		if (S.dsp?.get(key) === bank) {
+			S.dspBytes = (S.dspBytes || 0) + n * 4
+			if (S.dspBytes > MAX_CACHE_BYTES) evict(S, key)
+		}
 	}
 	return bank.cuts[slot]
 }
@@ -889,27 +959,25 @@ export function physicalVoice(name) {
 	}
 }
 
-// A hit on the roof, a little at a time: its drops, then their sum. S.roof keeps both; there are only so many.
+// A hit on the roof, a little at a time: its drops, then their sum.
 function* roofHit(S, hit) {
 	const sr = S.ctx.sampleRate
-	S.roof ??= new Map()
 	for (const drop of dropsOf(hit)) {
-		const key = dropKey(sr, drop)
-		if (S.roof.has(key)) continue
-		S.roof.set(key, renderDrop(sr, drop))
+		if (dropCache.has(dropKey(sr, drop))) continue
+		cachedDrop(sr, drop)
 		yield
 	}
-	return keepRoof(S, hitKey(sr, hit), yield* addUp(sr, hit, (drop) => S.roof.get(dropKey(sr, drop))))
+	return keepRoof(S, hitKey(sr, hit), yield* addUp(sr, hit, (drop) => cachedDrop(sr, drop)))
 }
 
 function keepRoof(S, key, ears) {
-	S.roof ??= new Map()
-	if (!S.roof.has(key)) {
-		const buf = S.ctx.createBuffer(2, ears[0].length, S.ctx.sampleRate)
+	let buf = S.dsp?.get(key)
+	if (!buf) {
+		buf = S.ctx.createBuffer(2, ears[0].length, S.ctx.sampleRate)
 		ears.forEach((ear, c) => buf.getChannelData(c).set(ear))
-		S.roof.set(key, buf)
 	}
-	return S.roof.get(key)
+	cachePut(S, key, buf)
+	return buf
 }
 
 function finish(steps) {
@@ -923,7 +991,8 @@ function finish(steps) {
 export function strikeRoof(S, out, t, vel, p, event) {
 	const { ctx } = S
 	const hit = hitOf(vel, event)
-	const buf = S.roof?.get(hitKey(ctx.sampleRate, hit)) ?? finish(roofHit(S, hit))
+	const key = hitKey(ctx.sampleRate, hit)
+	const buf = S.dsp?.has(key) ? storePhysical(S, key, null) : finish(roofHit(S, hit))
 	const src = ctx.createBufferSource()
 	src.buffer = buf
 	if (hit.kind !== 'rain') {
@@ -957,19 +1026,34 @@ export function physicalDrum(name) {
 }
 
 // The same keys and render arguments for advance preparation and the regular lookahead.
-function warmList(S, song, events, mtof) {
+// `entries` is a list of `{ ev, t }` where `t` is the exact Web Audio start time, or `null`
+// before a song's clock is known. Returns `{ allKeys, missing }`.
+function collectNotes(S, song, entries, mtof) {
+	const allKeys = new Set()
 	const todo = new Map()
 	const sr = S.ctx.sampleRate
-	for (const ev of events) {
+	const takes = new Map()
+	const activeSlur = new Map()
+	const add = (key, args) => {
+		allKeys.add(key)
+		if (!S.dsp?.has(key) && !todo.has(key)) todo.set(key, args)
+	}
+	for (const { ev, t } of entries) {
 		const voice = song.voices[ev.v]
+		if (!voice) continue
+		const s = ev.slur
+		if (s && !ev.hand) {
+			const prev = activeSlur.get(ev.v)
+			if (prev && prev.run === s.run && (t == null || Math.abs(prev.t + ev.t - t) < 0.05)) continue
+		}
 		if (voice.inst === 'roof') {
 			const hit = hitOf(ev.vel, ev)
-			todo.set(hitKey(sr, hit), ['roof', sr, 0, 0, 0, { hit }])
+			add(hitKey(sr, hit), ['roof', sr, 0, 0, 0, { hit }])
 			continue
 		}
 		if (voice.inst === 'asnare') {
 			const key = rollKey(S, sr, ev.vel, voice.spot, ev)
-			if (!todo.has(key)) todo.set(key, ['asnare', sr, 0, 0, ev.vel, { spot: voice.spot, roll: true }, ev.snareSeed])
+			add(key, ['asnare', sr, 0, 0, ev.vel, { spot: voice.spot, roll: true }, ev.snareSeed])
 			continue
 		}
 		if (PHYSICAL_DRUMS[voice.inst]) {
@@ -978,13 +1062,13 @@ function warmList(S, song, events, mtof) {
 			const taps = (!sweep && PHYSICAL_DRUMS[voice.inst].taps) || 1
 			for (let slot = 0; slot < taps; slot++) {
 				const key = taps > 1 ? `${base}#${slot}` : base
-				if (!todo.has(key)) todo.set(key, [voice.inst, sr, 0, sweep, ev.vel, { spot: voice.spot }, taps > 1 ? finger(slot) : 0])
+				add(key, [voice.inst, sr, 0, sweep, ev.vel, { spot: voice.spot }, taps > 1 ? finger(slot) : 0])
 			}
 			continue
 		}
 		if (leans(voice, ev)) {
 			const [key, args] = howlNote(S, voice, ev, mtof)
-			if (!todo.has(key)) todo.set(key, args)
+			add(key, args)
 			continue
 		}
 		const spec = PHYSICAL[voice.inst]
@@ -992,53 +1076,79 @@ function warmList(S, song, events, mtof) {
 		if (ev.hand) {
 			for (const { m, d, vel, hand } of handNotes(ev)) {
 				const p = { bright: voice.bright, hand }
-				const key = spec.key(sr, mtof(m), duration(d), vel, p)
-				if (!todo.has(key)) todo.set(key, [voice.inst, sr, mtof(m), duration(d), vel, p, 0])
+				const f = mtof(m)
+				const dur = duration(d)
+				add(spec.key(sr, f, dur, vel, p), [voice.inst, sr, f, dur, vel, p, 0])
 			}
 			continue
 		}
+		let rawDur = ev.d
+		let glide = voice.glide
+		if (s && s.i < s.run.length - 1) {
+			activeSlur.set(ev.v, { run: s.run, t: t != null ? t - ev.t : 0 })
+			const last = s.run.at(-1)
+			rawDur = last.t - ev.t + last.d
+			glide = Math.min(glide, ev.d)
+		}
 		const n = ev.m.length
 		const vs = ev.vel / (voice.inst === 'eguitar' ? 1 : Math.sqrt(n))
-		ev.m.forEach((m, i) => {
+		const d = duration(rawDur)
+		for (let i = 0; i < n; i++) {
+			const m = ev.m[i]
 			const from = ev.g != null && i === n - 1 ? mtof(ev.g) : 0
-			// A turning motor's disc angle depends on when the note lands, which nobody knows yet.
-			if (voice.motor) return
-			const p = {
+			// A turning motor's disc angle depends on when the note lands; skip only when clock time is unknown.
+			if (voice.motor && t == null) continue
+			let p = {
 				bright: voice.bright,
 				att: voice.att,
 				rel: voice.rel,
-				glide: voice.glide,
+				glide,
 				motor: voice.motor,
 				spot: voice.spot,
 				from,
 				breath: ev.breath || null,
 				palm: ev.palm,
 			}
+			if (spec.at && t != null) p = spec.at(p, t)
 			const f = mtof(m)
-			const d = duration(ev.d)
 			const baseKey = spec.key(sr, f, d, vs, p)
-			const slots = spec.variants > 1 ? spec.variants : 1
-			for (let slot = 0; slot < slots; slot++) {
-				const key = slots > 1 ? `${baseKey}#${slot}` : baseKey
-				if (!todo.has(key)) todo.set(key, [voice.inst, sr, f, d, vs, p, slots > 1 ? finger(slot) : 0])
-			}
-		})
+			if (spec.variants > 1) {
+				const idx = takes.has(baseKey) ? takes.get(baseKey) : S.dspTake?.get(baseKey) || 0
+				takes.set(baseKey, (idx + 1) % spec.variants)
+				add(`${baseKey}#${idx}`, [voice.inst, sr, f, d, vs, p, finger(idx)])
+			} else add(baseKey, [voice.inst, sr, f, d, vs, p, 0])
+		}
 	}
-	return [...todo]
+	return { allKeys, missing: [...todo] }
 }
 
-export function openingNotes(S, song, mtof) {
-	const events = (song.intro.dur ? song.intro : song.loop).events
-	let end = 0
-	while (events[end]?.t === 0) end++
-	const notes = warmList(S, song, events.slice(0, end), mtof).filter(([key]) => !S.dsp?.has(key) && !S.roof?.has(key))
-	if (notes.length) ensureReady()
-	return notes
+function windowEntries(song, cue, start, fromTime, untilTime) {
+	const entries = []
+	let list = cue.list
+	let idx = cue.i
+	let offset = cue.offset ?? (list === 'loop' ? song.intro.dur : 0)
+	for (let guard = 0; guard < 4000; guard++) {
+		const events = song[list].events
+		if (idx >= events.length) {
+			if (!song.loop.dur) break
+			const next = list === 'intro' ? song.intro.dur : offset + song.loop.dur
+			if (start != null && start + next > untilTime) break
+			if (start == null && next > untilTime) break
+			list = 'loop'
+			idx = 0
+			offset = next
+			continue
+		}
+		const ev = events[idx++]
+		const abs = offset + ev.t
+		const t = start != null ? start + abs : null
+		if ((t ?? abs) > untilTime) break
+		if ((t ?? abs) >= fromTime) entries.push({ ev, t })
+	}
+	return entries
 }
 
-export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
-	const rest = song[cue.list].events.slice(cue.i)
-	const todo = warmList(S, song, rest.concat(song.loop.events), mtof)
+function runMainSliced(S, todo, budgetMs = 12) {
 	if (!todo.length) return
 	let i = 0
 	let slow = null // a hit on the roof or a howling chord, half done
@@ -1050,16 +1160,154 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 				continue
 			}
 			const [key, args] = todo[i++]
-			if (args[0] === 'roof') {
-				if (!S.roof?.has(key)) slow = roofHit(S, args[5].hit)
-			} else if (args[0] === 'howl' && !S.dsp?.has(key)) slow = howlAhead(S, key, args)
-			else storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(...args))
+			if (S.dsp?.has(key)) continue
+			if (args[0] === 'roof') slow = roofHit(S, args[5].hit)
+			else if (args[0] === 'howl') slow = howlAhead(S, key, args)
+			else storePhysical(S, key, renderPhysical(...args))
 		}
 		if (slow || i < todo.length) setTimeout(step, 15)
 	}
 	ensureReady().then((ready) => {
 		if (ready) step()
 	})
+}
+
+function pumpWorker(S) {
+	const work = S.dspWork
+	if (!work || work.active || work.noWorker) return
+	while (work.queue.length) {
+		const item = work.queue.shift()
+		work.queued.delete(item.key)
+		if (S.dsp?.has(item.key)) continue
+		if (!work.worker) {
+			try {
+				work.worker = new Worker(new URL('./opening.worker.js', import.meta.url), { type: 'module' })
+				work.worker.onmessage = ({ data }) => {
+					if (!data || work.active?.job !== data.job) return
+					work.active = null
+					storePhysical(S, data.key, data.samples)
+					pumpWorker(S)
+				}
+				work.worker.onerror = work.worker.onmessageerror = () => {
+					const rest = work.active ? [[work.active.key, work.active.args]] : []
+					while (work.queue.length) {
+						const q = work.queue.shift()
+						rest.push([q.key, q.args])
+					}
+					work.queued.clear()
+					work.active = null
+					work.worker?.terminate()
+					work.worker = null
+					work.noWorker = true
+					runMainSliced(S, rest)
+				}
+				sameSounds(work.worker)
+			} catch {
+				work.noWorker = true
+				const rest = [[item.key, item.args], ...work.queue.map((q) => [q.key, q.args])]
+				work.queue.length = 0
+				work.queued.clear()
+				runMainSliced(S, rest)
+				return
+			}
+		}
+		if (work.idleTimer) {
+			clearTimeout(work.idleTimer)
+			work.idleTimer = null
+		}
+		const job = ++work.job
+		work.active = { job, key: item.key, args: item.args, owner: item.owner }
+		work.worker.postMessage({ job, key: item.key, args: item.args })
+		return
+	}
+	if (work.worker && !work.idleTimer) {
+		work.idleTimer = setTimeout(() => {
+			work.idleTimer = null
+			if (!work.active && !work.queue.length) {
+				work.worker?.terminate()
+				work.worker = null
+			}
+		}, WORKER_IDLE_MS)
+	}
+}
+
+function enqueueWork(S, notes, owner, budgetMs = 12) {
+	if (!notes.length) return
+	if (typeof S.ctx.startRendering === 'function' || typeof Worker !== 'function' || S.dspWork?.noWorker) {
+		return runMainSliced(S, notes, budgetMs)
+	}
+	const work = (S.dspWork ??= { worker: null, queue: [], queued: new Set(), active: null, job: 0, idleTimer: null, noWorker: false })
+	for (const [key, args] of notes) {
+		if (S.dsp?.has(key) || work.queued.has(key) || work.active?.key === key) continue
+		work.queued.add(key)
+		work.queue.push({ key, args, owner })
+	}
+	pumpWorker(S)
+}
+
+export function openingNotes(S, song, mtof) {
+	const events = (song.intro.dur ? song.intro : song.loop).events
+	let end = 0
+	while (events[end]?.t === 0) end++
+	const { missing } = collectNotes(
+		S,
+		song,
+		events.slice(0, end).map((ev) => ({ ev, t: null })),
+		mtof,
+	)
+	if (missing.length) ensureReady()
+	return missing
+}
+
+export function warmDsp(S, song, cue, mtof, budgetMs = 12, start = null) {
+	warmRingingDrums(S.ctx, song)
+	if (typeof S.ctx.startRendering === 'function') {
+		const rest = song[cue.list].events.slice(cue.i)
+		const { missing } = collectNotes(
+			S,
+			song,
+			rest.concat(song.loop.events).map((ev) => ({ ev, t: null })),
+			mtof,
+		)
+		runMainSliced(S, missing, budgetMs)
+		return
+	}
+	const base =
+		start != null
+			? start + (cue.offset ?? 0) + (song[cue.list].events[cue.i]?.t ?? 0)
+			: (cue.offset ?? 0) + (song[cue.list].events[cue.i]?.t ?? 0)
+	const entries = windowEntries(song, cue, start, base - 0.05, base + LOOKAHEAD_SEC)
+	const { missing } = collectNotes(S, song, entries, mtof)
+	enqueueWork(S, missing, null, budgetMs)
+}
+
+// Keeps upcoming physical notes (including motor-driven vibes with exact shaft angle)
+// prepared in the background worker ahead of the playhead, and pins them against eviction.
+export function prepareAhead(S, song, start, cue, now, mtof, owner) {
+	if (typeof S.ctx.startRendering === 'function') return
+	if (owner.song === song && owner.start === start && now - owner.lastScan < SCAN_INTERVAL) return
+	if (owner.song !== song) warmRingingDrums(S.ctx, song)
+	owner.song = song
+	owner.start = start
+	owner.lastScan = now
+	const entries = windowEntries(song, cue, start, now - 0.05, now + LOOKAHEAD_SEC)
+	const { allKeys, missing } = collectNotes(S, song, entries, mtof)
+	owner.pins = allKeys
+	;(S.dspPins ??= new Set()).add(owner)
+	enqueueWork(S, missing, owner)
+}
+
+export function stopPrepare(S, owner) {
+	S.dspPins?.delete(owner)
+	owner.pins = null
+	const work = S.dspWork
+	if (!work) return
+	for (let i = work.queue.length - 1; i >= 0; i--) {
+		if (work.queue[i].owner === owner) {
+			work.queued.delete(work.queue[i].key)
+			work.queue.splice(i, 1)
+		}
+	}
 }
 
 // On the dev server only: a rebuilt sound waits for a manual reload, so it never cuts off whoever is

@@ -38,6 +38,7 @@ export function join(song, since, now) {
 // Schedules a session's notes up to `horizon`, looping forever.
 export function feed(p, horizon, now) {
 	const song = p.song
+	p.session.prepare?.(song, p.start, p.cue, now)
 	for (let guard = 0; guard < 5000; guard++) {
 		const events = song[p.cue.list].events
 		if (p.cue.i >= events.length) {
@@ -80,12 +81,12 @@ export function begin(synth, context, src, song, lead = 0.05) {
 	// With no running clock to join, start at zero. Reading the clock once to pick
 	// a start and again to join it could skip the entire chord at that instant.
 	const at = src.since == null ? { cue: cueAt(song, 0) } : join(song, src.since, context.currentTime + lead)
-	synth.warm(song, at.cue)
 	const session = synth.session(song, level, wet)
 	if (src.since == null) {
 		at.start = context.currentTime + lead
 		src.since = -at.start
 	}
+	synth.warm(song, at.cue, undefined, at.start)
 	return { src, song, level, tone, pan, wet, session, ...at }
 }
 
