@@ -12,11 +12,11 @@ import {
 	triadOf,
 	keyOf,
 	spell,
-	mtof,
 	ROOTS,
 	MOODS,
 	moodOf,
 } from './instruments/lib/kit.js'
+import { mtof } from './instruments/lib/util.js'
 import { SERIF, INK, PAPER } from './palette.js'
 
 const VERMILION = '#d64a28'
