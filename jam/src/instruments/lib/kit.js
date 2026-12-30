@@ -33,7 +33,7 @@ export const MOODS = [
 	{ name: 'dorian', scale: 'dorian pent', from: 1 },
 	{ name: 'minor', scale: 'minor pent', from: 5 },
 ]
-// which mood a loop's scale belongs to; older and lab scales fall in with their nearest
+// which mood a loop's scale belongs to; older scales fall in with their nearest
 const MOOD_OF = { major: 0, 'major pent': 0, 'mixolydian pent': 1, dorian: 2, 'dorian pent': 2 }
 export const moodOf = (scale) => MOOD_OF[scale] ?? 3
 
@@ -128,7 +128,7 @@ export function kit(audio) {
 		for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
 	}
 
-	// key is the fallback (the lab sets it); in the jam, follow() points the kit at the shared loop
+	// key is the fallback, which tests set; in the jam, follow() points the kit at the shared loop
 	const key = { root: 'A', scale: 'minor pent' }
 	let source = () => null
 	const barSteps = (loop) => (loop?.beatsPerBar ?? 4) * 4

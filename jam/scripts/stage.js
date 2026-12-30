@@ -8,7 +8,6 @@ rmSync(dist, { recursive: true, force: true })
 for (const path of [
 	'index.html',
 	'icons',
-	'lab',
 	'src',
 	'sync/index.html',
 	'sync/sync.js',

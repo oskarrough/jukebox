@@ -1,4 +1,4 @@
-// Phrase adapters for the lab instruments: state <-> { n, drums, notes: [{ s, p, v }] }.
+// Phrase adapters for the instruments that don't have theirs in src/phrase.js: state <-> { n, drums, notes: [{ s, p, v }] }.
 // See src/phrase.js. `to` reads one loop of a seat; `from` writes a phrase back as close as its gestures allow.
 import { SLOTS, clamp, intersect } from './util.js'
 import { hit } from '../gears.js'

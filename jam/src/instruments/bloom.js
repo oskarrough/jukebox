@@ -462,9 +462,6 @@ export default {
 				amp.gain.cancelScheduledValues(audio.currentTime)
 				amp.gain.setTargetAtTime(0, audio.currentTime, 0.05)
 			},
-			randomize() {
-				this.setState(gen())
-			},
 			dispose() {
 				if (hosted) return pause()
 				amp.gain.cancelScheduledValues(audio.currentTime)

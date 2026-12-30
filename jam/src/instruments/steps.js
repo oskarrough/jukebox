@@ -823,9 +823,6 @@ export default {
 				state.s = Array.from({ length: N }, (_, k) => structuredClone(state.s[k % from]) || 0)
 				state.len = N
 			},
-			randomize() {
-				this.setState(gen(barSteps))
-			},
 			dispose() {
 				held = null
 			},

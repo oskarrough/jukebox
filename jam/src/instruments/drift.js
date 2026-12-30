@@ -301,9 +301,6 @@ export default {
 				state.stones.forEach((s) => struck.delete(s))
 				if (held) held.tend([], null, audio.currentTime)
 			},
-			randomize() {
-				this.setState(gen(clock.steps, params))
-			},
 			dispose() {
 				state.stones = []
 				sync()

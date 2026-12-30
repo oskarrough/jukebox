@@ -303,9 +303,6 @@ export default {
 				if (held) this.pause()
 				else if (!live) amp.gain.setTargetAtTime(0, audio.currentTime, 0.05)
 			},
-			randomize() {
-				this.setState(gen(clock.steps, params))
-			},
 			// a finger still down has to press again
 			pause() {
 				live = lastRec = null

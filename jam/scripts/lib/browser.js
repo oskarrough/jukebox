@@ -67,11 +67,10 @@ export const launch = (pw = playwright(), args = []) =>
 	pw.chromium.launch({ args: ['--mute-audio', ...args] })
 
 // A page that records every uncaught error and console.error. Relay 404s are expected with ?ws=off.
-// ready: wait for window.jam (the jam page); pass false for pages without it, like the lab.
 export async function open(
 	browser,
 	url,
-	{ phone = false, ready = true, small = false, at = 0 } = {},
+	{ phone = false, small = false, at = 0 } = {},
 ) {
 	const ctx = await browser.newContext(
 		phone
@@ -95,7 +94,7 @@ export async function open(
 		if (m.type() === 'error' && !/404|WebSocket/.test(m.text())) page.errors.push(m.text())
 	})
 	await page.goto(url)
-	if (ready) await page.waitForFunction(() => window.jam, null, { timeout: 10000 }).catch(() => {})
+	await page.waitForFunction(() => window.jam, null, { timeout: 10000 }).catch(() => {})
 	return page
 }
 

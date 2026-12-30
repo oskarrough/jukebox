@@ -73,5 +73,3 @@ Everything else stays off the sheet. `d` always holds every param, as the whole 
 ## Helpers
 
 `lib/util.js` has small timing, pointer and drawing helpers (`withPointer`, `subSlots`, `flashes`, `view`, `isStrip`, `theme`) plus synth parts (`env`, `osc`, `noiseSrc`, `mtof`). `lib/kit.js` holds the jam's harmony and some sounds: `kit(audio).degree(d, octave)` is a scale degree in the jam's key, `kit(audio).chord(absStep)` the triad for that bar. The key and chords travel with the loop, so use these rather than fixed notes and your instrument follows when someone changes them. `lib/voiced.js` turns `[[name, fn, mark], …]` into inks, one sound per stroke: chips in the tool strip, and a note head and dash per ink so the drawing shows which is which (bass, tide and bell use it). `lib/sounds.js` plays the jukebox's own sounds (upright, 808, rhodes, glock…, any melodic one in its `src/synth.js`): `sound('rhodes', -9)` is one, trimmed in dB. `lib/erase.js` rubs out under the pen (`rubbing(e)`, `rub(e, list, d)`), and `lib/demo.js` builds the ghost hand's strokes.
-
-The [lab](../../lab/) plays the ten drawable instruments one at a time, each with its own panel.

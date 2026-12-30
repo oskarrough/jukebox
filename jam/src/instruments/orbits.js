@@ -304,9 +304,6 @@ export default {
 			clear() {
 				state.planets = []
 			},
-			randomize() {
-				this.setState(gen(clock.steps, params))
-			},
 		}
 	},
 }

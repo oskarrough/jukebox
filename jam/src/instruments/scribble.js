@@ -278,9 +278,6 @@ export default {
 			clear() {
 				state.pts = []
 			},
-			randomize() {
-				this.setState(gen(clock.steps, params))
-			},
 		}
 	},
 }

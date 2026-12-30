@@ -386,9 +386,6 @@ export default {
 			clear() {
 				state.hits = []
 			},
-			randomize() {
-				this.setState(gen(clock.steps, params))
-			},
 		}
 	},
 }

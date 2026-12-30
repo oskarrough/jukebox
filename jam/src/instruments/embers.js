@@ -361,9 +361,6 @@ export default {
 				lastLoop = null
 			},
 			hasEmber: (id) => burned.has(id) || state.sparks.some((sp) => sp.id === id),
-			randomize() {
-				this.setState(gen(clock.steps, params))
-			},
 		}
 	},
 }

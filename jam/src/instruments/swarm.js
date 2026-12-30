@@ -432,9 +432,6 @@ export default {
 				state.wires = []
 				state.flies = null
 			},
-			randomize() {
-				this.setState(gen(clock.steps, params))
-			},
 		}
 	},
 }

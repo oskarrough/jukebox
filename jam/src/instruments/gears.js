@@ -331,9 +331,6 @@ export default {
 					r.rot = 0
 				})
 			},
-			randomize() {
-				this.setState(gen(clock.steps, params))
-			},
 		}
 	},
 }
