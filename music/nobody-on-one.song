@@ -1,42 +1,98 @@
 title    Nobody on One
-about    Shuffling reggae-funk in G minor, after the sunnier end of 1980: for seven bars the whole band leaves the first beat empty and dances around the hole, then everybody jumps in it at once.
+about    Shuffling, sunny reggae-funk in G minor, after 1980: two bars plant beat one, seven bars pull the floor out from under it while the upright bass owns the tune, everybody lands on bar eight, and a sunny B flat bridge claims beat one before springing the trap again.
 tags     physical
 key      Gm
-tempo    132
+tempo    108
 beats    4
-steps    3
+steps    4
+swing    0.24
 reverb   0.22
 
-voice horn   trumpet vol=0.45 pan=-0.18 rel=0.08 rev=0.2
-voice sax    sax     vol=0.8 pan=0.18  rel=0.08 rev=0.18
-voice skank  guitar  vol=1.05 pan=0.4   bright=1.2 gate=0.6 rel=0.05 rev=0.1 part=rootless center=D4
-voice chop   piano   vol=0.8  pan=-0.4  gate=0.6 rel=0.06 rev=0.1 part=rootless center=G4
-voice bubble rhodes  vol=0.4  pan=-0.1  gate=0.6 rel=0.06 rev=0.1 part=rootless center=Bb3
-voice bass   upright vol=1.6  bright=1.1 rel=0.08 rev=0.03
-voice kick   akick   vol=0.9  rev=0.03
-voice snare  asnare  vol=0.5  spot=0.2  rev=0.14
-voice hat    hat     vol=0.55 pan=0.25  rev=0.05
-voice conga  conga   vol=0.5  pan=-0.35 rev=0.1
-voice tom    atom    vol=0.4 pan=0.12  rev=0.12
-voice crash  crash   vol=0.5  pan=-0.25 rev=0.2
+voice horn   trumpet vol=0.50 pan=-0.18 bright=0.96 rel=0.10 rev=0.22
+voice sax    sax     vol=0.70 pan=0.18  bright=0.92 rel=0.10 rev=0.22
+voice skank  guitar  vol=0.88 pan=0.34  bright=1.12 rel=0.06 rev=0.10
+voice piano  piano   vol=0.86 pan=-0.16 bright=0.94 gate=0.75 rel=0.12 rev=0.14
+voice bubble rhodes  vol=0.72 pan=-0.34 bright=0.92 gate=0.72 rel=0.14 rev=0.16 part=rootless center=Bb3
+voice bass   upright vol=1.28 pan=-0.04 spot=0.62 glide=0.07 rel=0.14 rev=0.04
+voice kick   akick   vol=0.64 pan=0     rev=0.04
+voice snare  asnare  vol=0.54 pan=-0.04 spot=0.08 rev=0.14
+voice rim    asnare  vol=0.72 pan=-0.12 spot=0.92 rev=0.11
+voice hat    hat     vol=0.72 pan=0.24  rev=0.06
+voice ride   ride    vol=0.52 pan=0.30  rev=0.12
+voice conga  conga   vol=0.84 pan=-0.28 rev=0.10
+voice tom    atom    vol=0.46 pan=0.14  spot=0.25 rev=0.12
+voice crash  crash   vol=1.15 pan=-0.22 rev=0.18
 
-# Beat one is empty in every track until bar 8, 0:12.7, where they all land on it.
+# 0:00.0 (2 bars = 4.44s) — Find the One: bass and percussion plant beat one twice, then push over the barline.
+pattern set
+chords | Gm9 | C13 |
+bass   | G1!--- .. Bb1? C2 D2!- F2- D2? C2 Bb1- | C2!--- .. G2?- E2!- C2- Bb1? A1 . D2! |
+kick   | x... .... x... .... | x... .... x... ...o |
+rim    | .... x..o .... x..o | .... x..o .... x.o. |
+hat    | x.o. x.o. x.o. O.p. | x.o. x.o. x.o. O.p. |
+conga  | o... ..o. x..o X.o. | o... ..o. x..o X..X |
+
+# 0:04.4 (8 bars = 17.78s) — Nobody on One: beat one is empty in every track for 7 bars while bass owns the tune; everybody lands together on bar 8 (0:20.0).
 pattern A
-chords | Gm7 | C9 | Gm7 | C9 | Ebmaj7 | D7#9 | Gm7 | % |
-bass   | . . G1 Bb1- C2 D2- . F2- D2 | . . C2 E2- G2 Bb2- A2 G2- E2 | . . G1 Bb1- C2 D2- . F2- F#2 | . . G2 E2- . C2- . Bb1- A1 |
-bass   | . . Eb2 G2- Bb2 D3- . Bb2- G2 | . . D2 F#2- A2 C3- . A2- F#2 | . . G1 Bb1- C2 D2- . F2- F#2 | G1!-- ... ... D2- F#2 |
-horn   | ..... D5 F5- G5 F5- D5 | . . E5--- . D5- C5 Bb4- | ..... D5 F5- G5 F5- D5 | . . A5--- . G5- E5 C5- |
-horn   | . . Bb5- . G5- Eb5 D5-- . | . . C5- . D5- F5 F#5-- . | . . G5 F5- D5 F5- D5 C5- Bb4 | G5!-- ... ... ... |
-sax    | ..... D4 F4- G4 F4- D4 | . . E4--- . D4- C4 Bb3- | ..... D4 F4- G4 F4- D4 | . . E4--- . E4- C4 G3- |
-sax    | . . G4- . Eb4- C4 Bb3-- . | . . F#4- . A4- C5 D5-- . | . . Bb4 A4- G4 A4- G4 E4- D4 | D5!-- ... ... ... |
-skank  | ...X.....X.. | ...X.o...X.. | ...X.....X.. | ...X.o...X.o | ...X.....X.. | ...X.o...X.. | ...X.....X.. | X-.......... |
-chop   | ...x.....x.. | % | % | % | % | % | % | X-.......... |
-bubble | ..o..x..o..x | % | % | % | % | % | % | X-.......... |
-kick   | ......X..... | ......X....o | ......X..... | ......X.o..o | ......X..... | ......X....o | ......X..... | X........... |
-snare  | .....oX....o | ..o...X..... | .....oX....o | ..o...X..o.o | .....oX....o | ..o...X..... | .....oX..xxX | X.......x.xX |
-hat    | ..ox.ox.ox.o | ..ox.ox.oO.p | ..ox.ox.ox.o | ..ox.ox.oO.p | ..ox.ox.ox.o | ..ox.ox.oO.p | ..ox.ox.ox.o | X........... |
-conga  | ..oX.o..o.xx | % | % | % | % | % | % | X........... |
-tom    | _ | _ | _ | ........x..x | _ | _ | _ | X....x..x..X |
-crash  | _ | _ | _ | _ | _ | _ | _ | X........... |
+chords | Gm9 | C13 | Gm9 | C13 | Ebmaj9 | D7#9 | Gm9 | Gm9 |
+bass   | .. G1!- . Bb1 C2- D2!--- .. F2? D2 | .... C2!- ~E2- G2!- . E2? D2- C2 Bb1 | . G1!-- Bb1? C2 D2- F2!- . D2? ~G2! F2? D2- | ... C2 ~E2!- G2- Bb2!- A2 G2 E2? . C2- |
+bass   | .. Eb2!- ~G2- Bb2- D3!- . Bb2? G2- F2- | .... D2!- F#2- A2!- C3- A2? F#2 D2- | .. G1!- Bb1? C2 D2- F2! . D2? C2 D2! . F2! F#2! | G1!!--- .... .. D2? F2 G2! . A2! . |
+skank  | .... G3+Bb3+D4+F4!:up- G3+Bb3+D4+F4?:down:mute . .... G3+Bb3+D4+F4!:up- .. | .... E3+Bb3+D4+A4!:up- .. .... E3+Bb3+D4+A4?:down:mute E3+Bb3+D4+A4!:up- . | .... G3+Bb3+D4+F4!:up- G3+Bb3+D4+F4?:down:mute . .... G3+Bb3+D4+F4!:up- G3+Bb3+D4+F4?:down:mute . | _ |
+skank  | .... G3+Bb3+D4+F4!:up- .. .... G3+Bb3+D4+F4?:down:mute G3+Bb3+D4+F4!:up- . | .... F#3+C4+F4!:up- F#3+C4+F4?:down:mute . .... F#3+C4+F4!:up- .. | .... G3+Bb3+D4+F4!:up- .. .. G3+Bb3+D4+F4?:down:mute . G3+Bb3+D4+F4!:up- .. | G3+Bb3+D4+F4!!:down--- .... .... .... |
+bubble | _ | _ | ..o..x....o..x.. | ..o.x-....o.x--- |
+bubble | _ | _ | _ | X---............ |
+piano  | _ | _ | _ | _ |
+piano  | .... .. G4+Bb4+D5! . .. F5? D5 Bb4! . .. | .... .. F#4+C5+F5! . .... A4? C5 F5! . | .. Bb4+D5? . C5+F5! . .. .... D5+G5! . .. | F4+A4+Bb4+D5!!--- .... .... .... |
+sax    | _ | _ | _ | .... .... D4? F4 G4!- Bb4- G4>- |
+sax    | .. G4<--- ~Bb4- A4- G4>--- .. | _ | _ | Bb4!!--- .... .... .... |
+horn   | _ | _ | _ | _ |
+horn   | _ | .... .. C5! . A4? F#4 A4!<--- .. | _ | D5!!--- .... .... .... |
+kick   | .... .... X... .... | .... ...o X... ...o | .... .... X..o .... | .... .... X... ..o. |
+kick   | .... ...o X... .... | .... .... X..o ...o | .... ...o X... ..x. | X... .... ..o. .... |
+snare  | .... .... X... .... | .... .... X... .... | .... .... X... .... | .... .... .... ..o. |
+snare  | .... .... X... .... | .... .... X... .... | .... .... X..o x.xX | X... .... .... .... |
+rim    | .... x..o ..o. x..o | ..o. x... .o.. x..o | .... x..o ..o. x.o. | ..o. x..o .... x... |
+rim    | .... x..o ..o. x..o | ..o. x... .o.. x.o. | .... x..o .... .... | .... .... ..o. x..o |
+hat    | ..x. x.o. x.O. p.o. | ..o. x.o. x.O. p.o. | ..x. x.o. x.O. p.o. | ..o. x.O. p.o. x.o. |
+hat    | ..x. x.o. x.O. p.o. | ..o. x.o. x.O. p.o. | ..x. x.o. x.o. x... | X... .... ..o. O.p. |
+conga  | ..o. X..o ..o. x.o. | .... o.x. ..o. X..o | ..o. X..o .o.. x.o. | .... o.x. ..X. o.o. |
+conga  | ..o. X..o ..o. x.o. | .... o.x. ..o. X.oo | ..o. X.o. o.x. X.xX | X... .... ..o. X.o. |
+tom    | _ | _ | _ | .... .... .... ..x. |
+tom    | _ | _ | .... .... ..x. .x.. | .... .... .... .... |
+crash  | _ | _ | _ | _ |
+crash  | _ | _ | _ | X... .... .... .... |
 
-loop A
+# 0:22.2 (8 bars = 17.78s) — Sunny Side of One: B flat lift where they claim beat one; ride and Rhodes open up, sax and trumpet trade phrases, then steppers drive into a stop-time turnaround.
+pattern B
+chords | Bbmaj9 | Ebmaj9 | Dm7 | Gm9 | Cm9 | F13 | Ebmaj9 | D7#9 |
+bass   | Bb1!--- .. F2? G2 Bb2!- . G2? F2- D2- | Eb2!--- .. Bb2? C3 Bb2!- G2- F2? Eb2 D2- | D2!--- .. A2? G2 F2!- . D2? C2- A1- | G1!--- .. D2? F2 G2!- F2- D2? Bb1 G1- |
+bass   | C2!--- .. G2? Bb2 C3!- . Bb2? G2- Eb2- | F2!--- .. C3? Bb2 A2!- F2- Eb2? C2 A1- | Eb2!--- .. Bb2? G2 Bb2!- . G2? F2- Eb2- | D2!--- .... D2!- .. D2? F#2 . A2! |
+skank  | _ | _ | _ | _ |
+skank  | .... Eb3+G3+Bb3+D4!:up- Eb3+G3+Bb3+D4?:down:mute . .... Eb3+G3+Bb3+D4!:up- .. | .... Eb3+A3+D4+G4!:up- .. .... Eb3+A3+D4+G4?:down:mute Eb3+A3+D4+G4!:up- . | .... G3+Bb3+D4+F4!:up- G3+Bb3+D4+F4?:down:mute . .... G3+Bb3+D4+F4!:up- .. | F#3+C4+F4!:down- .. .... F#3+C4+F4!:down- .. .... |
+bubble | x-----.x-------- | x-----.x-------- | x-----.x-------- | x-----.x----.... |
+bubble | _ | _ | ..o..x....o..x.. | X-......X-...... |
+piano  | _ | _ | _ | _ |
+piano  | _ | .. Eb4+G4+A4? . D5! . .. .. Eb4+G4+A4? . C5! . .. | .. G4+Bb4+D5? . F5! . .. .... D5+G5! . .. | F#4+C5+F5!--- .... F#4+C5+F5!--- .... |
+sax    | Bb3<--- D4- F4- G4!<>--- F4- D4- | Eb4<>--- G4- Bb4- A4>--- .... | _ | _ |
+sax    | C4!--- Eb4- G4- Bb4!- A4- G4- Eb4- | _ | Bb3!--- D4- G4- Bb4!<>--- G4- F4- | F#4!--- .... F#4!--- .... |
+horn   | _ | _ | .. A4? C5 D5!<>--- C5- A4- G4? A4 C5- | Bb4!--- G4- D4- F4>--- .... |
+horn   | _ | .. A4? C5 D5!--- C5- A4- G4? F4 A4- | G4!--- Bb4- D5- Eb5!<>--- D5- Bb4- | C5!--- .... C5!--- .... |
+kick   | x... .... x..o .... | x... ...o x... .... | x... .... x..o .... | x... ...o x... .... |
+kick   | X... x... X... x... | X... x... X... x... | X... x... X... x..o | X... .... X... .... |
+snare  | _ | _ | _ | _ |
+snare  | _ | _ | .... .... X... .... | X... .... X... .... |
+rim    | .... x..o ..o. x..o | .... x..o ..o. x.o. | .... x..o ..o. x..o | .... x..o ..o. x... |
+rim    | .... x..o ..o. x..o | .... x..o ..o. x.o. | .... x..o .... x..o | .... .... .... ..x. |
+hat    | _ | _ | _ | _ |
+hat    | x.o. x.o. x.O. p.o. | x.o. x.o. x.O. p.o. | x.o. x.o. x.O. p.o. | X... .... X... .... |
+ride   | b..o x.o. B..o x.o. | b..o x.o. B..o x.O. | b..o x.o. B..o x.o. | b..o x.o. B... .... |
+ride   | _ | _ | _ | _ |
+conga  | o... X..o ..o. x.o. | o..o X..o ..o. x.o. | o... X..o ..o. x.o. | o..o X..o .o.. X.o. |
+conga  | o... X..o ..o. x.o. | o..o X..o ..o. X.o. | o... X..o ..o. X.oo | X... .... X..o X..X |
+tom    | _ | _ | _ | _ |
+tom    | _ | _ | _ | .... .... .... x.xX |
+crash  | o... .... .... .... | _ | _ | _ |
+crash  | _ | _ | o... .... .... .... | _ |
+
+play set
+loop A B
