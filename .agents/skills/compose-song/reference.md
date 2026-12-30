@@ -84,6 +84,8 @@ For a five-step rise, write `x? x!? x x! x!!` (0.48, 0.60, 0.80, 1.00, 1.25). Pu
 
 On `conga`, hit an open `x` harder and it becomes a slap: `x!` or `X`. Keep the strength at or below 0.95 for the open tone. Bongos slap on `X`; the cuíca sings high on `X` and low on `o`.
 
+On `roof`, rain on a corrugated tin roof, `x` and `o` are single drops, left and right in turn, and anything over 0.95 (`X`, `x!`) is a bough letting go of its water: a wet backbeat. A held hit is rain for as long as it lasts, across bars too (`x--------------- | ----------------`), thinner when it's softer: `o??---` is nearly over. Rain that follows rain hands over without a gap. Give drops, boughs and rain a track each, for their own `vol=`.
+
 `brush` still plays in older scores (`x` taps, `x---` is one sweep), but leave it out of new songs.
 
 Each `hat` or `ohat` track has its own pair of cymbals. `x`, `X` and `o` strike it closed on `hat`, open on `ohat`. On either, `O` (capital O) strikes open, `c` strikes closed and `p` closes the ringing pair with just the foot. Put the foot on the same track as the open strike: `x.oo X.o. x.o. O.p.`.
@@ -95,6 +97,7 @@ On `ride`, `x X o` strike the bow (ordinary, accented, soft). `b B O` strike the
 ## Patterns and the loop
 
 - `pattern A` starts a pattern; its lines follow as `name | bar | bar |`. It lasts as long as its longest track. `pattern A tempo=90 beats=3` changes timing for that pattern alone; `tempo`, `beats`, `steps` and `swing` also work as lines inside it.
+- `pattern A loose=1>0` lets everything that falls (`roof` and `drip` tracks) land around its step instead of on it, and pulls it into time by the end of the pattern. At 1 a drop lands up to about a beat either side, and a bough comes down as separate drops. `loose=0>1` falls apart, `loose=0.5` stays half loose. Players and held rain keep time. The same score lands the same way every time, and a pattern built `from` a loose one is loose too. `rain-check` does both.
 - `pattern B from A` starts as a copy of A. A track's line in B replaces A's whole line; `lead@3 | … |` replaces bar 3 onwards, as many bars as you write, and keeps the rest. `mute hat snare` drops tracks.
 - `play intro` plays once. `loop A A2 B*2 C+5` repeats forever: `*2` twice, `+5` or `-2` transposes. With no `play` or `loop`, every pattern loops in order.
 
@@ -112,6 +115,8 @@ On `ride`, `x X o` strike the bow (ordinary, accented, soft). `b B O` strike the
 
 ## What it can't do yet
 
+- `loose` covers the whole pattern and every `roof` and `drip` track in it. One track can't come loose alone, and a player can't.
+- `pump=` only follows a `kick` track. With `akick`, nothing ducks.
 - A note can't ring from one pattern into the next. Opening a pattern with dashes or `=` is an error. For silence, use dots or `_`. Write a passage that has to ring as one longer pattern, or strike the note again softly.
 - `vol=`, `pan=` and every other track option hold for the whole song. For a fade or a move across the room, use several tracks with the same sound at different `vol=` and `pan=`. `?` and `!` change how hard a note is played, so its tone may change too.
 - `spot=` belongs to the track, not the note. Each stick or finger position needs its own track.

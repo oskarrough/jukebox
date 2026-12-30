@@ -1,6 +1,7 @@
 // The score parser, started from Simon Willison's Scrimshaw Jukebox
 // (https://tools.simonwillison.net/scrimshaw-jukebox, Apache License 2.0, see LICENSE here).
 // Ours now: change it to whatever the game needs.
+import { HANDS, dice, near } from './roof.js'
 
 const MELODIC = [
 	'steeldrum',
@@ -11,6 +12,7 @@ const MELODIC = [
 	'celesta',
 	'glock',
 	'xylophone',
+	'drip',
 	'musicbox',
 	'bell',
 	'organ',
@@ -96,6 +98,7 @@ const DRUMS = [
 	'gong',
 	'thunder',
 	'surf',
+	'roof',
 ]
 
 const PC = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
@@ -113,7 +116,7 @@ function noteToMidi(s) {
 // Every setting the head takes, as in tempo 120; tempo, beats, steps and
 // swing also work inside a pattern, and on its line as tempo=90.
 const SETTINGS = ['title', 'key', 'tempo', 'beats', 'steps', 'swing', 'reverb', 'tags', 'about', 'composer', 'by', 'game', 'street', 'at']
-const PATTERN_OPTIONS = ['tempo', 'beats', 'steps', 'swing']
+const PATTERN_OPTIONS = ['tempo', 'beats', 'steps', 'swing', 'loose']
 
 // Every option a voice line takes, as in vol=0.8.
 const OPTIONS = [
@@ -384,6 +387,13 @@ function parse(text) {
 				return inRange(ln, name, val, 1, 12, 4, 'a whole number from 1 to 12')
 			case 'swing':
 				return inRange(ln, name, val, 0, 0.75, 0)
+			case 'loose': {
+				// loose=1>0: loose at the start of the pattern, in time by its end
+				const [from, to = from, more] = val.split('>').map((s) => (s === '' ? NaN : Number(s)))
+				if (more === undefined && [from, to].every((n) => n >= 0 && n <= 1)) return [from, to]
+				err(ln, 'loose takes 0 to 1, or a change like 1>0', { kind: 'value', word: val })
+				return [0, 0]
+			}
 		}
 	}
 	const song = {
@@ -886,6 +896,9 @@ function parseChordBars(bars, barSteps, ctx) {
 }
 
 // A hi-hat track is one pair. Its usual x, X, o strikes are closed on hat and open on ohat.
+// Dashes after a hit make it last: a brush sweeps, a roof gets a shower.
+export const HELD_DRUMS = new Set(['brush', 'roof'])
+
 export const HAT_MARKS = { O: 'open', c: 'closed', p: 'foot' }
 
 // The ride's bow and bell share one ringing plate and the same three strengths.
@@ -910,7 +923,7 @@ function parseDrumBars(bars, barSteps, voice, ctx) {
 			const ch = hit[0]
 			if (k < barSteps) {
 				if (HIT[ch]) events.push({ step: start + k, len: 1, vel: hitVelocity(hit) })
-				else if (ch === '-' && voice.inst === 'brush') {
+				else if (ch === '-' && HELD_DRUMS.has(voice.inst)) {
 					// Removing a stroke on the pad leaves its dashes silent.
 					const stroke = events.at(-1)
 					if (stroke && stroke.step + stroke.len === start + k) stroke.len++
@@ -946,6 +959,33 @@ function excerpt(entries, a, b) {
 			}
 			return copy
 		})
+}
+
+/* ------------------------------------------------------------------ loose */
+// What falls instead of being played, and how many beats either side of its step it can land when it's fully loose.
+const FALLING = { roof: 1.2, drip: 0.8 }
+
+// Where a drop lands. `loose` is [from, to] over the pattern, which starts at `start` and lasts `dur`: a loose drop misses
+// its step and its place on the roof, and a loose bough comes down as separate drops. The same score always lands the same.
+function land(ev, voice, loose, start, dur, { tempo }, where) {
+	const r = dice([...where].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261))
+	const roof = voice.inst === 'roof'
+	const x = (ev.t - start) / dur
+	const now = loose ? loose[0] + (loose[1] - loose[0]) * x * x * (3 - 2 * x) : 0
+	const take = () => Math.floor(r() * 1000)
+	if (ev.rain) return [ev]
+	// Off either end of the pattern, it lands as far inside.
+	const late = (beats) => {
+		const t = Math.abs(ev.t - start + (now * beats * near(r) * 60) / tempo)
+		return start + (t < dur ? t : Math.max(0, 2 * dur - t - 0.001))
+	}
+	if (roof && ev.vel > 0.95) {
+		if (now < 0.01) return [{ ...ev, lands: { kind: 'bough', take: take() } }]
+		return Array.from({ length: HANDS }, () => ({ ...ev, t: late(FALLING.roof), lands: { kind: 'hand', take: take() } }))
+	}
+	if (now) ev.t = late(FALLING[voice.inst])
+	if (roof) ev.lands = r() < now ? { kind: 'stray', take: take() } : { kind: 'drop', take: 2 * Math.floor(r() * 2) + (ev.st % 2) }
+	return [ev]
 }
 
 /* ---------------------------------------------------------------- compile */
@@ -1071,6 +1111,7 @@ function compile(text, only) {
 			beats,
 			steps,
 			swing,
+			loose: r.opts.loose,
 			barSteps,
 			bars: Math.max(1, nBars),
 			perVoice,
@@ -1140,6 +1181,7 @@ function compile(text, only) {
 							ev.sweep = true
 							ev.d = d * voice.gate
 						}
+						if (voice.inst === 'roof' && e.len > 1) ev.rain = true
 						if (voice.echo) ev.sd = stepDur
 						// a kick tells the voices that pump how long a beat is
 						if (pumped && voice.inst === 'kick') ev.bt = 60 / p.tempo
@@ -1173,7 +1215,8 @@ function compile(text, only) {
 								held = { ev, end: e.step + e.len }
 							}
 						}
-						evs.push(ev)
+						if (FALLING[voice.inst]) evs.push(...land(ev, voice, p.loose, t, total * stepDur, p, `${sIdx} ${vi} ${e.step}`))
+						else evs.push(ev)
 					}
 				}
 				evs.sort((a, b) => a.t - b.t || a.v - b.v)

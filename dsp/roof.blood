@@ -1,0 +1,167 @@
+/// A raindrop on a corrugated steel roof (`roof`), and a drip into a tin can (`drip`).
+/// The roof is linear, so the host adds single drops up into boughs and showers: together they sound exactly like
+/// drops on one ringing roof.
+namespace jukebox.dsp
+
+@derive(Copy)
+priv struct Mode {
+    c: f64
+    s: f64
+    loss: f64
+    push: f64
+    l: f64
+    r: f64
+}
+
+priv fn silent() -> Mode { Mode { c: 0.0, s: 0.0, loss: 1.0e9, push: 0.0, l: 0.0, r: 0.0 } }
+
+/// Four modes at a time: one alone spends most of its time waiting for its own last sample.
+priv fn ring(four: [Mode; 4], push: Vec<f64>, end: u64, mut left: Vec<f64>, mut right: Vec<f64>) {
+    let a = four[0]
+    let b = four[1]
+    let c = four[2]
+    let d = four[3]
+    let ax: f64 = 0.0
+    let ay: f64 = 0.0
+    let bx: f64 = 0.0
+    let by: f64 = 0.0
+    let cx: f64 = 0.0
+    let cy: f64 = 0.0
+    let dx: f64 = 0.0
+    let dy: f64 = 0.0
+    for i in 0..end {
+        let at = a.c * ax - a.s * ay
+        let bt = b.c * bx - b.s * by
+        let ct = c.c * cx - c.s * cy
+        let dt = d.c * dx - d.s * dy
+        ay = a.s * ax + a.c * ay
+        by = b.s * bx + b.c * by
+        cy = c.s * cx + c.c * cy
+        dy = d.s * dx + d.c * dy
+        ax = at
+        bx = bt
+        cx = ct
+        dx = dt
+        if i < push.len() {
+            ax += a.push * push[i]
+            bx += b.push * push[i]
+            cx += c.push * push[i]
+            dx += d.push * push[i]
+        }
+        left[i] += a.l * ax + b.l * bx + c.l * cx + d.l * dx
+        right[i] += a.r * ax + b.r * bx + c.r * cx + d.r * dx
+    }
+}
+
+/// One drop, `mm` wide, on sheet 0 (left), 1 (middle) or 2 (right), at `x` along the ribs and `y` across them, 0 to 1.
+/// `out` holds the left ear, then the right. Returns the frames in each.
+pub fn render_roof_into(mut out: [f32], sr: f32, mm: f32, sheet: u32, x: f32, y: f32) -> u32 {
+    let fs = sr.to_f64().clamp(8000.0, 192000.0)
+    let frames = out.len() / 2
+    let size = mm.to_f64().clamp(0.3, 6.0)
+
+    // The push lasts about as long as the drop takes to fall through itself (assumed), so a big drop is darker as
+    // well as louder. Fall speed is a straight line through 4 to 9 m/s; loudness by size is tuned below its momentum.
+    let tau = size / 1000.0 / (3.0 + 1.2 * size) * fs / 2.2
+    let push: Vec<f64> = Vec.with_capacity(256)
+    let sum: f64 = 0.0
+    for i in 0..(tau * 5.0).ceil().to_u64() + 2 {
+        let t = i.to_f64()
+        let p = (-t / tau).exp() * (1.0 - (-(t + 1.0) / (tau * 0.15)).exp())
+        push.push(p)
+        sum += p
+    }
+    let force = size.pow(2.3) / sum
+
+    // Three sheets of 0.5 mm steel, 17 mm deep, nailed on four sides: far stiffer along the ribs than across them.
+    // Stiffness follows from the shape; the 2% scatter stands for nails and dents. Sizes assumed.
+    let long = if sheet == 0 { 0.9 } else if sheet == 1 { 0.82 } else { 0.97 }
+    let wide = if sheet == 0 { 0.76 } else if sheet == 1 { 0.71 } else { 0.79 }
+    let pan_l = if sheet == 0 { 1.0 } else if sheet == 1 { 0.8 } else { 0.35 }
+    let pan_r = if sheet == 0 { 0.35 } else if sheet == 1 { 0.8 } else { 1.0 }
+    let steel = 0x51f1_5eedu32 ^ (std.num.min(sheet, 2u32) * 40503u32)
+    let left: Vec<f64> = Vec.filled(frames, 0.0)
+    let right: Vec<f64> = Vec.filled(frames, 0.0)
+    let four: [Mode; 4] = [silent(), silent(), silent(), silent()]
+    let held: u64 = 0
+    for m in 1..16u64 {
+        for n in 1..90u64 {
+            let a = (m.to_f64() / long).pow(2.0)
+            let b = (n.to_f64() / wide).pow(2.0)
+            let bent = 1.0 + 0.02 * (next_noise(mut steel) + next_noise(mut steel) + next_noise(mut steel)) / 3.0
+            let turn = std.f64.PI * next_noise(mut steel)
+            let f = 0.5 * std.f64.PI * ((3612.0 * a * a + 90.0 * a * b + 2.29 * b * b) / 3.9).sqrt() * bent
+            if f >= 90.0 && f <= 13000.0 && f <= 0.45 * fs {
+                let loss = 11.0 + 0.0095 * f
+                let w = std.f64.TAU * f / fs
+                let q = (-loss / fs).exp()
+                // Highs leave a thin plate more easily than lows. Tuned, like the loss above.
+                let loud = (f / 1500.0).pow(0.6).min(2.0)
+                let shape = (std.f64.PI * m.to_f64() * x.to_f64()).sin() * (std.f64.PI * n.to_f64() * y.to_f64()).sin()
+                four[held] = Mode {
+                    c: q * w.cos(), s: q * w.sin(), loss: loss, push: force * shape,
+                    l: pan_l * loud * turn.cos(), r: pan_r * loud * (turn + 1.1).cos(),
+                }
+                held += 1
+            }
+            if held == 4 || (held > 0 && m == 15 && n == 89) {
+                let slowest = four[0].loss.min(four[1].loss).min(four[2].loss).min(four[3].loss)
+                // They stop once the slowest is 61 dB down.
+                let end = std.num.min(frames, (7.0 / slowest * fs).to_u64())
+                ring(four, push, end, mut left, mut right)
+                held = 0
+                four = [silent(), silent(), silent(), silent()]
+            }
+        }
+    }
+    let fade = 0.02 * fs
+    for i in 0..frames {
+        let g = ((frames - i).to_f64() / fade).min(1.0)
+        out[i] = (g * left[i]).to_f32()
+        out[frames + i] = (g * right[i]).to_f32()
+    }
+    frames.to_u32()
+}
+
+/// A drop falls into a can of water. The bubble it traps sings, a little flat at first and rising as it nears the
+/// surface, and the can answers with two higher rings. The rise, balance and ring times are tuned, not measured.
+pub fn render_drip_into(mut out: [f32], sr: f32, freq: f32, vel: f32) -> u32 {
+    let fs = sr.to_f64().clamp(8000.0, 192000.0)
+    let f = freq.to_f64().clamp(40.0, 4000.0)
+    let v = vel.to_f64().clamp(0.0, 1.5)
+    let phase: f64 = 0.0
+    let frames = out.len()
+    for i in 0..frames {
+        let t = i.to_f64() / fs
+        phase += std.f64.TAU * f * (1.0 - 0.09 * (-t / 0.018).exp()) / fs
+        let can = 0.22 * (2.76 * phase).sin() * (-t / 0.07).exp()
+        let rim = if f * 5.4 < 0.45 * fs { 0.1 * (5.4 * phase).sin() * (-t / 0.03).exp() } else { 0.0 }
+        let fade = ((frames - i).to_f64() / (0.02 * fs)).min(1.0)
+        out[i] = (fade * v * (1.0 - (-t / 0.0012).exp()) * (phase.sin() * (-t / 0.17).exp() + can + rim)).to_f32()
+    }
+    frames.to_u32()
+}
+
+test "a bigger drop is louder and darker, and the roof stops ringing" {
+    let small: Vec<f32> = Vec.filled(60000, 0.0f32)
+    let large: Vec<f32> = Vec.filled(60000, 0.0f32)
+    let _ = render_roof_into(mut small.slice_mut(0, 60000), 44100.0f32, 1.0f32, 1u32, 0.4f32, 0.3f32)
+    let _ = render_roof_into(mut large.slice_mut(0, 60000), 44100.0f32, 4.0f32, 1u32, 0.4f32, 0.3f32)
+    let e_small: f64 = 0.0
+    let e_large: f64 = 0.0
+    let d_small: f64 = 0.0
+    let d_large: f64 = 0.0
+    let late: f64 = 0.0
+    for i in 1..29000u64 {
+        let a = small[i].to_f64()
+        let b = large[i].to_f64()
+        e_small += a * a
+        e_large += b * b
+        d_small += (a - small[i - 1].to_f64()).pow(2.0)
+        d_large += (b - large[i - 1].to_f64()).pow(2.0)
+        if i > 28000 { late += b * b }
+    }
+    assert e_large > 10.0 * e_small
+    assert d_large / e_large < d_small / e_small
+    assert late < 0.00001 * e_large
+}

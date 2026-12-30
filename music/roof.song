@@ -1,0 +1,21 @@
+title    Roof
+about    One bar of rain, then the drops fall into step. The big wet hits are a bough letting go.
+tempo    96
+swing    0.16
+tags     demo physical
+game     demo
+
+voice rain  roof vol=0.7
+voice drops roof
+voice bough roof vol=0.7
+
+pattern A loose=1>0
+rain  | x--------------- | x?--------------- |
+drops | x.o. xoo. x.oo x.o. | xoo. xoxo x.oo xoxo |
+bough | .... X... .... X... | .... X... .... X... |
+
+pattern B
+drops | xoxo xoxo xoxo xoxo | xoxo xoxx oxxo xoxo |
+bough | .... X... .... X..X | .... X..X .... X.X. |
+
+loop A B

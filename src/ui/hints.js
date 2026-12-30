@@ -28,6 +28,7 @@ export const START = {
 	beats: '4',
 	steps: '4',
 	swing: '0.1',
+	loose: '1>0',
 }
 
 export const HINTS = {
@@ -55,6 +56,7 @@ export const HINTS = {
 	beats: 'Beats to a bar',
 	steps: 'Steps to a beat',
 	swing: 'Lazy off-beats',
+	loose: 'How far roof and drip fall from the beat; 1>0 pulls them into time',
 	reverb: 'How much room',
 	key: "The song's key",
 	tags: 'The first tag sets the song’s folder',

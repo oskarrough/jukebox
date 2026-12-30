@@ -1,0 +1,17 @@
+title    Drip
+about    Four tin cans under a leaky gutter. The drops wander, then find the tune.
+key      Dm
+tempo    96
+swing    0.16
+tags     demo physical
+game     demo
+
+voice cans drip vol=1.2 echo=3 tail=0.3 rev=0.45
+
+pattern A loose=1>0
+cans | A5 .. D6 .. C6 . A5 .. F5 . G5 .. | A5 .. D6 .. C6 . A5 .. F5 . E5 .. |
+
+pattern B
+cans | A5 .. D6 .. C6 . A5 .. F5 . G5 .. | A4 .. C5 .. F5 . E5 .. C5 . D5 .. |
+
+loop A B

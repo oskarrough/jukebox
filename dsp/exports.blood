@@ -350,6 +350,18 @@ pub fn dsp_crash_free(handle: u64) {
     let _ = std.hot.try_box_drop<Crash>(handle)
 }
 
+/// One raindrop on a tin roof (`roof`). Fills left, then right.
+@export("dsp_roof_drop")
+pub fn dsp_roof_drop(mut out: [f32], sr: f32, mm: f32, sheet: u32, x: f32, y: f32) -> u32 {
+    render_roof_into(mut out, sr, mm, sheet, x, y)
+}
+
+/// A drip into a tin can of water (`drip`).
+@export("dsp_drip_note")
+pub fn dsp_drip_note(mut out: [f32], sr: f32, freq: f32, vel: f32) -> u32 {
+    render_drip_into(mut out, sr, freq, vel)
+}
+
 /// Keep-alive anchor for `--emit cdylib` so every instrument export stays rooted in the WASM binary.
 @export("dsp_root")
 pub fn root(flag: u32) -> u32 {

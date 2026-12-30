@@ -4,7 +4,19 @@
 // the one before (%) or holds (=) is written out first; a bar a pattern
 // takes from the one it's built on gets a `voice@N` line of its own, so the
 // other pattern stays as it was. Where that can't be done, the edit is null.
-import { FOLLOW_BAR, HAT_MARKS, HIT_STEP, HOLD_TOKEN, NOTE_TOKEN, REST_TOKEN, RIDE_MARKS, compile, noteToMidi, parse } from '../score.js'
+import {
+	FOLLOW_BAR,
+	HAT_MARKS,
+	HELD_DRUMS,
+	HIT_STEP,
+	HOLD_TOKEN,
+	NOTE_TOKEN,
+	REST_TOKEN,
+	RIDE_MARKS,
+	compile,
+	noteToMidi,
+	parse,
+} from '../score.js'
 import { prefersFlats, scaleOf, spellPc, transposeToken } from '../key.js'
 import { barAt, columnOf } from './link.js'
 
@@ -218,7 +230,7 @@ function readDrums(src, n, { drum, inst }) {
 	const hits = src.match(HIT_STEP) ?? []
 	const marks = inst === 'ride' ? RIDE_MARKS : inst === 'hat' || inst === 'ohat' ? HAT_MARKS : null
 	if (hits.length !== n || hits.some(([c]) => !'.oxX-'.includes(c) && !marks?.[c])) return null
-	return drum && inst !== 'brush' ? hits.map((h) => (h === '-' ? '.' : h)) : hits
+	return drum && !HELD_DRUMS.has(inst) ? hits.map((h) => (h === '-' ? '.' : h)) : hits
 }
 export function drumText(hits, beat, src = '_') {
 	let i = 0

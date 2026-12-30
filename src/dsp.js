@@ -4,6 +4,7 @@
 // src/synth.js, src/score.js, and src/instruments.js.
 import { RingingDrum, bufferedHat } from './hat.js'
 import { DSP_WASM_B64 } from './dsp-wasm.js'
+import { addUp, dropKey, dropsOf, hitKey, hitOf } from './roof.js'
 
 const MAX_CACHE = 240
 // Landings of one snare stroke. They share its wire collisions, and a hand takes the next each time.
@@ -363,6 +364,17 @@ const PHYSICAL = {
 			)
 		},
 	},
+	drip: {
+		key(sr, f, d, v) {
+			return ['drip', Math.round(sr), quant(f, 0.25), quant(v, 0.05)].join(':')
+		},
+		tail() {
+			return 1.2
+		},
+		render(e, ptr, maxFrames, sr, f, dur, v) {
+			return e.dsp_drip_note(ptr, maxFrames, sr, f, v) >>> 0
+		},
+	},
 	sax: singleReed('sax'),
 	bassclarinet: singleReed('bassclarinet'),
 	vibes: {
@@ -579,7 +591,8 @@ function sendRingingDrum(ctx, out, time, kind, event) {
 	pair.send(event)
 }
 
-export const isPhysical = (name) => isRingingDrum(name) || Object.hasOwn(PHYSICAL, name) || Object.hasOwn(PHYSICAL_DRUMS, name)
+export const isPhysical = (name) =>
+	name === 'roof' || isRingingDrum(name) || Object.hasOwn(PHYSICAL, name) || Object.hasOwn(PHYSICAL_DRUMS, name)
 
 function cachePut(S, key, buf) {
 	if (!S.dsp) S.dsp = new Map()
@@ -591,6 +604,11 @@ function cachePut(S, key, buf) {
 // One note as bare samples, with no AudioContext: a worker can call this off the main thread.
 // Blocks while it renders (tens of ms for a long guitar note).
 export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
+	if (name === 'roof') {
+		const drops = new Map(dropsOf(p.hit).map((drop) => [dropKey(sr, drop), renderDrop(sr, drop)]))
+		const ears = finish(addUp(sr, p.hit, (drop) => drops.get(dropKey(sr, drop))))
+		return { ears, buffer: ears[0].buffer }
+	}
 	const spec = PHYSICAL[name]
 	const drum = PHYSICAL_DRUMS[name]
 	const e = getWasm()
@@ -616,12 +634,27 @@ export function renderPhysical(name, sr, f, d, v, p = {}, fixedSeed = 0) {
 	}
 }
 
+// One raindrop on the roof, both ears in a row. The roof adds these up into hits.
+function renderDrop(sr, { mm, sheet, x, y, s }) {
+	const e = getWasm()
+	const n = 2 * Math.round(s * sr)
+	const ptr = e.blood_alloc(n * 4, 16) >>> 0
+	if (!ptr) throw new Error('roof wasm allocation failed')
+	try {
+		e.dsp_roof_drop(ptr, n, sr, mm, sheet, x, y)
+		return new Float32Array(e.memory.buffer, ptr, n).slice()
+	} finally {
+		e.blood_free(ptr, n * 4)
+	}
+}
+
 // Deterministic per-slot finger seed so repeated plucks alternate physically without cloning one sample.
 const finger = (slot) => (((slot + 1) * 2654435761) ^ 0x517cc1b7) >>> 0 || 1
 const duration = (d) => Math.max(0.02, Math.min(MAX_NOTE_SEC - 3.2, d))
 
 // A note may have been played by hand while the worker was rendering it. Keep the one we heard.
 export function storePhysical(S, key, samples) {
+	if (samples?.ears) return keepRoof(S, key, samples.ears)
 	let buf = S.dsp?.get(key)
 	if (!buf && samples?.roll) buf = { roll: samples.roll, seed: samples.seed, cuts: [] }
 	if (!buf) {
@@ -729,6 +762,62 @@ export function physicalVoice(name) {
 	}
 }
 
+// A hit on the roof, a little at a time: its drops, then their sum. S.roof keeps both; there are only so many.
+function* roofHit(S, hit) {
+	const sr = S.ctx.sampleRate
+	S.roof ??= new Map()
+	for (const drop of dropsOf(hit)) {
+		const key = dropKey(sr, drop)
+		if (S.roof.has(key)) continue
+		S.roof.set(key, renderDrop(sr, drop))
+		yield
+	}
+	return keepRoof(S, hitKey(sr, hit), yield* addUp(sr, hit, (drop) => S.roof.get(dropKey(sr, drop))))
+}
+
+function keepRoof(S, key, ears) {
+	S.roof ??= new Map()
+	if (!S.roof.has(key)) {
+		const buf = S.ctx.createBuffer(2, ears[0].length, S.ctx.sampleRate)
+		ears.forEach((ear, c) => buf.getChannelData(c).set(ear))
+		S.roof.set(key, buf)
+	}
+	return S.roof.get(key)
+}
+
+function finish(steps) {
+	for (;;) {
+		const { done, value } = steps.next()
+		if (done) return value
+	}
+}
+
+// A hit on the roof, or a shower for as long as its step is held.
+export function strikeRoof(S, out, t, vel, p, event) {
+	const { ctx } = S
+	const hit = hitOf(vel, event)
+	const buf = S.roof?.get(hitKey(ctx.sampleRate, hit)) ?? finish(roofHit(S, hit))
+	const src = ctx.createBufferSource()
+	src.buffer = buf
+	if (hit.kind !== 'rain') {
+		src.connect(out)
+		src.start(t)
+		return
+	}
+	// One shower hands over to the next: this one is still thinning out as that one comes in.
+	const level = ctx.createGain()
+	const end = t + event.d
+	const rel = p?.rel ?? 0.4
+	level.gain.setValueAtTime(0, t)
+	level.gain.linearRampToValueAtTime(1, t + Math.min(event.d, p?.att ?? 0.12))
+	level.gain.setValueAtTime(1, end)
+	level.gain.linearRampToValueAtTime(0, end + rel)
+	src.loop = true
+	src.connect(level).connect(out)
+	src.start(t, (t * 1.618) % buf.duration)
+	src.stop(end + rel)
+}
+
 export function physicalDrum(name) {
 	return (S, out, t, v, p, event) => {
 		const buf = name === 'asnare' ? snareBuffer(S, out, t, v, p?.spot, event) : synthesizeDrum(S, name, v, p?.spot, event, out)
@@ -746,6 +835,11 @@ function warmList(S, song, events, mtof) {
 	const sr = S.ctx.sampleRate
 	for (const ev of events) {
 		const voice = song.voices[ev.v]
+		if (voice.inst === 'roof') {
+			const hit = hitOf(ev.vel, ev)
+			todo.set(hitKey(sr, hit), ['roof', sr, 0, 0, 0, { hit }])
+			continue
+		}
 		if (voice.inst === 'asnare') {
 			const key = rollKey(S, sr, ev.vel, voice.spot, ev)
 			if (!todo.has(key)) todo.set(key, ['asnare', sr, 0, 0, ev.vel, { spot: voice.spot, roll: true }, ev.snareSeed])
@@ -797,7 +891,7 @@ export function openingNotes(S, song, mtof) {
 	const events = (song.intro.dur ? song.intro : song.loop).events
 	let end = 0
 	while (events[end]?.t === 0) end++
-	const notes = warmList(S, song, events.slice(0, end), mtof).filter(([key]) => !S.dsp?.has(key))
+	const notes = warmList(S, song, events.slice(0, end), mtof).filter(([key]) => !S.dsp?.has(key) && !S.roof?.has(key))
 	if (notes.length) ensureReady()
 	return notes
 }
@@ -807,13 +901,19 @@ export function warmDsp(S, song, cue, mtof, budgetMs = 12) {
 	const todo = warmList(S, song, rest.concat(song.loop.events), mtof)
 	if (!todo.length) return
 	let i = 0
+	let roof = null // a hit on the roof, half added up
 	const step = () => {
 		const t0 = performance.now()
-		while (i < todo.length && performance.now() - t0 < budgetMs) {
+		while ((roof || i < todo.length) && performance.now() - t0 < budgetMs) {
+			if (roof) {
+				if (roof.next().done) roof = null
+				continue
+			}
 			const [key, args] = todo[i++]
-			storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(...args))
+			if (args[0] !== 'roof') storePhysical(S, key, S.dsp?.has(key) ? null : renderPhysical(...args))
+			else if (!S.roof?.has(key)) roof = roofHit(S, args[5].hit)
 		}
-		if (i < todo.length) setTimeout(step, 15)
+		if (roof || i < todo.length) setTimeout(step, 15)
 	}
 	ensureReady().then((ready) => {
 		if (ready) step()

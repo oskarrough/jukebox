@@ -20,6 +20,10 @@ export BLOOD_DB="$(mktemp -d)"
 
 `blood` and `bun run build:dsp` both use it. Delete it when you're done.
 
+### Many hits, one body
+
+The `roof` is linear: drops rendered one at a time and added sound exactly like drops on one ringing roof. So `dsp/roof.blood` renders a single drop, and `src/roof.js` adds a few dozen of those into boughs and showers, a slice at a time while the music plays. That is far cheaper than running the whole roof live, but it only works while nothing in the body depends on how hard it is already ringing: a snare's wires or a crash don't qualify.
+
 ## Choosing the change
 
 - Ask what the player can change while the note rings, and what physical cause changes the tone, not just the gain: breath brightens a flute as it swells, and a flutter is one breath, not repeated attacks. Where the instrument has one continuous excitation, let the gesture evolve through it.

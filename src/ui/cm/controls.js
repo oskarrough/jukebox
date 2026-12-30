@@ -83,6 +83,7 @@ export function hintAt(line, col, names, drums, { insts = {}, muted = new Set() 
 		}
 		let tip = DRUM_STEPS
 		if (inst === 'brush') tip += '; hold a tap for one sweep: x---'
+		if (inst === 'roof') tip = 'x a drop, o a light one, X a bough of water; hold for rain: x---'
 		if (inst === 'hat' || inst === 'ohat') tip += '; O open, c closed, p foot'
 		if (inst === 'ride') tip += '; x X o on the bow, b B O on the bell'
 		return bar && { start: bar.start + bar.text.search(/\S|$/), tip }

@@ -114,5 +114,5 @@ Then composing happens here, and nkgta picks up new songs with `bun update jukeb
 ## Licence and credits
 
 - The score format, synth and piano roll started from Simon Willison's [Scrimshaw Jukebox](https://tools.simonwillison.net/scrimshaw-jukebox), under the Apache License 2.0. `LICENSE` is that licence, and it covers the jukebox, not `jam/`; the changes since are Oskar's.
-- Most songs in `music/` were written for NK GTA; `dodgethis-theme`, `altamesa`, `overthrow`, `flagfall`, `close-shave` and `six-in-the-bath` are for Ekko. Some say in their `about` line which music they're after. There are no audio samples here: every sound is synthesised.
+- Most songs in `music/` were written for NK GTA; `dodgethis-theme`, `altamesa`, `overthrow`, `flagfall`, `close-shave`, `six-in-the-bath` and `rain-check` are for Ekko. Some say in their `about` line which music they're after. There are no audio samples here: every sound is synthesised.
 - NK GTA's sound effects (`public/sfx/`) did not come over; their source isn't recorded.

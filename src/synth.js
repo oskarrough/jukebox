@@ -3,7 +3,7 @@
 // Ours now: change it to whatever the game needs.
 
 import { amp } from './amp.js'
-import { physicalDrum, physicalVoice, strikeConga, strikeCrash, strikeHat, strikeRide, warmDsp } from './dsp.js'
+import { physicalDrum, physicalVoice, strikeConga, strikeCrash, strikeHat, strikeRide, strikeRoof, warmDsp } from './dsp.js'
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12)
@@ -237,6 +237,11 @@ function saturate(S) {
 // a held note's tone can open it to, 64 unless it says; past what its wave has, the hand would move nothing.
 // open(f, tone) replaces that for a sound that doesn't open by harmonics.
 const INST = {
+	drip: {
+		rev: 0.35,
+		level: 0.4,
+		play: physicalVoice('drip'),
+	},
 	steeldrum: {
 		rev: 0.22,
 		level: 0.66,
@@ -1333,6 +1338,11 @@ function choirVoice(S, out, t, d, f, v, p, formants) {
 
 /* ----------------------------------------------------------------- drums */
 const DRUM = {
+	roof: {
+		rev: 0.2,
+		level: 0.8,
+		hit: strikeRoof,
+	},
 	kick: {
 		rev: 0.05,
 		level: 0.95,
